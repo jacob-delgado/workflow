@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.15.1](https://github.com/jacob-delgado/workflow/compare/v0.15.0...v0.15.1) (2026-11-30)
+
+
+### Build & Packaging
+
+* Bump charm.land/lipgloss/v2 from 2.1.0 to 2.1.1 in the go group ([2107cc4](https://github.com/jacob-delgado/workflow/commit/2107cc408b897b832e040af7ff3d51210579c852))
+* Bump the web group across 1 directory with 3 updates ([b85ce7a](https://github.com/jacob-delgado/workflow/commit/b85ce7a06a42e883e6db51b1faf2d3d9e3e35618))
+* Bump the web group in /web with 6 updates ([518702a](https://github.com/jacob-delgado/workflow/commit/518702afc7e938382250de0fe2e6343ea074d8af))
+* **web:** rebuild the embedded bundle for the web group bump ([2570c00](https://github.com/jacob-delgado/workflow/commit/2570c00c05b980c7775a35351c2f9c985a32903f))
+* **web:** rebuild the embedded bundle for the web group bump ([9193955](https://github.com/jacob-delgado/workflow/commit/9193955a56972cadc568ba66f9200cf8cff0f469))
+
+
+### CI
+
+* Bump the actions group with 2 updates ([656f99e](https://github.com/jacob-delgado/workflow/commit/656f99ed3988aaca3b24090d5b5d7e1fd204c5e9))
+
 ## [0.15.0](https://github.com/jacob-delgado/workflow/compare/v0.14.0...v0.15.0) (2026-11-19)
 
 
