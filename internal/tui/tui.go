@@ -181,11 +181,15 @@ func Run(ctx context.Context, model Model, in io.Reader, out io.Writer) (Next, e
 	options = append(options, model.programOptions...)
 
 	ended, err := tea.NewProgram(model.WithLifetime(ctx).WithContext(session), options...).Run()
-	if err != nil {
-		return Next{}, fmt.Errorf("running the interface: %w", err)
-	}
-
 	final, _ := ended.(Model)
+
+	// Since Bubble Tea 2.2 the program also answers with the first write to
+	// out that failed, as a terminal that hangs up makes it, though the
+	// interface ended as it was told: where it went stays the caller's to
+	// act on, a wait it stopped to say, beside the failure.
+	if err != nil {
+		return final.next, fmt.Errorf("running the interface: %w", err)
+	}
 
 	return final.next, nil
 }
