@@ -17,10 +17,13 @@ export const mockURL = 'http://localhost:4174'
 // mockServer serves the VITE_MOCK build, which fills every section from the
 // mockup's fixtures. It writes web/dist, not the embed directory the
 // production build writes, so the two builds never overwrite each other and
-// the binary never embeds a mockup.
+// the binary never embeds a mockup. It builds and previews in a mode of its
+// own, since Vite 8.4 refuses a second build or preview of a project in one
+// mode while the first runs, and the hermetic server's run beside it.
 export const mockServer = {
   command:
-    'yarn vite build --outDir dist --emptyOutDir && yarn vite preview --outDir dist --port 4174 --strictPort',
+    'yarn vite build --mode mock --outDir dist --emptyOutDir && ' +
+    'yarn vite preview --mode mock --outDir dist --port 4174 --strictPort',
   env: { VITE_MOCK: 'true' },
   url: mockURL,
   reuseExistingServer: !isCI,

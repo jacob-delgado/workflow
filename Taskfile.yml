@@ -189,9 +189,11 @@ tasks:
     env:
       COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
       VITE_MOCK: "true"
+    # In a mode of its own, as the e2e mockup is, so Vite 8.4's lock lets it
+    # run beside web:ui's server of the same project.
     cmds:
       - corepack yarn install
-      - corepack yarn dev
+      - corepack yarn dev --mode mock
 
   # The cockpit in two shells rather than `task dev`'s one: `task web` serves
   # the Go API and event stream, built once rather than rebuilt on a change, and
