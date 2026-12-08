@@ -134,11 +134,17 @@ func (n Notes) Watched(look Look, wait func(Wait) error) error {
 
 	defer stream.undrawn()
 
-	// The program fails only when it is killed, as a panic in the wait kills
-	// it, which it says on stderr as it restores the terminal.
+	// The program's own error counts only when it was killed, as a panic in
+	// the wait kills it, which it says on stderr as it restores the terminal.
+	// It also answers with the first write to stderr that failed, since
+	// Bubble Tea 2.2, but a terminal that hangs up as the line is drawn loses
+	// the line alone: the wait's outcome stands.
 	_, err := program.Run()
+	if errors.Is(err, tea.ErrProgramKilled) {
+		return errors.Join(outcome, err)
+	}
 
-	return errors.Join(outcome, err)
+	return outcome
 }
 
 // The size a live line is drawn for on a stream that cannot say its own.
