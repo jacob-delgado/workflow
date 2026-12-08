@@ -13,6 +13,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/jacob-delgado/workflow/internal/cli/console"
@@ -174,6 +175,18 @@ func TestAWatchedWaitAnswersWithTheWaitsOutcome(t *testing.T) {
 	// Assert
 	if !errors.Is(err, errWaitFailed) {
 		t.Errorf("watched = %v, want the wait's own error", err)
+	}
+}
+
+func TestAWaitThatPanicsEndsWatchedAsKilled(t *testing.T) {
+	t.Parallel()
+
+	// Act
+	_, err := watching(t, func(*standIn, console.Wait) error { panic("the wait broke") })
+
+	// Assert
+	if !errors.Is(err, tea.ErrProgramKilled) {
+		t.Errorf("watched = %v after the wait panicked, want the live line's program killed", err)
 	}
 }
 
