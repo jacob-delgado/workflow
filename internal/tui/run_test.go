@@ -103,6 +103,46 @@ func TestRunEndsWhenItsInputQuits(t *testing.T) {
 	}
 }
 
+// errHungUp is a terminal that hung up.
+var errHungUp = errors.New("input/output error")
+
+// hungUpTerminal is an output every write to fails, as a terminal that hung up.
+type hungUpTerminal struct{}
+
+var _ io.Writer = hungUpTerminal{}
+
+func (hungUpTerminal) Write([]byte) (int, error) { return 0, errHungUp }
+
+func TestRunOnATerminalThatHungUpStillSaysWhereTheInterfaceWent(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	keys, typing := io.Pipe()
+
+	t.Cleanup(func() { _ = keys.Close() })
+
+	ended := make(chan runEnd, 1)
+
+	go func() {
+		next, err := tui.Run(t.Context(), tui.New(config.Config{}, nil, tui.Deps{}), keys, hungUpTerminal{})
+		ended <- runEnd{next: next, err: err}
+	}()
+
+	// Act
+	go func() { _, _ = typing.Write([]byte("q")) }()
+
+	// Assert
+	select {
+	case end := <-ended:
+		if !errors.Is(end.err, errHungUp) || end.next.Leaving() != tui.LeavingQuit {
+			t.Errorf("Run drawing on a hung-up terminal = %+v, want the failed write and the interface's own "+
+				"quit, so its caller still says what it stopped", end)
+		}
+	case <-time.After(quitPatience):
+		t.Fatal("Run did not end once q was typed")
+	}
+}
+
 // Run handles no signal itself, so ctrl+c reaches the interface as a key,
 // which quits it, rather than as an interrupt.
 func TestRunQuitsOnCtrlCTypedAsAKey(t *testing.T) {
