@@ -10,7 +10,6 @@ package forge_test
 import (
 	"errors"
 	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -22,13 +21,11 @@ import (
 func TestAWriteThatNeverReachesTheForgeSaysSo(t *testing.T) {
 	t.Parallel()
 
-	gone := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
-	goneBase := gone.URL
-	gone.Close()
-
+	// Port 1 lies below the range a server on port 0 is given, so no other
+	// test's server can answer there, as one could on a closed server's port.
 	cases := map[string]string{
 		"an address url.Parse refuses": unusableBase,
-		"a forge that is not there":    goneBase,
+		"a forge that is not there":    "http://127.0.0.1:1",
 	}
 
 	for name, base := range cases {
@@ -36,7 +33,7 @@ func TestAWriteThatNeverReachesTheForgeSaysSo(t *testing.T) {
 			t.Parallel()
 
 			// Arrange
-			client := forge.New(httpx.ClientOver(gone.Client().Transport, 2*time.Second).Do, base, secret)
+			client := forge.New(httpx.ClientOver(&http.Transport{}, 2*time.Second).Do, base, secret)
 
 			// Act
 			err := client.Merge(t.Context(), githubRepo(), forge.PullRequest{Number: 42}, forge.MergeCommit)
