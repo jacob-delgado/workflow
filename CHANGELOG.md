@@ -1,5 +1,41 @@
 # Changelog
 
+## [0.15.2](https://github.com/jacob-delgado/workflow/compare/v0.15.1...v0.15.2) (2026-12-08)
+
+
+### Bug Fixes
+
+* **console:** keep a watched wait's outcome when stderr fails as it ends ([116d96a](https://github.com/jacob-delgado/workflow/commit/116d96a455d7c64cd38cf5b1b08ca0650c9399d8))
+* **scripts:** give the gate user its tools and certs past a 0700 /root ([6b7027e](https://github.com/jacob-delgado/workflow/commit/6b7027e57a0eece75f357f19d018c8d166e04d15))
+* **tui:** say where the interface went though its terminal hung up ([6f0941a](https://github.com/jacob-delgado/workflow/commit/6f0941a18697c3ded840ec72d71037234c4c9814))
+* **web:** build and preview the e2e mockup in a mode of its own ([4ec4ba9](https://github.com/jacob-delgado/workflow/commit/4ec4ba991bcb9919a8daaf1beaa774806626c26b))
+
+
+### Refactors
+
+* **scripts:** read the gate's handed run through one fixture ([b74ba82](https://github.com/jacob-delgado/workflow/commit/b74ba82a4eaa7e6ec8a0cd8094798e1cd56d0be0))
+
+
+### Build & Packaging
+
+* Bump minimatch from 11.0.5 to 11.0.9 in /web ([c18080a](https://github.com/jacob-delgado/workflow/commit/c18080a75015a30c5d2b5292c1cea5598dde8abd))
+* Bump the go group across 1 directory with 3 updates ([8d702a2](https://github.com/jacob-delgado/workflow/commit/8d702a2655cc5b98bb8dc3564fe429c6276afe05))
+* Bump the go group with 5 updates ([3af0a09](https://github.com/jacob-delgado/workflow/commit/3af0a09d76fd83e17a36b7c4fd1b21b8b43d6576))
+* Bump the web group across 1 directory with 8 updates ([b32a9a3](https://github.com/jacob-delgado/workflow/commit/b32a9a398011f5447d5991eb8c2126f414931147))
+* Bump the web group in /web with 14 updates ([b2d4a9a](https://github.com/jacob-delgado/workflow/commit/b2d4a9a1dae498cec20736631f9222a55dfa3c04))
+* **web:** drop the peer rule for goober, which nothing installs now ([d26b73a](https://github.com/jacob-delgado/workflow/commit/d26b73af2bda6caaf4d2bb9178689780e4207069))
+* **web:** rebuild the embedded bundle for the web group bump ([4391273](https://github.com/jacob-delgado/workflow/commit/4391273c3278f7ec7d696472e132bbb5ef61a92d))
+
+
+### CI
+
+* Bump the actions group with 7 updates ([6c6bb34](https://github.com/jacob-delgado/workflow/commit/6c6bb342d9a847b357d04721704a2a2c8301b8a4))
+
+
+### Tests
+
+* **forge:** reach for a forge that is not there at a port none can hold ([9e55a91](https://github.com/jacob-delgado/workflow/commit/9e55a912932af2a9faeda8fa8f09423d83b4fdf8))
+
 ## [0.15.1](https://github.com/jacob-delgado/workflow/compare/v0.15.0...v0.15.1) (2026-11-30)
 
 
