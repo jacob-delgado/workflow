@@ -42,7 +42,10 @@ lane rules in brief for other agents: a change to one of them changes
 - **The user.** The session is root. Root reads any file, so the tests that
   make one unreadable skip, and gobco's verdict does not hold. The gate runs
   as the non-root `dev` user (`gate-as-dev`, below), which reaches the tools
-  through root's `~/.local/bin` links; `/root` is readable by others here.
+  through the toolchain's own directories under `/opt/workflow-tools`, and the
+  proxy's certificates through copies the gate makes there: since December
+  2026 the image keeps `/root` at 0700, so root's `~/.local/bin` links, and
+  the certificates under `/root/.ccr`, are root's alone.
   The main checkout and its `.git` are writable by every user in this image,
   so code the gate runs as dev could change what root runs next; and with
   `fs.protected_symlinks`, `protected_regular` and `protected_fifos` all 0
