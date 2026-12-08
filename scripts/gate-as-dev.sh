@@ -43,9 +43,11 @@
 # locks are held on, so nothing it leaves running holds a lock past the run.
 # It gets a temporary directory of its own too, made fresh under ~/.cache, so
 # the fixed names tools keep in /tmp are never root's, and starts in /, which
-# it can read wherever root started the run. It reaches the tools
-# through root's PATH, whose ~/.local/bin links into the toolchain; /root is
-# readable by others in a cloud session.
+# it can read wherever root started the run. It reaches the tools through
+# the toolchain's own directories, ahead of root's PATH, and trusts the
+# session's proxy through copies of the certificate files root names: root's
+# links in ~/.local/bin, and the certificates, may sit under a /root no other
+# user can read, as a cloud session's image has kept it since December 2026.
 #
 # The session's disk is a fixed allowance that df reports as free space, and a
 # race-and-coverage build fills about 7 GB of Go build cache. Under 10 GB free
@@ -57,11 +59,11 @@
 # Exits with the failing step's own status, or task's own when it cannot list
 # check's steps, or git's own when the gate user cannot ready its checkout
 # (trust the repository, clone it, or fetch, check out or clean the commit);
-# 1 when the disk has no room or another run holds the lock too long; and 2
-# when no worktree is named or the path named is none or has no commit, the
-# gate user does not exist or cannot find task, the toolchain was not set up
-# from the commit's pins, or `task check` has a step that is not a task of its
-# own.
+# 1 when the disk has no room, another run holds the lock too long, or a
+# certificate file cannot be copied for the gate user; and 2 when no worktree
+# is named or the path named is none or has no commit, the gate user does not
+# exist or cannot find task, the toolchain was not set up from the commit's
+# pins, or `task check` has a step that is not a task of its own.
 set -euo pipefail
 
 # Read first, before any wait: bash reads a script as it runs it, and a setup
@@ -78,13 +80,14 @@ readonly base="${GATE_BASE:-origin/main}"
 readonly need_gb=10 floor_gb=8 step_need_gb=3 step_floor_gb=2
 
 # The variables the gate user's environment is built from, when root has them:
-# the PATH that reaches the toolchain, the locale and terminal, the proxy the
-# session reaches the network through and its certificates, and where
-# Playwright finds its browsers and which Chromium it launches.
-readonly passed_on=(PATH LANG TERM
+# the locale and terminal, the proxy the session reaches the network through,
+# and where Playwright finds its browsers and which Chromium it launches. PATH
+# is handed on behind the toolchain's directories, and each certificate file
+# as a copy (gate_environment).
+readonly passed_on=(LANG TERM
   HTTPS_PROXY https_proxy HTTP_PROXY http_proxy NO_PROXY no_proxy
-  SSL_CERT_FILE NODE_EXTRA_CA_CERTS GIT_SSL_CAINFO CURL_CA_BUNDLE
   PLAYWRIGHT_BROWSERS_PATH PLAYWRIGHT_CHROMIUM_EXECUTABLE)
+readonly cert_vars=(SSL_CERT_FILE NODE_EXTRA_CA_CERTS GIT_SSL_CAINFO CURL_CA_BUNDLE)
 
 # free_gb prints the whole gigabytes free on /.
 free_gb() {
@@ -146,6 +149,37 @@ run_copy() {
   echo "${copy}"
 }
 
+# gate_environment sets gate_env to the variables root hands the gate user:
+# PATH behind the toolchain's own directories, the passed_on root has, and
+# each certificate variable root has. A certificate file is copied beside the
+# run's copy, under the run lock, written whole and renamed into place as that
+# copy is, readable by any user, and named there: a snapshot for this run, so
+# a bundle the session rotates mid-run reaches the next run. A value that
+# names no regular file root reads, or a file holding a private key, which no
+# other user may read, is handed on as it is, for the gate user's tools to
+# report. It runs in this shell, never a subshell, so a copy that fails stops
+# the run.
+gate_environment() {
+  local name file cert_copy
+  gate_env=("PATH=${tools}/bin:${tools}/go/bin:${tools}/node/bin:${PATH}")
+  for name in "${passed_on[@]}"; do
+    if [[ -n "${!name:-}" ]]; then gate_env+=("${name}=${!name}"); fi
+  done
+  mkdir -p "${tools}/run"
+  for name in "${cert_vars[@]}"; do
+    file="${!name:-}"
+    [[ -n "${file}" ]] || continue
+    if [[ -f "${file}" && -r "${file}" ]] && ! grep -q 'PRIVATE KEY' "${file}"; then
+      cert_copy="${tools}/run/${name}.pem"
+      install -m 0644 "${file}" "${cert_copy}.new"
+      mv -f "${cert_copy}.new" "${cert_copy}"
+      gate_env+=("${name}=${cert_copy}")
+    else
+      gate_env+=("${name}=${file}")
+    fi
+  done
+}
+
 # commit_file prints a file as a commit holds it.
 #   commit_file <worktree> <sha> <path>
 commit_file() {
@@ -204,8 +238,8 @@ name_base() {
 # check:docs for a docs-only change and the steps of check for any other.
 #   hand_over <worktree> [task...]
 hand_over() {
-  local src common sha copy name docs handed_base
-  local -a environment
+  local src common sha copy docs handed_base
+  local -a gate_env
   if ! id "${gate_user}" >/dev/null 2>&1; then
     echo "gate-as-dev: no user ${gate_user}; scripts/cloud-session-setup.sh makes it" >&2
     exit 2
@@ -242,11 +276,9 @@ hand_over() {
   trap 'echo "gate-as-dev: $(free_gb) GB free on / after the run"' EXIT
   # A detached HEAD is no ref the gate user can fetch, so name the commit.
   git -C "${src}" update-ref refs/gate/head "${sha}"
-  for name in "${passed_on[@]}"; do
-    if [[ -n "${!name:-}" ]]; then environment+=("${name}=${!name}"); fi
-  done
+  gate_environment
   exec {run_lock}>&-
-  runuser -u "${gate_user}" -- env -i "${environment[@]}" \
+  runuser -u "${gate_user}" -- env -i "${gate_env[@]}" \
     HOME="${gate_home}" USER="${gate_user}" LOGNAME="${gate_user}" \
     GOPATH="${gate_home}/go" GOCACHE="${gate_home}/.cache/go-build" GOFLAGS="" GOTOOLCHAIN=local \
     XDG_CACHE_HOME="${gate_home}/.cache" COREPACK_HOME="${gate_home}/.cache/node/corepack" \

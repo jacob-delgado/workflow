@@ -111,15 +111,25 @@ disk() {
   printf '%s\n' "$@" >"${df_queue}"
 }
 
-# The variables root hands the gate user when it has them, as a session sets
-# them, each with a value of the test's own.
+# The certificates the session's proxy is trusted by, in a file root may keep
+# where the gate user cannot read it, as a session keeps it under a 0700 /root.
+readonly session_certs="${workdir}/session-ccr/ca.pem"
+mkdir -p "${session_certs%/*}"
+printf 'the session proxy certificates\n' >"${session_certs}"
+chmod 600 "${session_certs}"
+
+# The variables root hands the gate user as they are, when it has them, as a
+# session sets them, each with a value of the test's own; and those that name
+# a certificate file, which root hands on as a copy the gate user can read.
 readonly handed_on=(LANG=C.UTF-8 TERM=dumb
   HTTPS_PROXY=http://proxy.test:3128 https_proxy=http://proxy.test:3128
   HTTP_PROXY=http://proxy.test:3128 http_proxy=http://proxy.test:3128
   NO_PROXY=localhost no_proxy=localhost
-  SSL_CERT_FILE=/test/ca.pem NODE_EXTRA_CA_CERTS=/test/ca.pem GIT_SSL_CAINFO=/test/ca.pem
-  CURL_CA_BUNDLE=/test/ca.pem
   PLAYWRIGHT_BROWSERS_PATH=/test/browsers PLAYWRIGHT_CHROMIUM_EXECUTABLE=/test/chromium)
+readonly cert_names=(SSL_CERT_FILE NODE_EXTRA_CA_CERTS GIT_SSL_CAINFO CURL_CA_BUNDLE)
+
+# Variables a case sets over the session's, as VAR=value, for its run alone.
+extra_env=()
 
 # run_gate runs the copy of the gate named as root would, with the stand-ins,
 # both locks of its own, never the session's, and the variables root hands on.
@@ -130,8 +140,12 @@ run_gate() {
   : >"${log}"
   : >"${handed_files}"
   : >"${handed_dirs}"
+  local name
+  local -a certs=()
+  for name in "${cert_names[@]}"; do certs+=("${name}=${session_certs}"); done
   env PATH="${stub_bin}:${PATH}" GATE_TOOLS="${workdir}/tools" GATE_LOCK="${workdir}/gate.lock" \
-    GATE_RUN_LOCK="${workdir}/gate-run.lock" "${handed_on[@]}" GITHUB_TOKEN=secret-for-the-test "${copy}" "$@"
+    GATE_RUN_LOCK="${workdir}/gate-run.lock" "${handed_on[@]}" "${certs[@]}" \
+    ${extra_env[@]+"${extra_env[@]}"} GITHUB_TOKEN=secret-for-the-test "${copy}" "$@"
 }
 
 # as_root runs the gate under test as root would.

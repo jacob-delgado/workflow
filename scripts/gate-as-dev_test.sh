@@ -11,7 +11,9 @@
 # or none where the worktree holds no such base, which it says, both under
 # the lock, says so only when the worktree has uncommitted changes, and hands
 # the run to that user with an environment of named variables alone, each of
-# them handed on, under flock on the run lock, and without either lock's
+# them handed on, PATH behind the toolchain's own directories and each
+# certificate file root reads as a copy any user reads, but one holding a
+# private key, under flock on the run lock, and without either lock's
 # descriptor, started in / wherever root started, by whatever path, running
 # the text the run began with from a copy under the toolchain's run/, though
 # a setup installed another gate over its path meanwhile. As the gate user it
@@ -96,11 +98,27 @@ count_case
 if [[ "${handed}" != "runuser -u dev -- env -i "* ]]; then
   fail_case "the gate user's environment" "it is not built from nothing: ${handed}"
 fi
+# The toolchain's own directories come first, so the gate user reaches its
+# tools however private root's home, and its links there, are.
+tools_path="${workdir}/tools/bin:${workdir}/tools/go/bin:${workdir}/tools/node/bin"
 for wanted in GOTOOLCHAIN=local HOME=/home/dev \
-  COREPACK_NPM_REGISTRY=https://registry.npmjs.org "PATH=${stub_bin}:${PATH}" "${handed_on[@]}"; do
+  COREPACK_NPM_REGISTRY=https://registry.npmjs.org "PATH=${tools_path}:${stub_bin}:${PATH}" "${handed_on[@]}"; do
   count_case
   if [[ " ${handed} " != *" ${wanted} "* ]]; then
     fail_case "the gate user's environment" "it lacks ${wanted}"
+  fi
+done
+# Each certificate file root names is handed on as a copy beside the run's,
+# which any user reads, whatever root's umask and wherever root keeps it.
+for name in "${cert_names[@]}"; do
+  cert_copy="${workdir}/tools/run/${name}.pem"
+  count_case
+  if [[ " ${handed} " != *" ${name}=${cert_copy} "* ]]; then
+    fail_case "the gate user's certificates" "${name} is not handed on as its copy: ${handed}"
+  elif ! cmp -s "${session_certs}" "${cert_copy}"; then
+    fail_case "the gate user's certificates" "${cert_copy} does not hold what ${name} named"
+  elif [[ "$(stat -c %a "${cert_copy}")" != 644 ]]; then
+    fail_case "the gate user's certificates" "${cert_copy} is not readable by all"
   fi
 done
 count_case
@@ -120,6 +138,38 @@ fi
 count_case
 if [[ "$(git -C "${source_repo}" rev-parse refs/gate/head)" != "${sha}" ]]; then
   fail_case "the commit to fetch" "refs/gate/head does not name HEAD"
+fi
+
+# A certificate variable that names no regular file is handed on as named,
+# for the gate user's tools to report as they would, rather than stopping
+# the run.
+disk 10
+extra_env=(CURL_CA_BUNDLE="${workdir}/no-such-ca.pem")
+expect_exit pass "a certificate file that is not there" as_root "${source_repo}" lint
+extra_env=()
+handed="$(grep -- "--as-gate-user" "${log}" || true)"
+count_case
+if [[ " ${handed} " != *" CURL_CA_BUNDLE=${workdir}/no-such-ca.pem "* ]]; then
+  fail_case "a certificate file that is not there" "it was not handed on as named: ${handed}"
+fi
+
+# A file holding a private key is never published to every user, though a
+# certificate variable names it: it is handed on as named, which the gate
+# user cannot read, and no copy of it is made.
+key_pem="${workdir}/session-ccr/client.pem"
+printf -- '-----BEGIN CERTIFICATE-----\nc\n-----BEGIN PRIVATE KEY-----\nk\n' >"${key_pem}"
+chmod 600 "${key_pem}"
+rm -f "${workdir}/tools/run/GIT_SSL_CAINFO.pem"
+disk 10
+extra_env=(GIT_SSL_CAINFO="${key_pem}")
+expect_exit pass "a certificate file holding a private key" as_root "${source_repo}" lint
+extra_env=()
+handed="$(grep -- "--as-gate-user" "${log}" || true)"
+count_case
+if [[ " ${handed} " != *" GIT_SSL_CAINFO=${key_pem} "* ]]; then
+  fail_case "a certificate file holding a private key" "it was not handed on as named: ${handed}"
+elif [[ -e "${workdir}/tools/run/GIT_SSL_CAINFO.pem" ]]; then
+  fail_case "a certificate file holding a private key" "it was copied where every user reads it"
 fi
 
 # The base a change is judged against is root's to name: the gate user's
