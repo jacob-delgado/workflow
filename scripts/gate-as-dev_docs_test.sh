@@ -53,7 +53,7 @@ changed_repo() {
 #   handed_tasks <sha>
 handed_tasks() {
   local handed
-  handed="$(grep -- "--as-gate-user" "${log}" || true)"
+  handed="$(handed_run)"
   printf '%s' "${handed#*"$1"}"
 }
 
