@@ -89,7 +89,7 @@ count_case
 if grep -q "go clean -cache" "${log}"; then
   fail_case "room to spare" "the build cache was cleared at exactly the headroom"
 fi
-handed="$(grep -- "--as-gate-user" "${log}" || true)"
+handed="$(handed_run)"
 count_case
 if [[ "${handed}" != *" --as-gate-user ${common} ${sha} lint" ]]; then
   fail_case "room to spare" "the run was not handed to dev: ${handed}"
@@ -147,7 +147,7 @@ disk 10
 extra_env=(CURL_CA_BUNDLE="${workdir}/no-such-ca.pem")
 expect_exit pass "a certificate file that is not there" as_root "${source_repo}" lint
 extra_env=()
-handed="$(grep -- "--as-gate-user" "${log}" || true)"
+handed="$(handed_run)"
 count_case
 if [[ " ${handed} " != *" CURL_CA_BUNDLE=${workdir}/no-such-ca.pem "* ]]; then
   fail_case "a certificate file that is not there" "it was not handed on as named: ${handed}"
@@ -164,7 +164,7 @@ disk 10
 extra_env=(GIT_SSL_CAINFO="${key_pem}")
 expect_exit pass "a certificate file holding a private key" as_root "${source_repo}" lint
 extra_env=()
-handed="$(grep -- "--as-gate-user" "${log}" || true)"
+handed="$(handed_run)"
 count_case
 if [[ " ${handed} " != *" GIT_SSL_CAINFO=${key_pem} "* ]]; then
   fail_case "a certificate file holding a private key" "it was not handed on as named: ${handed}"
@@ -183,7 +183,7 @@ if [[ " ${handed} " != *" GATE_BASE= "* ]] || ! grep -q "holds no origin/main" "
 fi
 disk 10
 GATE_BASE=HEAD expect_exit pass "a base the worktree holds" as_root "${source_repo}" lint
-handed="$(grep -- "--as-gate-user" "${log}" || true)"
+handed="$(handed_run)"
 count_case
 if [[ " ${handed} " != *" GATE_BASE=refs/gate/base "* ]] \
   || [[ "$(git -C "${source_repo}" rev-parse refs/gate/base)" != "${sha}" ]]; then

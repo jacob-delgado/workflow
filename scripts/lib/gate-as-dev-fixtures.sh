@@ -168,6 +168,12 @@ as_gate_user() {
     HOME="${home}" GIT_CONFIG_GLOBAL="${home}/.gitconfig" "${gate}" --as-gate-user "$@"
 }
 
+# handed_run prints the command a case's run handed the gate user, or nothing
+# when it handed none.
+handed_run() {
+  grep -- "--as-gate-user" "${log}" || true
+}
+
 # ran prints the task runs a case made, but check's summary, one per line.
 ran() {
   grep '^task ' "${log}" | grep -v -- '--summary' || true
