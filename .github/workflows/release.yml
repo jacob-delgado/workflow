@@ -54,7 +54,7 @@ jobs:
       # earlier run. Provisioning from scratch costs a minute and keeps the
       # cache out of what goes into a release. VHS, pinned for the docs'
       # recordings, is left out: this job makes none.
-      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: 2026.10.8 # the mise binary itself; see min_version in mise.toml
           cache: false
@@ -144,7 +144,7 @@ jobs:
         # Kept over a `gh release` script step: this uploads the binaries,
         # their checksums and the provenance in ONE publish call, which is
         # what the header above explains GitHub requires.
-        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4 # zizmor: ignore[superfluous-actions]
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.4 # zizmor: ignore[superfluous-actions]
         with:
           # A tag carrying a hyphen (v0.1.0-rc1) is a prerelease.
           prerelease: ${{ contains(github.ref_name, '-') }}
