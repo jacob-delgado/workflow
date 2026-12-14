@@ -98,7 +98,8 @@ MESSAGING — SLACK, TEAMS, DISCORD OR A PLAIN WEBHOOK
      client ID and secret (Basic Information) and the refresh token.
 
   workflow refreshes the token before it runs out and keeps each new one in
-  the macOS keychain, or in ` + config.FileName + ` on Linux.
+  the keychain where there is one (macOS, or Linux with secret-tool and a
+  Secret Service), or in ` + config.FileName + ` where there is none.
 
   Teams, Discord or a plain webhook: create an incoming webhook in the service,
   set messaging.kind, and put the URL in messaging.webhook_url.
@@ -275,7 +276,7 @@ func NewRootCmdOver(prompt cmdkit.Prompt, run RunInterface, serveAt RunWebAt, en
 		Args:              cobra.NoArgs,
 		PersistentPreRunE: func(cmd *cobra.Command, _ []string) error { return cmdkit.HandOver(cmd, env) },
 		PreRunE:           func(cmd *cobra.Command, _ []string) error { return cmdkit.CheckPort(cmd, flags.Web, flags.Port) },
-		RunE:              func(cmd *cobra.Command, _ []string) error { return opening.open(cmd, prompt, flags) },
+		RunE:              func(cmd *cobra.Command, _ []string) error { return opening.open(cmd, flags) },
 	}
 
 	flags.Declare(root, defaultWebPort)
@@ -293,14 +294,14 @@ type surfaces struct {
 
 // open wires the working directory, offering a first run where it works, and
 // opens the web server where flags ask for it and the interface otherwise.
-func (s surfaces) open(cmd *cobra.Command, prompt cmdkit.Prompt, flags cmdkit.RootFlags) error {
+func (s surfaces) open(cmd *cobra.Command, flags cmdkit.RootFlags) error {
 	conn, err := cmdkit.ConnectLeniently(cmd)
 	if err != nil {
 		return err
 	}
 	defer conn.CloseLog()
 
-	conn = conn.WithSetup(cmd, prompt.StoreSecret)
+	conn = conn.WithSetup(cmd)
 
 	if flags.Web {
 		return serveWeb(cmd, conn, s.serveAt, flags)
@@ -439,7 +440,7 @@ func wireAt(ctx context.Context, cmd *cobra.Command, from cmdkit.Connection, dir
 
 	conn.CloseLog = from.CloseLog
 
-	return conn.WithSetup(cmd, from.Keychain), nil
+	return conn.WithSetup(cmd), nil
 }
 
 // moveTo makes dir the process's working directory, so whatever the new

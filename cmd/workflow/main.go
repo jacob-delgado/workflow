@@ -39,7 +39,7 @@ func processEnvironment() cmdkit.Environment {
 		Chdir:      os.Chdir,
 		Process: wiring.Environment{
 			Home: home, Getenv: os.Getenv, StateDir: store.DefaultDir, LookPath: proc.LookPath,
-			Platform: keychain.System(),
+			Keychain: keychain.Remembered(keychain.System()),
 		},
 	}
 }
@@ -47,18 +47,16 @@ func processEnvironment() cmdkit.Environment {
 // terminalPrompt answers a command's questions from the terminal: a visible
 // line through a reader shared across prompts, a secret read without echo, and
 // whether a stream is a terminal, by x/term. The check lives here, in the
-// untested main, because a real terminal is what a test cannot make; keeping
-// a secret in the keychain and composing in the editor come from their own
-// packages.
+// untested main, because a real terminal is what a test cannot make;
+// composing in the editor comes from its own package.
 func terminalPrompt() cmdkit.Prompt {
 	reader := bufio.NewReader(os.Stdin)
 
 	return cmdkit.Prompt{
-		Line:        cli.LineReader(reader, os.Stderr),
-		Secret:      cli.SecretReader(os.Stdin, os.Stderr),
-		StoreSecret: keychain.Storer(keychain.System()),
-		Input:       reader,
-		IsTerminal:  isTerminal,
+		Line:       cli.LineReader(reader, os.Stderr),
+		Secret:     cli.SecretReader(os.Stdin, os.Stderr),
+		Input:      reader,
+		IsTerminal: isTerminal,
 	}
 }
 

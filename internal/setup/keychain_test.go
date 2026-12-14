@@ -227,6 +227,22 @@ func TestKeepRefusesAnEmptyToken(t *testing.T) {
 	}
 }
 
+func TestKeepWithoutAKeychainIsRefused(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	settings := config.Jira{BaseURL: jiraAddress, Token: typedToken}
+
+	// Act
+	held, err := setup.Keep(t.Context(), nil, settings)
+
+	// Assert
+	if !errors.Is(err, setup.ErrNoKeychain) || !reflect.DeepEqual(held, settings) {
+		t.Errorf("Keep = token kept in the settings %t, %v; want %v, the settings as they were",
+			held.Token == settings.Token, err, setup.ErrNoKeychain)
+	}
+}
+
 func TestKeepKeepsTheTokenInTheItemForItsAddress(t *testing.T) {
 	t.Parallel()
 

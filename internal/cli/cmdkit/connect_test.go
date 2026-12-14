@@ -4,7 +4,6 @@
 package cmdkit_test
 
 import (
-	"context"
 	"errors"
 	"net/http"
 	"path/filepath"
@@ -212,12 +211,12 @@ func TestASetUpConnectionKeepsATokenInTheKeychainUnlessDryRun(t *testing.T) {
 
 			// Arrange
 			env, dir := inATempDir(t)
-			keep := func(context.Context, keychain.Service, string) error { return nil }
+			env.Process.Keychain = keychain.Remembered(keychain.Platform{GOOS: "darwin"})
 
 			var conn cmdkit.Connection
 
 			root := probeTree(env, func(cmd *cobra.Command, _ []string) error {
-				conn = cmdkit.ConnectAt(cmd.Context(), cmd, dir, nil).WithSetup(cmd, keep)
+				conn = cmdkit.ConnectAt(cmd.Context(), cmd, dir, nil).WithSetup(cmd)
 
 				return nil
 			})
@@ -226,7 +225,8 @@ func TestASetUpConnectionKeepsATokenInTheKeychainUnlessDryRun(t *testing.T) {
 			_, err := runTree(t, root, tt.args...)
 
 			// Assert
-			if keeps := conn.Keychain != nil; err != nil || keeps != tt.keeps || conn.Deps.Settings.Setup.Offer == nil {
+			offer := conn.Deps.Settings.Setup.Offer()
+			if keeps := offer.Places[0].Keychain; err != nil || keeps != tt.keeps {
 				t.Errorf("%s = %v, keeps a token %v; want the first run offered, keeping one: %v",
 					name, err, keeps, tt.keeps)
 			}

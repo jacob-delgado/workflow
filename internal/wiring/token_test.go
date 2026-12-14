@@ -11,7 +11,6 @@ import (
 
 	"github.com/jacob-delgado/workflow/internal/config"
 	"github.com/jacob-delgado/workflow/internal/proc"
-	"github.com/jacob-delgado/workflow/internal/wiring"
 )
 
 func TestResolveTokenPrefersTheFileThenTheCommand(t *testing.T) {
@@ -43,7 +42,7 @@ func TestResolveTokenPrefersTheFileThenTheCommand(t *testing.T) {
 			settings := config.Jira{Token: config.Secret(tt.literal), TokenCommand: tt.command}
 
 			// Act
-			token, source, err := processEnvironment().ResolveToken(t.Context(), settings, wiring.Keychain{})
+			token, source, err := processEnvironment().ResolveToken(t.Context(), settings)
 			if err != nil {
 				t.Fatalf("ResolveToken returned %v, want nil", err)
 			}
@@ -64,7 +63,7 @@ func TestResolveTokenReadsAnEnvironmentVariable(t *testing.T) {
 	// Act
 	process := processEnvironment()
 
-	token, source, err := process.ResolveToken(t.Context(), config.Jira{TokenEnv: "WF_TEST_TOKEN"}, wiring.Keychain{})
+	token, source, err := process.ResolveToken(t.Context(), config.Jira{TokenEnv: "WF_TEST_TOKEN"})
 	if err != nil {
 		t.Fatalf("ResolveToken returned %v, want nil", err)
 	}
@@ -81,7 +80,7 @@ func TestResolveTokenReportsAFailedCommand(t *testing.T) {
 	// Act
 	process := processEnvironment()
 
-	_, _, err := process.ResolveToken(t.Context(), config.Jira{TokenCommand: failingCommand}, wiring.Keychain{})
+	_, _, err := process.ResolveToken(t.Context(), config.Jira{TokenCommand: failingCommand})
 
 	// Assert
 	if err == nil {
@@ -100,7 +99,7 @@ func TestAFailedTokenCommandIsToldWithoutWhatItPrinted(t *testing.T) {
 	// Act
 	process := processEnvironment()
 
-	_, _, err := process.ResolveToken(t.Context(), config.Jira{TokenCommand: command.command}, wiring.Keychain{})
+	_, _, err := process.ResolveToken(t.Context(), config.Jira{TokenCommand: command.command})
 
 	// Assert
 	if err == nil || strings.Contains(err.Error(), "SECRET-VALUE") || strings.Contains(err.Error(), "secret/path") {
@@ -115,7 +114,7 @@ func TestATokenCommandNotOnThePathSaysSo(t *testing.T) {
 	missing := filepath.Join(t.TempDir(), "no-such-program")
 
 	// Act
-	_, _, err := processEnvironment().ResolveToken(t.Context(), config.Jira{TokenCommand: missing}, wiring.Keychain{})
+	_, _, err := processEnvironment().ResolveToken(t.Context(), config.Jira{TokenCommand: missing})
 
 	// Assert
 	if !errors.Is(err, proc.ErrNotFound) {

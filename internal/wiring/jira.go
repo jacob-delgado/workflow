@@ -97,18 +97,18 @@ type jiraConnected struct {
 	fromCommand bool
 }
 
-// connectJira finds the Jira token, reading the keychain through system or
+// connectJira finds the Jira token, reading the keychain found here or
 // running its command when either is set, and builds the client that carries
 // it over doer. A token source that gives none is no credential at all, and is
 // reported as such before anything is sent.
 func (e Environment) connectJira(
-	ctx context.Context, settings config.Jira, system Keychain, doer jira.Doer,
+	ctx context.Context, settings config.Jira, doer jira.Doer,
 ) (jiraConnected, error) {
 	if settings.AuthMode() == config.AuthNone {
 		return jiraConnected{client: jira.New(doer, settings), fromCommand: false}, nil
 	}
 
-	token, source, err := e.resolveSetToken(ctx, settings, system)
+	token, source, err := e.resolveSetToken(ctx, settings)
 	if err != nil {
 		return jiraConnected{}, fmt.Errorf("%w: %w", jira.ErrNoCredential, err)
 	}

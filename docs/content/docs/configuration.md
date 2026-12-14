@@ -112,7 +112,8 @@ change at home still reaches the repository. Nor is a credential you type there
 — a token, a header's value, a webhook URL, a Slack secret not kept in the
 keychain — or a setting only your home file may make: the save is refused,
 writing nothing, and you set it in your home file instead. A Jira token you type
-is the exception where workflow drives the keychain (macOS): it goes to the
+is the exception where there is a keychain (macOS, or Linux with a Secret
+Service): it goes to the
 keychain item for the Jira address, never into a file, and the file saved reads
 it from there, so a repository that points Jira at another address takes a token
 of its own from Settings. A credential already in the repository's file is kept,
@@ -161,7 +162,7 @@ refused]({{< relref "/docs/faq#when-the-configuration-file-is-refused" >}}).
 | `version` | no | The file format's version, which `workflow config init` writes first. `"1"` is the only one this build reads; empty (the default) means the current one, and any other value is refused when the file loads rather than half-read against a format it was not written for. |
 | `jira.base_url` | for Jira as the tracker | Root URL of your Jira instance, e.g. `https://jira.example.com`. It must be https, or http only to this machine (`localhost` or a loopback address): every request carries the token and every `jira.headers` value. Leave it empty to use the forge's issues instead: the Issues pane then lists the open issues assigned to you on your forge. An address that is not an absolute `https` URL, or `http` to this machine, or that carries a username and password, is refused when the file loads, without quoting it. |
 | `jira.token` | one of these four, with `jira.base_url` | Personal access token. |
-| `jira.keychain` | one of these four, with `jira.base_url` | `true` reads the token from the OS keychain item kept for `jira.base_url` (macOS), so the file holds no secret. Any file may set it. See [the keychain](#the-operating-systems-keychain). Defaults to `false`. |
+| `jira.keychain` | one of these four, with `jira.base_url` | `true` reads the token from the OS keychain item kept for `jira.base_url`, where there is a keychain, so the file holds no secret. Any file may set it. See [the keychain](#the-operating-systems-keychain). Defaults to `false`. |
 | `jira.token_command` | one of these four, with `jira.base_url` | A program that prints the token, e.g. `pass show jira/token`. Your home file's alone; see [Where it looks](#where-it-looks-and-what-wins). See below. |
 | `jira.token_env` | one of these four, with `jira.base_url` | An environment variable that holds the token. Your home file's alone, as `token_command` is. |
 | `jira.user` | no | Only for instances requiring HTTP Basic. See below. |
@@ -173,7 +174,7 @@ refused]({{< relref "/docs/faq#when-the-configuration-file-is-refused" >}}).
 | `issues.forge` | no | List the issues assigned to you on this repository's own GitHub or GitLab project beside Jira's, at the head of the first issue list. Set it in the repository's file, over your home file's default. With no `jira.base_url` the forge's issues are the whole list whatever it says. Defaults to `false`. See [Where it looks](#where-it-looks-and-what-wins). |
 | `messaging.kind` | no | Service to post to: `slack` (the default when empty), `teams`, `discord`, or a plain `webhook`, spelled in lowercase; any other value is refused when the file loads. It decides the message body and link markup. |
 | `messaging.client_id` | for a Slack user token | Your Slack app's client ID, which its rotating user token is refreshed with. Not a secret; `workflow slack login` writes it. Slack only, and never together with `messaging.webhook_url`. |
-| `messaging.client_secret`, `messaging.refresh_token`, `messaging.access_token`, `messaging.expires_at` | written by workflow | The user token's rotating credentials, when this file keeps them — on Linux, or on macOS once they are here — rather than the keychain. workflow rewrites the last three on every refresh. All but `expires_at` are **credentials**. |
+| `messaging.client_secret`, `messaging.refresh_token`, `messaging.access_token`, `messaging.expires_at` | written by workflow | The user token's rotating credentials, when this file keeps them — where there is no keychain, or once they are here — rather than the keychain. workflow rewrites the last three on every refresh. All but `expires_at` are **credentials**. |
 | `messaging.webhook_url` | for a webhook | Incoming webhook URL. **This is a credential**, not just an address. The only transport for Teams, Discord and a plain webhook; for Slack, set it or a user token, never both. |
 | `messaging.channel` | with a Slack user token | Channel to post in, e.g. `#dev-workflow`. You must be in it. A webhook carries its own. `workflow announce --channel` and `workflow summary --post --channel` post one message elsewhere instead. |
 | `messaging.channels` | no | Further channels a user-token announcement can go to, for a change that concerns another team, e.g. `["#platform"]`. The announcement preview offers them after `messaging.channel`, which is always a choice; you must be in each. A webhook carries its own channel and offers none. |
@@ -350,9 +351,15 @@ for again the next time.
 
 ### The operating system's keychain
 
-The keychain is where a token belongs. On macOS, workflow keeps a Jira token
-there with the built-in `security`, run as `/usr/bin/security` and never
-looked up on your `PATH`, linking nothing, in a generic password item
+The keychain is where a token belongs. workflow has one on macOS always, and
+on Linux where `/usr/bin/secret-tool` is installed and a Secret Service
+(GNOME Keyring, KeePassXC) answers on your D-Bus session: it finds out once
+per run by keeping, reading back and clearing an item of its own,
+`workflow-probe`. On macOS it keeps a Jira token with the built-in
+`security`, run as `/usr/bin/security` and never looked up on your `PATH`; on
+Linux with `/usr/bin/secret-tool`, likewise never looked up, its secret
+handed on its input and never as an argument. It links nothing, and keeps
+the token in an item
 named for the address it is for — `workflow-jira https://jira.example.com` —
 under your login name. Each Jira address has an item of its own, so the
 keychain can hold a token for every Jira you work with, and
@@ -375,22 +382,28 @@ for its own address. A token the keychain will not keep saves nothing: `config
 init` leaves no file where there was none, and gives the one `--force`
 replaced back holding what it held, readable only by you. To see or remove an
 item, use Keychain Access, or
-`security find-generic-password -s 'workflow-jira https://jira.example.com'`.
+`security find-generic-password -s 'workflow-jira https://jira.example.com'`
+on macOS; on Linux, Seahorse, or `secret-tool lookup application workflow
+service 'workflow-jira https://jira.example.com' account "$USER"`.
 
-workflow gives each run of `security` 30 seconds, whether it keeps a token or
-reads one. When the keychain is locked, macOS asks you to unlock it: answer
-within those 30 seconds, or the save or the read fails, and the next one asks
-again. A token kept is read back at once, and one the keychain does not then
-hold is reported as not kept, whatever `security` said of the store.
+workflow gives each run of `security` or `secret-tool` 30 seconds, whether it
+keeps a token or reads one. When the keychain is locked, macOS asks you to
+unlock it: answer within those 30 seconds, or the save or the read fails, and
+the next one asks again. A locked Linux keyring fails closed the same way:
+nothing is read from the file meanwhile, and the next command, once you have
+unlocked it, finds it again. A token kept is read back at once, and one the
+keychain does not then hold is reported as not kept, whatever the tool said
+of the store.
 
-Elsewhere workflow drives no keychain, and `jira.keychain` gives no token. On
-Linux, store the token once and point `token_command` at it by hand:
+Neither keychain keeps an item from your other programs: on macOS an item
+carries no access list, so any program you run can read it through
+`security`; on Linux any program on your D-Bus session can ask the Secret
+Service for it, since an item's attributes are no access control.
 
-```sh
-printf %s '<your token>' | secret-tool store --label='workflow jira' service workflow-jira
-# then set, in .workflow.json:
-#   "jira": { "token_command": "secret-tool lookup service workflow-jira" }
-```
+Where there is no keychain — a server, a container, WSL, SSH without a D-Bus
+session — `jira.keychain` gives no token, and the error says why there is
+none. Keep the token in the file, or point `token_command` or `token_env` at
+it.
 
 ## Messaging: Slack, Teams, Discord or a plain webhook
 
@@ -452,9 +465,10 @@ for you before it runs out, and keeps each new pair.
 
 Where the token is kept:
 
-- **macOS**: in the keychain, under `workflow-slack`, so the file holds no
-  secret. If the file already holds the token's secrets, it stays there.
-- **Linux**: in the configuration file, which workflow rewrites
+- **Where there is a keychain** (macOS, or Linux with `secret-tool` and a
+  Secret Service): in the keychain, under `workflow-slack`, so the file holds
+  no secret. If the file already holds the token's secrets, it stays there.
+- **Where there is none**: in the configuration file, which workflow rewrites
   after every refresh — the file is written readable only by you, as `config
   init` writes it.
 

@@ -321,23 +321,35 @@ func guidedAnswers(cmd *cobra.Command, path string, opts initOptions, prompt cmd
 		return guidedFile{}, err
 	}
 
-	asked, err := askAnswers(cmd.Context(), out, guidedPrompt(prompt, opts.dryRun),
-		requestLog.Wrap("jira", cmdkit.OnlineDoer(config.Config{})))
+	keep := guidedKeeper(cmd, opts.dryRun)
+	asking := guidedAsking{prompt: prompt, keep: keep}
+
+	asked, err := askAnswers(cmd.Context(), out, asking, requestLog.Wrap("jira", cmdkit.OnlineDoer(config.Config{})))
 	if errors.Is(err, io.EOF) || errors.Is(err, cmdkit.ErrNoTerminal) {
 		return guidedFile{}, fmt.Errorf("%w; pass --template to write a file to edit by hand", cmdkit.ErrNoTerminal)
 	}
 
-	return guidedFile{cfg: asked.over(beneath), over: over, asked: asked, store: prompt.StoreSecret}, err
+	return guidedFile{cfg: asked.over(beneath), over: over, asked: asked, store: keep}, err
 }
 
-// guidedPrompt is prompt as the guided setup asks with it: offering no keychain
-// under a dry run, which would store the token.
-func guidedPrompt(prompt cmdkit.Prompt, dryRun bool) cmdkit.Prompt {
+// keeper keeps a secret in the keychain under the item named, under ctx.
+type keeper = func(ctx context.Context, service keychain.Service, secret string) error
+
+// guidedAsking is what the guided setup asks with: the prompt, and the
+// keychain that can keep the Jira token, nil where none can.
+type guidedAsking struct {
+	prompt cmdkit.Prompt
+	keep   keeper
+}
+
+// guidedKeeper is the keychain found where cmd runs, as the guided setup
+// offers it: none under a dry run, which would store the token.
+func guidedKeeper(cmd *cobra.Command, dryRun bool) keeper {
 	if dryRun {
-		prompt.StoreSecret = nil
+		return nil
 	}
 
-	return prompt
+	return cmdkit.EnvironmentOf(cmd).Process.Keeper(cmd.Context())
 }
 
 // writeGuided writes the file the guided setup made at path, then keeps the
@@ -388,13 +400,13 @@ func (a guidedAsked) over(cfg config.Config) config.Config {
 }
 
 // askAnswers asks setup's questions in turn: Jira's, then messaging's.
-func askAnswers(ctx context.Context, out io.Writer, prompt cmdkit.Prompt, doer jira.Doer) (guidedAsked, error) {
-	asked, keychain, err := collectJira(ctx, out, prompt, doer)
+func askAnswers(ctx context.Context, out io.Writer, asking guidedAsking, doer jira.Doer) (guidedAsked, error) {
+	asked, keychain, err := collectJira(ctx, out, asking, doer)
 	if err != nil {
 		return guidedAsked{}, err
 	}
 
-	webhook, err := collectMessaging(out, prompt)
+	webhook, err := collectMessaging(out, asking.prompt)
 	if err != nil {
 		return guidedAsked{}, err
 	}
@@ -405,7 +417,9 @@ func askAnswers(ctx context.Context, out io.Writer, prompt cmdkit.Prompt, doer j
 // collectJira asks for the Jira address and token, checks them over doer, and
 // keeps them only if the check passed or the user chose to save them
 // regardless, and whether the keychain is to keep the token.
-func collectJira(ctx context.Context, out io.Writer, prompt cmdkit.Prompt, doer jira.Doer) (config.Jira, bool, error) {
+func collectJira(ctx context.Context, out io.Writer, asking guidedAsking, doer jira.Doer) (config.Jira, bool, error) {
+	prompt := asking.prompt
+
 	baseURL, err := prompt.Line("Jira base URL (e.g. https://jira.example.com), blank to skip: ")
 	if err != nil {
 		return config.Jira{}, false, err
@@ -428,7 +442,7 @@ func collectJira(ctx context.Context, out io.Writer, prompt cmdkit.Prompt, doer 
 		return config.Jira{}, false, err
 	}
 
-	keychain, err := offerKeychain(prompt, settings)
+	keychain, err := offerKeychain(asking, settings)
 
 	return settings, keychain, err
 }
@@ -452,12 +466,12 @@ func checkTyped(ctx context.Context, out io.Writer, doer jira.Doer, settings con
 // secret. It asks nothing where the keychain is not wired for the platform or
 // there is no token to keep. Nothing is stored yet: writeGuided keeps the
 // token once the file is written.
-func offerKeychain(prompt cmdkit.Prompt, settings config.Jira) (bool, error) {
-	if prompt.StoreSecret == nil || settings.Token == "" {
+func offerKeychain(asking guidedAsking, settings config.Jira) (bool, error) {
+	if asking.keep == nil || settings.Token == "" {
 		return false, nil
 	}
 
-	return cmdkit.Confirm(prompt, "Store the Jira token in your keychain, keeping it out of the file?")
+	return cmdkit.Confirm(asking.prompt, "Store the Jira token in your keychain, keeping it out of the file?")
 }
 
 // collectMessaging asks for a Slack incoming webhook, the setup with nothing to

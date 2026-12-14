@@ -118,42 +118,6 @@ func TestThePairKeptWithNoExpiryReadsBackWithNone(t *testing.T) {
 	}
 }
 
-func TestChooseKeepsThePairWhereItBelongs(t *testing.T) {
-	t.Parallel()
-
-	item := emptyKeychain(t)
-	cases := map[string]struct {
-		goos      string
-		messaging config.Messaging
-		want      string
-	}{
-		"macOS keeps it in the keychain": {
-			goos: macOS, messaging: config.Messaging{ClientID: clientID}, want: "keychain",
-		},
-		"macOS keeps it in a file that already holds it": {
-			goos: macOS, messaging: config.Messaging{ClientID: clientID, RefreshToken: oldRefresh}, want: inTheFile,
-		},
-		"linux keeps it in the file": {goos: "linux", messaging: config.Messaging{ClientID: clientID}, want: inTheFile},
-	}
-
-	for name, tt := range cases {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-
-			// Arrange
-			cfg := config.Config{Messaging: tt.messaging, Path: "/home/example/.workflow.json"}
-
-			// Act
-			store := slackauth.Choose(tt.goos, cfg, item, config.SaveLocks{})
-
-			// Assert
-			if got := store.Where(); !strings.Contains(got, tt.want) {
-				t.Errorf("Choose kept it in %q, want the %s", got, tt.want)
-			}
-		})
-	}
-}
-
 func TestAKeychainEntryMissingItsSecretsSaysToLogIn(t *testing.T) {
 	t.Parallel()
 

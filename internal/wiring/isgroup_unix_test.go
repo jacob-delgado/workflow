@@ -91,7 +91,7 @@ func TestAGroupAnswerLandingAfterASwapIsNotKeptUnderTheNewSettings(t *testing.T)
 	// GitLab's 404.
 	glab := installHeldGroupGLab(t)
 	where := onOrigin(t.TempDir(), remoteGitLab)
-	deps, controls := processEnvironment().Deps(config.Config{Forge: gitlabWithToken("t1")}, where, nil)
+	deps, controls := processEnvironment().Deps(t.Context(), config.Config{Forge: gitlabWithToken("t1")}, where, nil)
 
 	var underT1 sync.WaitGroup
 

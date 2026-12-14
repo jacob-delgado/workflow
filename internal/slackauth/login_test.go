@@ -39,12 +39,7 @@ func refusingKeychain(t *testing.T) keychain.Item {
 
 	refusing := func(context.Context, proc.Command, []byte) ([]byte, error) { return nil, errSecurityRefused }
 
-	item, ok := keychain.Open(macOSRunning(refusing), keychain.Slack)
-	if !ok {
-		t.Fatal("no keychain item on darwin")
-	}
-
-	return item
+	return keychainItem(t, macOSRunning(refusing))
 }
 
 // messagingIn is the messaging block the one file at path holds.

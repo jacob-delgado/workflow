@@ -196,6 +196,10 @@ const (
 	noKeychainOS = "freebsd"
 )
 
+// linuxOS is the system whose keychain is the Secret Service, where one
+// answers.
+const linuxOS = "linux"
+
 // keptPair is the user token's secrets the keychain already keeps.
 const keptPair = `{"client_secret":"client-secret-kept","refresh_token":"` + keptRefresh + `"}`
 
@@ -223,12 +227,19 @@ func noVariables(string) string {
 }
 
 // onMacOSRunning is the keychain macOS has, run through run, for testUser.
-func onMacOSRunning(run keychain.Runner) wiring.Keychain {
-	return wiring.Keychain{Platform: keychain.Platform{GOOS: macOS, Run: run, CurrentUser: testUser, Getenv: noVariables}}
+func onMacOSRunning(run keychain.Runner) keychain.Memo {
+	return keychain.Remembered(keychain.Platform{GOOS: macOS, Run: run, CurrentUser: testUser, Getenv: noVariables})
+}
+
+// keeping is env with system as the keychain it finds.
+func keeping(env wiring.Environment, system keychain.Memo) wiring.Environment {
+	env.Keychain = system
+
+	return env
 }
 
 // onMacOS is the keychain macOS has, run through security.
-func onMacOS(security *fakeSecurity) wiring.Keychain {
+func onMacOS(security *fakeSecurity) keychain.Memo {
 	return onMacOSRunning(security.run)
 }
 
@@ -238,7 +249,7 @@ func TestPlacingTypedSlackSecretsKeepsTheRenewedPairInTheKeychain(t *testing.T) 
 	// Arrange
 	slack := &slackRefreshes{answer: renewedPair}
 	security := &fakeSecurity{}
-	place := placing(t).PlaceSlackCredentials(slack.do, onMacOS(security))
+	place := keeping(placing(t), onMacOS(security)).PlaceSlackCredentials(t.Context(), slack.do)
 
 	// Act
 	err := place(t.Context(), typedInto(typedSecret, typedRefresh))
@@ -261,7 +272,7 @@ func TestPlacingABlankTypedRefreshTokenTakesTheOneTheKeychainKeeps(t *testing.T)
 	// Arrange
 	slack := &slackRefreshes{answer: renewedPair}
 	security := &fakeSecurity{kept: keptPair}
-	place := placing(t).PlaceSlackCredentials(slack.do, onMacOS(security))
+	place := keeping(placing(t), onMacOS(security)).PlaceSlackCredentials(t.Context(), slack.do)
 
 	// Act
 	err := place(t.Context(), typedInto(typedSecret, ""))
@@ -280,7 +291,7 @@ func TestPlacingSecretsSlackRefusesIsARejectionWithNoSecretInIt(t *testing.T) {
 	// Arrange
 	slack := &slackRefreshes{answer: `{"ok":false,"error":"invalid_refresh_token"}`}
 	security := &fakeSecurity{}
-	place := placing(t).PlaceSlackCredentials(slack.do, onMacOS(security))
+	place := keeping(placing(t), onMacOS(security)).PlaceSlackCredentials(t.Context(), slack.do)
 
 	// Act
 	err := place(t.Context(), typedInto(typedSecret, typedRefresh))
@@ -292,20 +303,20 @@ func TestPlacingSecretsSlackRefusesIsARejectionWithNoSecretInIt(t *testing.T) {
 	}
 }
 
-func TestPlacingSlackSecretsOffMacOSIsLeftToTheFile(t *testing.T) {
+func TestPlacingSlackSecretsWhereThereIsNoKeychainIsLeftToTheFile(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
 	slack := &slackRefreshes{answer: renewedPair}
 	security := &fakeSecurity{}
-	system := wiring.Keychain{Platform: keychain.Platform{GOOS: noKeychainOS, Run: security.run, Getenv: os.Getenv}}
+	system := keychain.Remembered(keychain.Platform{GOOS: noKeychainOS, Run: security.run, Getenv: os.Getenv})
 
 	// Act
-	place := placing(t).PlaceSlackCredentials(slack.do, system)
+	place := keeping(placing(t), system).PlaceSlackCredentials(t.Context(), slack.do)
 
 	// Assert
 	if place != nil {
-		t.Error("PlaceSlackCredentials off macOS is wired; want none, so the file keeps the secrets typed")
+		t.Error("PlaceSlackCredentials is given where there is no keychain; want none, so the file keeps the secrets typed")
 	}
 }
 
@@ -315,7 +326,7 @@ func TestPlacingABlankTypedClientSecretTakesTheOneTheKeychainKeeps(t *testing.T)
 	// Arrange
 	slack := &slackRefreshes{answer: renewedPair}
 	security := &fakeSecurity{kept: keptPair}
-	place := placing(t).PlaceSlackCredentials(slack.do, onMacOS(security))
+	place := keeping(placing(t), onMacOS(security)).PlaceSlackCredentials(t.Context(), slack.do)
 
 	// Act
 	err := place(t.Context(), typedInto("", typedRefresh))
@@ -341,7 +352,7 @@ func TestPlacingIntoAKeychainThatWillNotStoreAsksSlackNothing(t *testing.T) {
 
 		return []byte(keptPair + "\n"), nil
 	}
-	place := placing(t).PlaceSlackCredentials(slack.do, onMacOSRunning(refusingStores))
+	place := keeping(placing(t), onMacOSRunning(refusingStores)).PlaceSlackCredentials(t.Context(), slack.do)
 
 	// Act
 	err := place(t.Context(), typedInto(typedSecret, typedRefresh))
@@ -361,7 +372,7 @@ func TestPlacingAPairTheKeychainWillNotKeepIsReported(t *testing.T) {
 	slack := &slackRefreshes{answer: renewedPair}
 	// The keychain takes the prove's probe, then refuses the new pair.
 	security := &fakeSecurity{kept: keptPair, refusing: true}
-	place := placing(t).PlaceSlackCredentials(slack.do, onMacOS(security))
+	place := keeping(placing(t), onMacOS(security)).PlaceSlackCredentials(t.Context(), slack.do)
 
 	// Act
 	err := place(t.Context(), typedInto(typedSecret, typedRefresh))
@@ -382,7 +393,7 @@ func TestPlacingAPairTheKeychainCannotReadBackIsNotKeptRatherThanUnreadable(t *t
 	// read it back: Slack has spent the typed refresh token by then, so the
 	// pair is not kept, which saving again cannot mend as unlocking would.
 	security := &fakeSecurity{kept: keptPair, blind: true}
-	place := placing(t).PlaceSlackCredentials(slack.do, onMacOS(security))
+	place := keeping(placing(t), onMacOS(security)).PlaceSlackCredentials(t.Context(), slack.do)
 
 	// Act
 	err := place(t.Context(), typedInto(typedSecret, typedRefresh))
@@ -401,7 +412,7 @@ func TestPlacingSecretsIntoAKeychainThatCannotBeReadSpendsNothing(t *testing.T) 
 	// A locked keychain refuses a read as it would the store after it.
 	slack := &slackRefreshes{answer: renewedPair}
 	refusing := func(context.Context, proc.Command, []byte) ([]byte, error) { return nil, errKeychainLocked }
-	place := placing(t).PlaceSlackCredentials(slack.do, onMacOSRunning(refusing))
+	place := keeping(placing(t), onMacOSRunning(refusing)).PlaceSlackCredentials(t.Context(), slack.do)
 
 	// Act
 	err := place(t.Context(), typedInto(typedSecret, typedRefresh))
@@ -433,7 +444,7 @@ func TestPlacingSecretsKeepsTheRenewedPairThoughItsAskerLeavesOnceSlackAnswers(t
 	}
 
 	security := &fakeSecurity{}
-	place := placing(t).PlaceSlackCredentials(answeredThenLeft, onMacOS(security))
+	place := keeping(placing(t), onMacOS(security)).PlaceSlackCredentials(t.Context(), answeredThenLeft)
 
 	// Act
 	_ = place(asking, typedInto(typedSecret, typedRefresh))
@@ -463,7 +474,7 @@ func TestPlacingSecretsWaitsForARefreshAnotherWorkflowIsMaking(t *testing.T) {
 
 	slack := &slackRefreshes{answer: renewedPair}
 	security := &fakeSecurity{kept: keptPair}
-	place := stateIn(stateDirAt(dir)).PlaceSlackCredentials(slack.do, onMacOS(security))
+	place := keeping(stateIn(stateDirAt(dir)), onMacOS(security)).PlaceSlackCredentials(t.Context(), slack.do)
 
 	// Act
 	err = place(ctx, typedInto(typedSecret, ""))

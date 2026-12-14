@@ -42,35 +42,7 @@ func exitedWith(code int) error {
 func itemFor(t *testing.T, runner keychain.Runner) keychain.Item {
 	t.Helper()
 
-	item, ok := keychain.Open(onMacOS(runner, loggedInAs(loginName), ""), slackService)
-	if !ok {
-		t.Fatal("Open on darwin gave no item")
-	}
-
-	return item
-}
-
-func TestOpenGivesAnItemOnMacOSOnly(t *testing.T) {
-	t.Parallel()
-
-	cases := map[string]bool{macOS: true, linux: false}
-
-	for goos, want := range cases {
-		t.Run(goos, func(t *testing.T) {
-			t.Parallel()
-
-			// Arrange
-			platform := keychain.Platform{GOOS: goos, CurrentUser: loggedInAs(loginName), Getenv: userIs("")}
-
-			// Act
-			_, ok := keychain.Open(platform, slackService)
-
-			// Assert
-			if ok != want {
-				t.Errorf("Open(%q) = %t, want %t", goos, ok, want)
-			}
-		})
-	}
+	return itemOn(t, onMacOS(runner, loggedInAs(loginName), ""), slackService)
 }
 
 func TestStoreHandsTheSecretToSecurityOnItsInputUnderItsService(t *testing.T) {
@@ -180,10 +152,7 @@ func TestReadRefusesWithoutAnAccountName(t *testing.T) {
 	// Arrange
 	var runs []ran
 
-	item, ok := keychain.Open(onMacOS(answeringRunner(&runs, "stored-secret\n", nil), failedLookup, ""), slackService)
-	if !ok {
-		t.Fatal("Open on darwin gave no item")
-	}
+	item := itemOn(t, onMacOS(answeringRunner(&runs, "stored-secret\n", nil), failedLookup, ""), slackService)
 
 	// Act
 	secret, err := item.Read(t.Context())
@@ -444,10 +413,7 @@ func TestDeleteRefusesWithoutAnAccountName(t *testing.T) {
 	// Arrange
 	var runs []ran
 
-	item, ok := keychain.Open(onMacOS(answeringRunner(&runs, "", nil), failedLookup, ""), slackService)
-	if !ok {
-		t.Fatal("Open on darwin gave no item")
-	}
+	item := itemOn(t, onMacOS(answeringRunner(&runs, "", nil), failedLookup, ""), slackService)
 
 	// Act
 	err := item.Delete(t.Context())
@@ -455,5 +421,48 @@ func TestDeleteRefusesWithoutAnAccountName(t *testing.T) {
 	// Assert
 	if !errors.Is(err, keychain.ErrNoAccount) || len(runs) != 0 {
 		t.Errorf("Delete = %v after %d runs, want %v and nothing run", err, len(runs), keychain.ErrNoAccount)
+	}
+}
+
+func TestAnItemSaysWhereItIsKept(t *testing.T) {
+	t.Parallel()
+
+	cases := map[string]struct {
+		item func(t *testing.T) keychain.Item
+		want string
+	}{
+		"in the macOS keychain": {
+			item: func(t *testing.T) keychain.Item {
+				t.Helper()
+
+				return itemOn(t, onMacOS(nil, loggedInAs(loginName), ""), keychain.Slack)
+			},
+			want: "the macOS keychain (workflow-slack)",
+		},
+		"in the Secret Service": {
+			item: func(t *testing.T) keychain.Item {
+				t.Helper()
+
+				return secretServiceItem(t, newSecretService())
+			},
+			want: "the Secret Service (workflow-slack)",
+		},
+	}
+
+	for name, tt := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			// Arrange
+			item := tt.item(t)
+
+			// Act
+			got := item.Where()
+
+			// Assert
+			if got != tt.want {
+				t.Errorf("Where() = %q, want %q", got, tt.want)
+			}
+		})
 	}
 }

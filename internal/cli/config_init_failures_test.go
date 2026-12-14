@@ -154,26 +154,19 @@ func TestGuidedInitStopsWhenNothingAnswersTheKeychainOffer(t *testing.T) {
 	// The Jira check passes, and the input ends before the offer to keep the
 	// token in the keychain can be answered.
 	dir := t.TempDir()
-
-	var stored atomic.Bool
-
+	security := newSecurity()
 	prompt := cmdkit.Prompt{
 		Line:   clitest.AnswersThenEnds(clitest.WorkingJira(t)),
 		Secret: clitest.AnswersThenEnds(guidedToken),
-		StoreSecret: func(context.Context, keychain.Service, string) error {
-			stored.Store(true)
-
-			return nil
-		},
 	}
 
 	// Act
-	_, err := clitest.RunGuided(t, dir, prompt, "config", "init")
+	_, err := runOnMacOS(t, dir, security, prompt, "config", "init")
 
 	// Assert
-	if err == nil || !strings.Contains(err.Error(), "no terminal to answer on") || stored.Load() {
-		t.Errorf("config init = %v, keychain used: %v; want it to stop at the offer, storing nothing",
-			err, stored.Load())
+	if err == nil || !strings.Contains(err.Error(), "no terminal to answer on") || security.holds() != 0 {
+		t.Errorf("config init = %v, keychain holds %d; want it to stop at the offer, storing nothing",
+			err, security.holds())
 	}
 
 	wantExit(t, err, 2)
@@ -198,12 +191,11 @@ func TestGuidedInitStopsTheKeychainWriteWhenTheCommandIsCanceled(t *testing.T) {
 
 		return nil, context.Cause(ctx)
 	}
-	fred := func() (*user.User, error) { return &user.User{Username: "fred"}, nil }
+	fred := func() (*user.User, error) { return &user.User{Username: loginName}, nil }
 	prompt := clitest.Scripted([]string{clitest.WorkingJira(t), "y"}, []string{guidedToken, ""})
 	macOS := keychain.Platform{GOOS: "darwin", Run: security, CurrentUser: fred, Getenv: os.Getenv}
-	prompt.StoreSecret = keychain.Storer(macOS)
 	root := cli.NewRootCmdOver(
-		prompt, nil, nil, clitest.EnvironmentFor(t, clitest.Place{Dir: t.TempDir(), Home: t.TempDir()}),
+		prompt, nil, nil, clitest.EnvironmentFor(t, clitest.Place{Dir: t.TempDir(), Home: t.TempDir(), Keychain: macOS}),
 	)
 	root.SetArgs(strings.Fields("config init --global"))
 	root.SetOut(&bytes.Buffer{})

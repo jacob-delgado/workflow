@@ -161,8 +161,52 @@ const jiraItem = "workflow-jira https://jira.example.com"
 
 // storerFor is the macOS store for a user logged in as jacob, running
 // security through a recordingRunner that answers with err.
-func storerFor(runs *[]ran, err error) func(ctx context.Context, service keychain.Service, secret string) error {
-	return keychain.Storer(onMacOS(recordingRunner(runs, err), loggedInAs(loginName), ""))
+func storerFor(
+	t *testing.T, runs *[]ran, err error,
+) func(ctx context.Context, service keychain.Service, secret string) error {
+	t.Helper()
+
+	return storeOn(t, onMacOS(recordingRunner(runs, err), loggedInAs(loginName), ""))
+}
+
+// storeOn keeps a secret under the service named, in the item the keychain
+// platform offers finds for it, as every caller of Finding.Item does.
+func storeOn(
+	t *testing.T, platform keychain.Platform,
+) func(ctx context.Context, service keychain.Service, secret string) error {
+	t.Helper()
+
+	return func(ctx context.Context, service keychain.Service, secret string) error {
+		finding, err := keychain.Remembered(platform).Find(ctx)
+		if err != nil {
+			return err
+		}
+
+		item, err := finding.Item(service)
+		if err != nil {
+			return err
+		}
+
+		return item.Store(ctx, secret)
+	}
+}
+
+// itemOn is the item for service in the keychain platform offers, found as
+// the command finds it.
+func itemOn(t *testing.T, platform keychain.Platform, service keychain.Service) keychain.Item {
+	t.Helper()
+
+	finding, err := keychain.Remembered(platform).Find(t.Context())
+	if err != nil {
+		t.Fatalf("finding the keychain: %v", err)
+	}
+
+	item, err := finding.Item(service)
+	if err != nil {
+		t.Fatalf("the keychain's item %s: %v", service, err)
+	}
+
+	return item
 }
 
 func TestEachJiraAddressNamesAnItemOfItsOwn(t *testing.T) {
@@ -193,40 +237,13 @@ func TestEachJiraAddressNamesAnItemOfItsOwn(t *testing.T) {
 	}
 }
 
-func TestStorerIsWiredForMacOSOnly(t *testing.T) {
-	t.Parallel()
-
-	cases := map[string]bool{macOS: true, linux: false}
-
-	for goos, wired := range cases {
-		t.Run(goos, func(t *testing.T) {
-			t.Parallel()
-
-			// Arrange
-			var runs []ran
-
-			platform := keychain.Platform{
-				GOOS: goos, Run: recordingRunner(&runs, nil), CurrentUser: loggedInAs(loginName), Getenv: userIs(""),
-			}
-
-			// Act
-			store := keychain.Storer(platform)
-
-			// Assert
-			if got := store != nil; got != wired {
-				t.Errorf("Storer(%q) wired = %t, want %t", goos, got, wired)
-			}
-		})
-	}
-}
-
-func TestStorerSavesUnderTheServiceNamedUpdatably(t *testing.T) {
+func TestAKeychainStoreSavesUnderTheServiceNamedUpdatably(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
 	var runs []ran
 
-	store := storerFor(&runs, nil)
+	store := storerFor(t, &runs, nil)
 
 	// Act
 	err := store(t.Context(), jiraItem, "s3cret")
@@ -245,13 +262,13 @@ func TestStorerSavesUnderTheServiceNamedUpdatably(t *testing.T) {
 	}
 }
 
-func TestStorerKeepsTheSecretOutOfTheArguments(t *testing.T) {
+func TestAKeychainStoreKeepsTheSecretOutOfTheArguments(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
 	var runs []ran
 
-	store := storerFor(&runs, nil)
+	store := storerFor(t, &runs, nil)
 
 	// Act
 	err := store(t.Context(), jiraItem, "s3cret")
@@ -272,7 +289,7 @@ func TestStorerKeepsTheSecretOutOfTheArguments(t *testing.T) {
 	}
 }
 
-func TestStorerQuotesTheSecretForSecurity(t *testing.T) {
+func TestAKeychainStoreQuotesTheSecretForSecurity(t *testing.T) {
 	t.Parallel()
 
 	cases := map[string]struct {
@@ -292,7 +309,7 @@ func TestStorerQuotesTheSecretForSecurity(t *testing.T) {
 			// Arrange
 			var runs []ran
 
-			store := storerFor(&runs, nil)
+			store := storerFor(t, &runs, nil)
 
 			// Act
 			err := store(t.Context(), jiraItem, secret.plain)
@@ -306,7 +323,7 @@ func TestStorerQuotesTheSecretForSecurity(t *testing.T) {
 	}
 }
 
-func TestStorerRefusesASecretThatCannotBeOneLine(t *testing.T) {
+func TestAKeychainStoreRefusesASecretThatCannotBeOneLine(t *testing.T) {
 	t.Parallel()
 
 	cases := map[string]string{
@@ -322,7 +339,7 @@ func TestStorerRefusesASecretThatCannotBeOneLine(t *testing.T) {
 			// Arrange
 			var runs []ran
 
-			store := storerFor(&runs, nil)
+			store := storerFor(t, &runs, nil)
 
 			// Act
 			err := store(t.Context(), jiraItem, secret)
@@ -367,7 +384,7 @@ func TestStoreHandsSecurityOneLine(t *testing.T) {
 			// Arrange
 			var runs []ran
 
-			store := keychain.Storer(onMacOS(recordingRunner(&runs, nil), failedLookup, tt.user))
+			store := storeOn(t, onMacOS(recordingRunner(&runs, nil), failedLookup, tt.user))
 
 			// Act
 			err := store(t.Context(), tt.service, "s3cret")
@@ -387,7 +404,7 @@ func TestReadOfAnItemNamedWithAControlCharacterRunsNothing(t *testing.T) {
 	// Arrange
 	var runs []ran
 
-	item, _ := keychain.Open(onMacOS(recordingRunner(&runs, nil), failedLookup, loginName), keychain.Slack+"\x1b[2J")
+	item := itemOn(t, onMacOS(recordingRunner(&runs, nil), failedLookup, loginName), keychain.Slack+"\x1b[2J")
 
 	// Act
 	_, err := item.Read(t.Context())
@@ -398,13 +415,13 @@ func TestReadOfAnItemNamedWithAControlCharacterRunsNothing(t *testing.T) {
 	}
 }
 
-func TestStorerReportsARefusedStore(t *testing.T) {
+func TestAKeychainStoreReportsARefusedStore(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
 	var runs []ran
 
-	store := storerFor(&runs, errKeychainLocked)
+	store := storerFor(t, &runs, errKeychainLocked)
 
 	// Act
 	err := store(t.Context(), jiraItem, "s3cret")
@@ -417,14 +434,14 @@ func TestStorerReportsARefusedStore(t *testing.T) {
 
 // security reads the secret on its input, and what it prints as it fails can
 // quote that input back, so a refused store is told by its exit status alone.
-func TestStorerTellsARefusedStoreWithoutWhatSecurityPrinted(t *testing.T) {
+func TestAKeychainStoreTellsARefusedStoreWithoutWhatSecurityPrinted(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
 	var runs []ran
 
 	printed := &proc.ExitError{Program: securityProgram, Code: 1, Stderr: `add-generic-password -w "s3cret": failed`}
-	store := storerFor(&runs, printed)
+	store := storerFor(t, &runs, printed)
 
 	// Act
 	err := store(t.Context(), jiraItem, "s3cret")
@@ -437,7 +454,7 @@ func TestStorerTellsARefusedStoreWithoutWhatSecurityPrinted(t *testing.T) {
 
 // A security that never answers must not hold config init open, so the store
 // runs it under proc.DefaultRunTimeout, the bound proc.Run gives a quick read.
-func TestStorerBoundsSecurityByTheDefaultRunTimeout(t *testing.T) {
+func TestAKeychainStoreBoundsSecurityByTheDefaultRunTimeout(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
@@ -452,7 +469,7 @@ func TestStorerBoundsSecurityByTheDefaultRunTimeout(t *testing.T) {
 
 		return keeping(ctx, program, input)
 	}
-	store := keychain.Storer(onMacOS(runner, loggedInAs(loginName), ""))
+	store := storeOn(t, onMacOS(runner, loggedInAs(loginName), ""))
 	before := time.Now()
 
 	// Act
@@ -469,7 +486,7 @@ func TestStorerBoundsSecurityByTheDefaultRunTimeout(t *testing.T) {
 	}
 }
 
-func TestStorerNamesTheAccountAfterTheUser(t *testing.T) {
+func TestAKeychainStoreNamesTheAccountAfterTheUser(t *testing.T) {
 	t.Parallel()
 
 	cases := map[string]struct {
@@ -492,7 +509,7 @@ func TestStorerNamesTheAccountAfterTheUser(t *testing.T) {
 			// Arrange
 			var runs []ran
 
-			store := keychain.Storer(onMacOS(recordingRunner(&runs, nil), tt.lookup, tt.user))
+			store := storeOn(t, onMacOS(recordingRunner(&runs, nil), tt.lookup, tt.user))
 
 			// Act
 			err := store(t.Context(), jiraItem, "s3cret")
@@ -506,7 +523,7 @@ func TestStorerNamesTheAccountAfterTheUser(t *testing.T) {
 	}
 }
 
-func TestStorerRefusesWithoutAnAccountName(t *testing.T) {
+func TestAKeychainStoreRefusesWithoutAnAccountName(t *testing.T) {
 	t.Parallel()
 
 	cases := map[string]struct {
@@ -524,7 +541,7 @@ func TestStorerRefusesWithoutAnAccountName(t *testing.T) {
 			// Arrange
 			var runs []ran
 
-			store := keychain.Storer(onMacOS(recordingRunner(&runs, nil), tt.lookup, ""))
+			store := storeOn(t, onMacOS(recordingRunner(&runs, nil), tt.lookup, ""))
 
 			// Act
 			err := store(t.Context(), jiraItem, "s3cret")

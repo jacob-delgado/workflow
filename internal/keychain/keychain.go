@@ -23,10 +23,6 @@ import (
 // the machine's own.
 var ErrNoRunner = errors.New("no runner to reach the keychain with")
 
-// ErrNotWired reports a system with no keychain workflow drives: every one but
-// macOS.
-var ErrNotWired = errors.New("workflow drives no keychain on this system")
-
 // Runner runs a program with input on its standard input and returns what it
 // wrote to standard output. proc.Capture satisfies it.
 type Runner func(ctx context.Context, program proc.Command, input []byte) ([]byte, error)
@@ -90,42 +86,4 @@ const SlackProbe Service = "workflow-slack-probe"
 // request reaches alike, name one item.
 func JiraToken(base string) Service {
 	return Service(jiraItemPrefix + strings.TrimRight(base, "/"))
-}
-
-// Open is the keychain item for service on platform, and false where no
-// keychain is wired: everywhere but macOS, whose built-in `security` it
-// drives.
-func Open(platform Platform, service Service) (Item, bool) {
-	if !Wired(platform.GOOS) {
-		return Item{}, false
-	}
-
-	return platform.item(service), true
-}
-
-// item is the item for service on platform, wired or not, reached through
-// security.
-func (p Platform) item(service Service) Item {
-	return Item{service: service, backend: security{run: p.Run}, currentUser: p.CurrentUser, getenv: p.Getenv}
-}
-
-// Storer keeps a secret under the service named, in the keychain on
-// platform, under the context it is asked under and bounded as Item.Store is.
-// It is nil where storing is not wired for platform, so a caller keeps the
-// secret elsewhere there. Storing is wired for macOS, through the built-in
-// `security`.
-func Storer(platform Platform) func(ctx context.Context, service Service, secret string) error {
-	if !Wired(platform.GOOS) {
-		return nil
-	}
-
-	return func(ctx context.Context, service Service, secret string) error {
-		return platform.item(service).Store(ctx, secret)
-	}
-}
-
-// Wired reports a keychain workflow drives on goos: macOS's, through its
-// built-in security.
-func Wired(goos string) bool {
-	return goos == "darwin"
 }

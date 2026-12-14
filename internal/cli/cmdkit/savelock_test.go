@@ -31,7 +31,7 @@ func TestTheFirstRunWritesNothingWhileAnotherWorkflowHoldsTheSaveLock(t *testing
 		var conn cmdkit.Connection
 
 		root := probeTree(env, func(cmd *cobra.Command, _ []string) error {
-			conn = cmdkit.ConnectAt(cmd.Context(), cmd, dir, nil).WithSetup(cmd, nil)
+			conn = cmdkit.ConnectAt(cmd.Context(), cmd, dir, nil).WithSetup(cmd)
 
 			return nil
 		})

@@ -17,6 +17,7 @@ import (
 	"testing"
 
 	"github.com/jacob-delgado/workflow/internal/cli/cmdkit"
+	"github.com/jacob-delgado/workflow/internal/keychain"
 	"github.com/jacob-delgado/workflow/internal/proc"
 	"github.com/jacob-delgado/workflow/internal/store"
 	"github.com/jacob-delgado/workflow/internal/wiring"
@@ -171,7 +172,7 @@ func EnvironmentFor(t *testing.T, where Place) cmdkit.Environment {
 				})
 			},
 			LookPath: func(name string) (string, error) { return lookPathIn(getenv("PATH"), name) },
-			Platform: where.Keychain,
+			Keychain: keychain.Remembered(where.Keychain),
 		},
 	}
 }

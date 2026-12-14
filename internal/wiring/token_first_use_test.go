@@ -316,7 +316,7 @@ func TestResolvingAheadRunsTheJiraTokenCommandOnceForEveryLaterSearch(t *testing
 	jiraStandIn := newStandInJira(t)
 	cfg := config.Default()
 	cfg.Jira = config.Jira{BaseURL: jiraStandIn.url, TokenCommand: tokens.command}
-	deps, controls := processEnvironment().Deps(cfg, onOrigin(t.TempDir(), ""), nil)
+	deps, controls := processEnvironment().Deps(t.Context(), cfg, onOrigin(t.TempDir(), ""), nil)
 
 	// Act: resolve ahead
 	controls.ResolveAhead(t.Context())
@@ -351,7 +351,7 @@ func TestResolvingAheadRetriesAFailedJiraTokenCommandOnFirstUse(t *testing.T) {
 	tokens := newFailingTokenCommand(t)
 	cfg := config.Default()
 	cfg.Jira = config.Jira{BaseURL: newStandInJira(t).url, TokenCommand: tokens.command}
-	deps, controls := processEnvironment().Deps(cfg, onOrigin(t.TempDir(), ""), nil)
+	deps, controls := processEnvironment().Deps(t.Context(), cfg, onOrigin(t.TempDir(), ""), nil)
 	controls.ResolveAhead(t.Context())
 
 	// Act
@@ -376,7 +376,7 @@ func TestResolvingAheadLeavesTheTokenCommandOfAJiraNotInUseUnrun(t *testing.T) {
 	tokens := newTokenCommand(t)
 	cfg := config.Default()
 	cfg.Jira = config.Jira{TokenCommand: tokens.command}
-	_, controls := processEnvironment().Deps(cfg, onOrigin(t.TempDir(), ""), nil)
+	_, controls := processEnvironment().Deps(t.Context(), cfg, onOrigin(t.TempDir(), ""), nil)
 
 	// Act
 	controls.ResolveAhead(t.Context())

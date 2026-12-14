@@ -62,7 +62,7 @@ func TestSettingsSwitchedToASlackUserTokenReadTheDirectory(t *testing.T) {
 	cfg := halfLoggedIn(t)
 	userToken := cfg.Messaging
 	cfg.Messaging = config.Messaging{Kind: config.KindSlack, WebhookURL: "https://hooks.example.com/x"}
-	deps, controls := processEnvironment().Deps(cfg, onOrigin(t.TempDir(), ""), nil)
+	deps, controls := processEnvironment().Deps(t.Context(), cfg, onOrigin(t.TempDir(), ""), nil)
 
 	controls.UseMessagingSettings(userToken)
 
@@ -81,7 +81,7 @@ func TestSettingsSwitchedAwayFromSlackStopReadingTheDirectory(t *testing.T) {
 	// Arrange
 	process := processEnvironment()
 
-	deps, controls := process.Deps(halfLoggedIn(t), onOrigin(t.TempDir(), ""), nil)
+	deps, controls := process.Deps(t.Context(), halfLoggedIn(t), onOrigin(t.TempDir(), ""), nil)
 
 	controls.UseMessagingSettings(config.Messaging{Kind: config.KindTeams, WebhookURL: "https://teams.example.com/x"})
 

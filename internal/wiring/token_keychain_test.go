@@ -21,7 +21,6 @@ import (
 	"github.com/jacob-delgado/workflow/internal/config"
 	"github.com/jacob-delgado/workflow/internal/keychain"
 	"github.com/jacob-delgado/workflow/internal/proc"
-	"github.com/jacob-delgado/workflow/internal/wiring"
 )
 
 // The two Jira addresses, the keychain items they name, and the tokens kept
@@ -75,7 +74,7 @@ func (k *keychainHolding) services() []string {
 }
 
 // macOSHolding is the keychain macOS has, holding tokens.
-func macOSHolding(tokens map[string]string) (*keychainHolding, wiring.Keychain) {
+func macOSHolding(tokens map[string]string) (*keychainHolding, keychain.Memo) {
 	held := &keychainHolding{tokens: tokens}
 
 	return held, onMacOSRunning(held.run)
@@ -116,7 +115,7 @@ func TestTheHomeTokenIsNeverSentToASecondAddress(t *testing.T) {
 	held, system := macOSHolding(map[string]string{homeItem: homeToken})
 
 	// Act
-	token, _, err := processEnvironment().ResolveToken(t.Context(), movedJira(t), system)
+	token, _, err := keeping(processEnvironment(), system).ResolveToken(t.Context(), movedJira(t))
 
 	// Assert
 	if !errors.Is(err, keychain.ErrNotStored) || token != "" {
@@ -136,7 +135,7 @@ func TestASecondAddressReadsTheTokenKeptForIt(t *testing.T) {
 	_, system := macOSHolding(map[string]string{homeItem: homeToken, secondItem: secondToken})
 
 	// Act
-	token, source, err := processEnvironment().ResolveToken(t.Context(), movedJira(t), system)
+	token, source, err := keeping(processEnvironment(), system).ResolveToken(t.Context(), movedJira(t))
 
 	// Assert
 	if err != nil || token != secondToken {
@@ -177,7 +176,7 @@ func TestResolveTokenTakesTheKeychainAfterTheFileAndBeforeTheOtherSources(t *tes
 			_, system := macOSHolding(map[string]string{homeItem: homeToken})
 
 			// Act
-			token, _, err := processEnvironment().ResolveToken(t.Context(), tt.settings, system)
+			token, _, err := keeping(processEnvironment(), system).ResolveToken(t.Context(), tt.settings)
 
 			// Assert
 			if err != nil || token.Reveal() != tt.want {
@@ -187,21 +186,20 @@ func TestResolveTokenTakesTheKeychainAfterTheFileAndBeforeTheOtherSources(t *tes
 	}
 }
 
-func TestAKeychainWhereNoneIsWiredIsNoToken(t *testing.T) {
+func TestAKeychainWhereThereIsNoneIsNoToken(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
 	held := &keychainHolding{tokens: map[string]string{homeItem: homeToken}}
-	elsewhere := wiring.Keychain{Platform: keychain.Platform{GOOS: noKeychainOS, Run: held.run, Getenv: os.Getenv}}
+	elsewhere := keychain.Remembered(keychain.Platform{GOOS: noKeychainOS, Run: held.run, Getenv: os.Getenv})
+	process := keeping(processEnvironment(), elsewhere)
 
 	// Act
-	process := processEnvironment()
-
-	token, _, err := process.ResolveToken(t.Context(), config.Jira{BaseURL: homeJira, Keychain: true}, elsewhere)
+	token, _, err := process.ResolveToken(t.Context(), config.Jira{BaseURL: homeJira, Keychain: true})
 
 	// Assert
-	if !errors.Is(err, keychain.ErrNotWired) || token != "" || len(held.services()) != 0 {
-		t.Errorf("ResolveToken = %q, %v after asking %q; want ErrNotWired, asking nothing",
+	if !errors.Is(err, keychain.ErrNoKeychain) || token != "" || len(held.services()) != 0 {
+		t.Errorf("ResolveToken = %q, %v after asking %q; want ErrNoKeychain, asking nothing",
 			token, err, held.services())
 	}
 }
@@ -213,10 +211,10 @@ func TestAnUnreadableKeychainItemIsToldWithoutWhatSecurityPrinted(t *testing.T) 
 	printed := func(context.Context, proc.Command, []byte) ([]byte, error) {
 		return nil, &proc.ExitError{Program: securityProgram, Code: unreadableItem, Stderr: "SECRET-VALUE nearby"}
 	}
-	system := onMacOSRunning(printed)
+	process := keeping(processEnvironment(), onMacOSRunning(printed))
 
 	// Act
-	_, _, err := processEnvironment().ResolveToken(t.Context(), config.Jira{BaseURL: homeJira, Keychain: true}, system)
+	_, _, err := process.ResolveToken(t.Context(), config.Jira{BaseURL: homeJira, Keychain: true})
 
 	// Assert
 	if err == nil || strings.Contains(err.Error(), "SECRET-VALUE") {
@@ -224,12 +222,12 @@ func TestAnUnreadableKeychainItemIsToldWithoutWhatSecurityPrinted(t *testing.T) 
 	}
 }
 
-func TestATokenKeptOnMacOSGoesToTheItemNamed(t *testing.T) {
+func TestATokenKeptInTheKeychainGoesToTheItemNamed(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
 	security := &fakeSecurity{}
-	keep := onMacOS(security).JiraTokenKeeper()
+	keep := keeping(processEnvironment(), onMacOS(security)).Keeper(t.Context())
 
 	// Act
 	err := keep(t.Context(), secondItem, secondToken)
@@ -246,7 +244,7 @@ func TestATokenIsKeptUnderTheAccountTheKeychainLooksUp(t *testing.T) {
 
 	// Arrange
 	security := &fakeSecurity{}
-	keep := onMacOS(security).JiraTokenKeeper()
+	keep := keeping(processEnvironment(), onMacOS(security)).Keeper(t.Context())
 
 	// Act
 	err := keep(t.Context(), secondItem, secondToken)
@@ -258,15 +256,15 @@ func TestATokenIsKeptUnderTheAccountTheKeychainLooksUp(t *testing.T) {
 	}
 }
 
-func TestNoTokenKeeperIsWiredWhereThereIsNoKeychain(t *testing.T) {
+func TestNoKeeperIsGivenWhereThereIsNoKeychain(t *testing.T) {
 	t.Parallel()
 
 	// Act
 	elsewhere := keychain.Platform{GOOS: noKeychainOS, Run: (&fakeSecurity{}).run, Getenv: os.Getenv}
-	keep := wiring.Keychain{Platform: elsewhere}.JiraTokenKeeper()
+	keep := keeping(processEnvironment(), keychain.Remembered(elsewhere)).Keeper(t.Context())
 
 	// Assert
 	if keep != nil {
-		t.Error("a keeper is wired where workflow drives no keychain, want none")
+		t.Error("a keeper is given where there is no keychain, want none")
 	}
 }
