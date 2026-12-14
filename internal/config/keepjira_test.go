@@ -15,16 +15,17 @@ import (
 	"testing"
 
 	"github.com/jacob-delgado/workflow/internal/config"
+	"github.com/jacob-delgado/workflow/internal/keychain"
 )
 
 // errKeychainLocked is a keychain that would not keep what it was handed.
 var errKeychainLocked = errors.New("the keychain is locked")
 
 // keptTokens is a fake keychain: what it was handed, by the item named.
-type keptTokens map[string]string
+type keptTokens map[keychain.Service]string
 
 // keep keeps secret under service.
-func (k keptTokens) keep(service, secret string) error {
+func (k keptTokens) keep(service keychain.Service, secret string) error {
 	k[service] = secret
 
 	return nil
@@ -183,7 +184,7 @@ func TestSettingsWritesNothingWhenTheKeychainKeepsNoToken(t *testing.T) {
 	files, read, revision := readHome(t)
 	edited := read.Redacted()
 	edited.Jira.Token = typedToken
-	refusing := func(string, string) error { return errKeychainLocked }
+	refusing := func(keychain.Service, string) error { return errKeychainLocked }
 
 	// Act
 	_, _, err := config.SaveEdit(config.Edit{

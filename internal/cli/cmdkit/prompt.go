@@ -13,6 +13,7 @@ import (
 
 	"github.com/jacob-delgado/workflow/internal/cli/console"
 	"github.com/jacob-delgado/workflow/internal/config"
+	"github.com/jacob-delgado/workflow/internal/keychain"
 )
 
 // ErrNoTerminal reports a question asked with nothing to answer it: stdin was
@@ -39,7 +40,7 @@ type Prompt struct {
 	// StoreSecret saves secret in the OS keychain under the item service names,
 	// under ctx. It is nil where storing is not wired for the platform, and the
 	// guided flow then keeps the token in the file.
-	StoreSecret func(ctx context.Context, service, secret string) error
+	StoreSecret func(ctx context.Context, service keychain.Service, secret string) error
 	// Input is standard input, read to its end for a comment's text, as `git
 	// commit -F -` reads a message, so a script never quotes it. It shares Line's
 	// reader, so nothing read for one is lost to the other. Nil reads as empty.

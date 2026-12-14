@@ -19,6 +19,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/config"
 	"github.com/jacob-delgado/workflow/internal/gitrepo"
 	"github.com/jacob-delgado/workflow/internal/jira"
+	"github.com/jacob-delgado/workflow/internal/keychain"
 	"github.com/jacob-delgado/workflow/internal/proc"
 )
 
@@ -193,7 +194,8 @@ func Identify(user jira.User) string {
 // before store is asked: kept, it would replace whatever the keychain held for
 // the address.
 func Keep(
-	ctx context.Context, store func(ctx context.Context, service, secret string) error, settings config.Jira,
+	ctx context.Context, store func(ctx context.Context, service keychain.Service, secret string) error,
+	settings config.Jira,
 ) (config.Jira, error) {
 	if store == nil {
 		return settings, ErrNoKeychain
@@ -203,7 +205,7 @@ func Keep(
 		return settings, ErrNoToken
 	}
 
-	err := store(ctx, settings.KeychainService(), settings.Token.Reveal())
+	err := store(ctx, keychain.JiraToken(settings.BaseURL), settings.Token.Reveal())
 	if err != nil {
 		return settings, fmt.Errorf("storing the token in the keychain: %w", err)
 	}
@@ -232,7 +234,7 @@ type Undo func() error
 // before, at the owner-only mode, so a setup that fails leaves the files as
 // they were. The keychain is touched only once the file is written.
 func KeepFor(
-	ctx context.Context, store func(ctx context.Context, service, secret string) error, undo Undo,
+	ctx context.Context, store func(ctx context.Context, service keychain.Service, secret string) error, undo Undo,
 	answered config.Jira,
 ) error {
 	_, err := Keep(ctx, store, answered)

@@ -16,12 +16,13 @@ import (
 	"github.com/jacob-delgado/workflow/internal/cli/clitest"
 	"github.com/jacob-delgado/workflow/internal/cli/cmdkit"
 	"github.com/jacob-delgado/workflow/internal/config"
+	"github.com/jacob-delgado/workflow/internal/keychain"
 )
 
 // recordingKeychain is a keychain that only notes that it was asked to keep
 // a secret, for a test of whether setup touched it.
-func recordingKeychain(stored *atomic.Bool) func(context.Context, string, string) error {
-	return func(context.Context, string, string) error {
+func recordingKeychain(stored *atomic.Bool) func(context.Context, keychain.Service, string) error {
+	return func(context.Context, keychain.Service, string) error {
 		stored.Store(true)
 
 		return nil
@@ -98,7 +99,7 @@ func TestGuidedInitLeavesNoFileWhenTheKeychainCannotKeepTheToken(t *testing.T) {
 	// Arrange
 	dir := t.TempDir()
 	prompt := clitest.Scripted([]string{clitest.WorkingJira(t), "y"}, []string{guidedToken, ""})
-	prompt.StoreSecret = func(context.Context, string, string) error { return errPromptBroke }
+	prompt.StoreSecret = func(context.Context, keychain.Service, string) error { return errPromptBroke }
 
 	// Act
 	_, err := clitest.RunGuided(t, dir, prompt, "config", "init")
@@ -153,7 +154,7 @@ func refusingKeychainSetup(t *testing.T) cmdkit.Prompt {
 	t.Helper()
 
 	prompt := clitest.Scripted([]string{clitest.WorkingJira(t), "y"}, []string{guidedToken, ""})
-	prompt.StoreSecret = func(context.Context, string, string) error { return errPromptBroke }
+	prompt.StoreSecret = func(context.Context, keychain.Service, string) error { return errPromptBroke }
 
 	return prompt
 }

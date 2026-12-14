@@ -160,7 +160,7 @@ func TestGuidedInitStopsWhenNothingAnswersTheKeychainOffer(t *testing.T) {
 	prompt := cmdkit.Prompt{
 		Line:   clitest.AnswersThenEnds(clitest.WorkingJira(t)),
 		Secret: clitest.AnswersThenEnds(guidedToken),
-		StoreSecret: func(context.Context, string, string) error {
+		StoreSecret: func(context.Context, keychain.Service, string) error {
 			stored.Store(true)
 
 			return nil

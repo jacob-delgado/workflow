@@ -60,10 +60,36 @@ type Runner func(ctx context.Context, program proc.Command, input []byte) ([]byt
 // UserLookup returns the user running this program. user.Current satisfies it.
 type UserLookup func() (*user.User, error)
 
+// Service is the name an item is kept under in the keychain. The constructors
+// here are the only place a name is spelled, so two callers can never come to
+// keep one secret under different names.
+type Service string
+
+// jiraItemPrefix begins the name of every item a Jira token is kept in; the
+// address it is for completes it.
+const jiraItemPrefix = "workflow-jira "
+
+// Slack is the item a Slack user token's credentials are kept in, one line of
+// JSON.
+const Slack Service = "workflow-slack"
+
+// SlackProbe is the item a keychain that keeps Slack's credentials proves
+// itself by, stored with a fresh value and deleted again, so the item the
+// credentials are kept in is never touched by a prove.
+const SlackProbe Service = "workflow-slack-probe"
+
+// JiraToken is the item the token for the Jira at base is kept in: one item
+// for each address, so a token is only ever read back for the address it was
+// kept for. An address and the same one with trailing slashes, which a
+// request reaches alike, name one item.
+func JiraToken(base string) Service {
+	return Service(jiraItemPrefix + strings.TrimRight(base, "/"))
+}
+
 // Item is a secret the macOS keychain holds under service, for the user running
 // this program.
 type Item struct {
-	service     string
+	service     Service
 	run         Runner
 	currentUser UserLookup
 	getenv      func(string) string
@@ -71,7 +97,7 @@ type Item struct {
 
 // Open is the keychain item for service on goos, and false where no keychain is
 // wired: everywhere but macOS, whose built-in `security` it drives.
-func Open(goos, service string, run Runner, currentUser UserLookup, getenv func(string) string) (Item, bool) {
+func Open(goos string, service Service, run Runner, currentUser UserLookup, getenv func(string) string) (Item, bool) {
 	if !Wired(goos) {
 		return Item{}, false
 	}
@@ -138,7 +164,7 @@ func (i Item) Read(ctx context.Context) (string, error) {
 }
 
 // Under is the item for service, run as i is, for the same user.
-func (i Item) Under(service string) Item {
+func (i Item) Under(service Service) Item {
 	i.service = service
 
 	return i
@@ -153,7 +179,7 @@ func (i Item) Delete(ctx context.Context) error {
 		return err
 	}
 
-	_, err = i.security(ctx, []string{"delete-generic-password", "-a", account, "-s", i.service}, nil)
+	_, err = i.security(ctx, []string{"delete-generic-password", "-a", account, "-s", string(i.service)}, nil)
 	if code, _, exited := proc.Failure(err); exited && code == itemNotFound {
 		return nil
 	}
@@ -167,7 +193,7 @@ func (i Item) Delete(ctx context.Context) error {
 
 // find runs security to find the secret the item holds for account.
 func (i Item) find(ctx context.Context, account string) ([]byte, error) {
-	args := []string{"find-generic-password", "-a", account, "-s", i.service, "-w"}
+	args := []string{"find-generic-password", "-a", account, "-s", string(i.service), "-w"}
 
 	return i.security(ctx, args, nil)
 }
@@ -214,12 +240,12 @@ func (i Item) security(ctx context.Context, args []string, input []byte) ([]byte
 // `security`.
 func Storer(
 	goos string, run Runner, currentUser UserLookup, getenv func(string) string,
-) func(ctx context.Context, service, secret string) error {
+) func(ctx context.Context, service Service, secret string) error {
 	if !Wired(goos) {
 		return nil
 	}
 
-	return func(ctx context.Context, service, secret string) error {
+	return func(ctx context.Context, service Service, secret string) error {
 		item := Item{service: service, run: run, currentUser: currentUser, getenv: getenv}
 
 		return item.Store(ctx, secret)
@@ -254,12 +280,13 @@ func accountName(currentUser UserLookup, getenv func(string) string) (string, er
 // storeLine is security's command line that saves secret for account under
 // service, updating an existing entry (-U) rather than adding a second one.
 // The service is quoted too, since a Jira token's names the address it is for.
-func storeLine(service, account, secret string) (string, error) {
+func storeLine(service Service, account, secret string) (string, error) {
 	if strings.ContainsAny(secret, "\n\x00") {
 		return "", fmt.Errorf("%w: it holds a line break or a NUL byte", ErrSecretNotOneLine)
 	}
 
-	line := "add-generic-password -U -a " + quoted(account) + " -s " + quoted(service) + " -w " + quoted(secret) + "\n"
+	line := "add-generic-password -U -a " + quoted(account) + " -s " + quoted(string(service)) +
+		" -w " + quoted(secret) + "\n"
 	if len(line) > maxLine {
 		return "", fmt.Errorf("%w: it is longer than the %d bytes security reads", ErrSecretNotOneLine, maxLine)
 	}

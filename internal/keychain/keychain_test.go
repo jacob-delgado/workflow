@@ -152,8 +152,36 @@ const jiraItem = "workflow-jira https://jira.example.com"
 
 // storerFor is the macOS store for a user logged in as jacob, running
 // security through a recordingRunner that answers with err.
-func storerFor(runs *[]ran, err error) func(ctx context.Context, service, secret string) error {
+func storerFor(runs *[]ran, err error) func(ctx context.Context, service keychain.Service, secret string) error {
 	return keychain.Storer("darwin", recordingRunner(runs, err), loggedInAs("jacob"), userIs(""))
+}
+
+func TestEachJiraAddressNamesAnItemOfItsOwn(t *testing.T) {
+	t.Parallel()
+
+	cases := map[string]struct {
+		base string
+		want keychain.Service
+	}{
+		"an address":                {base: "https://jira.example.com", want: jiraItem},
+		"another address":           {base: "https://jira.other.example", want: "workflow-jira https://jira.other.example"},
+		"an address with a path":    {base: "https://example.com/jira", want: "workflow-jira https://example.com/jira"},
+		"the same address, slashed": {base: "https://jira.example.com//", want: jiraItem},
+	}
+
+	for name, tt := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			// Act
+			got := keychain.JiraToken(tt.base)
+
+			// Assert
+			if got != tt.want {
+				t.Errorf("JiraToken(%q) = %q, want %q", tt.base, got, tt.want)
+			}
+		})
+	}
 }
 
 func TestStorerIsWiredForMacOSOnly(t *testing.T) {

@@ -25,6 +25,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/config"
 	"github.com/jacob-delgado/workflow/internal/forge"
 	"github.com/jacob-delgado/workflow/internal/jira"
+	"github.com/jacob-delgado/workflow/internal/keychain"
 	"github.com/jacob-delgado/workflow/internal/seams"
 	"github.com/jacob-delgado/workflow/internal/webserver/edge"
 	"github.com/jacob-delgado/workflow/internal/webserver/runs"
@@ -98,7 +99,7 @@ type Deps struct {
 	// KeepJiraToken keeps a Jira token typed into Settings in the macOS
 	// keychain, under the item for its address, so the file saved reads it
 	// from there. Nil writes it into the file as it came.
-	KeepJiraToken func(ctx context.Context, service, secret string) error
+	KeepJiraToken func(ctx context.Context, service keychain.Service, secret string) error
 	// SaveLocks are the locks a save from Settings holds from its revision
 	// check through its rename. The zero value takes none.
 	SaveLocks config.SaveLocks

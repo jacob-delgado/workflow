@@ -8,6 +8,7 @@ import (
 
 	"github.com/jacob-delgado/workflow/internal/config"
 	"github.com/jacob-delgado/workflow/internal/jira"
+	"github.com/jacob-delgado/workflow/internal/keychain"
 )
 
 // Guide is setup as a form asks for it, all answers at once: where it runs,
@@ -17,7 +18,7 @@ import (
 type Guide struct {
 	Where       Where
 	Doer        jira.Doer
-	StoreSecret func(ctx context.Context, service, secret string) error
+	StoreSecret func(ctx context.Context, service keychain.Service, secret string) error
 }
 
 // Destination is a place a file may go, the file it would be, and whether

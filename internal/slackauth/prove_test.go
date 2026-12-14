@@ -102,7 +102,7 @@ func TestAKeychainThatReadsButWillNotStoreRefusesBeforeTheRefresh(t *testing.T) 
 
 	// Arrange
 	server, seen := fakeSlack(t, rotated)
-	held := &keychainByService{kept: map[string]string{slackauth.KeychainService: keptPair}, storing: keychainRefusal}
+	held := &keychainByService{kept: map[string]string{string(keychain.Slack): keptPair}, storing: keychainRefusal}
 	source := slackauth.Source{
 		Store: slackauth.KeychainStore(held.item(t), config.SaveLocks{}, config.Files{}), Refresher: refresherFor(server),
 		Lock: slackauth.FileLock(filepath.Join(t.TempDir(), "slack.lock")), Now: testNow,
@@ -117,8 +117,8 @@ func TestAKeychainThatReadsButWillNotStoreRefusesBeforeTheRefresh(t *testing.T) 
 			err, len(seen()), slackauth.ErrKeepRefused)
 	}
 
-	if held.kept[slackauth.KeychainService] != keptPair {
-		t.Errorf("the keychain holds %q, want the pair it held", held.kept[slackauth.KeychainService])
+	if held.kept[string(keychain.Slack)] != keptPair {
+		t.Errorf("the keychain holds %q, want the pair it held", held.kept[string(keychain.Slack)])
 	}
 }
 
@@ -188,7 +188,7 @@ func TestAKeychainProveLeavesThePairItHolds(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	held := &keychainByService{kept: map[string]string{slackauth.KeychainService: keptPair}}
+	held := &keychainByService{kept: map[string]string{string(keychain.Slack): keptPair}}
 	store := slackauth.KeychainStore(held.item(t), config.SaveLocks{}, config.Files{})
 
 	// Act
@@ -199,7 +199,7 @@ func TestAKeychainProveLeavesThePairItHolds(t *testing.T) {
 			err, held.made())
 	}
 
-	if services := held.services(); len(services) != 1 || held.kept[slackauth.KeychainService] != keptPair {
+	if services := held.services(); len(services) != 1 || held.kept[string(keychain.Slack)] != keptPair {
 		t.Errorf("the keychain keeps %q, want the pair alone, as it was, and no probe left", services)
 	}
 }
@@ -244,7 +244,7 @@ func TestAProbeTheKeychainCannotDeleteRefuses(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	held := &keychainByService{kept: map[string]string{slackauth.KeychainService: keptPair}, deleting: keychainRefusal}
+	held := &keychainByService{kept: map[string]string{string(keychain.Slack): keptPair}, deleting: keychainRefusal}
 
 	// Act
 	err := slackauth.KeychainStore(held.item(t), config.SaveLocks{}, config.Files{}).Prove(t.Context())

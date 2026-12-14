@@ -17,6 +17,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/config"
 	"github.com/jacob-delgado/workflow/internal/gittest"
 	"github.com/jacob-delgado/workflow/internal/jira"
+	"github.com/jacob-delgado/workflow/internal/keychain"
 	"github.com/jacob-delgado/workflow/internal/seams"
 	"github.com/jacob-delgado/workflow/internal/setup"
 	"github.com/jacob-delgado/workflow/internal/tui"
@@ -65,7 +66,7 @@ func (r *firstRun) jira(request *http.Request) (*http.Response, error) {
 }
 
 // keep is the fake keychain.
-func (r *firstRun) keep(_ context.Context, _, secret string) error {
+func (r *firstRun) keep(_ context.Context, _ keychain.Service, secret string) error {
 	r.stored = secret
 
 	return nil

@@ -10,6 +10,7 @@ import (
 
 	"github.com/jacob-delgado/workflow/internal/config"
 	"github.com/jacob-delgado/workflow/internal/httpx"
+	"github.com/jacob-delgado/workflow/internal/keychain"
 	"github.com/jacob-delgado/workflow/internal/seams"
 	"github.com/jacob-delgado/workflow/internal/setup"
 	"github.com/jacob-delgado/workflow/internal/store"
@@ -37,7 +38,8 @@ func (e Environment) settingsDeps(files config.Files, controls Controls) seams.S
 // kept in the keychain item for its address through storeSecret, nil where
 // none is wired, each under the context it is asked under.
 func SetupDeps(
-	where setup.Where, log *RequestLog, storeSecret func(ctx context.Context, service, secret string) error,
+	where setup.Where, log *RequestLog,
+	storeSecret func(ctx context.Context, service keychain.Service, secret string) error,
 ) seams.Setup {
 	guide := setup.Guide{
 		//nolint:bodyclose // Wrap only relays the response; the Jira client reads and closes its body.
@@ -58,7 +60,7 @@ type configEditor struct {
 	files config.Files
 	locks config.SaveLocks
 	place func(ctx context.Context, cfg config.Config) error
-	keep  func(ctx context.Context, service, secret string) error
+	keep  func(ctx context.Context, service keychain.Service, secret string) error
 
 	mu   sync.Mutex
 	last config.Config
@@ -114,13 +116,13 @@ func (e *configEditor) save(
 // keepUnder is keep bound to ctx, as config.SaveEdit takes it, or nil where
 // no keychain keeps a Jira token and the file does.
 func keepUnder(
-	ctx context.Context, keep func(ctx context.Context, service, secret string) error,
-) func(service, secret string) error {
+	ctx context.Context, keep func(ctx context.Context, service keychain.Service, secret string) error,
+) func(service keychain.Service, secret string) error {
 	if keep == nil {
 		return nil
 	}
 
-	return func(service, secret string) error { return keep(ctx, service, secret) }
+	return func(service keychain.Service, secret string) error { return keep(ctx, service, secret) }
 }
 
 // placeUnder is place bound to ctx, as config.SaveEdit takes it, or nil where

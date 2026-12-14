@@ -51,14 +51,6 @@ var ErrAppOverridden = errors.New("the repository's own configuration file names
 // and a try after that reads the file again.
 const keepTries = 3
 
-// KeychainService is the name the credentials are kept under in the keychain.
-const KeychainService = "workflow-slack"
-
-// probeService is the keychain item a keychain store proves itself by,
-// stored with a fresh value and deleted again, so the item the credentials
-// are kept in is never touched by a prove.
-const probeService = "workflow-slack-probe"
-
 // Store is where a user token's credentials are kept: the macOS keychain, or the
 // configuration file.
 type Store struct {
@@ -367,10 +359,10 @@ type stored struct {
 // which every directory reads, as every directory reads the keychain. A
 // login's naming holds locks, as config.SaveLayers does.
 func KeychainStore(item keychain.Item, locks config.SaveLocks, files config.Files) Store {
-	probe := item.Under(probeService)
+	probe := item.Under(keychain.SlackProbe)
 
 	return Store{
-		where: "the macOS keychain (" + KeychainService + ")",
+		where: "the macOS keychain (" + string(keychain.Slack) + ")",
 		load:  func(ctx context.Context) (Credentials, error) { return loadKeychain(ctx, item) },
 		save:  func(ctx context.Context, credentials Credentials) error { return saveKeychain(ctx, item, credentials) },
 		login: keychainLogin(item, locks, files),
@@ -445,7 +437,7 @@ func loadKeychain(ctx context.Context, item keychain.Item) (Credentials, error) 
 
 	err = json.Unmarshal([]byte(line), &held)
 	if err != nil || held.RefreshToken == "" || held.ClientSecret == "" {
-		return Credentials{}, fmt.Errorf("the keychain's %s entry is not workflow's: %w", KeychainService, ErrNotLoggedIn)
+		return Credentials{}, fmt.Errorf("the keychain's %s entry is not workflow's: %w", keychain.Slack, ErrNotLoggedIn)
 	}
 
 	expires, err := expiry(held.ExpiresAt)
