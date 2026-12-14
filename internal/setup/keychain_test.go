@@ -13,30 +13,32 @@ import (
 	"testing"
 
 	"github.com/jacob-delgado/workflow/internal/config"
+	"github.com/jacob-delgado/workflow/internal/keychain"
 	"github.com/jacob-delgado/workflow/internal/setup"
 )
 
 // jiraItem is the keychain item the token for jiraAddress is kept in.
-const jiraItem = "workflow-jira " + jiraAddress
+const jiraItem keychain.Service = "workflow-jira " + jiraAddress
 
 // errKeychainLocked is a keychain that would not store.
 var errKeychainLocked = errors.New("the keychain is locked")
 
-// keychain is a fake keychain that keeps what it is handed, and the item it
+// fakeKeychain is a keychain that keeps what it is handed, and the item it
 // was kept under.
-type keychain struct {
-	service, stored string
+type fakeKeychain struct {
+	service keychain.Service
+	stored  string
 }
 
 // store keeps secret under service.
-func (k *keychain) store(_ context.Context, service, secret string) error {
+func (k *fakeKeychain) store(_ context.Context, service keychain.Service, secret string) error {
 	k.service, k.stored = service, secret
 
 	return nil
 }
 
 // refusingKeychain is a keychain that will not store.
-func refusingKeychain(context.Context, string, string) error {
+func refusingKeychain(context.Context, keychain.Service, string) error {
 	return errKeychainLocked
 }
 
@@ -44,7 +46,7 @@ func TestWriteKeepsTheTokenOutOfTheFileWhenTheKeychainIsChosen(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	kept := &keychain{}
+	kept := &fakeKeychain{}
 	guide := guideIn(t, acceptingJira())
 	guide.StoreSecret = kept.store
 	request := answered(setup.Home)
@@ -77,7 +79,7 @@ func TestWriteKeepsTheTokenOfARepositoryFileInTheKeychainForItsAddress(t *testin
 	t.Parallel()
 
 	// Arrange
-	kept := &keychain{}
+	kept := &fakeKeychain{}
 	guide := guideIn(t, acceptingJira())
 	guide.StoreSecret = kept.store
 	writeHomeFile(t, guide, `{"jira": {"base_url": "https://jira.home.example", "token": "home-token-9999"}}`)
@@ -112,7 +114,7 @@ func TestWriteKeepsTheKeychainForARepositoryRootedAtHome(t *testing.T) {
 
 	// Arrange
 	home := t.TempDir()
-	kept := &keychain{}
+	kept := &fakeKeychain{}
 	guide := setup.Guide{Where: setup.Where{WorkDir: home, HomeDir: home}, Doer: acceptingJira(), StoreSecret: kept.store}
 	request := answered(setup.Repository)
 	request.Keychain = true
@@ -132,7 +134,7 @@ func TestWriteKeepsTheTokenInAPrivateFileWhenTheKeychainIsDeclined(t *testing.T)
 	t.Parallel()
 
 	// Arrange
-	kept := &keychain{}
+	kept := &fakeKeychain{}
 	guide := guideIn(t, acceptingJira())
 	guide.StoreSecret = kept.store
 
@@ -214,7 +216,7 @@ func TestKeepRefusesAnEmptyToken(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	kept := &keychain{}
+	kept := &fakeKeychain{}
 
 	// Act
 	_, err := setup.Keep(t.Context(), kept.store, config.Jira{BaseURL: jiraAddress})
@@ -229,7 +231,7 @@ func TestKeepKeepsTheTokenInTheItemForItsAddress(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	kept := &keychain{}
+	kept := &fakeKeychain{}
 	settings := config.Jira{BaseURL: "https://jira.other.example/", Token: typedToken, TokenCommand: "pass show jira"}
 
 	// Act
@@ -254,7 +256,7 @@ func TestWriteWithAnEmptyTokenLeavesTheKeychainAlone(t *testing.T) {
 	// Arrange
 	stored := false
 	guide := guideIn(t, acceptingJira())
-	guide.StoreSecret = func(context.Context, string, string) error {
+	guide.StoreSecret = func(context.Context, keychain.Service, string) error {
 		stored = true
 
 		return nil
@@ -280,7 +282,7 @@ func TestWriteWhoseFileCannotBeMadeLeavesTheKeychainAlone(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	kept := &keychain{}
+	kept := &fakeKeychain{}
 	guide := setup.Guide{
 		Where: setup.Where{WorkDir: t.TempDir(), HomeDir: filepath.Join(t.TempDir(), "gone")},
 		Doer:  acceptingJira(), StoreSecret: kept.store,

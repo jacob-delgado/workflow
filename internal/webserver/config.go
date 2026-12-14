@@ -113,12 +113,12 @@ func (s *server) placeSlackCredentials(ctx context.Context) func(config.Config) 
 
 // keepJiraToken is the wiring's keeping of a typed Jira token, under ctx; nil
 // when none is wired, so the file keeps it.
-func (s *server) keepJiraToken(ctx context.Context) func(service, secret string) error {
+func (s *server) keepJiraToken(ctx context.Context) func(service keychain.Service, secret string) error {
 	if s.deps.KeepJiraToken == nil {
 		return nil
 	}
 
-	return func(service, secret string) error { return s.deps.KeepJiraToken(ctx, service, secret) }
+	return func(service keychain.Service, secret string) error { return s.deps.KeepJiraToken(ctx, service, secret) }
 }
 
 // adoptMessaging hands messaging settings newly in effect to every post after

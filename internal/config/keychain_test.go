@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/jacob-delgado/workflow/internal/config"
+	"github.com/jacob-delgado/workflow/internal/keychain"
 )
 
 // otherJiraURL is a Jira at another address than jiraURL.
@@ -17,35 +18,6 @@ const otherJiraURL = "https://jira.other.example"
 // a token of its own and the sources a repository's file may not borrow.
 const keychainHome = `{"jira": {"base_url": "` + jiraURL + `", "keychain": true,
   "token": "jira-token-home-1234", "token_command": "pass show jira", "token_env": "JIRA_TOKEN"}}`
-
-func TestEachJiraAddressNamesAKeychainItemOfItsOwn(t *testing.T) {
-	t.Parallel()
-
-	cases := map[string]struct {
-		baseURL, want string
-	}{
-		"an address":      {baseURL: jiraURL, want: "workflow-jira " + jiraURL},
-		"another address": {baseURL: otherJiraURL, want: "workflow-jira " + otherJiraURL},
-		"an address with a path": {
-			baseURL: "https://example.com/jira", want: "workflow-jira https://example.com/jira",
-		},
-		"the same address, slashed": {baseURL: jiraURL + "//", want: "workflow-jira " + jiraURL},
-	}
-
-	for name, tt := range cases {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-
-			// Act
-			got := config.Jira{BaseURL: tt.baseURL}.KeychainService()
-
-			// Assert
-			if got != tt.want {
-				t.Errorf("KeychainService(%q) = %q, want %q", tt.baseURL, got, tt.want)
-			}
-		})
-	}
-}
 
 func TestARepositoryMovingJiraKeepsTheKeychainButNoHomeCredential(t *testing.T) {
 	t.Parallel()
@@ -64,9 +36,9 @@ func TestARepositoryMovingJiraKeepsTheKeychainButNoHomeCredential(t *testing.T) 
 		t.Errorf("the moved section holds %+v, want none of the home file's credentials", got)
 	}
 
-	if !cfg.Jira.Keychain || cfg.Jira.KeychainService() != "workflow-jira "+otherJiraURL {
+	if !cfg.Jira.Keychain || keychain.JiraToken(cfg.Jira.BaseURL) != keychain.JiraToken(otherJiraURL) {
 		t.Errorf("keychain = %t naming %q, want the keychain read for the repository's own address",
-			cfg.Jira.Keychain, cfg.Jira.KeychainService())
+			cfg.Jira.Keychain, keychain.JiraToken(cfg.Jira.BaseURL))
 	}
 }
 

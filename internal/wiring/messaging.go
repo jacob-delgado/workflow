@@ -175,14 +175,14 @@ func (e Environment) SlackStore(cfg config.Config) slackauth.Store {
 // the macOS keychain, or the configuration file. doctor, the login and every
 // post go through it, so they cannot come to look in different places.
 func (k Keychain) SlackStore(cfg config.Config) slackauth.Store {
-	item, _ := k.item(slackauth.KeychainService)
+	item, _ := k.item(keychain.Slack)
 
 	return slackauth.Choose(k.GOOS, cfg, item, k.SaveLocks)
 }
 
 // item is the keychain item for service, and false where no keychain is
 // wired.
-func (k Keychain) item(service string) (keychain.Item, bool) {
+func (k Keychain) item(service keychain.Service) (keychain.Item, bool) {
 	return keychain.Open(k.GOOS, service, k.Run, k.CurrentUser, k.Getenv)
 }
 

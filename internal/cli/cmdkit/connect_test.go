@@ -19,6 +19,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/cli/cmdkit"
 	"github.com/jacob-delgado/workflow/internal/config"
 	"github.com/jacob-delgado/workflow/internal/forge"
+	"github.com/jacob-delgado/workflow/internal/keychain"
 )
 
 func TestConnectFindsNoRepositoryWhereThereIsNone(t *testing.T) {
@@ -211,12 +212,12 @@ func TestASetUpConnectionKeepsATokenInTheKeychainUnlessDryRun(t *testing.T) {
 
 			// Arrange
 			env, dir := inATempDir(t)
-			keychain := func(context.Context, string, string) error { return nil }
+			keep := func(context.Context, keychain.Service, string) error { return nil }
 
 			var conn cmdkit.Connection
 
 			root := probeTree(env, func(cmd *cobra.Command, _ []string) error {
-				conn = cmdkit.ConnectAt(cmd.Context(), cmd, dir, nil).WithSetup(cmd, keychain)
+				conn = cmdkit.ConnectAt(cmd.Context(), cmd, dir, nil).WithSetup(cmd, keep)
 
 				return nil
 			})

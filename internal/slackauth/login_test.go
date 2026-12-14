@@ -40,7 +40,7 @@ func refusingKeychain(t *testing.T) keychain.Item {
 
 	refusing := func(context.Context, proc.Command, []byte) ([]byte, error) { return nil, errSecurityRefused }
 
-	item, ok := keychain.Open("darwin", slackauth.KeychainService, refusing,
+	item, ok := keychain.Open("darwin", keychain.Slack, refusing,
 		func() (*user.User, error) { return &user.User{Username: keychainUser}, nil }, func(string) string { return "" })
 	if !ok {
 		t.Fatal("no keychain item on darwin")

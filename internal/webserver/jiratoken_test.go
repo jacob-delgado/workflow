@@ -17,6 +17,7 @@ import (
 	"testing"
 
 	"github.com/jacob-delgado/workflow/internal/config"
+	"github.com/jacob-delgado/workflow/internal/keychain"
 	"github.com/jacob-delgado/workflow/internal/webserver"
 	"github.com/jacob-delgado/workflow/internal/webserver/webtest"
 )
@@ -35,7 +36,7 @@ var errKeychainRefused = errors.New("the keychain is locked")
 // movedJiraServed serves a repository whose file points Jira at another
 // address than the home file's, keeping a typed token through keep.
 func movedJiraServed(
-	t *testing.T, keep func(ctx context.Context, service, secret string) error,
+	t *testing.T, keep func(ctx context.Context, service keychain.Service, secret string) error,
 ) (http.Handler, config.Config) {
 	t.Helper()
 
@@ -73,8 +74,8 @@ func TestATokenTypedForAMovedJiraIsKeptInTheKeychainForItsAddress(t *testing.T) 
 	t.Parallel()
 
 	// Arrange
-	kept := map[string]string{}
-	handler, cfg := movedJiraServed(t, func(_ context.Context, service, secret string) error {
+	kept := map[keychain.Service]string{}
+	handler, cfg := movedJiraServed(t, func(_ context.Context, service keychain.Service, secret string) error {
 		kept[service] = secret
 
 		return nil
@@ -105,7 +106,7 @@ func TestATokenTheKeychainWillNotKeepIsRefusedWithoutIt(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	handler, cfg := movedJiraServed(t, func(context.Context, string, string) error { return errKeychainRefused })
+	handler, cfg := movedJiraServed(t, func(context.Context, keychain.Service, string) error { return errKeychainRefused })
 
 	// Act
 	saved := webtest.PutConfig(t, handler, webtest.Marshal(t, typingJiraToken(cfg)))

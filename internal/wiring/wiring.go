@@ -24,6 +24,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/gitrepo"
 	"github.com/jacob-delgado/workflow/internal/hooks"
 	"github.com/jacob-delgado/workflow/internal/httpx"
+	"github.com/jacob-delgado/workflow/internal/keychain"
 	"github.com/jacob-delgado/workflow/internal/messaging/directory"
 	"github.com/jacob-delgado/workflow/internal/proc"
 	"github.com/jacob-delgado/workflow/internal/seams"
@@ -135,7 +136,7 @@ type Controls struct {
 	// KeepJiraToken keeps a Jira token typed into the web's Settings or the
 	// terminal's in the macOS keychain, under the item for its address, so the
 	// file saved reads it from there; nil elsewhere, where the file keeps it.
-	KeepJiraToken func(ctx context.Context, service, secret string) error
+	KeepJiraToken func(ctx context.Context, service keychain.Service, secret string) error
 	// SaveLocks are the locks a save of the configuration, the web's Settings
 	// or the terminal's, holds from its revision check through its rename.
 	SaveLocks config.SaveLocks

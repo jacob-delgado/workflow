@@ -66,7 +66,7 @@ func TestSetupWritesTheFileWithTheTokenInTheKeychainWhenChosen(t *testing.T) {
 	var kept string
 
 	where := setup.Where{WorkDir: t.TempDir(), HomeDir: t.TempDir()}
-	deps := wiring.SetupDeps(where, nil, func(_ context.Context, _, secret string) error {
+	deps := wiring.SetupDeps(where, nil, func(_ context.Context, _ keychain.Service, secret string) error {
 		kept = secret
 
 		return nil

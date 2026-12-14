@@ -13,7 +13,6 @@ import (
 
 	"github.com/jacob-delgado/workflow/internal/keychain"
 	"github.com/jacob-delgado/workflow/internal/proc"
-	"github.com/jacob-delgado/workflow/internal/slackauth"
 )
 
 // keychainUser is the user a fake keychain's items are kept for.
@@ -100,7 +99,7 @@ func (k *keychainByService) made() []string {
 func (k *keychainByService) item(t *testing.T) keychain.Item {
 	t.Helper()
 
-	item, ok := keychain.Open("darwin", slackauth.KeychainService, k.run,
+	item, ok := keychain.Open("darwin", keychain.Slack, k.run,
 		func() (*user.User, error) { return &user.User{Username: keychainUser}, nil }, func(string) string { return "" })
 	if !ok {
 		t.Fatal("no keychain item on darwin")

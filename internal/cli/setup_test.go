@@ -19,6 +19,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/cli"
 	"github.com/jacob-delgado/workflow/internal/cli/clitest"
 	"github.com/jacob-delgado/workflow/internal/config"
+	"github.com/jacob-delgado/workflow/internal/keychain"
 	"github.com/jacob-delgado/workflow/internal/tui"
 	"github.com/jacob-delgado/workflow/internal/webserver"
 )
@@ -137,7 +138,7 @@ func asModel(t *testing.T, model tea.Model) tui.Model {
 // item.
 type firstRunOutcome struct {
 	opened  []tui.Model
-	service string
+	service keychain.Service
 	stored  string
 	err     error
 }
@@ -150,7 +151,7 @@ func setUpThroughTheInterface(t *testing.T, where clitest.Place, jiraURL, logPat
 
 	outcome := &firstRunOutcome{}
 	prompt := clitest.UnusedPrompt(t)
-	prompt.StoreSecret = func(_ context.Context, service, secret string) error {
+	prompt.StoreSecret = func(_ context.Context, service keychain.Service, secret string) error {
 		outcome.service, outcome.stored = service, secret
 
 		return nil
@@ -201,7 +202,7 @@ func TestTheInterfaceSetsUpAFirstFileAndReopensWithIt(t *testing.T) {
 
 	contents, err := os.ReadFile(filepath.Join(where.Home, config.FileName))
 	if err != nil || strings.Contains(string(contents), setupToken) || outcome.stored != setupToken ||
-		!strings.HasPrefix(outcome.service, "workflow-jira http") {
+		!strings.HasPrefix(string(outcome.service), "workflow-jira http") {
 		t.Errorf("wrote %q (%v), keychain %q under %q; want the token in the keychain item for its address alone",
 			contents, err, outcome.stored, outcome.service)
 	}

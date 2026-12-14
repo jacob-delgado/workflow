@@ -16,6 +16,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/forge"
 	"github.com/jacob-delgado/workflow/internal/httpx"
 	"github.com/jacob-delgado/workflow/internal/jira"
+	"github.com/jacob-delgado/workflow/internal/keychain"
 	"github.com/jacob-delgado/workflow/internal/setup"
 	"github.com/jacob-delgado/workflow/internal/tui"
 	"github.com/jacob-delgado/workflow/internal/wiring"
@@ -46,7 +47,7 @@ type Connection struct {
 	CloseLog func()
 	// Keychain keeps a token typed into the first run's form in the OS
 	// keychain; nil where none is wired, or under a dry run.
-	Keychain func(ctx context.Context, service, secret string) error
+	Keychain func(ctx context.Context, service keychain.Service, secret string) error
 	// Process is what the wiring read of the process: the home, variables,
 	// store and programs the command runs with.
 	Process wiring.Environment
@@ -114,17 +115,17 @@ func ConnectAt(ctx context.Context, cmd *cobra.Command, dir string, requestLog *
 }
 
 // WithSetup is the connection offering a first run where it works, with the
-// token kept through keychain, which a dry run never stores in.
+// token kept in the keychain through keep, which a dry run never stores in.
 func (c Connection) WithSetup(
-	cmd *cobra.Command, keychain func(ctx context.Context, service, secret string) error,
+	cmd *cobra.Command, keep func(ctx context.Context, service keychain.Service, secret string) error,
 ) Connection {
 	if DryRunRequested(cmd) {
-		keychain = nil
+		keep = nil
 	}
 
 	where := setup.Where{WorkDir: c.Where.Dir, HomeDir: ConfigHome(cmd), Locks: c.Controls.SaveLocks}
-	c.Keychain = keychain
-	c.Deps.Settings.Setup = wiring.SetupDeps(where, c.RequestLog, keychain)
+	c.Keychain = keep
+	c.Deps.Settings.Setup = wiring.SetupDeps(where, c.RequestLog, keep)
 
 	return c
 }

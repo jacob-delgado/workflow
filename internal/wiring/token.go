@@ -60,12 +60,12 @@ func (e Environment) ResolveToken(
 // named, bounded as keychain.Item.Store is so a security that never answers
 // cannot hold the save open; nil where workflow drives no keychain, so the file
 // keeps it.
-func (k Keychain) JiraTokenKeeper() func(ctx context.Context, service, secret string) error {
+func (k Keychain) JiraTokenKeeper() func(ctx context.Context, service keychain.Service, secret string) error {
 	if !keychain.Wired(k.GOOS) {
 		return nil
 	}
 
-	return func(ctx context.Context, service, secret string) error {
+	return func(ctx context.Context, service keychain.Service, secret string) error {
 		item, _ := k.item(service)
 
 		return item.Store(ctx, secret)
@@ -75,8 +75,8 @@ func (k Keychain) JiraTokenKeeper() func(ctx context.Context, service, secret st
 // jiraToken reads the token the keychain keeps for settings' address, naming
 // the item it read as its source.
 func (k Keychain) jiraToken(ctx context.Context, settings config.Jira) (config.Secret, string, error) {
-	service := settings.KeychainService()
-	source := "the keychain item " + service
+	service := keychain.JiraToken(settings.BaseURL)
+	source := "the keychain item " + string(service)
 
 	item, wired := k.item(service)
 	if !wired {

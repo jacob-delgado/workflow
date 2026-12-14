@@ -14,6 +14,8 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+
+	"github.com/jacob-delgado/workflow/internal/keychain"
 )
 
 // ErrChangedOnDisk is a save's refusal: the files are no longer at the
@@ -319,7 +321,7 @@ type Edit struct {
 	// keychain, under the item service names, so the file written reads it
 	// from there. It is called only once that file is written. Nil, where no
 	// keychain is wired, keeps it in the file.
-	KeepJiraToken func(service, secret string) error
+	KeepJiraToken func(service keychain.Service, secret string) error
 }
 
 // SaveEdit writes an edited configuration over the read it was made from,
@@ -393,7 +395,7 @@ func (edit Edit) fileFor(incoming Config) Config {
 // placed, which spends the refresh token.
 func (edit Edit) handOff(incoming Config) error {
 	if edit.keepsJiraToken(incoming) {
-		err := edit.KeepJiraToken(incoming.Jira.KeychainService(), incoming.Jira.Token.Reveal())
+		err := edit.KeepJiraToken(keychain.JiraToken(incoming.Jira.BaseURL), incoming.Jira.Token.Reveal())
 		if err != nil {
 			return fmt.Errorf("%w: %w", ErrTokenNotKept, err)
 		}

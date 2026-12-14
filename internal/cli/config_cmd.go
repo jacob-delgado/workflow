@@ -17,6 +17,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/cli/console"
 	"github.com/jacob-delgado/workflow/internal/config"
 	"github.com/jacob-delgado/workflow/internal/jira"
+	"github.com/jacob-delgado/workflow/internal/keychain"
 	"github.com/jacob-delgado/workflow/internal/setup"
 )
 
@@ -298,7 +299,7 @@ type guidedFile struct {
 	cfg   config.Config
 	over  config.Revision
 	asked guidedAsked
-	store func(ctx context.Context, service, secret string) error
+	store func(ctx context.Context, service keychain.Service, secret string) error
 }
 
 // guidedAnswers asks setup's questions for the file at path, checking the Jira
@@ -359,7 +360,7 @@ func writeGuided(cmd *cobra.Command, path string, opts initOptions, guided guide
 		}
 
 		notes.Note(fmt.Sprintf("Stored the Jira token in the keychain as %q; the file reads it from there.",
-			guided.cfg.Jira.KeychainService()))
+			keychain.JiraToken(guided.cfg.Jira.BaseURL)))
 	}
 
 	notes.Note(fmt.Sprintf("\nWrote %s (mode %#o). Run `workflow doctor` to check it again.", path, config.FileMode))

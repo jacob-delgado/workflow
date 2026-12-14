@@ -16,6 +16,7 @@ import (
 	"testing"
 
 	"github.com/jacob-delgado/workflow/internal/config"
+	"github.com/jacob-delgado/workflow/internal/keychain"
 )
 
 // errSlackRefused is Slack refusing the refresh token typed.
@@ -49,7 +50,7 @@ func TestSaveEditSpendsNoSlackRefreshTokenWhenTheKeychainRefusesTheJiraToken(t *
 
 			return nil
 		},
-		KeepJiraToken: func(string, string) error { return errKeychainLocked },
+		KeepJiraToken: func(keychain.Service, string) error { return errKeychainLocked },
 	})
 
 	// Assert
@@ -99,7 +100,7 @@ func TestSaveEditKeepsTheJiraTokenOnlyForASaveMade(t *testing.T) {
 	// Act
 	_, _, err := config.SaveEdit(config.Edit{
 		Files: files, Read: read, Over: revision, Edited: edited,
-		KeepJiraToken: func(service, secret string) error {
+		KeepJiraToken: func(service keychain.Service, secret string) error {
 			changeOnDisk(t, files.Home)
 
 			return kept.keep(service, secret)
@@ -146,7 +147,7 @@ func TestSaveEditTakesTheWriteBackWhenTheKeychainRefusesTheJiraToken(t *testing.
 	// Act
 	_, _, err := config.SaveEdit(config.Edit{
 		Files: files, Read: read, Over: revision, Edited: edited,
-		KeepJiraToken: func(string, string) error { return errKeychainLocked },
+		KeepJiraToken: func(keychain.Service, string) error { return errKeychainLocked },
 	})
 
 	// Assert
@@ -189,7 +190,7 @@ func TestSaveEditLeavesAFileChangedSinceItsWriteToWhoeverChangedIt(t *testing.T)
 	// Act
 	_, _, err := config.SaveEdit(config.Edit{
 		Files: files, Read: read, Over: revision, Edited: edited,
-		KeepJiraToken: func(string, string) error {
+		KeepJiraToken: func(keychain.Service, string) error {
 			changeOnDisk(t, files.Home)
 
 			return errKeychainLocked
@@ -215,7 +216,7 @@ func TestSaveEditLeavesAFileItCannotReadSinceItsWrite(t *testing.T) {
 	// Act
 	_, _, err := config.SaveEdit(config.Edit{
 		Files: files, Read: read, Over: revision, Edited: edited,
-		KeepJiraToken: func(string, string) error {
+		KeepJiraToken: func(keychain.Service, string) error {
 			err := os.Remove(files.Home)
 			if err == nil {
 				err = os.Mkdir(files.Home, 0o700)

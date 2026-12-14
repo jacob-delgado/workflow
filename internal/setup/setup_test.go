@@ -170,7 +170,7 @@ func TestOfferNamesBothPlacesAndTheKeychainForEach(t *testing.T) {
 
 	// Arrange
 	guide := guideIn(t, acceptingJira())
-	guide.StoreSecret = (&keychain{}).store
+	guide.StoreSecret = (&fakeKeychain{}).store
 
 	// Act
 	offer := guide.Offer()
@@ -190,7 +190,7 @@ func TestOfferNamesTheKeychainForARepositoryRootedAtHome(t *testing.T) {
 
 	// Arrange
 	home := t.TempDir()
-	guide := setup.Guide{Where: setup.Where{WorkDir: home, HomeDir: home}, StoreSecret: (&keychain{}).store}
+	guide := setup.Guide{Where: setup.Where{WorkDir: home, HomeDir: home}, StoreSecret: (&fakeKeychain{}).store}
 
 	// Act
 	offer := guide.Offer()
