@@ -42,7 +42,7 @@ func exitedWith(code int) error {
 func itemFor(t *testing.T, runner keychain.Runner) keychain.Item {
 	t.Helper()
 
-	item, ok := keychain.Open(onMacOS(runner, loggedInAs("jacob"), ""), slackService)
+	item, ok := keychain.Open(onMacOS(runner, loggedInAs(loginName), ""), slackService)
 	if !ok {
 		t.Fatal("Open on darwin gave no item")
 	}
@@ -53,14 +53,14 @@ func itemFor(t *testing.T, runner keychain.Runner) keychain.Item {
 func TestOpenGivesAnItemOnMacOSOnly(t *testing.T) {
 	t.Parallel()
 
-	cases := map[string]bool{macOS: true, "linux": false}
+	cases := map[string]bool{macOS: true, linux: false}
 
 	for goos, want := range cases {
 		t.Run(goos, func(t *testing.T) {
 			t.Parallel()
 
 			// Arrange
-			platform := keychain.Platform{GOOS: goos, CurrentUser: loggedInAs("jacob"), Getenv: userIs("")}
+			platform := keychain.Platform{GOOS: goos, CurrentUser: loggedInAs(loginName), Getenv: userIs("")}
 
 			// Act
 			_, ok := keychain.Open(platform, slackService)

@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"strings"
 	"unicode"
+
+	"github.com/jacob-delgado/workflow/internal/proc"
 )
 
 // ErrNameNotPrintable reports an item's name or account that holds a control
@@ -16,6 +18,16 @@ import (
 // another command, a NUL byte, which would cut its line short, or any other,
 // which no keychain is handed.
 var ErrNameNotPrintable = errors.New("the item's name or account holds a control character")
+
+// ErrSecretNotOneLine reports a secret that cannot be kept as one line: one
+// holding a line break or a NUL byte, which no keychain's program is handed
+// whole, or one longer than the line security reads.
+var ErrSecretNotOneLine = errors.New("the secret cannot be handed to the keychain on one line")
+
+// notOneLine are the bytes a secret, or a word on security's input line,
+// cannot hold: a line break ends security's command and begins another, and
+// a NUL cuts it short.
+const notOneLine = "\n\x00"
 
 // ErrNotStored reports a keychain that holds no secret under the service asked
 // for.
@@ -138,4 +150,58 @@ func accountName(currentUser UserLookup, getenv func(string) string) (string, er
 	}
 
 	return "", ErrNoAccount
+}
+
+// failed is why the keychain's program did not do what it was asked, as
+// outcome, told by its exit status alone and never in its words: a store
+// hands it the secret on its input, and what it prints as it fails can quote
+// that input back.
+func failed(program string, outcome, err error) error {
+	if code, _, exited := proc.Failure(err); exited {
+		return fmt.Errorf("%w: %s exited with status %d", outcome, program, code)
+	}
+
+	return fmt.Errorf("%w: %w", outcome, err)
+}
+
+// holds reports an item that does not hold secret, read back through lookup,
+// as ErrNotKept alone: told by the read's exit status, as failed tells it, or
+// by the mismatch, never with what the item holds or secret in the error. It
+// is never a find's ErrNotRead or ErrNotStored, which a caller may answer by
+// saving again once the keychain is unlocked: the store has been made by now,
+// and one that spent something to make it, as a Slack refresh spends its
+// refresh token, cannot be made again.
+func holds(
+	ctx context.Context, program string, lookup func(context.Context) ([]byte, error), service Service, secret string,
+) error {
+	output, err := lookup(ctx)
+	if err != nil {
+		return failed(program, fmt.Errorf("%w: reading it back", ErrNotKept), err)
+	}
+
+	if strings.TrimRight(string(output), "\n") != secret {
+		return fmt.Errorf("%w: %s holds another secret", ErrNotKept, service)
+	}
+
+	return nil
+}
+
+// bounded runs program through run, input on its standard input, bounded as
+// proc.Run bounds a quick read whatever ctx is: a store or a read may be asked
+// under a context detached from a caller who has left, and a program that
+// never answers, one waiting on a locked keychain's unlock dialog say, must
+// not hold what waits on it without end. As with proc.Run, only the bound's
+// own expiry answers to proc.ErrTimedOut, carried as the context's cause. A
+// platform with no runner reaches nothing: ErrNoRunner.
+func bounded(ctx context.Context, run Runner, program proc.Command, input []byte) ([]byte, error) {
+	if run == nil {
+		return nil, ErrNoRunner
+	}
+
+	timedOut := fmt.Errorf("%w after %s", proc.ErrTimedOut, proc.DefaultRunTimeout)
+
+	limited, cancel := context.WithTimeoutCause(ctx, proc.DefaultRunTimeout, timedOut)
+	defer cancel()
+
+	return run(limited, program, input)
 }
