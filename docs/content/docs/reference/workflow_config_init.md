@@ -13,7 +13,9 @@ Set up the configuration file, asking for the Jira token and a Slack webhook and
 
 Ask for the Jira address and token and a Slack incoming webhook, check the
 Jira token, and write a .workflow.json with what passed. The webhook is
-saved unchecked, since a webhook cannot be checked without posting.
+saved unchecked, since a webhook cannot be checked without posting. Where
+there is a keychain (macOS, or Linux with secret-tool and a Secret Service)
+the token is kept in it, and the file holds none; elsewhere the file holds it.
 
 By default it lands at the repository root, so every subdirectory sees it;
 outside a repository it lands in the current directory. Use --global to

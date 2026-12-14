@@ -147,32 +147,6 @@ func TestGuidedInitStopsWhenNothingAnswersWhetherToKeepAFailedCheck(t *testing.T
 	noConfigWritten(t, dir)
 }
 
-func TestGuidedInitStopsWhenNothingAnswersTheKeychainOffer(t *testing.T) {
-	t.Parallel()
-
-	// Arrange
-	// The Jira check passes, and the input ends before the offer to keep the
-	// token in the keychain can be answered.
-	dir := t.TempDir()
-	security := newSecurity()
-	prompt := cmdkit.Prompt{
-		Line:   clitest.AnswersThenEnds(clitest.WorkingJira(t)),
-		Secret: clitest.AnswersThenEnds(guidedToken),
-	}
-
-	// Act
-	_, err := runOnMacOS(t, dir, security, prompt, "config", "init")
-
-	// Assert
-	if err == nil || !strings.Contains(err.Error(), "no terminal to answer on") || security.holds() != 0 {
-		t.Errorf("config init = %v, keychain holds %d; want it to stop at the offer, storing nothing",
-			err, security.holds())
-	}
-
-	wantExit(t, err, 2)
-	noConfigWritten(t, dir)
-}
-
 // A Ctrl+C while security keeps the token stops it, as it stops every
 // program a command runs, rather than leaving it to its own bound.
 func TestGuidedInitStopsTheKeychainWriteWhenTheCommandIsCanceled(t *testing.T) {

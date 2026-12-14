@@ -401,19 +401,20 @@ func output(lines []string, err error) proc.Output {
 // deps wires the world to the interface.
 func (w *world) deps() tui.Deps {
 	return w.withRepositories(w.withActivity(tui.Deps{
-		Jira:       w.jiraDeps(),
-		Git:        w.gitDeps(),
-		Forge:      w.forgeDeps(),
-		Messaging:  w.messagingDeps(),
-		Hooks:      w.hookDeps(),
-		Editor:     w.editorDeps(),
-		Store:      w.storeDeps(),
-		Tasks:      w.taskDeps(),
-		Settings:   w.settingsDeps(),
-		Clock:      w.now,
-		CIInterval: w.ciInterval,
-		After:      fakeAfter,
-		Notify:     func() { w.record("notify") },
+		Jira:        w.jiraDeps(),
+		Git:         w.gitDeps(),
+		Forge:       w.forgeDeps(),
+		Messaging:   w.messagingDeps(),
+		Hooks:       w.hookDeps(),
+		Editor:      w.editorDeps(),
+		Store:       w.storeDeps(),
+		Tasks:       w.taskDeps(),
+		Settings:    w.settingsDeps(),
+		Clock:       w.now,
+		CIInterval:  w.ciInterval,
+		Credentials: config.CredentialStoreFiles,
+		After:       fakeAfter,
+		Notify:      func() { w.record("notify") },
 		OpenURL: func(_ context.Context, url string) error {
 			w.record("browse " + url)
 

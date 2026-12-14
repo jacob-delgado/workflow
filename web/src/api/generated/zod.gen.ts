@@ -1104,6 +1104,15 @@ export const zSnapshot = z.object({
 });
 
 /**
+ * Where workflow keeps credentials here: keychain is the macOS keychain, secret_service a Linux desktop's Secret Service, which a source the files, the environment or a program would give is ignored beside; files is the configuration files, the environment and programs, where there is no keychain.
+ */
+export const zCredentialStore = z.enum([
+    'keychain',
+    'secret_service',
+    'files'
+]);
+
+/**
  * repository is the repository's root, or the working directory outside a repository; home is the home directory.
  */
 export const zSetupPlaceName = z.enum(['repository', 'home']);
@@ -1111,8 +1120,7 @@ export const zSetupPlaceName = z.enum(['repository', 'home']);
 export const zSetupPlace = z.object({
     place: zSetupPlaceName,
     path: z.string(),
-    shown: z.string(),
-    keychain: z.boolean()
+    shown: z.string()
 });
 
 /**
@@ -1120,7 +1128,8 @@ export const zSetupPlace = z.object({
  */
 export const zSetupOffer = z.object({
     needed: z.boolean(),
-    places: z.array(zSetupPlace)
+    places: z.array(zSetupPlace),
+    credential_store: zCredentialStore
 });
 
 export const zSetupRequest = z.object({
@@ -1128,7 +1137,6 @@ export const zSetupRequest = z.object({
     jira_base_url: z.string(),
     jira_token: z.string(),
     webhook_url: z.string(),
-    keychain: z.boolean(),
     keep_unchecked: z.boolean()
 });
 
@@ -1266,7 +1274,6 @@ export const zJiraConfig = z.object({
     token: z.string().nullable(),
     token_command: z.string().optional(),
     token_env: z.string().optional(),
-    keychain: z.boolean().optional(),
     user: z.string().optional(),
     headers: z.record(z.string(), z.string()).nullish(),
     views: z.array(zJiraView).nullish(),

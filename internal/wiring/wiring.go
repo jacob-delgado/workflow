@@ -24,7 +24,6 @@ import (
 	"github.com/jacob-delgado/workflow/internal/gitrepo"
 	"github.com/jacob-delgado/workflow/internal/hooks"
 	"github.com/jacob-delgado/workflow/internal/httpx"
-	"github.com/jacob-delgado/workflow/internal/keychain"
 	"github.com/jacob-delgado/workflow/internal/messaging/directory"
 	"github.com/jacob-delgado/workflow/internal/proc"
 	"github.com/jacob-delgado/workflow/internal/seams"
@@ -53,6 +52,9 @@ import (
 func (e Environment) Deps(
 	ctx context.Context, cfg config.Config, where Workspace, log *RequestLog,
 ) (tui.Deps, Controls) {
+	// A look cut short by ctx leaves the store Unknown, which reads no
+	// credential and shows none: the session it was for has ended.
+	credentialStore, _ := e.CredentialStore(ctx)
 	timeout := requestTimeout(cfg)
 	httpTransport := httpx.Client(timeout).Do
 	settings := &liveForge{settings: cfg.Forge}
@@ -88,7 +90,8 @@ func (e Environment) Deps(
 		},
 		//nolint:bodyclose // Wrap only relays the response; the refresh reads and closes its body.
 		PlaceSlackCredentials: e.PlaceSlackCredentials(ctx, log.Wrap("slack", httpTransport)),
-		KeepJiraToken:         e.Keeper(ctx),
+		KeepSecrets:           e.SecretsKeeper(ctx),
+		Credentials:           credentialStore,
 		SaveLocks:             e.SaveLocks(),
 	}
 
@@ -105,6 +108,7 @@ func (e Environment) Deps(
 		Settings:     e.settingsDeps(cfg.Layers(), controls),
 		Clock:        nil,
 		CIInterval:   cfg.CIInterval(),
+		Credentials:  credentialStore,
 		Notify:       ringTerminal,
 		OpenURL:      e.openInBrowser,
 		Copy:         tea.SetClipboard,
@@ -137,10 +141,14 @@ type Controls struct {
 	// file that holds none of them is written; nil elsewhere, where the file
 	// keeps them.
 	PlaceSlackCredentials func(ctx context.Context, cfg config.Config) error
-	// KeepJiraToken keeps a Jira token typed into the web's Settings or the
-	// terminal's in the macOS keychain, under the item for its address, so the
-	// file saved reads it from there; nil elsewhere, where the file keeps it.
-	KeepJiraToken func(ctx context.Context, service keychain.Service, secret string) error
+	// KeepSecrets keeps each credential typed into the web's Settings or the
+	// terminal's in the keychain, in the item for its key and address, so the
+	// file saved holds none; nil where there is no keychain, and the file
+	// keeps them.
+	KeepSecrets func(ctx context.Context, typed []config.TypedSecret) error
+	// Credentials is where credentials are kept here, as the keychain found
+	// once Deps looked says.
+	Credentials config.CredentialStore
 	// SaveLocks are the locks a save of the configuration, the web's Settings
 	// or the terminal's, holds from its revision check through its rename.
 	SaveLocks config.SaveLocks

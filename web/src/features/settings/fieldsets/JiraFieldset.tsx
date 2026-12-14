@@ -14,23 +14,12 @@ import {
 
 // tokenHint says where a Jira token typed here goes.
 const tokenHint =
-  'A personal access token. One typed here is kept in your keychain for this address on macOS, or in the file elsewhere.'
-
-// hostOf is the host of Jira's address, or the words for it while the
-// address is not one.
-function hostOf(baseURL: string): string {
-  return URL.canParse(baseURL) ? new URL(baseURL).host : 'this address'
-}
+  'A personal access token. One typed here is kept in your keychain for this address where there is one, or in the file where there is none.'
 
 // tokenKept is where the Jira token is read from when the file holds none:
-// the keychain over the variable over the command, or none of them.
-function tokenKept(
-  sources: Pick<JiraConfig, 'base_url' | 'keychain' | 'token_command' | 'token_env'>,
-): Kept {
-  if (sources.keychain) {
-    return { from: 'keychain', host: hostOf(sources.base_url ?? '') }
-  }
-
+// the variable over the command, or neither. Where a keychain keeps the
+// token, the configuration read shows none of them.
+function tokenKept(sources: Pick<JiraConfig, 'token_command' | 'token_env'>): Kept {
   if (sources.token_env) {
     return { from: 'variable', name: sources.token_env }
   }
@@ -44,29 +33,21 @@ interface JiraFieldsetProps {
 }
 
 // JiraToken is the credential: the token, said to be kept where the token in
-// effect comes from, and whether the keychain item for the address keeps it.
+// effect comes from.
 function JiraToken({ register, control }: JiraFieldsetProps) {
-  const [baseURL, keychain, command, variable] = useWatch({
+  const [command, variable] = useWatch({
     control,
-    name: ['jira.base_url', 'jira.keychain', 'jira.token_command', 'jira.token_env'],
+    name: ['jira.token_command', 'jira.token_env'],
   })
-  const sources = { base_url: baseURL, keychain, token_command: command, token_env: variable }
 
   return (
-    <>
-      <SecretField
-        register={register}
-        name="jira.token"
-        label="Token"
-        hint={tokenHint}
-        elsewhere={tokenKept(sources)}
-      />
-      <CheckboxField
-        register={register}
-        name="jira.keychain"
-        label="Read the token from your keychain, kept there for this address (macOS)"
-      />
-    </>
+    <SecretField
+      register={register}
+      name="jira.token"
+      label="Token"
+      hint={tokenHint}
+      elsewhere={tokenKept({ token_command: command, token_env: variable })}
+    />
   )
 }
 

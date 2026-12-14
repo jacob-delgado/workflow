@@ -1092,11 +1092,11 @@ checked with Jira while the dialog's mark turns. A check that does not pass
 names why and offers to type the token again, keep both anyway, or leave Jira
 out; an address that is not an https address, or
 http to this machine, or that carries a username and password, is never kept,
-so it offers to type the address again or leave Jira out. With the OS
-keychain there (macOS, or Linux with a Secret Service), it then asks where to keep the token: in the keychain
-item for Jira's address, so the file holds only `"keychain": true`, which
-reads it back from there, or in the file, which only you can read. It asks
-for either file, since an item is only ever read for its own address. Last comes
+so it offers to type the address again or leave Jira out. It asks nothing of
+where the token goes: with a keychain there (macOS, or Linux with a Secret
+Service) it goes to the keychain item for Jira's address, and the file holds
+none; with none, it goes in the file, which only you can read. The last look
+says which. Last comes
 a Slack incoming webhook, masked too, saved unchecked, or left blank to post
 with your Slack user token after `workflow slack login`. A blank address or
 webhook skips that question, and `esc` goes back one, as `shift+tab` does on
@@ -1162,9 +1162,8 @@ is as Settings found it: one changed since — edited on disk, or saved from the
 web — is not written over, and `r` reads it again in place of your edits.
 Slack's user-token secrets are kept where the web's Settings keeps them, and so
 is a Jira token you type: where there is a keychain, in the keychain item for
-the Jira address,
-the file saved reading it from there, which the row under the token turns on and
-off. Once saved, workflow reopens in the same directory, as a switch to another
+the Jira address, the file saved holding none, and Settings showing no token,
+variable or command the file holds, which the save keeps as it is. Once saved, workflow reopens in the same directory, as a switch to another
 one does, so what was saved applies at once; the session's Jira comments, Tasks
 view and Summary period go with it. When reopening would lose work — a commit
 message or pull request being written, an announcement waiting for CI, a comment

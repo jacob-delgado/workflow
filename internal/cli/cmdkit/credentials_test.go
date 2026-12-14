@@ -1,0 +1,120 @@
+// Copyright 2026 Jacob Delgado
+// SPDX-License-Identifier: Apache-2.0
+
+package cmdkit_test
+
+import (
+	"context"
+	"errors"
+	"os/user"
+	"strings"
+	"testing"
+
+	"github.com/spf13/cobra"
+
+	"github.com/jacob-delgado/workflow/internal/cli/clitest"
+	"github.com/jacob-delgado/workflow/internal/cli/cmdkit"
+	"github.com/jacob-delgado/workflow/internal/keychain"
+	"github.com/jacob-delgado/workflow/internal/proc"
+)
+
+// ignoredToken is what a run is warned with of a Jira token in the home file
+// where a keychain keeps credentials.
+const ignoredToken = "jira.token in ~/.workflow.json is ignored"
+
+// onMacOSHolding is an environment run from a directory of t's own on macOS,
+// whose home file holds a Jira token the keychain leaves unread.
+func onMacOSHolding(t *testing.T) cmdkit.Environment {
+	t.Helper()
+
+	where := clitest.Place{Dir: t.TempDir(), Home: t.TempDir(), Keychain: keychain.Platform{
+		GOOS: "darwin", CurrentUser: user.Current, Getenv: func(string) string { return "" },
+	}}
+	clitest.WriteFile(t, where.Home, `{"jira": {"base_url": "https://jira.example.com", "token": "jira-token-1234"}}`)
+
+	return clitest.EnvironmentFor(t, where)
+}
+
+func TestEachIgnoredSourceIsWarnedOnceARun(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	env := onMacOSHolding(t)
+	root := probeTree(env, func(cmd *cobra.Command, _ []string) error {
+		_, firstErr := cmdkit.LoadFromEnvironment(cmd)
+		_, secondErr := cmdkit.LoadFromEnvironment(cmd)
+
+		return errors.Join(firstErr, secondErr)
+	})
+
+	// Act
+	printed, err := runTree(t, root, probeCommand)
+
+	// Assert
+	if err != nil || strings.Count(printed.Stderr, ignoredToken) != 1 || strings.Contains(printed.Stderr, "1234") {
+		t.Errorf("probe = %v, stderr %q; want %q once, and no token", err, printed.Stderr, ignoredToken)
+	}
+}
+
+func TestOnlyACommandUnderTheRootIsWarnedAsItConnects(t *testing.T) {
+	t.Parallel()
+
+	cases := map[string]struct {
+		args []string
+		want int
+	}{
+		"bare workflow, which opens a surface": {args: nil, want: 0},
+		"a command":                            {args: []string{probeCommand}, want: 1},
+	}
+
+	for name, tt := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			// Arrange
+			env := onMacOSHolding(t)
+			root := probeTree(env, func(cmd *cobra.Command, _ []string) error {
+				conn, err := cmdkit.ConnectLeniently(cmd)
+				conn.CloseLog()
+
+				return err
+			})
+
+			// Act
+			printed, err := runTree(t, root, tt.args...)
+
+			// Assert
+			if got := strings.Count(printed.Stderr, ignoredToken); err != nil || got != tt.want {
+				t.Errorf("%s = %v, warned %d times (%q); want %d", name, err, got, printed.Stderr, tt.want)
+			}
+		})
+	}
+}
+
+func TestAKeychainLookedForAndCutShortIsWhyNothingLoaded(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	env, dir := inATempDir(t)
+	clitest.WriteFile(t, dir, `{"jira": {"base_url": "https://jira.example.com"}}`)
+
+	env.Process.Keychain = keychain.Remembered(keychain.Platform{
+		GOOS:   "linux",
+		Exists: func(path string) bool { return path == "/usr/bin/secret-tool" },
+		Run: func(ctx context.Context, _ proc.Command, _ []byte) ([]byte, error) {
+			<-ctx.Done()
+
+			return nil, context.Cause(ctx)
+		},
+	})
+	gone, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	// Act
+	_, err := cmdkit.LoadCredentialed(gone, env.Process, dir)
+
+	// Assert
+	if !errors.Is(err, keychain.ErrProbeCutShort) {
+		t.Errorf("LoadCredentialed = %v, want %v", err, keychain.ErrProbeCutShort)
+	}
+}

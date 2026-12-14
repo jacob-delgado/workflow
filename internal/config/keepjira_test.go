@@ -3,10 +3,10 @@
 
 package config_test
 
-// A Jira token typed into Settings where a keychain is wired is kept in the
-// keychain item for the address it is for, and the file saved reads it from
-// there: so a repository that points Jira at another address gets a token of
-// its own without one ever landing in its file.
+// A Jira token typed into Settings where a keychain keeps credentials is
+// kept in the keychain item for the address it is for, and the file saved
+// holds none: so a repository that points Jira at another address gets a
+// token of its own without one ever landing in its file.
 
 import (
 	"errors"
@@ -21,12 +21,15 @@ import (
 // errKeychainLocked is a keychain that would not keep what it was handed.
 var errKeychainLocked = errors.New("the keychain is locked")
 
-// keptTokens is a fake keychain: what it was handed, by the item named.
+// keptTokens is a fake keychain: what it was handed, by the item for each
+// typed secret's key and address.
 type keptTokens map[keychain.Service]string
 
-// keep keeps secret under service.
-func (k keptTokens) keep(service keychain.Service, secret string) error {
-	k[service] = secret
+// keep keeps each typed Jira token in the item for its address.
+func (k keptTokens) keep(typed []config.TypedSecret) error {
+	for _, secret := range typed {
+		k[keychain.JiraToken(secret.Address)] = secret.Secret.Reveal()
+	}
 
 	return nil
 }
@@ -45,7 +48,7 @@ func TestSettingsKeepsATypedTokenInTheKeychainItemForItsAddress(t *testing.T) {
 
 	// Act
 	_, _, err := config.SaveEdit(config.Edit{
-		Files: files, Read: read, Over: revision, Edited: edited, KeepJiraToken: kept.keep,
+		Files: files, Read: read, Over: revision, Edited: edited, KeepSecrets: kept.keep,
 	})
 
 	// Assert
@@ -55,9 +58,8 @@ func TestSettingsKeepsATypedTokenInTheKeychainItemForItsAddress(t *testing.T) {
 			err, written, readErr)
 	}
 
-	if saved := reread(t, files); !saved.Jira.Keychain || saved.Jira.Token != "" {
-		t.Errorf("the saved files read keychain %t and hold a token %t; want the keychain read alone",
-			saved.Jira.Keychain, saved.Jira.Token != "")
+	if saved := reread(t, files); saved.Jira.Token != "" {
+		t.Error("the saved files hold a token; want the keychain to keep it alone")
 	}
 
 	if len(kept) != 1 || kept["workflow-jira "+otherJiraURL] != typedToken {
@@ -77,14 +79,14 @@ func TestSettingsMovesATypedTokenOutOfTheHomeFileIntoTheKeychain(t *testing.T) {
 
 	// Act
 	_, _, err := config.SaveEdit(config.Edit{
-		Files: files, Read: read, Over: revision, Edited: edited, KeepJiraToken: kept.keep,
+		Files: files, Read: read, Over: revision, Edited: edited, KeepSecrets: kept.keep,
 	})
 
 	// Assert
 	saved := reread(t, files)
-	if err != nil || saved.Jira.Token != "" || !saved.Jira.Keychain || kept["workflow-jira "+jiraURL] != typedToken {
-		t.Errorf("SaveEdit = %v; the home file holds a token %t, reads the keychain %t; want the typed token "+
-			"in the keychain alone", err, saved.Jira.Token != "", saved.Jira.Keychain)
+	if err != nil || saved.Jira.Token != "" || kept["workflow-jira "+jiraURL] != typedToken {
+		t.Errorf("SaveEdit = %v; the home file holds a token %t; want the typed token in the keychain alone",
+			err, saved.Jira.Token != "")
 	}
 }
 
@@ -99,7 +101,7 @@ func TestSettingsKeepsAStoredTokenLeftMaskedWhereItWas(t *testing.T) {
 
 	// Act
 	_, _, err := config.SaveEdit(config.Edit{
-		Files: files, Read: read, Over: revision, Edited: edited, KeepJiraToken: kept.keep,
+		Files: files, Read: read, Over: revision, Edited: edited, KeepSecrets: kept.keep,
 	})
 
 	// Assert
@@ -120,7 +122,7 @@ func TestSettingsTouchesNoKeychainWhenAnotherCredentialIsRefused(t *testing.T) {
 
 	// Act
 	_, _, err := config.SaveEdit(config.Edit{
-		Files: files, Read: read, Over: revision, Edited: edited, KeepJiraToken: kept.keep,
+		Files: files, Read: read, Over: revision, Edited: edited, KeepSecrets: kept.keep,
 	})
 
 	// Assert
@@ -141,7 +143,7 @@ func TestSettingsTouchesNoKeychainWhenAHomeOnlySettingIsRefused(t *testing.T) {
 
 	// Act
 	_, _, err := config.SaveEdit(config.Edit{
-		Files: files, Read: read, Over: revision, Edited: edited, KeepJiraToken: kept.keep,
+		Files: files, Read: read, Over: revision, Edited: edited, KeepSecrets: kept.keep,
 	})
 
 	// Assert
@@ -167,7 +169,7 @@ func TestSettingsTouchesNoKeychainOverFilesChangedSinceTheRead(t *testing.T) {
 
 	// Act
 	_, _, err = config.SaveEdit(config.Edit{
-		Files: files, Read: read, Over: revision, Edited: edited, KeepJiraToken: kept.keep,
+		Files: files, Read: read, Over: revision, Edited: edited, KeepSecrets: kept.keep,
 	})
 
 	// Assert
@@ -184,11 +186,11 @@ func TestSettingsWritesNothingWhenTheKeychainKeepsNoToken(t *testing.T) {
 	files, read, revision := readHome(t)
 	edited := read.Redacted()
 	edited.Jira.Token = typedToken
-	refusing := func(keychain.Service, string) error { return errKeychainLocked }
+	refusing := func([]config.TypedSecret) error { return errKeychainLocked }
 
 	// Act
 	_, _, err := config.SaveEdit(config.Edit{
-		Files: files, Read: read, Over: revision, Edited: edited, KeepJiraToken: refusing,
+		Files: files, Read: read, Over: revision, Edited: edited, KeepSecrets: refusing,
 	})
 
 	// Assert
@@ -224,12 +226,59 @@ func TestSettingsTouchesNoKeychainWhenATypedSlackSecretIsRefused(t *testing.T) {
 	// Act
 	_, _, err = config.SaveEdit(config.Edit{
 		Files: files, Read: read, Over: revision, Edited: edited,
-		PlaceSlackCredentials: place, KeepJiraToken: kept.keep,
+		PlaceSlackCredentials: place, KeepSecrets: kept.keep,
 	})
 
 	// Assert
 	if !errors.Is(err, config.ErrCredentialInRepository) || len(kept) != 0 {
 		t.Errorf("SaveEdit = %v, the keychain handed %d; want the Slack refresh token refused before the "+
 			"keychain is touched", err, len(kept))
+	}
+}
+
+// projectAlone is a file naming a Jira project and no Jira address.
+const projectAlone = `{"jira": {"project": "OSS"}}`
+
+func TestKeepSecretsWithAndWithoutAnAddress(t *testing.T) {
+	t.Parallel()
+
+	cases := map[string]struct {
+		home     string
+		wantErr  error
+		wantKept int
+	}{
+		"a token for an address": {home: `{"jira": {"base_url": "` + jiraURL + `"}}`, wantKept: 1},
+		"a token for no address": {home: projectAlone, wantErr: config.ErrNoAddress},
+	}
+
+	for name, tt := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			// Arrange
+			files := config.Files{Home: write(t, t.TempDir(), tt.home)}
+
+			read, revision, err := config.LoadLayersAt(files)
+			if err != nil {
+				t.Fatalf("reading: %v", err)
+			}
+
+			edited := read.Redacted()
+			edited.Jira.Token = typedToken
+			kept := keptTokens{}
+
+			// Act
+			_, _, err = config.SaveEdit(config.Edit{
+				Files: files, Read: read, Over: revision, Edited: edited, KeepSecrets: kept.keep,
+			})
+
+			// Assert
+			written, readErr := os.ReadFile(files.Home)
+			if !errors.Is(err, tt.wantErr) || len(kept) != tt.wantKept || readErr != nil ||
+				strings.Contains(string(written), typedToken) {
+				t.Errorf("SaveEdit = %v, kept %d, the file holds the token %t; want %v, %d kept, and none in the file",
+					err, len(kept), strings.Contains(string(written), typedToken), tt.wantErr, tt.wantKept)
+			}
+		})
 	}
 }

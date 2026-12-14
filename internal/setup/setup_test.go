@@ -165,39 +165,23 @@ func TestCheckReportsATokenJiraRefuses(t *testing.T) {
 	}
 }
 
-func TestOfferNamesBothPlacesAndTheKeychainForEach(t *testing.T) {
+func TestOfferNamesBothPlacesAndWhereTheTokenIsKept(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
 	guide := guideIn(t, acceptingJira())
-	guide.StoreSecret = (&fakeKeychain{}).store
+	guide.Credentials = config.CredentialStoreSecretService
 
 	// Act
 	offer := guide.Offer()
 
 	// Assert
 	want := []setup.Destination{
-		{Place: setup.Repository, Path: guide.Where.Path(setup.Repository), Keychain: true},
-		{Place: setup.Home, Path: guide.Where.Path(setup.Home), Keychain: true},
+		{Place: setup.Repository, Path: guide.Where.Path(setup.Repository)},
+		{Place: setup.Home, Path: guide.Where.Path(setup.Home)},
 	}
-	if !slices.Equal(offer.Places, want) {
-		t.Errorf("Offer = %+v, want the repository then home, the keychain for each", offer.Places)
-	}
-}
-
-func TestOfferNamesTheKeychainForARepositoryRootedAtHome(t *testing.T) {
-	t.Parallel()
-
-	// Arrange
-	home := t.TempDir()
-	guide := setup.Guide{Where: setup.Where{WorkDir: home, HomeDir: home}, StoreSecret: (&fakeKeychain{}).store}
-
-	// Act
-	offer := guide.Offer()
-
-	// Assert
-	if !offer.Places[0].Keychain {
-		t.Errorf("Offer = %+v, want the keychain for the repository's file, which is the home file", offer.Places)
+	if !slices.Equal(offer.Places, want) || offer.Credentials != config.CredentialStoreSecretService {
+		t.Errorf("Offer = %+v, want the repository then home, and the Secret Service keeping the token", offer)
 	}
 }
 
@@ -233,18 +217,6 @@ func TestCheckNamesALoginWhereJiraWithholdsTheName(t *testing.T) {
 	// Assert
 	if err != nil || who != "fred" {
 		t.Errorf("Check = %q, %v; want the login", who, err)
-	}
-}
-
-func TestOfferNamesNoKeychainWhereThereIsNone(t *testing.T) {
-	t.Parallel()
-
-	// Act
-	offer := guideIn(t, acceptingJira()).Offer()
-
-	// Assert
-	if slices.ContainsFunc(offer.Places, func(place setup.Destination) bool { return place.Keychain }) {
-		t.Errorf("Offer = %+v, want no keychain for any place", offer.Places)
 	}
 }
 

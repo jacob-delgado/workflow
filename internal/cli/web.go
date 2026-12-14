@@ -89,6 +89,7 @@ func WebDeps(deps tui.Deps) webserver.Deps {
 		Jira: deps.Jira, Git: deps.Git, Forge: deps.Forge, Messaging: deps.Messaging, Hooks: deps.Hooks,
 		Store: deps.Store, Tasks: deps.Tasks, Repositories: deps.Repositories, Settings: deps.Settings,
 		Clock: deps.Clock, CheckKeys: tui.CheckKeys, KeyActions: tui.KeyActions, PaneSections: tui.PaneSections,
+		Credentials: deps.Credentials,
 	}
 }
 
@@ -162,7 +163,7 @@ func webWorld(cmd *cobra.Command, conn cmdkit.Connection, dryRun bool) webserver
 	deps.UseForgeSettings = conn.Controls.UseForgeSettings
 	deps.UseMessagingSettings = conn.Controls.UseMessagingSettings
 	deps.PlaceSlackCredentials = conn.Controls.PlaceSlackCredentials
-	deps.KeepJiraToken = conn.Controls.KeepJiraToken
+	deps.KeepSecrets = conn.Controls.KeepSecrets
 	deps.SaveLocks = conn.Controls.SaveLocks
 	deps.Reach = func(ctx context.Context, dir string) (webserver.World, error) {
 		return reachFrom(ctx, cmd, conn, dir, dryRun)

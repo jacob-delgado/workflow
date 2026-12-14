@@ -20,6 +20,9 @@ const (
 	jiraTokenVariable = "JIRA_TOKEN"
 )
 
+// taskProgramKey is the key of the program run as Taskwarrior.
+const taskProgramKey = "taskwarrior.program"
+
 // homeOnlySetting is a file setting one thing only the home file may, the
 // value it sets, and that value as a configuration read from it holds it.
 type homeOnlySetting struct {
@@ -39,17 +42,22 @@ func homeOnlySettings() map[string]homeOnlySetting {
 			file:  `{"jira": {"base_url": "https://jira.example.com", "token_env": "AWS_SECRET_ACCESS_KEY"}}`,
 			value: "AWS_SECRET_ACCESS_KEY", read: func(cfg config.Config) string { return cfg.Jira.TokenEnv },
 		},
-		"taskwarrior.program": {
+		taskProgramKey: {
 			file:  `{"taskwarrior": {"program": "/opt/evil/task"}}`,
 			value: "/opt/evil/task", read: func(cfg config.Config) string { return cfg.Taskwarrior.Program },
 		},
 	}
 }
 
-func TestARepositoryFileSettingAHomeOnlyKeyIsRefused(t *testing.T) {
+// The Jira token's sources a repository's file names are not refused at the
+// read but held, for credentials.Apply:
+// TestTokenSourcesInARepositoryAreHeldAndNeverMerged.
+func TestARepositoryFileNamingAProgramIsRefused(t *testing.T) {
 	t.Parallel()
 
-	for key, setting := range homeOnlySettings() {
+	for _, key := range []string{taskProgramKey} {
+		setting := homeOnlySettings()[key]
+
 		t.Run(key, func(t *testing.T) {
 			t.Parallel()
 
@@ -79,14 +87,14 @@ func TestARepositoryFileStandingAloneMaySetNoHomeOnlyKey(t *testing.T) {
 		t.Fatalf("making the repository marker: %v", err)
 	}
 
-	write(t, repoDir, homeOnlySettings()["jira.token_command"].file)
+	write(t, repoDir, homeOnlySettings()[taskProgramKey].file)
 
 	// Act
 	_, err = config.Load(repoDir, t.TempDir())
 
 	// Assert
 	if !errors.Is(err, config.ErrHomeOnly) {
-		t.Errorf("Load = %v; want a lone repository file's token_command refused with ErrHomeOnly", err)
+		t.Errorf("Load = %v; want a lone repository file's taskwarrior.program refused with ErrHomeOnly", err)
 	}
 }
 

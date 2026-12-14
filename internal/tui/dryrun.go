@@ -57,25 +57,11 @@ func heldBackSettings(deps seams.Settings) seams.Settings {
 	return deps
 }
 
-// heldBackSetup holds back writing a first file, and offers no keychain,
-// which would store the token; Jira's check is a read, and stays.
+// heldBackSetup holds back writing a first file, which would keep the token
+// too; Jira's check is a read, and stays.
 func heldBackSetup(deps seams.Setup) seams.Setup {
 	if deps.Write != nil {
 		deps.Write = func(context.Context, setup.Request) (setup.Written, error) { return setup.Written{}, errDryRun }
-	}
-
-	if offer := deps.Offer; offer != nil {
-		deps.Offer = func() setup.Offer {
-			offered := offer()
-
-			places := make([]setup.Destination, 0, len(offered.Places))
-			for _, place := range offered.Places {
-				place.Keychain = false
-				places = append(places, place)
-			}
-
-			return setup.Offer{Places: places}
-		}
 	}
 
 	return deps

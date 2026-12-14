@@ -10,8 +10,8 @@ import { makeHealth } from '@/test/fixtures.ts'
 import { renderWithClient } from '@/test/renderWithClient.tsx'
 import { SettingsPanel } from './SettingsPanel.tsx'
 
-// offer is a setup offered where no file applies, with a keychain for each
-// file.
+// offer is a setup offered where no file applies, the keychain keeping the
+// token.
 const offer: SetupOffer = {
   needed: true,
   places: [
@@ -19,10 +19,10 @@ const offer: SetupOffer = {
       place: 'repository',
       path: '/home/ana/src/api/.workflow.json',
       shown: '~/src/api/.workflow.json',
-      keychain: true,
     },
-    { place: 'home', path: '/home/ana/.workflow.json', shown: '~/.workflow.json', keychain: true },
+    { place: 'home', path: '/home/ana/.workflow.json', shown: '~/.workflow.json' },
   ],
+  credential_store: 'keychain',
 }
 
 // written is what the server answers a setup with.
@@ -95,7 +95,7 @@ test('with no file, Settings asks where one goes and what config init asks', asy
   ).toHaveProperty('checked', true)
   expect(within(form).getByRole('textbox', { name: 'Address' })).toBeTruthy()
   expect(within(form).getByLabelText('Personal access token')).toHaveProperty('type', 'password')
-  expect(within(form).getByRole('checkbox', { name: /keychain/ })).toHaveProperty('checked', true)
+  expect(within(form).queryByRole('checkbox')).toBeNull()
   expect(within(form).getByLabelText('Incoming webhook URL')).toHaveProperty('type', 'password')
   expect(screen.queryByRole('textbox', { name: 'Base URL' })).toBeNull()
 })
@@ -140,7 +140,6 @@ test('setting up sends the answers, says what it wrote, and opens the file in Se
       jira_base_url: 'https://jira.example.com',
       jira_token: 'typed-token',
       webhook_url: '',
-      keychain: true,
       keep_unchecked: false,
     },
   ])
@@ -163,37 +162,34 @@ test('a file the setup could not take up, which the read takes up, asks for no r
   expect(said.textContent).not.toMatch(/Restart/)
 })
 
-test('the defaults in a repository keep its token in the keychain', async () => {
+test('the token is said to be kept in the keychain where there is one, offering no choice', async () => {
   // Arrange
-  const user = userEvent.setup()
-  const sent = firstRun(() => Response.json(written))
-  renderWithClient(<SettingsPanel />)
-  await answerJira(user)
+  firstRun(() => Response.json(written))
 
   // Act
-  await user.click(screen.getByRole('button', { name: 'Write ~/src/api/.workflow.json' }))
+  renderWithClient(<SettingsPanel />)
 
   // Assert
-  expect(await screen.findByText(/Wrote ~\/src\/api\/\.workflow\.json/)).toBeTruthy()
-  expect(sent.map((request) => [request.place, request.keychain])).toEqual([['repository', true]])
+  const token = await screen.findByLabelText('Personal access token')
+  const said = document.getElementById(token.getAttribute('aria-describedby') ?? '')?.textContent
+  expect(said).toContain("Kept in your keychain, for Jira's address")
+  expect(screen.queryByRole('checkbox', { name: /keychain/ })).toBeNull()
 })
 
-test('a file the keychain is not offered for keeps the token in it', async () => {
+test('the token is said to be kept in the file where there is no keychain', async () => {
   // Arrange
-  const user = userEvent.setup()
-  const sent = firstRun(() => Response.json({ ...written, keychain: false }), {
+  firstRun(() => Response.json({ ...written, keychain: false }), {
     ...offer,
-    places: offer.places.map((place) => ({ ...place, keychain: place.place === 'home' })),
+    credential_store: 'files',
   })
-  renderWithClient(<SettingsPanel />)
-  await answerJira(user)
 
   // Act
-  await user.click(screen.getByRole('button', { name: 'Write ~/src/api/.workflow.json' }))
+  renderWithClient(<SettingsPanel />)
 
   // Assert
-  expect(await screen.findByText(/Wrote ~\/src\/api\/\.workflow\.json/)).toBeTruthy()
-  expect(sent.map((request) => [request.place, request.keychain])).toEqual([['repository', false]])
+  const token = await screen.findByLabelText('Personal access token')
+  const said = document.getElementById(token.getAttribute('aria-describedby') ?? '')?.textContent
+  expect(said).toContain('Kept in the file')
 })
 
 test('a check that does not pass says why and offers to write it anyway', async () => {
@@ -300,36 +296,6 @@ test('an address that is no address is never offered to be written anyway', asyn
   // Assert
   await within(screen.getByRole('form', { name: 'Set up workflow' })).findByRole('alert')
   expect(screen.queryByRole('button', { name: 'Write it anyway' })).toBeNull()
-})
-
-test('choosing the home directory offers the keychain, checked', async () => {
-  // Arrange
-  const user = userEvent.setup()
-  firstRun(() => Response.json(written))
-  renderWithClient(<SettingsPanel />)
-
-  // Act
-  await user.click(await screen.findByRole('radio', { name: /~\/\.workflow\.json/ }))
-
-  // Assert
-  expect(screen.getByRole('checkbox', { name: /keychain/ })).toHaveProperty('checked', true)
-})
-
-test('the keychain is not offered where there is none', async () => {
-  // Arrange
-  const user = userEvent.setup()
-  firstRun(() => Response.json(written), {
-    ...offer,
-    places: offer.places.map((place) => ({ ...place, keychain: false })),
-  })
-  renderWithClient(<SettingsPanel />)
-
-  // Act
-  await user.click(await screen.findByRole('radio', { name: /~\/\.workflow\.json/ }))
-
-  // Assert
-  expect(screen.getByRole('radio', { name: /~\/\.workflow\.json/ })).toHaveProperty('checked', true)
-  expect(screen.queryByRole('checkbox', { name: /keychain/ })).toBeNull()
 })
 
 test('under --dry-run writing the file is held back', async () => {

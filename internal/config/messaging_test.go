@@ -155,7 +155,7 @@ func TestMissingNamesOnlyTheWebhookForAWebhookOnlyKind(t *testing.T) {
 	}
 
 	// Act
-	got := cfg.Missing()
+	got := cfg.Missing(config.CredentialStoreFiles)
 
 	// Assert
 	if strings.Join(got, ",") != "messaging.webhook_url" {

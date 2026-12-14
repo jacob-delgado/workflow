@@ -174,9 +174,9 @@ func TestATokenSourceCountsAsConfigured(t *testing.T) {
 		t.Errorf("Slack.Mode() = %v, want a client_id to count as a user token", slack.Mode())
 	}
 
-	for _, field := range cfg.Missing() {
+	for _, field := range cfg.Missing(config.CredentialStoreFiles) {
 		if field == "jira.token" {
-			t.Errorf("Missing() reports jira.token though a token_command is set: %v", cfg.Missing())
+			t.Errorf("Missing() reports jira.token though a token_command is set: %v", cfg.Missing(config.CredentialStoreFiles))
 		}
 	}
 }

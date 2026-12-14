@@ -340,6 +340,7 @@ func messagingLabel(service string) string {
 type configStatus struct {
 	kit     renderKit
 	cfg     config.Config
+	store   config.CredentialStore
 	loadErr error
 	home    string
 	confirm key.Binding
@@ -349,7 +350,7 @@ type configStatus struct {
 // configStatus is the status block's view of the interface.
 func (m Model) configStatus() configStatus {
 	return configStatus{
-		kit: m.kit(), cfg: m.cfg, loadErr: m.loadErr, home: m.deps.Repositories.Home,
+		kit: m.kit(), cfg: m.cfg, store: m.deps.Credentials, loadErr: m.loadErr, home: m.deps.Repositories.Home,
 		confirm: m.keys.confirm, setUp: m.offersSetup(),
 	}
 }
@@ -366,12 +367,12 @@ func (c configStatus) block(width int) string {
 	lines := []string{
 		label.Render("config ") + shownFiles(c.home, c.cfg.Layers()),
 		label.Render("jira   ") + sanitize.Line(config.DisplayURL(c.cfg.Jira.BaseURL)) +
-			label.Render(c.kit.marks.separator+c.cfg.Jira.AuthMode().String()),
+			label.Render(c.kit.marks.separator+c.cfg.Jira.AuthModeUnder(c.store).String()),
 		label.Render(messagingLabel(c.cfg.Messaging.Service())) + sanitize.Line(c.cfg.Messaging.Target()) +
 			label.Render(c.kit.marks.separator+c.cfg.Messaging.Mode().String()),
 	}
 
-	missing := c.cfg.Missing()
+	missing := c.cfg.Missing(c.store)
 	if len(missing) > 0 {
 		lines = append(lines,
 			"",

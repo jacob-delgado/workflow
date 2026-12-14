@@ -51,7 +51,8 @@ type setUpCause struct {
 // latter.
 func setUpCauses() []setUpCause {
 	return []setUpCause{
-		{jira.ErrNoCredential, "Jira has no token; set jira.token, or check that jira.keychain, " +
+		{jira.ErrNoCredential, "Jira has no token; keep it in the keychain through Settings or " +
+			"`workflow config init`, or, where there is none, set jira.token, or check that " +
 			"jira.token_command or jira.token_env gives one — workflow doctor --online tests it"},
 		{forge.ErrNoToken, "no forge token was found; for GitHub set $GITHUB_TOKEN or sign in with gh, for GitLab " +
 			"set $GITLAB_TOKEN, or set forge.token; workflow doctor names where it looks for this repository"},

@@ -11,6 +11,7 @@ import (
 
 	"github.com/jacob-delgado/workflow/internal/config"
 	"github.com/jacob-delgado/workflow/internal/convention"
+	"github.com/jacob-delgado/workflow/internal/credentials"
 	"github.com/jacob-delgado/workflow/internal/jira"
 	"github.com/jacob-delgado/workflow/internal/seams"
 )
@@ -97,25 +98,24 @@ type jiraConnected struct {
 	fromCommand bool
 }
 
-// connectJira finds the Jira token, reading the keychain found here or
-// running its command when either is set, and builds the client that carries
-// it over doer. A token source that gives none is no credential at all, and is
-// reported as such before anything is sent.
+// connectJira finds the Jira token, reading the keychain found here, or where
+// there is none the file, the variable or the command settings name, and
+// builds the client that carries it over doer. No source at all is a client
+// that sends no token; a source that gives none is no credential at all, and
+// is reported as such before anything is sent.
 func (e Environment) connectJira(
 	ctx context.Context, settings config.Jira, doer jira.Doer,
 ) (jiraConnected, error) {
-	if settings.AuthMode() == config.AuthNone {
-		return jiraConnected{client: jira.New(doer, settings), fromCommand: false}, nil
-	}
-
-	token, source, err := e.resolveSetToken(ctx, settings)
+	token, origin, err := e.resolveSetToken(ctx, settings)
 	if err != nil {
 		return jiraConnected{}, fmt.Errorf("%w: %w", jira.ErrNoCredential, err)
 	}
 
 	settings.Token = token
 
-	return jiraConnected{client: jira.New(doer, settings), fromCommand: source == sourceCommand}, nil
+	return jiraConnected{
+		client: jira.New(doer, settings), fromCommand: origin.Source == credentials.SourceProgram,
+	}, nil
 }
 
 // jiraConnection is the Jira client found the first time Jira is asked and

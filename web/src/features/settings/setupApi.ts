@@ -7,8 +7,8 @@ import {
 } from '@/api/generated/@tanstack/react-query.gen.ts'
 import type { SetupRequest, SetupResult } from '@/api/generated/types.gen.ts'
 
-// useSetupOffer reads where a first configuration file may go, and whether the
-// keychain can keep the token, each time Settings offers a setup.
+// useSetupOffer reads where a first configuration file may go, and where the
+// token is kept, each time Settings offers a setup.
 export function useSetupOffer() {
   return useQuery({
     queryKey: getSetupQueryKey(),

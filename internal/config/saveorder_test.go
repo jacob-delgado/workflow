@@ -16,7 +16,6 @@ import (
 	"testing"
 
 	"github.com/jacob-delgado/workflow/internal/config"
-	"github.com/jacob-delgado/workflow/internal/keychain"
 )
 
 // errSlackRefused is Slack refusing the refresh token typed.
@@ -50,7 +49,7 @@ func TestSaveEditSpendsNoSlackRefreshTokenWhenTheKeychainRefusesTheJiraToken(t *
 
 			return nil
 		},
-		KeepJiraToken: func(keychain.Service, string) error { return errKeychainLocked },
+		KeepSecrets: func([]config.TypedSecret) error { return errKeychainLocked },
 	})
 
 	// Assert
@@ -100,10 +99,10 @@ func TestSaveEditKeepsTheJiraTokenOnlyForASaveMade(t *testing.T) {
 	// Act
 	_, _, err := config.SaveEdit(config.Edit{
 		Files: files, Read: read, Over: revision, Edited: edited,
-		KeepJiraToken: func(service keychain.Service, secret string) error {
+		KeepSecrets: func(typed []config.TypedSecret) error {
 			changeOnDisk(t, files.Home)
 
-			return kept.keep(service, secret)
+			return kept.keep(typed)
 		},
 	})
 
@@ -147,7 +146,7 @@ func TestSaveEditTakesTheWriteBackWhenTheKeychainRefusesTheJiraToken(t *testing.
 	// Act
 	_, _, err := config.SaveEdit(config.Edit{
 		Files: files, Read: read, Over: revision, Edited: edited,
-		KeepJiraToken: func(keychain.Service, string) error { return errKeychainLocked },
+		KeepSecrets: func([]config.TypedSecret) error { return errKeychainLocked },
 	})
 
 	// Assert
@@ -190,7 +189,7 @@ func TestSaveEditLeavesAFileChangedSinceItsWriteToWhoeverChangedIt(t *testing.T)
 	// Act
 	_, _, err := config.SaveEdit(config.Edit{
 		Files: files, Read: read, Over: revision, Edited: edited,
-		KeepJiraToken: func(keychain.Service, string) error {
+		KeepSecrets: func([]config.TypedSecret) error {
 			changeOnDisk(t, files.Home)
 
 			return errKeychainLocked
@@ -216,7 +215,7 @@ func TestSaveEditLeavesAFileItCannotReadSinceItsWrite(t *testing.T) {
 	// Act
 	_, _, err := config.SaveEdit(config.Edit{
 		Files: files, Read: read, Over: revision, Edited: edited,
-		KeepJiraToken: func(keychain.Service, string) error {
+		KeepSecrets: func([]config.TypedSecret) error {
 			err := os.Remove(files.Home)
 			if err == nil {
 				err = os.Mkdir(files.Home, 0o700)

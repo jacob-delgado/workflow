@@ -46,22 +46,22 @@ func TestGuidedInitKeepsNothingInTheKeychainWhenTheFileCannotBeWritten(t *testin
 	t.Parallel()
 
 	// Arrange
-	// The home file beneath changes while the keychain offer is answered, so
-	// the repository's file over it is refused.
+	// The home file beneath changes while the webhook is answered, so the
+	// repository's file over it is refused.
 	where := clitest.HomeAndRepository(t)
 	security := newSecurity()
 	where.Keychain = onMacOS(security)
 	homeFile := filepath.Join(where.Home, config.FileName)
-	lines := clitest.AnswersThenEnds(clitest.WorkingJira(t), "y")
+	secrets := clitest.Scripted(nil, []string{guidedToken, ""}).Secret
 	prompt := cmdkit.Prompt{
-		Line: func(question string) (string, error) {
-			if strings.Contains(question, "keychain") {
+		Line: clitest.AnswersThenEnds(clitest.WorkingJira(t)),
+		Secret: func(question string) (string, error) {
+			if strings.Contains(question, "webhook") {
 				clitest.BreakFile(t, homeFile)()
 			}
 
-			return lines(question)
+			return secrets(question)
 		},
-		Secret: clitest.Scripted(nil, []string{guidedToken, ""}).Secret,
 	}
 
 	// Act
@@ -97,7 +97,7 @@ func TestGuidedInitLeavesNoFileWhenTheKeychainCannotKeepTheToken(t *testing.T) {
 	}
 }
 
-func TestGuidedInitOffersNoKeychainForAnEmptyToken(t *testing.T) {
+func TestGuidedInitKeepsNothingInTheKeychainForAnEmptyToken(t *testing.T) {
 	t.Parallel()
 
 	// Arrange

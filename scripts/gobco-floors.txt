@@ -40,6 +40,11 @@ internal/cli/doctor 98
 # someone else could have written.
 internal/config 94
 
+# internal/credentials decides which source of a credential is read, and
+# lists every one a keychain leaves unread: an arm it misses reads a token
+# from a file the user was told is ignored, or warns of none.
+internal/credentials 98
+
 # internal/httpx is the transport every client shares, refusing a redirect
 # that would carry a token to another host and bounding what an answer may
 # hold.

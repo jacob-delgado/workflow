@@ -13,6 +13,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/jacob-delgado/workflow/internal/config"
+	"github.com/jacob-delgado/workflow/internal/credentials"
 	"github.com/jacob-delgado/workflow/internal/lifetime"
 	"github.com/jacob-delgado/workflow/internal/proc"
 	"github.com/jacob-delgado/workflow/internal/wiring"
@@ -35,6 +36,45 @@ type Environment struct {
 	Chdir func(dir string) error
 	// Process is what the wiring reads of the process.
 	Process wiring.Environment
+	// warned are the ignored sources a run has warned of, so each is said
+	// once however often the run loads; HandOver gives it one.
+	warned *warnedSources
+}
+
+// warnedSources are the sentences a run has warned with.
+type warnedSources struct {
+	lock sync.Mutex
+	said map[string]bool
+}
+
+// first reports a sentence not yet warned with, and notes it.
+func (w *warnedSources) first(sentence string) bool {
+	w.lock.Lock()
+	defer w.lock.Unlock()
+
+	seen := w.said[sentence]
+	w.said[sentence] = true
+
+	return !seen
+}
+
+// newWarned is a run that has warned of nothing yet.
+func newWarned() *warnedSources {
+	return &warnedSources{said: map[string]bool{}}
+}
+
+// WarnIgnored warns, on stderr, of each source of a credential in ignored,
+// read from files, that this run has not warned of yet: one warning a source,
+// never its value, which --quiet keeps.
+func WarnIgnored(cmd *cobra.Command, files config.Files, ignored credentials.Ignored) {
+	env, notes := EnvironmentOf(cmd), NotesOf(cmd)
+
+	for _, source := range ignored {
+		sentence := source.Sentence(files, env.Process.Home)
+		if env.warned.first(sentence) {
+			notes.Warn(sentence)
+		}
+	}
 }
 
 // environmentKey is what a command's context keeps its Environment under.
@@ -54,6 +94,7 @@ func HandOver(cmd *cobra.Command, env Environment) error {
 	}
 
 	env.WorkingDir = sync.OnceValues(env.WorkingDir)
+	env.warned = newWarned()
 	running := cmd.Context()
 	cmd.SetContext(context.WithValue(lifetime.Within(running, running), environmentKey{}, env))
 
@@ -88,6 +129,7 @@ func NoEnvironment() Environment {
 			StateDir: func() (string, error) { return "", errNoEnvironment },
 			LookPath: func(string) (string, error) { return "", fmt.Errorf("%w: %w", proc.ErrNotFound, errNoEnvironment) },
 		},
+		warned: newWarned(),
 	}
 }
 
@@ -126,15 +168,20 @@ func relativeToWorkingDir(path string) bool {
 
 // LoadFromEnvironment loads the configuration that applies where cmd runs,
 // searching up from its working directory to the repository root and then
-// the home directory. A missing or unreadable file, or a working directory
-// that cannot be named, is reported through the error.
+// the home directory, as it is shown where credentials are kept here, and
+// warns of each source of a credential the keychain leaves unread. A missing
+// or unreadable file, or a working directory that cannot be named, is
+// reported through the error.
 func LoadFromEnvironment(cmd *cobra.Command) (config.Config, error) {
 	workDir, err := WorkingDir(cmd)
 	if err != nil {
 		return config.Config{}, err
 	}
 
-	return config.Load(workDir, ConfigHome(cmd))
+	loaded, err := LoadCredentialed(cmd.Context(), EnvironmentOf(cmd).Process, workDir)
+	WarnIgnored(cmd, loaded.Read.Layers(), loaded.Ignored)
+
+	return loaded.Shown, err
 }
 
 // ConfigHome is the home directory a configuration falls back to, or "" for

@@ -134,7 +134,9 @@ invalid configuration body (a `ui.keys` map the terminal interface would
 refuse to start on among them, or one that changes `jira.token_command`,
 `jira.token_env` or `taskwarrior.program`, which change only in the file
 itself; one the validation refuses names each setting it refused in
-`fields`, never with a credential's value), a configuration file on disk that no
+`fields`, never with a credential's value; or, where a keychain keeps
+credentials, a Jira token typed with no `jira.base_url` to keep it under,
+which the detail says to set first), a configuration file on disk that no
 longer reads as valid (the configuration in effect stands), a request for an
 issue when no tracker is configured, no `jira.review_status` to move an issue
 to, a change Jira refused, a comment with no text or with no tracker to post it
@@ -206,15 +208,17 @@ was given where it tags no one — only a ready-for-review announcement with a
 Slack user token in the configuration in effect at the post tags, so a switch
 to a webhook in Settings after the preview lands here — and posts nothing.
 
-A Settings save on macOS that types the Slack user token's secrets answers
-it too when the keychain cannot be read or will not store: nothing is saved,
+A Settings save, where there is a keychain, that types the Slack user
+token's secrets answers it too when the keychain cannot be read or will not
+store: nothing is saved,
 the refresh token typed is not spent, and the detail says to unlock the
 keychain, then save again.
 
 ## Not set up
 
 Status 422. The service the request needs is not set up, so nothing was asked
-of it: a Jira token that is not configured, or that its command or variable did
+of it: a Jira token that is not configured — where there is a keychain, not
+kept in its item for the Jira address — or that its command or variable did
 not give; no forge token found (`$GITHUB_TOKEN`, a `gh` sign-in, `$GITLAB_TOKEN`
 or `forge.token`); a base remote (upstream in a fork's clone, else origin) or a
 branch's push remote that names no repository on a forge, or a forge workflow

@@ -157,7 +157,9 @@ What a command says on standard error is a log of entries, each a level:
 - A **warning** — something asked for that did not happen, while the command
   goes on: a post sent untagged, a pull request opened without every reviewer,
   assignee or label asked, a link or a move after it that failed, a request
-  log not fully written — starts with the tag `WARN`.
+  log not fully written, a credential in a file that a keychain leaves unread
+  (once a run for each, naming the key and the file, never the value; not
+  from `doctor` or bare `workflow`) — starts with the tag `WARN`.
 - The **error** a command ends with starts with `ERROR`, and is said once.
 - A **debug** line, only with `--verbose`, starts with `DEBUG`.
 
@@ -494,7 +496,9 @@ flags change that, each spelled the same short way on every command that takes i
   it: `workflow --dry-run pr`, `workflow pr --dry-run` and `workflow pr -n`
   are the same.
   `config init --dry-run` runs its checks and prints the file it would write,
-  masked, without writing it or storing anything in the keychain. Bare
+  masked, without writing it or storing anything in the keychain. `config
+  init` asks nothing about the keychain: it keeps the token there wherever
+  there is one. Bare
   `workflow --dry-run` is the interface with every write held back.
 
 A write run without `--yes` and without a terminal — stdin piped or closed —

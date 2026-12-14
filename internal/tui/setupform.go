@@ -131,20 +131,21 @@ func (f setupForm) answeredRows(kit renderKit) []string {
 		return rows
 	}
 
-	if f.keychainAsked() {
+	if !f.bound.jiraLeftOut() {
 		rows = append(rows, answeredRow(kit, "Token", f.tokenKept()))
 	}
 
 	return append(rows, answeredRow(kit, "Slack", orSkipped(webhookShown(answers.Webhook))))
 }
 
-// tokenKept says where the token will be kept.
+// tokenKept says where the token will be kept: in the file where there is
+// no keychain, and in the keychain everywhere else.
 func (f setupForm) tokenKept() string {
-	if f.bound.keychain {
-		return "in your keychain"
+	if f.offer.Credentials == config.CredentialStoreFiles {
+		return "in the file"
 	}
 
-	return "in the file"
+	return "in your keychain"
 }
 
 // webhookShown is a webhook as the form shows it: never its address, which
@@ -349,11 +350,7 @@ func (f setupForm) write(m Model) (Model, tea.Cmd) {
 	f.send, _ = f.send.Sent()
 	m.overlay = f
 	ctx, write, opened := m.session, m.deps.Settings.Setup.Write, f.opened
-	request := setup.Request{
-		Place:    f.offer.Places[f.bound.place].Place,
-		Answers:  f.bound.answers(),
-		Keychain: f.keychainAsked() && f.bound.keychain,
-	}
+	request := setup.Request{Place: f.offer.Places[f.bound.place].Place, Answers: f.bound.answers()}
 
 	return m, func() tea.Msg {
 		written, err := write(ctx, request)

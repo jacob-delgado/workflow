@@ -176,7 +176,7 @@ func TestMissingNamesWhatTheConfigurationStillNeeds(t *testing.T) {
 			t.Parallel()
 
 			// Act
-			got := tt.cfg.Missing()
+			got := tt.cfg.Missing(config.CredentialStoreFiles)
 
 			// Assert
 			if strings.Join(got, ",") != strings.Join(tt.want, ",") {
@@ -199,7 +199,7 @@ func TestMissingIsEmptyForCompleteConfig(t *testing.T) {
 	}
 
 	// Act
-	got := cfg.Missing()
+	got := cfg.Missing(config.CredentialStoreFiles)
 
 	// Assert
 	if len(got) != 0 {

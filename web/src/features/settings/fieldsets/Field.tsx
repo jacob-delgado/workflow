@@ -176,13 +176,11 @@ export function TextField({
   )
 }
 
-// Kept is where a credential the file holds none of is read from instead:
-// the keychain item for an address, a variable, or a command; the macOS
-// keychain, perhaps, for a Slack user token's secrets, which workflow keeps
-// there; the environment or the forge's CLI, perhaps, for the forge token,
-// which the page cannot see; or nowhere.
+// Kept is where a credential the file holds none of is read from instead: a
+// variable, or a command; the macOS keychain, perhaps, for a Slack user
+// token's secrets, which workflow keeps there; the environment or the forge's
+// CLI, perhaps, for the forge token, which the page cannot see; or nowhere.
 export type Kept =
-  | { from: 'keychain'; host: string }
   | { from: 'variable'; name: string }
   | { from: 'command' }
   | { from: 'macOS keychain' }
@@ -192,8 +190,6 @@ export type Kept =
 // keptWords say where a credential is read from, when the file holds none.
 function keptWords(kept: Kept): string {
   switch (kept.from) {
-    case 'keychain':
-      return `Kept in your keychain, for ${kept.host}`
     case 'variable':
       return `Read from $${kept.name}`
     case 'command':

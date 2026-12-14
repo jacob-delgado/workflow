@@ -109,7 +109,7 @@ func runDoctorCommand(cmd *cobra.Command, prompt cmdkit.Prompt, online, asJSON b
 
 	run := doctorRun{online: online, dryRun: cmdkit.DryRunRequested(cmd), log: requestLog, env: cmdkit.EnvironmentOf(cmd)}
 	run.dir, run.dirErr = cmdkit.WorkingDir(cmd)
-	run.cfg, run.loadErr = run.configuration()
+	run.cfg, run.store, run.loadErr = run.configuration(cmd.Context())
 
 	report := func(out cmdkit.Output, live console.Wait) error {
 		run.live = live
@@ -137,7 +137,10 @@ type doctorRun struct {
 	dirErr  error
 	cfg     config.Config
 	loadErr error
-	online  bool
+	// store is where credentials are kept here, which the configuration is
+	// read as.
+	store  config.CredentialStore
+	online bool
 	// dryRun holds back a refresh of the Slack user token, which writes.
 	dryRun bool
 	log    *wiring.RequestLog
@@ -149,13 +152,17 @@ type doctorRun struct {
 }
 
 // configuration loads the configuration that applies in the directory run was
-// run from, or passes on why that directory cannot be named.
-func (run doctorRun) configuration() (config.Config, error) {
+// run from, as it is read where credentials are kept here, found under ctx,
+// or passes on why that directory cannot be named. Doctor says nothing on
+// stderr of the sources a keychain ignores.
+func (run doctorRun) configuration(ctx context.Context) (config.Config, config.CredentialStore, error) {
 	if run.dirErr != nil {
-		return config.Config{}, run.dirErr
+		return config.Config{}, config.CredentialStoreUnknown, run.dirErr
 	}
 
-	return config.Load(run.dir, run.env.Process.Home)
+	loaded, err := cmdkit.LoadCredentialed(ctx, run.env.Process, run.dir)
+
+	return loaded.Shown, loaded.Store, err
 }
 
 // runDoctor writes the report. Every section runs even when an earlier one found
@@ -323,12 +330,12 @@ func reportConfiguration(out io.Writer, run doctorRun, remote string) error {
 	field(out, "Configuration", cfg.Layers().String())
 	field(out, "Tracker", trackerLabel(cfg, remote))
 	field(out, "Jira", fmt.Sprintf("%s (%s)",
-		config.DisplayURL(cfg.Jira.BaseURL), cfg.Jira.AuthMode()))
+		config.DisplayURL(cfg.Jira.BaseURL), cfg.Jira.AuthModeUnder(run.store)))
 	// The target, never the credential: a webhook URL is itself the secret, and
 	// this output is what the bug report template invites people to paste.
 	field(out, cfg.Messaging.Service(), fmt.Sprintf("%s (%s)", cfg.Messaging.Target(), cfg.Messaging.Mode()))
 
-	review := reviewConfiguration(cfg)
+	review := reviewConfiguration(cfg, run.store)
 	reportSharedMode(out, review.sharedPath, review)
 	reportRequirements(out, cfg.Path, review)
 

@@ -12,35 +12,34 @@ import (
 )
 
 // Guide is setup as a form asks for it, all answers at once: where it runs,
-// the transport Jira is checked over, and the OS keychain, keeping a secret
-// under the item named, under the context it is asked under, nil where none
-// is wired.
+// the transport Jira is checked over, where credentials are kept here, and
+// the keychain, keeping a secret under the item named, under the context it
+// is asked under, nil where there is none, or under a dry run.
 type Guide struct {
 	Where       Where
 	Doer        jira.Doer
+	Credentials config.CredentialStore
 	StoreSecret func(ctx context.Context, service keychain.Service, secret string) error
 }
 
-// Destination is a place a file may go, the file it would be, and whether
-// the keychain can keep the token for that file: wherever one is wired, since
-// any file may read the item kept for its Jira address.
+// Destination is a place a file may go, and the file it would be.
 type Destination struct {
-	Place    Place
-	Path     string
-	Keychain bool
+	Place Place
+	Path  string
 }
 
-// Offer is what a form offers: where the file may go, the repository first.
+// Offer is what a form offers: where the file may go, the repository first,
+// and where the token is kept: the keychain, in the item for Jira's address,
+// which any file reads, where there is one, and the file elsewhere.
 type Offer struct {
-	Places []Destination
+	Places      []Destination
+	Credentials config.CredentialStore
 }
 
-// Request is a setup a form asks for: where, the answers, and whether the
-// token goes to the keychain.
+// Request is a setup a form asks for: where, and the answers.
 type Request struct {
-	Place    Place
-	Answers  Answers
-	Keychain bool
+	Place   Place
+	Answers Answers
 }
 
 // Written is what a setup wrote: the file, whether the keychain keeps the
@@ -51,19 +50,16 @@ type Written struct {
 	NotIgnored bool
 }
 
-// Offer is where the file may go here, and whether the keychain can keep the
-// token for each.
+// Offer is where the file may go here, and where the token is kept.
 func (g Guide) Offer() Offer {
 	places := g.Where.Places()
 
 	destinations := make([]Destination, 0, len(places))
 	for _, place := range places {
-		destinations = append(destinations, Destination{
-			Place: place, Path: g.Where.Path(place), Keychain: g.StoreSecret != nil,
-		})
+		destinations = append(destinations, Destination{Place: place, Path: g.Where.Path(place)})
 	}
 
-	return Offer{Places: destinations}
+	return Offer{Places: destinations, Credentials: g.Credentials}
 }
 
 // Check asks Jira who the token in settings authenticates as.
@@ -73,7 +69,7 @@ func (g Guide) Check(ctx context.Context, settings config.Jira) (string, error) 
 
 // Write writes the file request asks for, unless one is already there: the
 // answers over the home file it lies over, the token in the keychain item for
-// its address when asked. It checks nothing; a form checks the token first and
+// its address where there is a keychain. It checks nothing; a form checks the token first and
 // says how that went. Everything that can refuse the write does before the
 // keychain is touched, and the file is made before the keychain keeps the
 // token, so a write that fails leaves the keychain as it was. The keychain
@@ -90,11 +86,7 @@ func (g Guide) Write(ctx context.Context, request Request) (Written, error) {
 		return Written{}, err
 	}
 
-	keychain, err := g.keychainFor(request)
-	if err != nil {
-		return Written{}, err
-	}
-
+	keychain := g.keepsToken(request)
 	layers := g.Where.Layers(request.Place)
 
 	beneath, over, err := Beneath(layers)
@@ -122,17 +114,9 @@ func (g Guide) Write(ctx context.Context, request Request) (Written, error) {
 	return Written{Path: path, Keychain: keychain, NotIgnored: NotIgnored(ctx, path)}, nil
 }
 
-// keychainFor reports whether the keychain keeps the token request asks it
-// to: never with Jira left out or no token to keep, and refused where there
-// is no keychain.
-func (g Guide) keychainFor(request Request) (bool, error) {
-	if !request.Keychain || request.Answers.Jira.BaseURL == "" || request.Answers.Jira.Token == "" {
-		return false, nil
-	}
-
-	if g.StoreSecret == nil {
-		return false, ErrNoKeychain
-	}
-
-	return true, nil
+// keepsToken reports whether the keychain keeps the token request answers:
+// wherever there is a keychain, and never with Jira left out or no token to
+// keep.
+func (g Guide) keepsToken(request Request) bool {
+	return g.StoreSecret != nil && request.Answers.Jira.BaseURL != "" && request.Answers.Jira.Token != ""
 }

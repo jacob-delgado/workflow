@@ -82,14 +82,11 @@ func (f settingsForm) settings() []setting {
 		timingSettings(), terminalSettings(), keyboardSettings(f.actions))
 }
 
-// keychainLabel is the Jira keychain's row, the words the web's checkbox
-// carries too.
-const keychainLabel = "Read the token from your keychain, kept there for this address (macOS)"
-
 // tokenHint says where the Jira token comes from: the file's own token as
-// read wins, then the keychain as the form holds it, then token_env, then
-// token_command, so a token typed over a source is used instead of it. None of
-// the sources is a secret.
+// read wins, then token_env, then token_command, so a token typed over a
+// source is used instead of it. None of the sources is a secret. Where a
+// keychain keeps credentials Settings reads none of them, and the token is
+// the keychain's.
 func tokenHint(read map[string]any, held func(string) any) string {
 	token, _ := valueAt(read, "jira.token").(string)
 	source := tokenSource(held)
@@ -107,18 +104,15 @@ func tokenHint(read map[string]any, held func(string) any) string {
 }
 
 // typedTokenKept says where a Jira token typed into Settings goes.
-const typedTokenKept = "kept in your keychain for this address on macOS or in the file elsewhere"
+const typedTokenKept = "kept in your keychain for this address where there is one, or in the file where there is none"
 
 // tokenSource names the source the Jira token is read from when the file holds
-// none: the keychain over the variable over the command, or none of them.
+// none: the variable over the command, or neither.
 func tokenSource(held func(string) any) string {
-	keychain, _ := held("jira.keychain").(bool)
 	variable, _ := held("jira.token_env").(string)
 	command, _ := held("jira.token_command").(string)
 
 	switch {
-	case keychain:
-		return "your keychain, for this address"
 	case variable != "":
 		return "token_env: " + sanitize.Line(variable)
 	case command != "":
@@ -144,7 +138,6 @@ func jiraSettings(noun string, read map[string]any, held func(string) any) []set
 	return slices.Concat([]setting{
 		{section: section, label: "Base URL", path: "jira.base_url", kind: settingURL},
 		{section: section, label: "Token", path: "jira.token", kind: settingSecret, hint: tokenHint(read, held)},
-		{section: section, label: keychainLabel, path: "jira.keychain", kind: settingToggle},
 		{section: section, label: "User", path: "jira.user", hint: "Empty authenticates with the token as a bearer."},
 		{section: section, label: "Project", path: "jira.project"},
 		{

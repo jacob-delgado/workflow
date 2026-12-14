@@ -6,6 +6,7 @@ package cmdkit_test
 import (
 	"errors"
 	"net/http"
+	"os/user"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
@@ -19,6 +20,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/config"
 	"github.com/jacob-delgado/workflow/internal/forge"
 	"github.com/jacob-delgado/workflow/internal/keychain"
+	"github.com/jacob-delgado/workflow/internal/setup"
 )
 
 func TestConnectFindsNoRepositoryWhereThereIsNone(t *testing.T) {
@@ -211,12 +213,20 @@ func TestASetUpConnectionKeepsATokenInTheKeychainUnlessDryRun(t *testing.T) {
 
 			// Arrange
 			env, dir := inATempDir(t)
-			env.Process.Keychain = keychain.Remembered(keychain.Platform{GOOS: "darwin"})
+			env.Process.Keychain = keychain.Remembered(keychain.Platform{
+				GOOS: "darwin", CurrentUser: user.Current, Getenv: func(string) string { return "" },
+			})
 
-			var conn cmdkit.Connection
+			answered := setup.Request{
+				Place:   setup.Repository,
+				Answers: setup.Answers{Jira: config.Jira{BaseURL: "https://jira.example.com", Token: "jira-token-1234"}},
+			}
+
+			var writeErr error
 
 			root := probeTree(env, func(cmd *cobra.Command, _ []string) error {
-				conn = cmdkit.ConnectAt(cmd.Context(), cmd, dir, nil).WithSetup(cmd)
+				conn := cmdkit.ConnectAt(cmd.Context(), cmd, dir, nil).WithSetup(cmd.Context(), cmd)
+				_, writeErr = conn.Deps.Settings.Setup.Write(cmd.Context(), answered)
 
 				return nil
 			})
@@ -225,10 +235,9 @@ func TestASetUpConnectionKeepsATokenInTheKeychainUnlessDryRun(t *testing.T) {
 			_, err := runTree(t, root, tt.args...)
 
 			// Assert
-			offer := conn.Deps.Settings.Setup.Offer()
-			if keeps := offer.Places[0].Keychain; err != nil || keeps != tt.keeps {
-				t.Errorf("%s = %v, keeps a token %v; want the first run offered, keeping one: %v",
-					name, err, keeps, tt.keeps)
+			if keeps := errors.Is(writeErr, keychain.ErrNoRunner); err != nil || keeps != tt.keeps {
+				t.Errorf("%s = %v, a setup's write %v; want the token handed to a keychain with no runner: %v",
+					name, err, writeErr, tt.keeps)
 			}
 		})
 	}

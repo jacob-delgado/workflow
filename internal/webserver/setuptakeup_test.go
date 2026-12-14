@@ -46,7 +46,7 @@ func TestSetupWhileAWriteIsInFlightIsRefusedWithNothingWritten(t *testing.T) {
 	<-held.Entered
 
 	// Act
-	recorder := webtest.Send(t, handler, http.MethodPost, setupPath, setupBody(t, false, false))
+	recorder := webtest.Send(t, handler, http.MethodPost, setupPath, setupBody(t, false))
 
 	close(held.Release)
 	favoring.Wait()
@@ -75,7 +75,7 @@ func notTakenUp(t *testing.T, kept seams.Store, reach func(webserver.Deps) reach
 	wired.Reach = reach(wired)
 	handler := webtest.Serve(t, wired, config.Default())
 
-	recorder := webtest.Send(t, handler, http.MethodPost, setupPath, setupBody(t, false, false))
+	recorder := webtest.Send(t, handler, http.MethodPost, setupPath, setupBody(t, false))
 	if result := webtest.Decode[api.SetupResult](t, recorder); recorder.Code != http.StatusOK || result.Reopened {
 		t.Fatalf("setup answered %d %+v, want the file written and not taken up", recorder.Code, result)
 	}

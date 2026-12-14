@@ -44,7 +44,7 @@ func TestSetupChecksTheTokenWithoutLoggingIt(t *testing.T) {
 	var logged bytes.Buffer
 
 	where := setup.Where{WorkDir: t.TempDir(), HomeDir: t.TempDir()}
-	deps := wiring.SetupDeps(where, wiring.NewRequestLog(&logged, nil), nil)
+	deps := wiring.SetupDeps(where, wiring.NewRequestLog(&logged, nil), config.CredentialStoreFiles, nil)
 
 	// Act
 	who, err := deps.Check(t.Context(), config.Jira{BaseURL: acceptingJira(t), Token: setupToken})
@@ -59,22 +59,22 @@ func TestSetupChecksTheTokenWithoutLoggingIt(t *testing.T) {
 	}
 }
 
-func TestSetupWritesTheFileWithTheTokenInTheKeychainWhenChosen(t *testing.T) {
+func TestSetupWritesTheFileWithTheTokenInTheKeychainWhereThereIsOne(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
 	var kept string
 
 	where := setup.Where{WorkDir: t.TempDir(), HomeDir: t.TempDir()}
-	deps := wiring.SetupDeps(where, nil, func(_ context.Context, _ keychain.Service, secret string) error {
-		kept = secret
+	deps := wiring.SetupDeps(where, nil, config.CredentialStoreMacOSKeychain,
+		func(_ context.Context, _ keychain.Service, secret string) error {
+			kept = secret
 
-		return nil
-	})
+			return nil
+		})
 	request := setup.Request{
-		Place:    setup.Home,
-		Answers:  setup.Answers{Jira: config.Jira{BaseURL: acceptingJira(t), Token: setupToken}},
-		Keychain: true,
+		Place:   setup.Home,
+		Answers: setup.Answers{Jira: config.Jira{BaseURL: acceptingJira(t), Token: setupToken}},
 	}
 
 	// Act
@@ -89,8 +89,9 @@ func TestSetupWritesTheFileWithTheTokenInTheKeychainWhenChosen(t *testing.T) {
 		t.Errorf("wrote %q (%v), keychain %q; want the token in the keychain alone", contents, err, kept)
 	}
 
-	if offer := deps.Offer(); !offer.Places[1].Keychain || offer.Places[1].Path != written.Path {
-		t.Errorf("Offer = %+v, want the home file %s, the keychain offered for it", offer, written.Path)
+	if offer := deps.Offer(); offer.Credentials != config.CredentialStoreMacOSKeychain ||
+		offer.Places[1].Path != written.Path {
+		t.Errorf("Offer = %+v, want the home file %s, the keychain keeping the token", offer, written.Path)
 	}
 }
 
@@ -116,11 +117,11 @@ func TestSetupKeepsTheTokenUnderTheContextItsWriteIsAskedUnder(t *testing.T) {
 	fred := func() (*user.User, error) { return &user.User{Username: "fred"}, nil }
 	where := setup.Where{WorkDir: t.TempDir(), HomeDir: t.TempDir()}
 	platform := keychain.Platform{GOOS: macOS, Run: security, CurrentUser: fred, Getenv: os.Getenv}
-	deps := wiring.SetupDeps(where, nil, keeping(processEnvironment(), keychain.Remembered(platform)).Keeper(t.Context()))
+	keep := keeping(processEnvironment(), keychain.Remembered(platform)).Keeper(t.Context())
+	deps := wiring.SetupDeps(where, nil, config.CredentialStoreMacOSKeychain, keep)
 	request := setup.Request{
-		Place:    setup.Home,
-		Answers:  setup.Answers{Jira: config.Jira{BaseURL: acceptingJira(t), Token: setupToken}},
-		Keychain: true,
+		Place:   setup.Home,
+		Answers: setup.Answers{Jira: config.Jira{BaseURL: acceptingJira(t), Token: setupToken}},
 	}
 	gone, cancel := context.WithCancel(t.Context())
 	cancel()

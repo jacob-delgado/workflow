@@ -2,6 +2,7 @@ import { useId, useState } from 'react'
 import { type Control, type UseFormRegister, useForm, useWatch } from 'react-hook-form'
 import { apiErrorMessage, problemCode } from '@/api/apiError.ts'
 import type {
+  CredentialStore,
   SetupOffer,
   SetupPlace,
   SetupPlaceName,
@@ -24,6 +25,14 @@ const placeWords: Record<SetupPlaceName, string> = {
 
 // SetupValues are the setup form's answers.
 type SetupValues = Omit<SetupRequest, 'keep_unchecked'>
+
+// Where the token goes, by where credentials are kept here: no choice is
+// offered, since the keychain keeps it wherever there is one.
+const tokenKeptWords: Record<CredentialStore, string> = {
+  keychain: "Kept in your keychain, for Jira's address; the file holds none.",
+  secret_service: "Kept in your keyring, for Jira's address; the file holds none.",
+  files: 'Kept in the file, readable only by you: there is no keychain here.',
+}
 
 // SetupArea is Settings where no configuration file applies: the questions
 // `workflow config init` asks, once where the file may go is read.
@@ -52,9 +61,9 @@ export function SetupArea({ onWritten }: { onWritten: (result: SetupResult) => v
 }
 
 // SetupForm asks where the file goes, then Jira's address and token, checked
-// with Jira before anything is written, the keychain where it can keep the
-// token for the file chosen, and a Slack webhook; then writes the file, which
-// the server works with from then on.
+// with Jira before anything is written and kept in the keychain where there
+// is one, and a Slack webhook; then writes the file, which the server works
+// with from then on.
 function SetupForm({
   offer,
   onWritten,
@@ -69,10 +78,8 @@ function SetupForm({
       jira_base_url: '',
       jira_token: '',
       webhook_url: '',
-      keychain: offer.places.some((place) => place.keychain),
     },
   })
-  const chosen = useWatch({ control, name: 'place' })
   const answers = useWatch({ control })
   const setUp = useSetUp()
   // The answers Jira's check refused, which Write it anyway writes unchecked:
@@ -87,9 +94,8 @@ function SetupForm({
   const outdated = refused !== null && anyway === null
   const write = useAsyncAction(
     async (values: SetupValues, keepUnchecked: boolean) => {
-      const keychain = offersKeychain(offer.places, values.place) && values.keychain
       try {
-        onWritten(await setUp({ ...values, keychain, keep_unchecked: keepUnchecked }))
+        onWritten(await setUp({ ...values, keep_unchecked: keepUnchecked }))
       } catch (caught) {
         if (!keepUnchecked) {
           setRefused(problemCode(caught) === 'check_failed' ? values : null)
@@ -119,7 +125,7 @@ function SetupForm({
         className="flex flex-col gap-section"
       >
         <PlaceChoice places={offer.places} register={register} />
-        <JiraQuestions register={register} keychain={offersKeychain(offer.places, chosen)} />
+        <JiraQuestions register={register} kept={tokenKeptWords[offer.credential_store]} />
         <SlackQuestion register={register} />
         <SetupWrite
           places={offer.places}
@@ -149,13 +155,6 @@ function sameAnswers(checked: SetupValues, answers: Partial<SetupValues>): boole
   )
 }
 
-// offersKeychain reports whether the keychain can keep the token for the file
-// at place, in the item for Jira's address, which any file may read: wherever
-// one is wired.
-function offersKeychain(places: SetupPlace[], place: SetupPlaceName): boolean {
-  return places.some((each) => each.place === place && each.keychain)
-}
-
 // PlaceChoice asks where the file goes, saying where each place applies.
 function PlaceChoice({ places, register }: { places: SetupPlace[]; register: Register }) {
   return (
@@ -174,9 +173,9 @@ function PlaceChoice({ places, register }: { places: SetupPlace[]; register: Reg
   )
 }
 
-// JiraQuestions ask for Jira's address and token, and offer the keychain
-// where it can keep the token.
-function JiraQuestions({ register, keychain }: { register: Register; keychain: boolean }) {
+// JiraQuestions ask for Jira's address and token, saying where the token is
+// kept.
+function JiraQuestions({ register, kept }: { register: Register; kept: string }) {
   return (
     <fieldset className="flex flex-col gap-group">
       <legend className="mb-group text-base font-semibold">Jira</legend>
@@ -190,7 +189,7 @@ function JiraQuestions({ register, keychain }: { register: Register; keychain: b
       </LabeledInput>
       <LabeledInput
         label="Personal access token"
-        hint="Checked with Jira before anything is written."
+        hint={`Checked with Jira before anything is written. ${kept}`}
       >
         {(id, hintId) => (
           <Input
@@ -202,7 +201,6 @@ function JiraQuestions({ register, keychain }: { register: Register; keychain: b
           />
         )}
       </LabeledInput>
-      {keychain ? <KeychainChoice register={register} /> : null}
     </fieldset>
   )
 }
@@ -273,24 +271,6 @@ function busyWords(state: AsyncState, checking: boolean): string | null {
   }
 
   return checking ? 'Checking with Jira…' : 'Writing…'
-}
-
-// KeychainChoice offers to keep the token in the OS keychain item for Jira's
-// address, which the file then reads it from.
-function KeychainChoice({ register }: { register: Register }) {
-  const hintId = useId()
-
-  return (
-    <div className="flex flex-col gap-tight">
-      <label className="flex items-center gap-item text-sm">
-        <input type="checkbox" aria-describedby={hintId} {...register('keychain')} />
-        Keep the token in your keychain, out of the file
-      </label>
-      <p id={hintId} className="text-xs text-muted-foreground">
-        Unchecked, the file keeps it, readable only by you.
-      </p>
-    </div>
-  )
 }
 
 interface WriteControlsProps {

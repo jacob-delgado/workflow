@@ -129,6 +129,27 @@ func (e ChangeKind) Valid() bool {
 	}
 }
 
+// Defines values for CredentialStore.
+const (
+	CredentialStoreFiles         CredentialStore = "files"
+	CredentialStoreKeychain      CredentialStore = "keychain"
+	CredentialStoreSecretService CredentialStore = "secret_service"
+)
+
+// Valid indicates whether the value is a known member of the CredentialStore enum.
+func (e CredentialStore) Valid() bool {
+	switch e {
+	case CredentialStoreFiles:
+		return true
+	case CredentialStoreKeychain:
+		return true
+	case CredentialStoreSecretService:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FavoriteState.
 const (
 	FavoriteStateDirectory  FavoriteState = "directory"
@@ -1527,6 +1548,9 @@ type CreatedWorktree struct {
 	Shown string `json:"shown"`
 }
 
+// CredentialStore Where workflow keeps credentials here: keychain is the macOS keychain, secret_service a Linux desktop's Secret Service, which a source the files, the environment or a program would give is ignored beside; files is the configuration files, the environment and programs, where there is no keychain.
+type CredentialStore string
+
 // DirectoryChoice A directory, as an absolute path.
 type DirectoryChoice struct {
 	Dir string `json:"dir"`
@@ -1810,9 +1834,6 @@ type JiraConfig struct {
 	// Headers Extra request headers; values masked on read. On write, a value empty or masked keeps the stored one, and a header left out is removed.
 	Headers *map[string]string `json:"headers,omitempty"`
 
-	// Keychain Read the token from the OS keychain item kept for base_url (macOS), one item for each address, so a token is only ever read back for the address it was kept for. After the file's own token, and before token_env and token_command.
-	Keychain *bool `json:"keychain,omitempty"`
-
 	// MarkdownComments Post comments written in Markdown as Jira's wiki markup.
 	MarkdownComments *bool   `json:"markdown_comments,omitempty"`
 	Project          *string `json:"project,omitempty"`
@@ -1820,13 +1841,13 @@ type JiraConfig struct {
 	// ReviewStatus The status an issue moves to once its pull request is open, e.g. "In Review". Empty makes no offer.
 	ReviewStatus *string `json:"review_status,omitempty"`
 
-	// Token Masked on read, or empty when none is stored; on write, empty or masked keeps the stored value and null removes it.
+	// Token Masked on read, or empty when none is stored; on write, empty or masked keeps the stored value and null removes it. Where a keychain keeps credentials, the token is the keychain item kept for base_url alone: a read shows none the file holds, and one typed is kept in that item.
 	Token *string `json:"token"`
 
-	// TokenCommand A program that prints the token. workflow runs it as you, so a save keeps it as the file holds it, left out or not; one carrying another value is refused 422. It changes only in the file.
+	// TokenCommand A program that prints the token, where there is no keychain. workflow runs it as you, so a save keeps it as the file holds it, left out or not; one carrying a value other than a read showed is refused 422. It changes only in the file. Where a keychain keeps credentials it is never run, and a read shows none.
 	TokenCommand *string `json:"token_command,omitempty"`
 
-	// TokenEnv An environment variable that holds the token. Held as token_command is: a save keeps it, and one carrying another value is refused 422.
+	// TokenEnv An environment variable that holds the token, where there is no keychain. Held as token_command is: a save keeps it, and one carrying a value other than a read showed is refused 422. Where a keychain keeps credentials it is never read, and a read shows none.
 	TokenEnv *string     `json:"token_env,omitempty"`
 	User     *string     `json:"user,omitempty"`
 	Views    *[]JiraView `json:"views,omitempty"`
@@ -1996,7 +2017,7 @@ type MessagingConfig struct {
 	// ClientID The Slack app's client ID, which its rotating user token is refreshed with. Slack only; set together with webhook_url it is refused. Not a secret.
 	ClientID *string `json:"client_id,omitempty"`
 
-	// ClientSecret The Slack app's client secret, when this file keeps the user token's credentials rather than the macOS keychain. Masked on read, or empty when none is stored; on write, empty or masked keeps the stored value, and null removes it with the access token.
+	// ClientSecret The Slack app's client secret, when this file keeps the user token's credentials rather than the keychain. Masked on read, or empty when none is stored; on write, empty or masked keeps the stored value, and null removes it with the access token.
 	ClientSecret *string `json:"client_secret"`
 
 	// ExpiresAt When the access token expires, RFC 3339 UTC; written by workflow.
@@ -2531,6 +2552,9 @@ type Seed struct {
 
 // SetupOffer The first-run setup offered where the server works.
 type SetupOffer struct {
+	// CredentialStore Where workflow keeps credentials here: keychain is the macOS keychain, secret_service a Linux desktop's Secret Service, which a source the files, the environment or a program would give is ignored beside; files is the configuration files, the environment and programs, where there is no keychain.
+	CredentialStore CredentialStore `json:"credential_store"`
+
 	// Needed No configuration file applies where the server works, so one can be set up.
 	Needed bool `json:"needed"`
 
@@ -2540,9 +2564,6 @@ type SetupOffer struct {
 
 // SetupPlace defines model for SetupPlace.
 type SetupPlace struct {
-	// Keychain The OS keychain can keep the Jira token out of this file, in the item for Jira's address, which any file may read: one is wired.
-	Keychain bool `json:"keychain"`
-
 	// Path The file it would be, as an absolute path.
 	Path string `json:"path"`
 
@@ -2561,14 +2582,11 @@ type SetupRequest struct {
 	// JiraBaseURL Jira's address; empty leaves Jira out, and the forge's issues are the tracker.
 	JiraBaseURL string `json:"jira_base_url"`
 
-	// JiraToken The Jira personal access token. Never echoed back.
+	// JiraToken The Jira personal access token, kept in the keychain where there is one and in the file where there is none. Never echoed back.
 	JiraToken string `json:"jira_token"`
 
 	// KeepUnchecked Write Jira's address and token even when Jira does not accept them, or cannot be asked. An address that is not an https address, or http to this machine, or that carries a username and password, is never kept.
 	KeepUnchecked bool `json:"keep_unchecked"`
-
-	// Keychain Keep the Jira token in the OS keychain rather than in the file.
-	Keychain bool `json:"keychain"`
 
 	// Place repository is the repository's root, or the working directory outside a repository; home is the home directory.
 	Place SetupPlaceName `json:"place"`
@@ -2582,7 +2600,7 @@ type SetupResult struct {
 	// JiraUser Whom the token authenticates as; empty when Jira was left out or kept unchecked.
 	JiraUser string `json:"jira_user"`
 
-	// Keychain The OS keychain keeps the token, in the item for Jira's address, and the file reads it from there (jira.keychain).
+	// Keychain The keychain keeps the token, in the item for Jira's address, and the file holds none.
 	Keychain bool `json:"keychain"`
 
 	// NotIgnored The file is in a repository that does not ignore it, so it could be committed.

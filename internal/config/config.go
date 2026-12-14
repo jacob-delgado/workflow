@@ -63,19 +63,15 @@ type Jira struct {
 	// BaseURL is the root of the Jira instance, e.g. https://jira.example.com.
 	BaseURL string `json:"base_url"`
 	// Token is a personal access token. Leave it empty to take the token from
-	// TokenCommand or TokenEnv instead, so the file holds no secret.
+	// TokenCommand or TokenEnv instead, so the file holds no secret. Where a
+	// keychain keeps credentials, none of the three is read: the token is the
+	// keychain item keychain.JiraToken names for BaseURL alone.
 	Token Secret `json:"token"`
 	// TokenCommand is a program that prints the token, such as
 	// "pass show jira/token"; TokenEnv is an environment variable that holds it.
 	// Only the home directory's file may set either.
 	TokenCommand string `json:"token_command"`
 	TokenEnv     string `json:"token_env"`
-	// Keychain reads the token from the OS keychain item keychain.JiraToken
-	// names for BaseURL, so the file holds no secret. It names no program and reads
-	// only the item for the address in effect, so any file may set it, and a
-	// repository's file that moves BaseURL keeps it: it then reads the item
-	// for its own address, never the one for the home file's.
-	Keychain bool `json:"keychain"`
 	// User is optional. Leave it empty for token (Bearer) authentication; set it
 	// to authenticate with HTTP Basic instead.
 	User string `json:"user"`
@@ -204,6 +200,11 @@ type Config struct {
 	// Files are the files this configuration was read from, the repository's
 	// layered over the home directory's. Not part of the file format either.
 	Files Files `json:"-"`
+	// Held is every source of a credential the files set, by file and key,
+	// never its value: what credentials.Apply refuses, or ignores where a
+	// keychain keeps credentials. A repository's own jira.token_env and
+	// jira.token_command are held and never merged.
+	Held []HeldCredential `json:"-"`
 }
 
 // Default is the configuration before any file is read: every setting that has
@@ -255,20 +256,51 @@ func (j Jira) Configured() bool {
 
 // AuthMode reports how requests to this Jira instance authenticate.
 func (j Jira) AuthMode() AuthMode {
-	switch {
-	case !j.hasToken():
+	if !j.hasToken() {
 		return AuthNone
-	case j.User != "":
-		return AuthBasic
-	default:
-		return AuthBearer
 	}
+
+	return j.withToken()
 }
 
-// hasToken reports that a token is configured — in the file, or from the
-// keychain, a command or an environment variable resolved at runtime.
+// AuthModeUnder is how requests to this Jira authenticate where store keeps
+// credentials: a keychain keeps a token for every Jira address, read at
+// first use, so a Jira there authenticates with one; the files authenticate
+// as AuthMode says; and a store not yet looked for gives none. A map keyed by
+// every store, as credentials.Apply's is.
+func (j Jira) AuthModeUnder(store CredentialStore) AuthMode {
+	return map[CredentialStore]func(Jira) AuthMode{
+		CredentialStoreUnknown:       func(Jira) AuthMode { return AuthNone },
+		CredentialStoreMacOSKeychain: Jira.inKeychain,
+		CredentialStoreSecretService: Jira.inKeychain,
+		CredentialStoreFiles:         Jira.AuthMode,
+	}[store](j)
+}
+
+// inKeychain is how requests authenticate where a keychain keeps the token:
+// with one wherever there is a Jira to send it to.
+func (j Jira) inKeychain() AuthMode {
+	if !j.Configured() {
+		return AuthNone
+	}
+
+	return j.withToken()
+}
+
+// withToken is how requests authenticate with a token: HTTP Basic beside a
+// user, Bearer alone.
+func (j Jira) withToken() AuthMode {
+	if j.User != "" {
+		return AuthBasic
+	}
+
+	return AuthBearer
+}
+
+// hasToken reports that a token is configured — in the file, or from a
+// command or an environment variable resolved at runtime.
 func (j Jira) hasToken() bool {
-	return j.Token != "" || j.Keychain || j.TokenCommand != "" || j.TokenEnv != ""
+	return j.Token != "" || j.TokenCommand != "" || j.TokenEnv != ""
 }
 
 // Service names the messaging service posts go to, for display.
@@ -443,14 +475,16 @@ func secureURL(raw string) bool {
 // Jira is optional: with no jira.base_url the forge's own issues are the
 // tracker, so no Jira field is required. Once jira.base_url is set, Jira is
 // the tracker and its token is required with it.
-func (c Config) Missing() []string {
-	return append(append(c.Jira.missing(), c.Messaging.missing()...), c.Forge.missing()...)
+func (c Config) Missing(store CredentialStore) []string {
+	return append(append(c.Jira.missing(store), c.Messaging.missing()...), c.Forge.missing()...)
 }
 
-// missing names the Jira field still needed: none when Jira is not the
-// tracker, and the token when it is.
-func (j Jira) missing() []string {
-	if j.Configured() && !j.hasToken() {
+// missing names the Jira field still needed where store keeps credentials:
+// none when Jira is not the tracker, nor where a keychain keeps its token,
+// which is read at first use and doctor checks; the token where the files
+// set none, or where no store has been looked for, which never claims one.
+func (j Jira) missing(store CredentialStore) []string {
+	if j.AuthModeUnder(store) == AuthNone && j.Configured() {
 		return []string{"jira.token"}
 	}
 

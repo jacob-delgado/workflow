@@ -28,8 +28,8 @@ var (
 	// ErrExists reports a file setup would have written over: it holds
 	// credentials that are not recoverable once overwritten.
 	ErrExists = errors.New("configuration file already exists")
-	// ErrNoKeychain reports the token asked to be kept in a keychain where
-	// none is wired, or under a dry run.
+	// ErrNoKeychain reports a token handed to a keychain where there is
+	// none, or under a dry run.
 	ErrNoKeychain = errors.New("there is no keychain here to keep the token in")
 	// ErrNoHome reports a file asked for in a home directory where none is
 	// known.
@@ -139,7 +139,7 @@ func withJira(settings, asked config.Jira) config.Jira {
 		return settings
 	}
 
-	settings.BaseURL, settings.Token, settings.Keychain = asked.BaseURL, asked.Token, asked.Keychain
+	settings.BaseURL, settings.Token = asked.BaseURL, asked.Token
 	settings.TokenCommand, settings.TokenEnv = "", ""
 
 	return settings
@@ -213,11 +213,11 @@ func Keep(
 	return InKeychain(settings), nil
 }
 
-// InKeychain is settings reading their token from the keychain alone, as the
-// file a setup writes before the keychain keeps the token (KeepFor) holds
-// them.
+// InKeychain is settings with no source of their token, which the keychain
+// keeps, as the file a setup writes before the keychain keeps the token
+// (KeepFor) holds them.
 func InKeychain(settings config.Jira) config.Jira {
-	settings.Token, settings.Keychain, settings.TokenCommand, settings.TokenEnv = "", true, "", ""
+	settings.Token, settings.TokenCommand, settings.TokenEnv = "", "", ""
 
 	return settings
 }

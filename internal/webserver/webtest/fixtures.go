@@ -77,6 +77,7 @@ func filledPage() jira.SearchResult {
 // nils a seam to exercise the not-configured path, or replaces one to fail.
 func FilledDeps() webserver.Deps {
 	return webserver.Deps{
+		Credentials: config.CredentialStoreFiles,
 		Jira: seams.Jira{
 			Search: func(context.Context, string, int) (jira.SearchResult, error) {
 				return filledPage(), nil

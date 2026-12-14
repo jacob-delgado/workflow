@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	"github.com/jacob-delgado/workflow/internal/config"
+	"github.com/jacob-delgado/workflow/internal/credentials"
 	"github.com/jacob-delgado/workflow/internal/httpx"
 	"github.com/jacob-delgado/workflow/internal/keychain"
 	"github.com/jacob-delgado/workflow/internal/seams"
@@ -20,9 +21,12 @@ import (
 // for the terminal's Settings and Local data. Slack user-token secrets and a
 // Jira token typed into Settings are kept where controls keep them, under the
 // context the save is made under, and a save holds the save locks they name.
+// A read shows what controls' store reads, every source a keychain ignores
+// taken out.
 func (e Environment) settingsDeps(files config.Files, controls Controls) seams.Settings {
 	editor := &configEditor{
-		files: files, locks: controls.SaveLocks, place: controls.PlaceSlackCredentials, keep: controls.KeepJiraToken,
+		files: files, locks: controls.SaveLocks, store: controls.Credentials,
+		place: controls.PlaceSlackCredentials, keep: controls.KeepSecrets,
 	}
 
 	return seams.Settings{
@@ -35,15 +39,17 @@ func (e Environment) settingsDeps(files config.Files, controls Controls) seams.S
 
 // SetupDeps is the first run's seams where it runs: Jira checked over the
 // redirect-refusing client, outlined in log unless it is nil, and the token
-// kept in the keychain item for its address through storeSecret, nil where
-// none is wired, each under the context it is asked under.
+// kept where credentials are kept, the keychain item for its address through
+// storeSecret, nil where there is no keychain, each under the context it is
+// asked under.
 func SetupDeps(
-	where setup.Where, log *RequestLog,
+	where setup.Where, log *RequestLog, credentials config.CredentialStore,
 	storeSecret func(ctx context.Context, service keychain.Service, secret string) error,
 ) seams.Setup {
 	guide := setup.Guide{
 		//nolint:bodyclose // Wrap only relays the response; the Jira client reads and closes its body.
-		Where: where, Doer: log.Wrap("jira", httpx.Client(config.DefaultRequestTimeout).Do), StoreSecret: storeSecret,
+		Where: where, Doer: log.Wrap("jira", httpx.Client(config.DefaultRequestTimeout).Do),
+		Credentials: credentials, StoreSecret: storeSecret,
 	}
 
 	return seams.Setup{
@@ -59,8 +65,9 @@ func SetupDeps(
 type configEditor struct {
 	files config.Files
 	locks config.SaveLocks
+	store config.CredentialStore
 	place func(ctx context.Context, cfg config.Config) error
-	keep  func(ctx context.Context, service keychain.Service, secret string) error
+	keep  func(ctx context.Context, typed []config.TypedSecret) error
 
 	mu   sync.Mutex
 	last config.Config
@@ -68,7 +75,8 @@ type configEditor struct {
 }
 
 // read reads the files as they are now, keeping what was read for the save
-// made over it, and answers it masked. It reads under the lock a save holds,
+// made over it, and answers it masked, without a source the store ignores,
+// which the save keeps as the files hold it. It reads under the lock a save holds,
 // so a read begun before a save cannot keep its older revision after the
 // save's, which would refuse the next save as changed on disk; a read made
 // meanwhile waits for the save, its Slack refresh included.
@@ -81,9 +89,14 @@ func (e *configEditor) read() (config.Config, config.Revision, error) {
 		return config.Config{}, config.Revision{}, fmt.Errorf("reading %s: %w", e.files, err)
 	}
 
+	shown, _, err := credentials.Apply(cfg, e.store)
+	if err != nil {
+		return config.Config{}, config.Revision{}, fmt.Errorf("reading %s: %w", e.files, err)
+	}
+
 	e.last, e.over = cfg, over
 
-	return cfg.Redacted(), over, nil
+	return shown.Redacted(), over, nil
 }
 
 // save writes edited over the read at over, which must be the last one made:
@@ -99,10 +112,14 @@ func (e *configEditor) save(
 		return config.Config{}, config.Revision{}, fmt.Errorf("%s: %w", e.files, config.ErrChangedOnDisk)
 	}
 
+	// Settings edits no source of the Jira token, and a read a keychain
+	// stripped showed none, so each is kept as the files hold it.
+	edited.Jira.TokenEnv, edited.Jira.TokenCommand = e.last.Jira.TokenEnv, e.last.Jira.TokenCommand
+
 	saved, written, err := config.SaveEdit(config.Edit{
 		Files: e.files, Locks: e.locks, Read: e.last, Over: over, Edited: edited, Removed: removed,
 		PlaceSlackCredentials: placeUnder(ctx, e.place),
-		KeepJiraToken:         keepUnder(ctx, e.keep),
+		KeepSecrets:           keepUnder(ctx, e.keep),
 	})
 	if err != nil {
 		return config.Config{}, config.Revision{}, err
@@ -110,19 +127,19 @@ func (e *configEditor) save(
 
 	e.last, e.over = saved, written
 
-	return saved.Redacted(), written, nil
+	return credentials.Shown(saved, e.store).Redacted(), written, nil
 }
 
 // keepUnder is keep bound to ctx, as config.SaveEdit takes it, or nil where
-// no keychain keeps a Jira token and the file does.
+// no keychain keeps typed secrets and the file does.
 func keepUnder(
-	ctx context.Context, keep func(ctx context.Context, service keychain.Service, secret string) error,
-) func(service keychain.Service, secret string) error {
+	ctx context.Context, keep func(ctx context.Context, typed []config.TypedSecret) error,
+) func(typed []config.TypedSecret) error {
 	if keep == nil {
 		return nil
 	}
 
-	return func(service keychain.Service, secret string) error { return keep(ctx, service, secret) }
+	return func(typed []config.TypedSecret) error { return keep(ctx, typed) }
 }
 
 // placeUnder is place bound to ctx, as config.SaveEdit takes it, or nil where

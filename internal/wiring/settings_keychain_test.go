@@ -90,3 +90,25 @@ func TestSettingsHandsTypedSlackSecretsToTheKeychain(t *testing.T) {
 			slackauth.ErrKeepRefused)
 	}
 }
+
+func TestSettingsSaveOfWhatItReadKeepsTheTokenSourcesAsTheFileHoldsThem(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	// A keychain keeps the token, so the read shows neither source; the
+	// files are read where there is none, as over SSH with no session bus.
+	path, deps := settingsUnder(t, `{"jira": {"base_url": "`+homeJira+`", "token_env": "JIRA_TOKEN", `+
+		`"token_command": "pass show jira"}}`, onMacOS(&fakeSecurity{}))
+	read, over, _ := deps.Settings.Read()
+
+	// Act
+	_, _, err := deps.Settings.Save(t.Context(), read, nil, over)
+
+	// Assert
+	onDisk, _, readErr := config.LoadLayersAt(config.Files{Home: path})
+	if err != nil || readErr != nil || onDisk.Jira.TokenEnv != "JIRA_TOKEN" ||
+		onDisk.Jira.TokenCommand != "pass show jira" {
+		t.Errorf("Save = %v; the file holds token_env %q, token_command %q (%v); want both as it held them",
+			err, onDisk.Jira.TokenEnv, onDisk.Jira.TokenCommand, readErr)
+	}
+}

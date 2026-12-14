@@ -54,3 +54,79 @@ func (s Secret) GoString() string {
 func (s Secret) Reveal() string {
 	return string(s)
 }
+
+// CredentialStore is where every credential is read from: a keychain, or the
+// files, the environment and programs. It is the one spelling the config,
+// doctor and the --web API share. The zero value is Unknown, never asked,
+// which no reader takes for the files: it reports every credential missing,
+// and credentials.Apply refuses it.
+type CredentialStore int
+
+const (
+	// CredentialStoreUnknown is a store no one has looked for yet.
+	CredentialStoreUnknown CredentialStore = iota
+	// CredentialStoreMacOSKeychain is the macOS keychain.
+	CredentialStoreMacOSKeychain
+	// CredentialStoreSecretService is a Linux desktop's Secret Service.
+	CredentialStoreSecretService
+	// CredentialStoreFiles is the configuration files, the environment and
+	// programs, where there is no keychain.
+	CredentialStoreFiles
+)
+
+// Spelled is the store as every report spells it, doctor's JSON and the
+// --web API alike: keychain, secret_service or files; and whether it has a
+// spelling, which a store no one has looked for has not. A map keyed by
+// every store, so exhaustive names a store added later until it is spelled
+// here.
+func (s CredentialStore) Spelled() (string, bool) {
+	spelled := map[CredentialStore]string{
+		CredentialStoreUnknown:       "",
+		CredentialStoreMacOSKeychain: "keychain",
+		CredentialStoreSecretService: "secret_service",
+		CredentialStoreFiles:         "files",
+	}[s]
+
+	return spelled, spelled != ""
+}
+
+// Layer is which configuration file a setting was read from.
+type Layer int
+
+const (
+	// LayerHome is the home directory's file.
+	LayerHome Layer = iota
+	// LayerRepository is the repository's file, layered over it.
+	LayerRepository
+)
+
+// HeldCredential is a credential, or the source of one, a configuration file
+// sets: the file it is in and its key, never its value.
+type HeldCredential struct {
+	Layer Layer
+	Key   string
+}
+
+// The keys of the Jira token's sources a file may set: a setting's key, not
+// a credential.
+const (
+	KeyJiraToken        = "jira.token"
+	KeyJiraTokenEnv     = "jira.token_env"     //nolint:gosec // a setting's key, not a credential
+	KeyJiraTokenCommand = "jira.token_command" //nolint:gosec // a setting's key, not a credential
+)
+
+// heldIn is every source of the Jira token the layer decoded as cfg sets.
+func heldIn(layer Layer, cfg Config) []HeldCredential {
+	var held []HeldCredential
+
+	for key, value := range map[string]string{
+		KeyJiraToken: cfg.Jira.Token.Reveal(), KeyJiraTokenEnv: cfg.Jira.TokenEnv,
+		KeyJiraTokenCommand: cfg.Jira.TokenCommand,
+	} {
+		if value != "" {
+			held = append(held, HeldCredential{Layer: layer, Key: key})
+		}
+	}
+
+	return held
+}

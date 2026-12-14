@@ -14,6 +14,7 @@ import (
 
 	"github.com/jacob-delgado/workflow/internal/cli/cmdkit"
 	"github.com/jacob-delgado/workflow/internal/config"
+	"github.com/jacob-delgado/workflow/internal/credentials"
 	"github.com/jacob-delgado/workflow/internal/forge"
 	"github.com/jacob-delgado/workflow/internal/httpx"
 	"github.com/jacob-delgado/workflow/internal/jira"
@@ -424,8 +425,8 @@ func checkJira(
 		return credentialMissing("jira", err.Error())
 	}
 
-	if token == "" && settings.AuthMode() != config.AuthNone {
-		return credentialMissing("jira", "no token from "+source)
+	if token == "" && source.Source != credentials.SourceNone {
+		return credentialMissing("jira", "no token from "+source.String())
 	}
 
 	settings.Token = token

@@ -33,7 +33,6 @@ const (
 // Questions a first run asks.
 const (
 	askedToken    = "Your Jira personal access token"
-	askedKeychain = "Where should the token be kept?"
 	askedWebhook  = "A Slack incoming webhook URL"
 	authenticated = "authenticates as Fred F. User (fred)"
 )
@@ -45,6 +44,9 @@ type firstRun struct {
 	where  setup.Where
 	stored string
 	status int
+	// noKeychain, when set, is a machine with no keychain, whose file keeps
+	// the token.
+	noKeychain bool
 	// held, when set, keeps the check with Jira from answering once armed.
 	held *hold
 	// checked is the Authorization each check with Jira sent, in order.
@@ -86,7 +88,14 @@ func (r *firstRun) deps(t *testing.T) tui.Deps {
 	working := reposWorld()
 	working.issues = nil
 	deps := working.deps()
-	guide := setup.Guide{Where: r.where, Doer: jira.Doer(r.jira), StoreSecret: r.keep}
+
+	guide := setup.Guide{
+		Where: r.where, Doer: jira.Doer(r.jira), Credentials: config.CredentialStoreMacOSKeychain, StoreSecret: r.keep,
+	}
+	if r.noKeychain {
+		guide.Credentials, guide.StoreSecret = config.CredentialStoreFiles, nil
+	}
+
 	deps.Settings.Setup = seams.Setup{
 		Offer: guide.Offer,
 		Check: func(ctx context.Context, settings config.Jira) (string, error) {
@@ -149,17 +158,16 @@ func webhookTyped() []string {
 	return []string{pasted(firstRunWebhook), keyEnter}
 }
 
-// throughEveryQuestion is toTheToken, the keychain kept as offered, then the
-// webhook, up to the last look before the write.
+// throughEveryQuestion is toTheToken, then the webhook, up to the last look
+// before the write.
 func throughEveryQuestion() []string {
-	return append(append(toTheToken(), keyEnter), webhookTyped()...)
+	return append(toTheToken(), webhookTyped()...)
 }
 
-// throughEveryQuestionAtHome is toTheTokenAtHome, then the keychain row moved
-// to with the key given and chosen, and the webhook, up to the last look
-// before the write.
-func throughEveryQuestionAtHome(keychain string) []string {
-	return append(append(toTheTokenAtHome(), keychain, keyEnter), webhookTyped()...)
+// throughEveryQuestionAtHome is toTheTokenAtHome, then the webhook, up to the
+// last look before the write.
+func throughEveryQuestionAtHome() []string {
+	return append(toTheTokenAtHome(), webhookTyped()...)
 }
 
 func TestTheNoFileScreenOffersToSetOneUpHere(t *testing.T) {
@@ -185,18 +193,8 @@ func TestSetUpChecksTheTokenAndNeverShowsIt(t *testing.T) {
 
 	// Assert
 	view := asked.View().Content
-	requireScreen(t, view, authenticated, askedKeychain)
+	requireScreen(t, view, authenticated, askedWebhook)
 	refuseScreen(t, view, firstRunToken)
-}
-
-func TestSetUpInARepositoryAsksWhereToKeepTheToken(t *testing.T) {
-	t.Parallel()
-
-	// Act
-	asked := typing(t, newFirstRun(t, http.StatusOK).model(t, false), toTheToken()...)
-
-	// Assert
-	requireScreen(t, asked.View().Content, authenticated, askedKeychain)
 }
 
 func TestSetUpWritesTheFileWithTheTokenInTheKeychainAndReopens(t *testing.T) {
@@ -204,7 +202,7 @@ func TestSetUpWritesTheFileWithTheTokenInTheKeychainAndReopens(t *testing.T) {
 
 	// Arrange
 	run := newFirstRun(t, http.StatusOK)
-	answered := typing(t, run.model(t, false), throughEveryQuestionAtHome(keyHome)...)
+	answered := typing(t, run.model(t, false), throughEveryQuestionAtHome()...)
 
 	// Act
 	written, cmd := pressed(t, answered, keyEnter)
@@ -226,12 +224,13 @@ func TestSetUpWritesTheFileWithTheTokenInTheKeychainAndReopens(t *testing.T) {
 	}
 }
 
-func TestSetUpKeepsTheTokenInTheFileWhenTheKeychainIsDeclined(t *testing.T) {
+func TestSetUpKeepsTheTokenInTheFileWhereThereIsNoKeychain(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
 	run := newFirstRun(t, http.StatusOK)
-	answered := typing(t, run.model(t, false), throughEveryQuestionAtHome("down")...)
+	run.noKeychain = true
+	answered := typing(t, run.model(t, false), throughEveryQuestionAtHome()...)
 
 	// Act
 	written, cmd := pressed(t, answered, keyEnter)
@@ -240,16 +239,16 @@ func TestSetUpKeepsTheTokenInTheFileWhenTheKeychainIsDeclined(t *testing.T) {
 	// Assert
 	cfg, _, err := config.LoadLayersAt(config.Files{Home: run.where.Path(setup.Home)})
 	if err != nil || cfg.Jira.Token.Reveal() != firstRunToken || run.stored != "" {
-		t.Errorf("wrote %+v (%v), keychain %q; want the token in the file alone", cfg.Jira, err, run.stored)
+		t.Errorf("wrote %+v (%v), keychain %q; want the token in the file alone", cfg.Redacted().Jira, err, run.stored)
 	}
 }
 
-func TestSetUpInARepositoryKeepsTheTokenInTheKeychainByDefault(t *testing.T) {
+func TestSetUpInARepositoryKeepsTheTokenInTheKeychain(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
 	run := newFirstRun(t, http.StatusOK)
-	answered := typing(t, run.model(t, false), append(toTheToken(), keyEnter, keyEnter)...)
+	answered := typing(t, run.model(t, false), append(toTheToken(), keyEnter)...)
 
 	// Act
 	written, cmd := pressed(t, answered, keyEnter)
@@ -257,11 +256,10 @@ func TestSetUpInARepositoryKeepsTheTokenInTheKeychainByDefault(t *testing.T) {
 
 	// Assert
 	cfg, _, err := config.LoadLayersAt(config.Files{Repo: run.where.Path(setup.Repository)})
-	if err != nil || cfg.Jira.Token != "" || !cfg.Jira.Keychain || run.stored != firstRunToken ||
-		written.Destination().Dir() != apiCmd {
-		t.Errorf("wrote %+v (%v), keychain kept the token %t, reopened in %q; want the repository's file reading "+
-			"the keychain and workflow reopened", cfg.Redacted().Jira, err, run.stored == firstRunToken,
-			written.Destination().Dir())
+	if err != nil || cfg.Jira.Token != "" || run.stored != firstRunToken || written.Destination().Dir() != apiCmd {
+		t.Errorf("wrote %+v (%v), keychain kept the token %t, reopened in %q; want the repository's file holding "+
+			"no token, the keychain keeping it, and workflow reopened", cfg.Redacted().Jira, err,
+			run.stored == firstRunToken, written.Destination().Dir())
 	}
 }
 
@@ -364,16 +362,14 @@ func TestSetUpUnderDryRunWritesNothing(t *testing.T) {
 	requireScreen(t, held.View().Content, "dry run: would write")
 }
 
-func TestSetUpUnderDryRunOffersNoKeychainAtHome(t *testing.T) {
+func TestSetUpUnderDryRunAsksForTheWebhookAfterTheCheck(t *testing.T) {
 	t.Parallel()
 
 	// Act
 	asked := typing(t, newFirstRun(t, http.StatusOK).model(t, true), toTheTokenAtHome()...)
 
 	// Assert
-	view := asked.View().Content
-	requireScreen(t, view, authenticated, askedWebhook)
-	refuseScreen(t, view, askedKeychain)
+	requireScreen(t, asked.View().Content, authenticated, askedWebhook)
 }
 
 func TestSettingsWithNoFileOpensTheSetUp(t *testing.T) {
@@ -406,11 +402,25 @@ func TestSetUpInARepositorySaysToIgnoreTheFile(t *testing.T) {
 	requireScreen(t, arrived.View().Content, "set up; add it to .gitignore")
 }
 
+func TestSetUpsLastLookSaysTheFileKeepsTheTokenWhereThereIsNoKeychain(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	run := newFirstRun(t, http.StatusOK)
+	run.noKeychain = true
+
+	// Act
+	asked := typing(t, run.model(t, false), throughEveryQuestionAtHome()...)
+
+	// Assert
+	requireScreen(t, asked.View().Content, "Token  in the file")
+}
+
 func TestSetUpsLastLookNamesEveryAnswerButTheCredentials(t *testing.T) {
 	t.Parallel()
 
 	// Act
-	asked := typing(t, newFirstRun(t, http.StatusOK).model(t, false), throughEveryQuestionAtHome(keyHome)...)
+	asked := typing(t, newFirstRun(t, http.StatusOK).model(t, false), throughEveryQuestionAtHome()...)
 
 	// Assert
 	view := asked.View().Content
@@ -497,7 +507,7 @@ func TestSetUpKeepsAFailedCheckWhenAsked(t *testing.T) {
 		append(toTheTokenAtHome(), "down", keyEnter)...)
 
 	// Assert
-	requireScreen(t, kept.View().Content, askedKeychain)
+	requireScreen(t, kept.View().Content, askedWebhook)
 }
 
 func TestSetUpEscWalksBackThroughTheQuestions(t *testing.T) {
@@ -508,10 +518,8 @@ func TestSetUpEscWalksBackThroughTheQuestions(t *testing.T) {
 		want string
 	}{
 		"from the write":           {keys: throughEveryQuestion(), want: askedWebhook},
-		"from the webhook":         {keys: append(toTheToken(), keyEnter), want: askedKeychain},
-		"from the keychain here":   {keys: toTheToken(), want: askedToken},
-		"from the webhook at home": {keys: append(toTheTokenAtHome(), keyEnter), want: askedKeychain},
-		"from the keychain":        {keys: toTheTokenAtHome(), want: askedToken},
+		"from the webhook":         {keys: toTheToken(), want: askedToken},
+		"from the webhook at home": {keys: toTheTokenAtHome(), want: askedToken},
 		"from a check":             {keys: toTheToken(), want: askedToken},
 		"with Jira left out":       {keys: []string{keyEnter, keyEnter, keyEnter}, want: "Jira's address"},
 		"from the token":           {keys: []string{keyEnter, keyEnter, "a", keyEnter}, want: "Jira's address"},
@@ -624,4 +632,16 @@ func TestSetUpTypesTheAddressAgainWhenItIsNotOne(t *testing.T) {
 
 	// Assert
 	requireScreen(t, again.View().Content, "Jira's address, such as")
+}
+
+func TestSetupOffersNoChoiceOfWhereTheTokenGoes(t *testing.T) {
+	t.Parallel()
+
+	// Act
+	asked := typing(t, newFirstRun(t, http.StatusOK).model(t, false), toTheToken()...)
+
+	// Assert
+	view := asked.View().Content
+	requireScreen(t, view, askedWebhook)
+	refuseScreen(t, view, "Where should the token be kept?", "In the file")
 }

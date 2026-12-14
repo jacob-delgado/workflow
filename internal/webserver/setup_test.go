@@ -39,11 +39,12 @@ const (
 // into directories of the test's own and checks with a Jira answering with
 // status; reached records each directory the server took up again.
 type firstRun struct {
-	where   setup.Where
-	status  int
-	stored  string
-	reached []string
-	noted   []string
+	where    setup.Where
+	status   int
+	keychain bool
+	stored   string
+	reached  []string
+	noted    []string
 }
 
 // newFirstRun is a first run over a Jira that answers with status.
@@ -61,18 +62,23 @@ func (r *firstRun) jira(request *http.Request) (*http.Response, error) {
 	}, nil
 }
 
-// deps wires the run's setup, the keychain, and a way to take the file up.
+// deps wires the run's setup, the keychain where the run has one, and a way
+// to take the file up.
 func (r *firstRun) deps(t *testing.T) webserver.Deps {
 	t.Helper()
 
-	keep := func(_ context.Context, _ keychain.Service, secret string) error {
-		r.stored = secret
+	guide := setup.Guide{Where: r.where, Doer: jira.Doer(r.jira), Credentials: config.CredentialStoreFiles}
+	if r.keychain {
+		guide.Credentials = config.CredentialStoreMacOSKeychain
+		guide.StoreSecret = func(_ context.Context, _ keychain.Service, secret string) error {
+			r.stored = secret
 
-		return nil
+			return nil
+		}
 	}
-	guide := setup.Guide{Where: r.where, Doer: jira.Doer(r.jira), StoreSecret: keep}
 
 	deps := webserver.Deps{
+		Credentials:  guide.Credentials,
 		Repositories: seams.Repositories{Here: seams.Place{Dir: r.where.WorkDir}, Home: r.where.HomeDir},
 		Unexpected:   func(_ config.Config, err error) { r.noted = append(r.noted, err.Error()) },
 		Settings: seams.Settings{
@@ -104,20 +110,19 @@ func (r *firstRun) handler(t *testing.T) http.Handler {
 }
 
 // setupBody is a request to set up in the repository with the typed token,
-// kept in the keychain when keychain says, and unchecked when keep says.
-func setupBody(t *testing.T, keychain, keep bool) string {
+// unchecked when keep says.
+func setupBody(t *testing.T, keep bool) string {
 	t.Helper()
 
-	return setupBodyAt(t, api.SetupPlaceNameRepository, keychain, keep)
+	return setupBodyAt(t, api.SetupPlaceNameRepository, keep)
 }
 
 // setupBodyAt is setupBody for the file at place.
-func setupBodyAt(t *testing.T, place api.SetupPlaceName, keychain, keep bool) string {
+func setupBodyAt(t *testing.T, place api.SetupPlaceName, keep bool) string {
 	t.Helper()
 
 	body, err := json.Marshal(api.SetupRequest{
-		Place: place, JiraBaseURL: setupJira, JiraToken: setupToken,
-		WebhookURL: "", Keychain: keychain, KeepUnchecked: keep,
+		Place: place, JiraBaseURL: setupJira, JiraToken: setupToken, WebhookURL: "", KeepUnchecked: keep,
 	})
 	if err != nil {
 		t.Fatalf("encoding the request: %v", err)
@@ -131,15 +136,16 @@ func TestSetupIsOfferedWhereNoFileApplies(t *testing.T) {
 
 	// Arrange
 	run := newFirstRun(t, http.StatusOK)
+	run.keychain = true
 
 	// Act
 	offer := webtest.Decode[api.SetupOffer](t, webtest.Get(t, run.handler(t), setupPath))
 
 	// Assert
 	if !offer.Needed || len(offer.Places) != 2 || offer.Places[0].Place != api.SetupPlaceNameRepository ||
-		!offer.Places[0].Keychain || offer.Places[1].Shown != "~/"+config.FileName || !offer.Places[1].Keychain {
+		offer.Places[1].Shown != "~/"+config.FileName || offer.CredentialStore != api.CredentialStoreKeychain {
 		t.Errorf("offer = %+v, want setup needed, the repository first and home shown from home, "+
-			"the keychain for each", offer)
+			"the keychain keeping the token", offer)
 	}
 }
 
@@ -161,10 +167,10 @@ func TestSetupWritesTheFileAndServesItWithoutTheToken(t *testing.T) {
 
 	// Arrange
 	run := newFirstRun(t, http.StatusOK)
+	run.keychain = true
 
 	// Act
-	recorder := webtest.Send(t, run.handler(t), http.MethodPost, setupPath, setupBodyAt(t, api.SetupPlaceNameHome, true,
-		false))
+	recorder := webtest.Send(t, run.handler(t), http.MethodPost, setupPath, setupBodyAt(t, api.SetupPlaceNameHome, false))
 
 	// Assert
 	result := webtest.Decode[api.SetupResult](t, recorder)
@@ -186,7 +192,7 @@ func TestAfterASetupTheConfigurationIsServedMasked(t *testing.T) {
 	// Arrange
 	run := newFirstRun(t, http.StatusOK)
 	handler := run.handler(t)
-	webtest.Send(t, handler, http.MethodPost, setupPath, setupBody(t, false, false))
+	webtest.Send(t, handler, http.MethodPost, setupPath, setupBody(t, false))
 
 	// Act
 	read := webtest.Get(t, handler, "/api/config")
@@ -198,14 +204,14 @@ func TestAfterASetupTheConfigurationIsServedMasked(t *testing.T) {
 	}
 }
 
-func TestSetupKeepsTheTokenInTheFileWhenTheKeychainIsDeclined(t *testing.T) {
+func TestSetupKeepsTheTokenInTheFileWhereThereIsNoKeychain(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
 	run := newFirstRun(t, http.StatusOK)
 
 	// Act
-	recorder := webtest.Send(t, run.handler(t), http.MethodPost, setupPath, setupBody(t, false, false))
+	recorder := webtest.Send(t, run.handler(t), http.MethodPost, setupPath, setupBody(t, false))
 
 	// Assert
 	result := webtest.Decode[api.SetupResult](t, recorder)
@@ -227,7 +233,7 @@ func TestSetupNeverAnswersOrNotesTheToken(t *testing.T) {
 			run := newFirstRun(t, status)
 
 			// Act
-			recorder := webtest.Send(t, run.handler(t), http.MethodPost, setupPath, setupBody(t, false, false))
+			recorder := webtest.Send(t, run.handler(t), http.MethodPost, setupPath, setupBody(t, false))
 
 			// Assert
 			noted := strings.Join(run.noted, " ")
@@ -245,7 +251,7 @@ func TestSetupRefusesATokenJiraDoesNotAccept(t *testing.T) {
 	run := newFirstRun(t, http.StatusUnauthorized)
 
 	// Act
-	recorder := webtest.Send(t, run.handler(t), http.MethodPost, setupPath, setupBody(t, false, false))
+	recorder := webtest.Send(t, run.handler(t), http.MethodPost, setupPath, setupBody(t, false))
 
 	// Assert
 	failure := webtest.Decode[api.Problem](t, recorder)
@@ -267,7 +273,7 @@ func TestSetupKeepsATokenUncheckedWhenAsked(t *testing.T) {
 	run := newFirstRun(t, http.StatusUnauthorized)
 
 	// Act
-	recorder := webtest.Send(t, run.handler(t), http.MethodPost, setupPath, setupBody(t, false, true))
+	recorder := webtest.Send(t, run.handler(t), http.MethodPost, setupPath, setupBody(t, true))
 
 	// Assert
 	result := webtest.Decode[api.SetupResult](t, recorder)
@@ -285,7 +291,7 @@ func TestSetupIsRefusedWhereAFileApplies(t *testing.T) {
 	cfg.Path = run.where.Path(setup.Home)
 
 	// Act
-	recorder := webtest.Send(t, webtest.Serve(t, run.deps(t), cfg), http.MethodPost, setupPath, setupBody(t, false, false))
+	recorder := webtest.Send(t, webtest.Serve(t, run.deps(t), cfg), http.MethodPost, setupPath, setupBody(t, false))
 
 	// Assert
 	failure := webtest.Decode[api.Problem](t, recorder)
@@ -301,7 +307,7 @@ func TestSetupTakesTheFileUpWhereTheServerWorks(t *testing.T) {
 	run := newFirstRun(t, http.StatusOK)
 
 	// Act
-	webtest.Send(t, run.handler(t), http.MethodPost, setupPath, setupBody(t, false, false))
+	webtest.Send(t, run.handler(t), http.MethodPost, setupPath, setupBody(t, false))
 
 	// Assert
 	if len(run.reached) != 1 || run.reached[0] != run.where.WorkDir {
@@ -322,7 +328,7 @@ func TestSetupTakesUpAFileMadeSinceTheServerStarted(t *testing.T) {
 	}
 
 	// Act
-	recorder := webtest.Send(t, handler, http.MethodPost, setupPath, setupBody(t, false, false))
+	recorder := webtest.Send(t, handler, http.MethodPost, setupPath, setupBody(t, false))
 
 	// Assert
 	read := webtest.Get(t, handler, "/api/config")
@@ -356,7 +362,7 @@ func TestTwoSetupsAtOnceWriteOnce(t *testing.T) {
 
 	var both sync.WaitGroup
 	for range 2 {
-		both.Go(func() { codes <- webtest.Send(t, handler, http.MethodPost, setupPath, setupBody(t, false, false)).Code })
+		both.Go(func() { codes <- webtest.Send(t, handler, http.MethodPost, setupPath, setupBody(t, false)).Code })
 	}
 
 	both.Wait()
@@ -379,7 +385,7 @@ func TestSetupWithJiraLeftOutAsksNoOne(t *testing.T) {
 
 	// Arrange
 	run := newFirstRun(t, http.StatusUnauthorized)
-	body := `{"place":"home","jira_base_url":"","jira_token":"","webhook_url":"","keychain":false,"keep_unchecked":false}`
+	body := `{"place":"home","jira_base_url":"","jira_token":"","webhook_url":"","keep_unchecked":false}`
 
 	// Act
 	recorder := webtest.Send(t, run.handler(t), http.MethodPost, setupPath, body)
@@ -404,7 +410,7 @@ func TestSetupNeverWritesOverAFileAtThePathChosen(t *testing.T) {
 	}
 
 	// Act
-	recorder := webtest.Send(t, run.handler(t), http.MethodPost, setupPath, setupBody(t, false, false))
+	recorder := webtest.Send(t, run.handler(t), http.MethodPost, setupPath, setupBody(t, false))
 
 	// Assert
 	kept, readErr := os.ReadFile(path)
@@ -413,43 +419,24 @@ func TestSetupNeverWritesOverAFileAtThePathChosen(t *testing.T) {
 	}
 }
 
-func TestSetupRefusesTheKeychainWhereThereIsNone(t *testing.T) {
-	t.Parallel()
-
-	// Arrange
-	run := newFirstRun(t, http.StatusOK)
-	deps := run.deps(t)
-	guide := setup.Guide{Where: run.where, Doer: jira.Doer(run.jira)}
-	deps.Settings.Setup.Write = guide.Write
-
-	// Act
-	recorder := webtest.Send(t, webtest.Serve(t, deps, config.Default()), http.MethodPost, setupPath, setupBody(t, true,
-		false))
-
-	// Assert
-	failure := webtest.Decode[api.Problem](t, recorder)
-	if recorder.Code != http.StatusUnprocessableEntity || failure.Code != api.ProblemCodeUnprocessable {
-		t.Errorf("status %d, problem %+v; want 422 unprocessable", recorder.Code, failure)
-	}
-}
-
 func TestSetupKeepsTheTokenOfARepositoryFileInTheKeychain(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
 	run := newFirstRun(t, http.StatusOK)
+	run.keychain = true
 
 	// Act
-	recorder := webtest.Send(t, run.handler(t), http.MethodPost, setupPath, setupBody(t, true, false))
+	recorder := webtest.Send(t, run.handler(t), http.MethodPost, setupPath, setupBody(t, false))
 
 	// Assert
 	result := webtest.Decode[api.SetupResult](t, recorder)
 
 	written, err := os.ReadFile(result.Path)
 	if recorder.Code != http.StatusOK || !result.Keychain || run.stored != setupToken || err != nil ||
-		strings.Contains(string(written), setupToken) || !strings.Contains(string(written), `"keychain": true`) {
-		t.Errorf("status %d, result %+v, file %q (%v); want the repository's file reading the keychain, "+
-			"which keeps the token", recorder.Code, result, written, err)
+		strings.Contains(string(written), setupToken) {
+		t.Errorf("status %d, result %+v, file %q (%v); want the repository's file holding no token, "+
+			"the keychain keeping it", recorder.Code, result, written, err)
 	}
 }
 
@@ -462,8 +449,7 @@ func TestSetupWithNoWayToTakeTheFileUpSaysSo(t *testing.T) {
 	deps.Reach = nil
 
 	// Act
-	recorder := webtest.Send(t, webtest.Serve(t, deps, config.Default()), http.MethodPost, setupPath, setupBody(t, false,
-		false))
+	recorder := webtest.Send(t, webtest.Serve(t, deps, config.Default()), http.MethodPost, setupPath, setupBody(t, false))
 
 	// Assert
 	result := webtest.Decode[api.SetupResult](t, recorder)
@@ -481,8 +467,7 @@ func TestSetupThatCannotBeTakenUpIsNoted(t *testing.T) {
 	deps.Reach = func(context.Context, string) (webserver.World, error) { return webserver.World{}, errSetupUnreachable }
 
 	// Act
-	recorder := webtest.Send(t, webtest.Serve(t, deps, config.Default()), http.MethodPost, setupPath, setupBody(t, false,
-		false))
+	recorder := webtest.Send(t, webtest.Serve(t, deps, config.Default()), http.MethodPost, setupPath, setupBody(t, false))
 
 	// Assert
 	result := webtest.Decode[api.SetupResult](t, recorder)
@@ -513,7 +498,7 @@ func TestSetupNamesTheCheckThatDidNotPass(t *testing.T) {
 
 			// Arrange
 			run := newFirstRun(t, each.status)
-			body := strings.Replace(setupBody(t, false, false), setupJira, each.address, 1)
+			body := strings.Replace(setupBody(t, false), setupJira, each.address, 1)
 
 			// Act
 			recorder := webtest.Send(t, run.handler(t), http.MethodPost, setupPath, body)
@@ -542,7 +527,7 @@ func TestSetupNeverKeepsAnAddressThatIsNotOne(t *testing.T) {
 
 			// Arrange
 			run := newFirstRun(t, http.StatusOK)
-			body := strings.Replace(setupBody(t, false, true), setupJira, address, 1)
+			body := strings.Replace(setupBody(t, true), setupJira, address, 1)
 
 			// Act
 			recorder := webtest.Send(t, run.handler(t), http.MethodPost, setupPath, body)
@@ -626,8 +611,8 @@ func TestSetupWhoseWriteFailsSaysWhyByItsKind(t *testing.T) {
 			}
 
 			// Act
-			recorder := webtest.Send(t, webtest.Serve(t, deps, config.Default()), http.MethodPost, setupPath, setupBody(t, false,
-				false))
+			served := webtest.Serve(t, deps, config.Default())
+			recorder := webtest.Send(t, served, http.MethodPost, setupPath, setupBody(t, false))
 
 			// Assert
 			if failure := webtest.Decode[api.Problem](t, recorder); recorder.Code != tt.wantCode || failure.Code != tt.wantKind {

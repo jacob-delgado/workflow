@@ -211,8 +211,10 @@ type directoryStatus struct {
 }
 
 // statusesOf gathers the status of the repository at each directory, which
-// reads its own configuration, recording every request in one log and saying
-// on the live line which directory it is reading, and how many it has read.
+// reads its own configuration, recording every request in one log, warning
+// once a run of each source of a credential a keychain leaves unread there,
+// and saying on the live line which directory it is reading, and how many it
+// has read.
 func statusesOf(
 	cmd *cobra.Command, live console.Wait, dirs []string, requestLog *wiring.RequestLog,
 ) []directoryStatus {
@@ -227,6 +229,7 @@ func statusesOf(
 		}
 
 		conn := cmdkit.ConnectAt(cmd.Context(), cmd, status.found, requestLog)
+		cmdkit.WarnIgnored(cmd, conn.Config.Layers(), conn.Ignored)
 		statuses[index].facts, statuses[index].err = statusOf(cmd.Context(), conn)
 		statuses[index].ascii = conn.Config.UI.ASCII
 	}
