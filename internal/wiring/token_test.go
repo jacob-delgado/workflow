@@ -48,7 +48,7 @@ func TestResolveTokenPrefersTheFileThenTheCommand(t *testing.T) {
 			}
 
 			// Assert
-			if token.Reveal() != tt.wantToken || source != tt.wantSource {
+			if token.Reveal() != tt.wantToken || source.String() != tt.wantSource {
 				t.Errorf("ResolveToken = %q from %q, want %q from %q", token, source, tt.wantToken, tt.wantSource)
 			}
 		})
@@ -69,7 +69,7 @@ func TestResolveTokenReadsAnEnvironmentVariable(t *testing.T) {
 	}
 
 	// Assert
-	if token != "env-token" || !strings.Contains(source, "WF_TEST_TOKEN") {
+	if token != "env-token" || !strings.Contains(source.String(), "WF_TEST_TOKEN") {
 		t.Errorf("ResolveToken = %q from %q, want the env value and its name in the source", token, source)
 	}
 }

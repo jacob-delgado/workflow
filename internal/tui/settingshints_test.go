@@ -53,35 +53,6 @@ func TestTheTokenHintNamesTheVariableItIsTakenFrom(t *testing.T) {
 	requireScreen(t, view, "Taken from token_env: JIRA_TOKEN")
 }
 
-func TestTheTokenHintNamesTheKeychainItIsTakenFromOverTheOtherSources(t *testing.T) {
-	t.Parallel()
-
-	// Arrange
-	repo := newWorld()
-	repo.settings.Jira.Token, repo.settings.Jira.Keychain = "", true
-	repo.settings.Jira.TokenCommand, repo.settings.Jira.TokenEnv = sourceCommand, sourceVariable
-
-	// Act
-	view := typing(t, repo.live(t, 120, 40), toRow(tokenRow)...).View().Content
-
-	// Assert
-	requireScreen(t, view, "Taken from your keychain, for this address.")
-}
-
-func TestTheTokenHintFollowsTheKeychainAsItIsTurnedOn(t *testing.T) {
-	t.Parallel()
-
-	// Arrange
-	repo := newWorld()
-	repo.settings.Jira.Token = ""
-
-	// Act
-	view := typing(t, repo.live(t, 120, 40), append(toRow(keychainRow), "space", "k")...).View().Content
-
-	// Assert
-	requireScreen(t, view, "Taken from your keychain, for this address.")
-}
-
 func TestTheTokenHintSaysWhereATypedTokenIsKept(t *testing.T) {
 	t.Parallel()
 
@@ -93,7 +64,7 @@ func TestTheTokenHintSaysWhereATypedTokenIsKept(t *testing.T) {
 	view := typing(t, repo.live(t, 120, 40), toRow(tokenRow)...).View().Content
 
 	// Assert
-	requireScreen(t, view, "A personal access token, kept in your keychain for this address on macOS")
+	requireScreen(t, view, "A personal access token, kept in your keychain for this address")
 }
 
 func TestTheTokenHintSaysAStoredTokenIsUsedOverItsSource(t *testing.T) {
@@ -111,10 +82,6 @@ func TestTheTokenHintSaysAStoredTokenIsUsedOverItsSource(t *testing.T) {
 		{
 			"a variable", func(cfg *config.Config) { cfg.Jira.TokenEnv = sourceVariable },
 			"The token stored here is used over token_env: JIRA_TOKEN.",
-		},
-		{
-			"the keychain", func(cfg *config.Config) { cfg.Jira.Keychain = true },
-			"The token stored here is used over your keychain, for this address.",
 		},
 	}
 	for _, test := range tests {

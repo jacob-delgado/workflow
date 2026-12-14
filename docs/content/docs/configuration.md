@@ -89,11 +89,11 @@ credentials with it:
 A repository's file that leaves the address alone, or repeats the home file's,
 still inherits them, and one that moves it may set a token of its own. A
 Slack user token is only ever sent to Slack, so a repository naming another
-`channel` keeps it; a webhook URL is its own address. `jira.keychain` is no
-credential and is inherited either way: it reads the
-[keychain item](#the-operating-systems-keychain) kept for the address in
-effect, so a repository that points Jira somewhere else reads the token kept
-for that address, never the one kept for your home file's.
+`channel` keeps it; a webhook URL is its own address. Where there is a
+keychain, the Jira token is the [keychain item](#the-operating-systems-keychain)
+kept for the address in effect, so a repository that points Jira somewhere
+else reads the token kept for that address, never the one kept for your home
+file's.
 
 **Only your home file may run a program or read the environment.** Three
 settings do: `jira.token_command` runs a program, `jira.token_env` reads an
@@ -103,7 +103,10 @@ or above the current directory — a repository's, or the current directory's
 outside one — that sets any of them to anything but empty is refused when it
 loads, with an error naming the file and the setting, and a save that would
 write one there is refused the same way. Set them in `~/.workflow.json`, which
-the repository's file layers over.
+the repository's file layers over. Where there is a keychain, a repository's
+`jira.token_command` or `jira.token_env` is not refused but
+[ignored](#where-credentials-live), as every source of the Jira token in a file
+is there, with a warning.
 
 A save writes the repository's file when there is one: Settings, the web's or
 the terminal's, writes only what differs from your home file, so a token
@@ -113,10 +116,10 @@ change at home still reaches the repository. Nor is a credential you type there
 keychain — or a setting only your home file may make: the save is refused,
 writing nothing, and you set it in your home file instead. A Jira token you type
 is the exception where there is a keychain (macOS, or Linux with a Secret
-Service): it goes to the
-keychain item for the Jira address, never into a file, and the file saved reads
-it from there, so a repository that points Jira at another address takes a token
-of its own from Settings. A credential already in the repository's file is kept,
+Service): it goes to the keychain item for the Jira address, never into a file,
+so a repository that points Jira at another address takes a token of its own
+from Settings. A token typed with no `jira.base_url` to keep it under is
+refused there, saving nothing. A credential already in the repository's file is kept,
 and can be removed. `workflow config init` in a repository, over a home file,
 starts from the home file's settings — a question left blank keeps the home
 file's answer — and `--template` writes an empty layer rather than blanks that
@@ -161,10 +164,9 @@ refused]({{< relref "/docs/faq#when-the-configuration-file-is-refused" >}}).
 | --- | --- | --- |
 | `version` | no | The file format's version, which `workflow config init` writes first. `"1"` is the only one this build reads; empty (the default) means the current one, and any other value is refused when the file loads rather than half-read against a format it was not written for. |
 | `jira.base_url` | for Jira as the tracker | Root URL of your Jira instance, e.g. `https://jira.example.com`. It must be https, or http only to this machine (`localhost` or a loopback address): every request carries the token and every `jira.headers` value. Leave it empty to use the forge's issues instead: the Issues pane then lists the open issues assigned to you on your forge. An address that is not an absolute `https` URL, or `http` to this machine, or that carries a username and password, is refused when the file loads, without quoting it. |
-| `jira.token` | one of these four, with `jira.base_url` | Personal access token. |
-| `jira.keychain` | one of these four, with `jira.base_url` | `true` reads the token from the OS keychain item kept for `jira.base_url`, where there is a keychain, so the file holds no secret. Any file may set it. See [the keychain](#the-operating-systems-keychain). Defaults to `false`. |
-| `jira.token_command` | one of these four, with `jira.base_url` | A program that prints the token, e.g. `pass show jira/token`. Your home file's alone; see [Where it looks](#where-it-looks-and-what-wins). See below. |
-| `jira.token_env` | one of these four, with `jira.base_url` | An environment variable that holds the token. Your home file's alone, as `token_command` is. |
+| `jira.token` | where there is no keychain, one of these three, with `jira.base_url` | Personal access token. Where there is a keychain it is ignored, with a warning: the token is the [keychain item](#the-operating-systems-keychain) for `jira.base_url` alone. |
+| `jira.token_command` | where there is no keychain, one of these three, with `jira.base_url` | A program that prints the token, e.g. `pass show jira/token`. Your home file's alone; see [Where it looks](#where-it-looks-and-what-wins). Ignored, never run, where there is a keychain. See below. |
+| `jira.token_env` | where there is no keychain, one of these three, with `jira.base_url` | An environment variable that holds the token. Your home file's alone, as `token_command` is. Ignored, never read, where there is a keychain. |
 | `jira.user` | no | Only for instances requiring HTTP Basic. See below. |
 | `jira.views` | no | Named issue lists (`name` + `jql`) the pane moves between with `v`. Empty keeps the one built-in list. See below. |
 | `jira.headers` | no | Extra HTTP headers sent with every Jira request, for a Jira reached through an SSO proxy that checks one. Values are masked wherever the configuration is shown. Two names that differ only in case are one HTTP header, and are refused. See below. |
@@ -237,15 +239,17 @@ curl -sik -H "Authorization: Bearer <token>" https://your-jira/rest/api/2/myself
 ```
 
 - **`200` with your user as JSON** — the API takes the token directly; SSO only
-  guards the web UI. Put the token in `jira.token` and you are done. This is the
-  common case for a SAML SSO plugin (including Azure AD / Entra ID federation).
+  guards the web UI. Keep the token as [Where credentials
+  live](#where-credentials-live) says — in the keychain where there is one,
+  else in `jira.token` — and you are done. This is the common case for a SAML
+  SSO plugin (including Azure AD / Entra ID federation).
 - **A redirect to `login.microsoftonline.com` or an HTML login page** — the API
   itself is behind the gateway (for Azure AD, an Application Proxy, which is what
   the *MyApps* portal publishes). A token alone will not pass it; read on.
 
-**A gateway that mints a bearer token (Azure AD Application Proxy, OIDC).** Use
-`jira.token_command` to fetch a fresh gateway token each run — for Azure AD, the
-Azure CLI does this:
+**A gateway that mints a bearer token (Azure AD Application Proxy, OIDC).**
+Where there is no keychain, use `jira.token_command` to fetch a fresh gateway
+token each run — for Azure AD, the Azure CLI does this:
 
 ```json
 {
@@ -258,10 +262,17 @@ Azure CLI does this:
 
 Run `az login` once; the token is sent as `Authorization: Bearer` like any other.
 
+Where there is a keychain — macOS always, and a Linux desktop with a Secret
+Service — `jira.token_command` is ignored, as every source of the token but
+its keychain item is, so a gateway token that rotates each hour cannot be
+fetched there: keep a token the gateway issues for longer in the keychain
+instead, or run workflow where there is no keychain.
+
 **A gateway that checks a header of its own (Cloudflare Access, and similar).**
 Add the headers it wants under `jira.headers`; they are sent with every request,
 alongside your Jira token, and their values are masked wherever the configuration
-is shown (a gateway secret is a credential):
+is shown (a gateway secret is a credential). Where there is no keychain, the
+file holds both:
 
 ```json
 {
@@ -276,7 +287,8 @@ is shown (a gateway secret is a credential):
 ```
 
 A Jira token is still required — `jira.headers` adds the gateway's headers on top
-of it, rather than replacing your Jira credential.
+of it, rather than replacing your Jira credential. Where there is a keychain, the
+token is its keychain item, and the file holds no `token`.
 
 ## Issue views
 
@@ -318,14 +330,36 @@ nobody's at once. The word is looked for anywhere in the query, in any case.
 The interface and `workflow --web` scope a view alike, and the web's
 `GET /api/views` lists each view with the query it searches.
 
+## Where credentials live
+
+Where there is a keychain — macOS always, and Linux where `secret-tool` and a
+Secret Service answer (see [below](#the-operating-systems-keychain)) — the Jira
+token is read from the keychain item kept for `jira.base_url`, and from
+nowhere else. A `jira.token` in any `.workflow.json`, `jira.token_env` and
+`jira.token_command` are ignored there: never read, never run, never moved and
+never refused. Each command that loads the configuration warns once on stderr
+of each it ignores, naming the key and the file it is in, never its value,
+`--quiet` or not, for example:
+
+```text
+WARN jira.token in ~/.workflow.json is ignored: workflow reads credentials from the keychain alone here. Keep the credential in the keychain through Settings, then remove it from there.
+```
+
+Keep the token in the keychain with `workflow config init` or Settings, then
+delete the ignored keys from the file. `workflow doctor` and the terminal
+interface say nothing of them on stderr. Settings shows none of them; a save
+keeps them as the file holds them, and Remove still takes one out.
+
+Where there is no keychain — a server, a container, WSL, SSH without a D-Bus
+session — nothing is ignored: the token comes from the file, a program or an
+environment variable, as below.
+
 ## Keeping tokens out of the file
 
-So the file need hold no secret, a Jira token can instead come from the
-keychain, a program or an environment variable (a Slack user token has a home
-of its own, below):
+Where there is no keychain, so the file need hold no secret, a Jira token can
+instead come from a program or an environment variable (a Slack user token has
+a home of its own, below):
 
-- `keychain` reads the token from the OS keychain item kept for the Jira
-  address; see [below](#the-operating-systems-keychain).
 - `token_command` runs a program and reads the token from its output, e.g.
   `pass show jira/token` or `op read "op://vault/jira/token"`. The command is
   split on spaces and run directly — no shell — so wrap a pipeline in a script
@@ -337,9 +371,9 @@ of its own, below):
   in gpg-agent's cache, say, or use a command that needs none.
 - `token_env` reads the token from an environment variable, e.g. `WORKFLOW_JIRA_TOKEN`.
 
-The file's own `token` wins when set, then the `keychain`, then `token_env`,
-then `token_command`. `workflow doctor --online` reports which source each
-credential came from, without ever printing the value.
+The file's own `token` wins when set, then `token_env`, then `token_command`.
+`workflow doctor --online` reports which source each credential came from,
+without ever printing the value.
 
 The Jira token is found the first time a command needs Jira, so one that never
 reaches it, such as `workflow reviews`, never runs its token command or reads
@@ -362,19 +396,16 @@ handed on its input and never as an argument. It links nothing, and keeps
 the token in an item
 named for the address it is for — `workflow-jira https://jira.example.com` —
 under your login name. Each Jira address has an item of its own, so the
-keychain can hold a token for every Jira you work with, and
-`"keychain": true` in a file reads the one kept for that file's
-`jira.base_url`. Since an item is only ever read for its own address,
-`jira.keychain` is safe in any file: a repository's file that points Jira at
-another address, set by you or by whoever wrote the repository, reads the item
-for that address — and finds nothing until you keep a token there — never the
-one for your home file's. An address and the same one with trailing slashes
-name one item.
+keychain can hold a token for every Jira you work with, and a file reads the
+one kept for its `jira.base_url`. Since an item is only ever read for its own
+address, a repository's file that points Jira at another address, set by you
+or by whoever wrote the repository, reads the item for that address — and
+finds nothing until you keep a token there — never the one for your home
+file's. An address and the same one with trailing slashes name one item.
 
-`workflow config init` offers to keep the token there for you, for your home
-file (`--global`) or a repository's alike: it saves it in the item for the
-address you typed and writes `"keychain": true` into the file, so the file
-never holds the token. Settings — the
+`workflow config init` keeps the token there for you, asking nothing, for your
+home file (`--global`) or a repository's alike: it saves it in the item for
+the address you typed, and the file never holds the token. Settings — the
 terminal's and the web's — does the same with a Jira token you type, for the
 address in the form, whichever file it saves: your home file, or a
 repository's that points Jira somewhere else, which then reads the token kept
@@ -401,9 +432,8 @@ carries no access list, so any program you run can read it through
 Service for it, since an item's attributes are no access control.
 
 Where there is no keychain — a server, a container, WSL, SSH without a D-Bus
-session — `jira.keychain` gives no token, and the error says why there is
-none. Keep the token in the file, or point `token_command` or `token_env` at
-it.
+session — keep the token in the file, or point `token_command` or `token_env`
+at it.
 
 ## Messaging: Slack, Teams, Discord or a plain webhook
 

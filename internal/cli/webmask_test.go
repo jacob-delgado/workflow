@@ -104,6 +104,7 @@ func failingSearch(cause error) webserver.Deps {
 				return jira.SearchResult{}, cause
 			},
 		},
+		Credentials: config.CredentialStoreFiles,
 	}
 }
 

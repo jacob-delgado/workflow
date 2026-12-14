@@ -48,8 +48,7 @@ type credentialSection struct {
 // credentialSections are the sections holding a credential, each with the
 // address the credential is sent to and the keys that make up the credential.
 // A Slack user token goes only to Slack, so for messaging the address is the
-// service; a webhook URL is its own address. jira.keychain is no credential:
-// it reads the keychain item for the address in effect, whichever that is.
+// service; a webhook URL is its own address.
 func credentialSections() []credentialSection {
 	return []credentialSection{
 		{
@@ -90,18 +89,32 @@ func movedSections(home, merged Config) []credentialSection {
 // taken out. Keys are matched as encoding/json matches them, whatever their
 // case, so no spelling of a section or of a key in it lends a credential.
 func withoutCredentials(beneath any, moved []credentialSection) any {
-	root, isObject := beneath.(map[string]any)
+	return withoutKeys(beneath, moved, func(any) bool { return true })
+}
+
+// withoutTokenSources is a repository's file without the Jira token's
+// sources it names, whatever their case: only the home file may name one,
+// so the read holds them instead of merging them. One the file sets empty is
+// kept, and clears the home file's as it always has.
+func withoutTokenSources(repository any) any {
+	return withoutKeys(repository, []credentialSection{tokenSources()}, func(value any) bool { return value != "" })
+}
+
+// withoutKeys is root with every key of each section in sections, matched
+// whatever its case, taken out where named says its value names something.
+func withoutKeys(root any, sections []credentialSection, named func(value any) bool) any {
+	object, isObject := root.(map[string]any)
 	if !isObject {
-		return beneath
+		return root
 	}
 
-	kept := maps.Clone(root)
+	kept := maps.Clone(object)
 
-	for _, section := range moved {
-		for name, value := range root {
+	for _, section := range sections {
+		for name, value := range object {
 			held, isObject := value.(map[string]any)
 			if isObject && strings.EqualFold(name, section.name) {
-				kept[name] = withoutKeys(held, section.credentials)
+				kept[name] = withoutSectionKeys(held, section.credentials, named)
 			}
 		}
 	}
@@ -109,13 +122,13 @@ func withoutCredentials(beneath any, moved []credentialSection) any {
 	return kept
 }
 
-// withoutKeys is held with every key matching one of keys, whatever its case,
-// taken out.
-func withoutKeys(held map[string]any, keys []string) map[string]any {
+// withoutSectionKeys is held with every key matching one of keys, whatever
+// its case, taken out where named says its value names something.
+func withoutSectionKeys(held map[string]any, keys []string, named func(value any) bool) map[string]any {
 	lent := maps.Clone(held)
 
-	maps.DeleteFunc(lent, func(name string, _ any) bool {
-		return slices.ContainsFunc(keys, func(key string) bool { return strings.EqualFold(name, key) })
+	maps.DeleteFunc(lent, func(name string, value any) bool {
+		return named(value) && slices.ContainsFunc(keys, func(key string) bool { return strings.EqualFold(name, key) })
 	})
 
 	return lent
@@ -130,25 +143,41 @@ type homeOnlySetting struct {
 	value func(Config) string
 }
 
-// homeOnlySettings are the settings only the home directory's file may make.
+// homeOnlySettings are the settings only the home directory's file may make:
+// every one a save into a repository's file refuses.
 func homeOnlySettings() []homeOnlySetting {
+	return append([]homeOnlySetting{
+		{key: KeyJiraTokenCommand, value: func(cfg Config) string { return cfg.Jira.TokenCommand }},
+		{key: KeyJiraTokenEnv, value: func(cfg Config) string { return cfg.Jira.TokenEnv }},
+	}, programSettings()...)
+}
+
+// programSettings are the settings only the home directory's file may make
+// that a read of a repository's file refuses: a program workflow runs for
+// itself. The Jira token's sources are not refused at the read but left out
+// of it, and held, since where a keychain keeps the token they are ignored.
+func programSettings() []homeOnlySetting {
 	return []homeOnlySetting{
-		{key: "jira.token_command", value: func(cfg Config) string { return cfg.Jira.TokenCommand }},
-		{key: "jira.token_env", value: func(cfg Config) string { return cfg.Jira.TokenEnv }},
 		{key: "taskwarrior.program", value: func(cfg Config) string { return cfg.Taskwarrior.Program }},
 	}
 }
 
+// tokenSources is the part of the Jira section a repository's file is read
+// without: the token's sources only the home directory's file may name.
+func tokenSources() credentialSection {
+	return credentialSection{name: "jira", credentials: []string{"token_command", "token_env"}}
+}
+
 // refuseHomeOnly refuses layer, the repository's file at path, when it makes
-// any setting only the home directory's file may, naming each. A setting is
-// made when the file sets it to other than what lies beneath it: the defaults
-// it is read over, or the home file a save writes it over, from which it holds
-// only what differs. Left empty, a setting is not made, so a file written
-// whole, which holds every key, passes.
-func refuseHomeOnly(path string, layer, beneath Config) error {
+// any of settings, which only the home directory's file may, naming each. A
+// setting is made when the file sets it to other than what lies beneath it:
+// the defaults it is read over, or the home file a save writes it over, from
+// which it holds only what differs. Left empty, a setting is not made, so a
+// file written whole, which holds every key, passes.
+func refuseHomeOnly(path string, layer, beneath Config, settings []homeOnlySetting) error {
 	var refused []error
 
-	for _, setting := range homeOnlySettings() {
+	for _, setting := range settings {
 		made := setting.value(layer)
 		if made != "" && made != setting.value(beneath) {
 			refused = append(refused, fmt.Errorf("%s: %w", setting.key, ErrHomeOnly))

@@ -10,7 +10,6 @@ export const mockConfig: Config = {
     token: '••••••••',
     token_command: '',
     token_env: '',
-    keychain: false,
     user: '',
     project: 'PROJ',
     review_status: '',

@@ -1155,17 +1155,21 @@ paths:
         or sent back with its masked value keeps the stored secret; a new value
         replaces it, and null removes it — every one but
         messaging.access_token, which goes with the client secret or the
-        refresh token. Where the server drives the OS keychain (macOS), a new
-        jira.token is kept in the keychain item for jira.base_url rather than
-        in the file, and the file written reads it from there (jira.keychain
-        true), whichever file it is; one the keychain will not keep is refused
-        with 422. A Jira header left out of jira.headers is removed. The body is validated the same way a file read is,
+        refresh token. Where a keychain keeps credentials (macOS, or Linux
+        with secret-tool and a Secret Service), a new jira.token is kept in
+        the keychain item for jira.base_url rather than in the file, whichever
+        file it is; one the keychain will not keep, or one typed with no
+        jira.base_url to keep it under, is refused with 422. A read there
+        shows no jira.token, jira.token_env or jira.token_command the files
+        hold, which the keychain leaves unread; a save keeps them as the file
+        holds them. A Jira header left out of jira.headers is removed. The body is validated the same way a file read is,
         and its ui.keys map is checked as the terminal interface checks one
         before it starts; a body that fails either is rejected with 422. What
         workflow runs, or reads the environment by, as you — jira.token_command,
         jira.token_env and taskwarrior.program — is kept as the file holds it,
-        and a body carrying another value for one is rejected with 422 naming
-        it. With
+        and a body carrying a value for one other than a read showed, which
+        is none where the keychain leaves it unread, is rejected with 422
+        naming it. With
         no configuration file where the server works there is none to write
         over, and it answers 404: a first one is set up through
         /api/config/setup. A file made there that the server has not taken up
@@ -1282,9 +1286,9 @@ paths:
         Says whether no configuration file applies where the server works, so
         Settings offers to set one up rather than edit one; where the file may
         go — the repository's root, or the working directory outside a
-        repository, and the home directory — and for each whether the OS
-        keychain can keep the Jira token out of it. Reading works under
-        --dry-run.
+        repository, and the home directory — and where the Jira token is
+        kept: the keychain where there is one, the file where there is none.
+        Reading works under --dry-run.
       tags: [config]
       responses:
         "200":
@@ -1303,9 +1307,9 @@ paths:
       description: >-
         Asks what workflow config init asks, in one request: checks the Jira
         token with Jira over the server's own transport before anything is
-        written, keeps it in the OS keychain item for Jira's address when
-        asked — so the file holds jira.keychain, which reads it back from
-        there — or in the file, which only you can read, and saves a Slack
+        written, keeps it in the keychain item for Jira's address where there
+        is a keychain, so the file holds no token, and in the file, which only
+        you can read, where there is none; and saves a Slack
         incoming webhook unchecked. A blank Jira
         address or webhook leaves that part out. Once the file is written the
         server works with it, as after a switch: open event streams end,
@@ -1347,8 +1351,7 @@ paths:
             keep_unchecked to write it anyway); or Jira's address is not an
             https address, or http to this machine, without a username and
             password, which is never kept, keep_unchecked or not (code
-            unprocessable); or the keychain was asked for where there is none.
-            Nothing was written.
+            unprocessable). Nothing was written.
           content:
             application/problem+json:
               schema: {$ref: "#/components/schemas/Problem"}
@@ -5487,7 +5490,7 @@ components:
     SetupOffer:
       type: object
       description: The first-run setup offered where the server works.
-      required: [needed, places]
+      required: [needed, places, credential_store]
       properties:
         needed:
           type: boolean
@@ -5496,20 +5499,26 @@ components:
           type: array
           description: Where the file may go, the repository first.
           items: {$ref: "#/components/schemas/SetupPlace"}
+        credential_store: {$ref: "#/components/schemas/CredentialStore"}
       additionalProperties: false
+
+    CredentialStore:
+      type: string
+      description: >-
+        Where workflow keeps credentials here: keychain is the macOS keychain,
+        secret_service a Linux desktop's Secret Service, which a source the
+        files, the environment or a program would give is ignored beside;
+        files is the configuration files, the environment and programs, where
+        there is no keychain.
+      enum: [keychain, secret_service, files]
 
     SetupPlace:
       type: object
-      required: [place, path, shown, keychain]
+      required: [place, path, shown]
       properties:
         place: {$ref: "#/components/schemas/SetupPlaceName"}
         path: {type: string, description: "The file it would be, as an absolute path."}
         shown: {type: string, description: "The file written from your home."}
-        keychain:
-          type: boolean
-          description: >-
-            The OS keychain can keep the Jira token out of this file, in the
-            item for Jira's address, which any file may read: one is wired.
       additionalProperties: false
 
     SetupPlaceName:
@@ -5521,7 +5530,7 @@ components:
 
     SetupRequest:
       type: object
-      required: [place, jira_base_url, jira_token, webhook_url, keychain, keep_unchecked]
+      required: [place, jira_base_url, jira_token, webhook_url, keep_unchecked]
       properties:
         place: {$ref: "#/components/schemas/SetupPlaceName"}
         jira_base_url:
@@ -5529,13 +5538,12 @@ components:
           description: Jira's address; empty leaves Jira out, and the forge's issues are the tracker.
         jira_token:
           type: string
-          description: The Jira personal access token. Never echoed back.
+          description: >-
+            The Jira personal access token, kept in the keychain where there is
+            one and in the file where there is none. Never echoed back.
         webhook_url:
           type: string
           description: A Slack incoming webhook, saved unchecked; empty posts with the Slack user token.
-        keychain:
-          type: boolean
-          description: Keep the Jira token in the OS keychain rather than in the file.
         keep_unchecked:
           type: boolean
           description: >-
@@ -5557,8 +5565,8 @@ components:
         keychain:
           type: boolean
           description: >-
-            The OS keychain keeps the token, in the item for Jira's address,
-            and the file reads it from there (jira.keychain).
+            The keychain keeps the token, in the item for Jira's address, and
+            the file holds none.
         not_ignored:
           type: boolean
           description: The file is in a repository that does not ignore it, so it could be committed.
@@ -5580,26 +5588,25 @@ components:
           nullable: true
           description: >-
             Masked on read, or empty when none is stored; on write, empty or
-            masked keeps the stored value and null removes it.
+            masked keeps the stored value and null removes it. Where a keychain
+            keeps credentials, the token is the keychain item kept for
+            base_url alone: a read shows none the file holds, and one typed is
+            kept in that item.
         token_command:
           type: string
           description: >-
-            A program that prints the token. workflow runs it as you, so a save
-            keeps it as the file holds it, left out or not; one carrying
-            another value is refused 422. It changes only in the file.
+            A program that prints the token, where there is no keychain.
+            workflow runs it as you, so a save keeps it as the file holds it,
+            left out or not; one carrying a value other than a read showed is
+            refused 422. It changes only in the file. Where a keychain keeps credentials it is
+            never run, and a read shows none.
         token_env:
           type: string
           description: >-
-            An environment variable that holds the token. Held as
-            token_command is: a save keeps it, and one carrying another value
-            is refused 422.
-        keychain:
-          type: boolean
-          description: >-
-            Read the token from the OS keychain item kept for base_url (macOS),
-            one item for each address, so a token is only ever read back for
-            the address it was kept for. After the file's own token, and before
-            token_env and token_command.
+            An environment variable that holds the token, where there is no
+            keychain. Held as token_command is: a save keeps it, and one
+            carrying a value other than a read showed is refused 422. Where a keychain keeps
+            credentials it is never read, and a read shows none.
         user: {type: string}
         headers:
           type: object
@@ -5643,7 +5650,7 @@ components:
           nullable: true
           description: >-
             The Slack app's client secret, when this file keeps the user token's
-            credentials rather than the macOS keychain. Masked on read, or empty
+            credentials rather than the keychain. Masked on read, or empty
             when none is stored; on write, empty or masked keeps the stored
             value, and null removes it with the access token.
         refresh_token:

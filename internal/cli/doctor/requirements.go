@@ -35,7 +35,7 @@ type configReview struct {
 
 // reviewConfiguration gathers everything doctor checks in a loaded
 // configuration, once for both reports.
-func reviewConfiguration(cfg config.Config) configReview {
+func reviewConfiguration(cfg config.Config, store config.CredentialStore) configReview {
 	problems := cfg.Problems()
 
 	keyErr := tui.CheckKeys(cfg.UI.Keys)
@@ -43,7 +43,7 @@ func reviewConfiguration(cfg config.Config) configReview {
 		problems = append(problems, keyErr.Error())
 	}
 
-	review := configReview{missing: cfg.Missing(), problems: problems}
+	review := configReview{missing: cfg.Missing(store), problems: problems}
 
 	for _, path := range cfg.Layers().Each() {
 		if mode, shared := config.SharedMode(path); shared {

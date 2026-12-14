@@ -72,7 +72,7 @@ func runDoctorJSON(ctx context.Context, out io.Writer, run doctorRun) error {
 	if run.loadErr != nil {
 		report.ConfigProblem, configErr = run.loadErr.Error(), run.loadErr
 	} else {
-		facts, problem := configurationFacts(run.cfg)
+		facts, problem := configurationFacts(run.cfg, run.store)
 		report.Configuration, configErr = &facts, problem
 		report.Credentials, credErr = credentialFacts(ctx, run, remote)
 	}
@@ -87,15 +87,15 @@ func runDoctorJSON(ctx context.Context, out io.Writer, run doctorRun) error {
 
 // configurationFacts is the configuration in effect and the same review the
 // prose report prints, so the JSON reaches the prose report's verdict.
-func configurationFacts(cfg config.Config) (configFacts, error) {
-	review := reviewConfiguration(cfg)
+func configurationFacts(cfg config.Config, store config.CredentialStore) (configFacts, error) {
+	review := reviewConfiguration(cfg, store)
 
 	return configFacts{
 		Path:            cfg.Path,
 		Files:           cfg.Layers().Each(),
 		Tracker:         trackerOf(cfg.Jira),
 		JiraURL:         config.DisplayURL(cfg.Jira.BaseURL),
-		JiraAuthMode:    cfg.Jira.AuthMode().String(),
+		JiraAuthMode:    cfg.Jira.AuthModeUnder(store).String(),
 		MessagingTarget: cfg.Messaging.Target(),
 		MessagingMode:   cfg.Messaging.Mode().String(),
 		WorldReadable:   review.shared,

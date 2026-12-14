@@ -53,7 +53,7 @@ func TestTheIssuesPaneWithNoJiraTokenSaysHowToSetOneUp(t *testing.T) {
 	view := issuesScreen(t, search).View().Content
 
 	// Assert
-	requireScreen(t, view, notStartedGlyph+" Jira has no token; set jira.token", notStartedGlyph+" not set up")
+	requireScreen(t, view, notStartedGlyph+" Jira has no token; keep it in the keychain", notStartedGlyph+" not set up")
 	refuseScreen(t, view, failGlyph)
 	refuseRedGlyph(t, view)
 }

@@ -31,11 +31,10 @@ const jira = mockConfig.jira
 
 test.each([
   ['the file', { token: '••••••••' }, 'Stored in the file'],
-  ['the file over the keychain', { token: '••••••••', keychain: true }, 'Stored in the file'],
   [
-    'the keychain over the other sources',
-    { token: '', keychain: true, token_env: 'JIRA_TOKEN', token_command: 'pass show jira' },
-    'Kept in your keychain, for jira.example.com',
+    'the file over the other sources',
+    { token: '••••••••', token_env: 'JIRA_TOKEN', token_command: 'pass show jira' },
+    'Stored in the file',
   ],
   ['a variable', { token: '', token_env: 'JIRA_TOKEN' }, 'Read from $JIRA_TOKEN'],
   ['a command', { token: '', token_command: 'pass show jira' }, 'Printed by a command you set'],
@@ -100,20 +99,6 @@ test("the forge token in the file is said to give way to the environment's and t
   expect(description(token)).toContain(
     "One kept in the file is read only when neither the environment nor the forge's CLI has one.",
   )
-})
-
-test('the Jira token is said to be kept in the keychain once that is turned on', async () => {
-  // Arrange
-  readsAs({ ...mockConfig, jira: { ...jira, token: '' } })
-  const token = await credential('Jira', 'Token')
-
-  // Act
-  await userEvent.click(
-    screen.getByRole('checkbox', { name: /read the token from your keychain/i }),
-  )
-
-  // Assert
-  expect(description(token)).toContain('Kept in your keychain, for jira.example.com')
 })
 
 test('a token typed over the stored one says it replaces it when saved', async () => {

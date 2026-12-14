@@ -37,7 +37,7 @@ func TestWebDepsHandsTheServerEverySeam(t *testing.T) {
 		// has none to hand it.
 		if name == "webserver.Deps.Unexpected" || name == "webserver.Deps.UseForgeSettings" ||
 			name == "webserver.Deps.UseMessagingSettings" || name == "webserver.Deps.PlaceSlackCredentials" ||
-			name == "webserver.Deps.KeepJiraToken" || name == "webserver.Deps.Reach" {
+			name == "webserver.Deps.KeepSecrets" || name == "webserver.Deps.Reach" {
 			continue
 		}
 

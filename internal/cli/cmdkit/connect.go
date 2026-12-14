@@ -13,6 +13,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/jacob-delgado/workflow/internal/config"
+	"github.com/jacob-delgado/workflow/internal/credentials"
 	"github.com/jacob-delgado/workflow/internal/forge"
 	"github.com/jacob-delgado/workflow/internal/httpx"
 	"github.com/jacob-delgado/workflow/internal/jira"
@@ -47,6 +48,9 @@ type Connection struct {
 	// Process is what the wiring read of the process: the home, variables,
 	// store and programs the command runs with.
 	Process wiring.Environment
+	// Ignored are the sources of a credential the files name that the
+	// keychain here leaves unread: none where there is no keychain.
+	Ignored credentials.Ignored
 }
 
 // Connect wires a command to its working directory, recording each request in
@@ -85,6 +89,13 @@ func ConnectLeniently(cmd *cobra.Command) (Connection, error) {
 	conn := ConnectAt(cmd.Context(), cmd, dir, requestLog)
 	conn.CloseLog = closeLog
 
+	// Bare workflow opens the terminal interface or the web, which say it
+	// on the screen; stderr is behind the one and beside the point of the
+	// other.
+	if cmd.HasParent() {
+		WarnIgnored(cmd, conn.Config.Layers(), conn.Ignored)
+	}
+
 	return conn, nil
 }
 
@@ -96,7 +107,8 @@ func ConnectAt(ctx context.Context, cmd *cobra.Command, dir string, requestLog *
 	process := EnvironmentOf(cmd).Process
 	// The files are located once, here, so a repository's file made while the
 	// connection lives is not seen until the next one.
-	cfg, loadErr := config.Load(dir, process.Home)
+	loaded, loadErr := LoadCredentialed(ctx, process, dir)
+	cfg := loaded.Read
 	where := process.Locate(ctx, dir)
 	deps, controls := process.Deps(ctx, cfg, where, requestLog)
 
@@ -106,21 +118,53 @@ func ConnectAt(ctx context.Context, cmd *cobra.Command, dir string, requestLog *
 
 	return Connection{
 		Config: cfg, LoadErr: loadErr, Where: where, Deps: deps, Controls: controls,
-		RequestLog: requestLog, CloseLog: func() {}, Process: process,
+		RequestLog: requestLog, CloseLog: func() {}, Process: process, Ignored: loaded.Ignored,
 	}
 }
 
+// Credentialed is the configuration that applies in a directory as the
+// files hold it, Read, which a save writes back so; as every surface shows
+// it where credentials are kept here, Shown; every source of a credential a
+// keychain leaves unread there, Ignored, which the wiring never reads; and
+// where credentials are kept, Store.
+type Credentialed struct {
+	Read, Shown config.Config
+	Ignored     credentials.Ignored
+	Store       config.CredentialStore
+}
+
+// LoadCredentialed is the configuration that applies in dir, credentialed
+// where credentials are kept here, found under ctx; or a repository's file
+// naming what only the home file may, refused where there is no keychain.
+// What could not be read, or a keychain looked for under ctx and cut short,
+// is why.
+func LoadCredentialed(ctx context.Context, process wiring.Environment, dir string) (Credentialed, error) {
+	cfg, err := config.Load(dir, process.Home)
+	if err != nil {
+		return Credentialed{Read: cfg, Shown: cfg}, err
+	}
+
+	store, err := process.CredentialStore(ctx)
+	if err != nil {
+		return Credentialed{Read: config.Default(), Shown: config.Default()}, err
+	}
+
+	shown, ignored, err := credentials.Apply(cfg, store)
+
+	return Credentialed{Read: cfg, Shown: shown, Ignored: ignored, Store: store}, err
+}
+
 // WithSetup is the connection offering a first run where it works, with the
-// token kept in the keychain found here as Settings keeps one, which a dry
-// run never stores in.
-func (c Connection) WithSetup(cmd *cobra.Command) Connection {
-	keep := c.Controls.KeepJiraToken
+// token kept in the keychain found here under ctx, which a dry run never
+// stores in.
+func (c Connection) WithSetup(ctx context.Context, cmd *cobra.Command) Connection {
+	keep := c.Process.Keeper(ctx)
 	if DryRunRequested(cmd) {
 		keep = nil
 	}
 
 	where := setup.Where{WorkDir: c.Where.Dir, HomeDir: ConfigHome(cmd), Locks: c.Controls.SaveLocks}
-	c.Deps.Settings.Setup = wiring.SetupDeps(where, c.RequestLog, keep)
+	c.Deps.Settings.Setup = wiring.SetupDeps(where, c.RequestLog, c.Controls.Credentials, keep)
 
 	return c
 }

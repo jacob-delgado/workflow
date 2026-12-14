@@ -13,6 +13,7 @@ import (
 
 	"github.com/jacob-delgado/workflow/internal/api"
 	"github.com/jacob-delgado/workflow/internal/config"
+	"github.com/jacob-delgado/workflow/internal/credentials"
 	"github.com/jacob-delgado/workflow/internal/keychain"
 	"github.com/jacob-delgado/workflow/internal/messaging"
 	"github.com/jacob-delgado/workflow/internal/slackauth"
@@ -43,7 +44,7 @@ func (s *server) GetConfig(
 		return problem.Answer[api.GetConfigdefaultApplicationProblemPlusJSONResponse](s.fault(err)), nil
 	}
 
-	out, err := configDTO(cfg)
+	out, err := s.shown(cfg)
 	if err != nil {
 		return problem.Answer[api.GetConfigdefaultApplicationProblemPlusJSONResponse](s.fault(err)), nil
 	}
@@ -111,14 +112,26 @@ func (s *server) placeSlackCredentials(ctx context.Context) func(config.Config) 
 	}
 }
 
-// keepJiraToken is the wiring's keeping of a typed Jira token, under ctx; nil
-// when none is wired, so the file keeps it.
-func (s *server) keepJiraToken(ctx context.Context) func(service keychain.Service, secret string) error {
-	if s.deps.KeepJiraToken == nil {
+// keepSecrets is the wiring's keeping of typed credentials, under ctx; nil
+// where there is no keychain, so the file keeps them.
+func (s *server) keepSecrets(ctx context.Context) func(typed []config.TypedSecret) error {
+	if s.deps.KeepSecrets == nil {
 		return nil
 	}
 
-	return func(service keychain.Service, secret string) error { return s.deps.KeepJiraToken(ctx, service, secret) }
+	return func(typed []config.TypedSecret) error { return s.deps.KeepSecrets(ctx, typed) }
+}
+
+// shown is cfg as a read of the configuration shows it, where credentials
+// are kept here: without a source a keychain ignores, which a save keeps as
+// the file holds it.
+func (s *server) shown(cfg config.Config) (api.Config, error) {
+	applied, _, err := credentials.Apply(cfg, s.deps.Credentials)
+	if err != nil {
+		return api.Config{}, err
+	}
+
+	return configDTO(applied)
 }
 
 // adoptMessaging hands messaging settings newly in effect to every post after
@@ -217,7 +230,7 @@ func (s *server) writeOver(ctx context.Context, posted api.Config, over basis) a
 		return problem.Answer[api.UpdateConfigdefaultApplicationProblemPlusJSONResponse](s.fault(err))
 	}
 
-	out, err := configDTO(saved)
+	out, err := s.shown(saved)
 	if err != nil {
 		return problem.Answer[api.UpdateConfigdefaultApplicationProblemPlusJSONResponse](s.fault(err))
 	}
@@ -236,7 +249,7 @@ func (s *server) writeOver(ctx context.Context, posted api.Config, over basis) a
 // over: saving again, not reading again, answers it.
 func unsavable(err error) (string, bool) {
 	switch {
-	case errors.Is(err, errHeldSetting):
+	case errors.Is(err, errHeldSetting), errors.Is(err, config.ErrNoAddress):
 		return err.Error(), true
 	case errors.Is(err, errSlackRefused):
 		return "Slack refused the client ID, client secret or refresh token; check them, then save again", true
@@ -339,8 +352,9 @@ func (s *server) paneSections() []api.PaneSection {
 // the read showed, so a save is made only over the read of it: a file edited
 // and then put back is at the revision named, but not at the configuration
 // read, and two reads that found no file stand for different configurations
-// when another file came and went between them. The settings heldSettings
-// names it keeps as the configuration in effect holds them, too. Saves run one
+// when another file came and went between them. The settings holdSettings
+// names it keeps as the configuration in effect holds them, too, though a
+// read under a keychain showed its Jira token's sources empty. Saves run one
 // at a time, but mu is held only to check the basis and to take the save up,
 // not while Slack or the keychain is asked to keep a secret typed.
 func (s *server) save(
@@ -354,14 +368,14 @@ func (s *server) save(
 		return config.Config{}, config.Revision{}, err
 	}
 
-	held, err := holdSettings(posted, incoming, read)
+	held, err := holdSettings(posted, incoming, read, credentials.Shown(read, s.deps.Credentials))
 	if err != nil {
 		return config.Config{}, config.Revision{}, err
 	}
 
 	saved, written, err := config.SaveEdit(config.Edit{
 		Files: s.files, Locks: s.deps.SaveLocks, Read: read, Over: over.file(), Edited: held, Removed: removedIn(posted),
-		PlaceSlackCredentials: s.placeSlackCredentials(ctx), KeepJiraToken: s.keepJiraToken(ctx),
+		PlaceSlackCredentials: s.placeSlackCredentials(ctx), KeepSecrets: s.keepSecrets(ctx),
 	})
 	if err != nil {
 		return config.Config{}, config.Revision{}, err
@@ -495,12 +509,12 @@ var errHeldSetting = errors.New("names a program or a variable workflow uses as 
 	"so a save here keeps it as the file holds it; change it in the file itself")
 
 // heldSetting is a setting a save over the API never changes: what the save
-// carries for it, nil when it carries none, and what the configuration in
-// effect holds.
+// carries for it, nil when it carries none, and what a read of the
+// configuration in effect showed for it.
 type heldSetting struct {
 	name   string
 	posted *string
-	kept   string
+	shown  string
 }
 
 // holdSettings is incoming with the settings workflow runs a program by, or
@@ -508,14 +522,16 @@ type heldSetting struct {
 // the variable that holds it, and the task program — as inEffect holds them,
 // whatever posted carried for them: a page or a program that drives the API
 // never chooses what workflow runs. A save that carries another value for one
-// is refused, naming it, rather than quietly kept as it was.
-func holdSettings(posted api.Config, incoming, inEffect config.Config) (config.Config, error) {
+// than shown, the read of inEffect a page was served, is refused, naming it,
+// rather than quietly kept as it was; a source a keychain ignores was shown
+// empty, and is kept as the file holds it.
+func holdSettings(posted api.Config, incoming, inEffect, shown config.Config) (config.Config, error) {
 	for _, setting := range []heldSetting{
-		{name: "jira.token_command", posted: posted.Jira.TokenCommand, kept: inEffect.Jira.TokenCommand},
-		{name: "jira.token_env", posted: posted.Jira.TokenEnv, kept: inEffect.Jira.TokenEnv},
-		{name: "taskwarrior.program", posted: posted.Taskwarrior.Program, kept: inEffect.Taskwarrior.Program},
+		{name: "jira.token_command", posted: posted.Jira.TokenCommand, shown: shown.Jira.TokenCommand},
+		{name: "jira.token_env", posted: posted.Jira.TokenEnv, shown: shown.Jira.TokenEnv},
+		{name: "taskwarrior.program", posted: posted.Taskwarrior.Program, shown: shown.Taskwarrior.Program},
 	} {
-		if setting.posted != nil && *setting.posted != setting.kept {
+		if setting.posted != nil && *setting.posted != setting.shown {
 			return config.Config{}, fmt.Errorf("%s %w", setting.name, errHeldSetting)
 		}
 	}

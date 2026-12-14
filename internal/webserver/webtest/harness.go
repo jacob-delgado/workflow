@@ -31,9 +31,15 @@ func Serve(t *testing.T, deps webserver.Deps, cfg config.Config) http.Handler {
 }
 
 // ServeWith is Serve with the caller's Info, for the tests that need a specific
-// stream interval.
+// stream interval. Deps that name no store keep credentials in the files, as
+// a machine with no keychain does, so no test reaches one unless it names it;
+// ServeWorld serves a store no one looked for as it is.
 func ServeWith(t *testing.T, deps webserver.Deps, cfg config.Config, info webserver.Info) http.Handler {
 	t.Helper()
+
+	if deps.Credentials == config.CredentialStoreUnknown {
+		deps.Credentials = config.CredentialStoreFiles
+	}
 
 	return ServeWorld(t, webserver.World{Deps: deps, Config: cfg, Info: info}, fstest.MapFS{})
 }

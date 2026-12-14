@@ -19,6 +19,7 @@ import (
 	"testing"
 
 	"github.com/jacob-delgado/workflow/internal/config"
+	"github.com/jacob-delgado/workflow/internal/credentials"
 	"github.com/jacob-delgado/workflow/internal/keychain"
 	"github.com/jacob-delgado/workflow/internal/proc"
 )
@@ -98,12 +99,11 @@ func writeConfig(t *testing.T, contents string) string {
 }
 
 // movedJira is the Jira settings in effect where a repository's file points
-// Jira at the second address, over a home file that reads its token from the
-// keychain and holds one of its own besides.
+// Jira at the second address, over a home file that holds a token of its own.
 func movedJira(t *testing.T) config.Jira {
 	t.Helper()
 
-	home := writeConfig(t, `{"jira": {"base_url": "`+homeJira+`", "keychain": true, "token": "`+homeFileToken+`"}}`)
+	home := writeConfig(t, `{"jira": {"base_url": "`+homeJira+`", "token": "`+homeFileToken+`"}}`)
 	repo := writeConfig(t, `{"jira": {"base_url": "`+secondJira+`"}}`)
 
 	cfg, _, err := config.LoadLayersAt(config.Files{Home: home, Repo: repo})
@@ -148,33 +148,21 @@ func TestASecondAddressReadsTheTokenKeptForIt(t *testing.T) {
 		t.Errorf("ResolveToken = %q, %v; want the token kept for the second address", token, err)
 	}
 
-	if !strings.Contains(source, "keychain") || !strings.Contains(source, secondJira) {
+	if said := source.String(); !strings.Contains(said, "keychain") || !strings.Contains(said, secondJira) {
 		t.Errorf("the token's source is %q, want the keychain item for the second address named", source)
 	}
 }
 
-func TestResolveTokenTakesTheKeychainAfterTheFileAndBeforeTheOtherSources(t *testing.T) {
+func TestResolveTokenUnderAKeychainReadsTheItemAlone(t *testing.T) {
 	t.Parallel()
 
-	cases := map[string]struct {
-		settings config.Jira
-		want     string
-	}{
-		"the file's token wins": {
-			settings: config.Jira{BaseURL: homeJira, Token: homeFileToken, Keychain: true},
-			want:     homeFileToken,
-		},
-		"the keychain over a command": {
-			settings: config.Jira{BaseURL: homeJira, Keychain: true, TokenCommand: failingCommand},
-			want:     homeToken,
-		},
-		"the keychain over a variable": {
-			settings: config.Jira{BaseURL: homeJira, Keychain: true, TokenEnv: unsetVariable},
-			want:     homeToken,
-		},
+	cases := map[string]config.Jira{
+		"over the file's token": {BaseURL: homeJira, Token: homeFileToken},
+		"over a command":        {BaseURL: homeJira, TokenCommand: failingCommand},
+		"over a variable":       {BaseURL: homeJira, TokenEnv: "HOME"},
 	}
 
-	for name, tt := range cases {
+	for name, settings := range cases {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
@@ -182,17 +170,17 @@ func TestResolveTokenTakesTheKeychainAfterTheFileAndBeforeTheOtherSources(t *tes
 			_, system := macOSHolding(map[string]string{homeItem: homeToken})
 
 			// Act
-			token, _, err := keeping(processEnvironment(), system).ResolveToken(t.Context(), tt.settings)
+			token, origin, err := keeping(processEnvironment(), system).ResolveToken(t.Context(), settings)
 
 			// Assert
-			if err != nil || token.Reveal() != tt.want {
-				t.Errorf("ResolveToken = %q, %v; want %q", token, err, tt.want)
+			if err != nil || token.Reveal() != homeToken || origin.Source != credentials.SourceKeychainItem {
+				t.Errorf("ResolveToken = %q from %s, %v; want the keychain item's token alone", token, origin, err)
 			}
 		})
 	}
 }
 
-func TestAKeychainWhereThereIsNoneIsNoToken(t *testing.T) {
+func TestWithoutAKeychainNoItemIsAsked(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
@@ -201,12 +189,12 @@ func TestAKeychainWhereThereIsNoneIsNoToken(t *testing.T) {
 	process := keeping(processEnvironment(), elsewhere)
 
 	// Act
-	token, _, err := process.ResolveToken(t.Context(), config.Jira{BaseURL: homeJira, Keychain: true})
+	token, origin, err := process.ResolveToken(t.Context(), config.Jira{BaseURL: homeJira})
 
 	// Assert
-	if !errors.Is(err, keychain.ErrNoKeychain) || token != "" || len(held.services()) != 0 {
-		t.Errorf("ResolveToken = %q, %v after asking %q; want ErrNoKeychain, asking nothing",
-			token, err, held.services())
+	if err != nil || token != "" || origin.Source != credentials.SourceNone || len(held.services()) != 0 {
+		t.Errorf("ResolveToken = %q from %s, %v after asking %q; want no token, asking nothing",
+			token, origin, err, held.services())
 	}
 }
 
@@ -220,7 +208,7 @@ func TestAnUnreadableKeychainItemIsToldWithoutWhatSecurityPrinted(t *testing.T) 
 	process := keeping(processEnvironment(), onMacOSRunning(printed))
 
 	// Act
-	_, _, err := process.ResolveToken(t.Context(), config.Jira{BaseURL: homeJira, Keychain: true})
+	_, _, err := process.ResolveToken(t.Context(), config.Jira{BaseURL: homeJira})
 
 	// Assert
 	if err == nil || strings.Contains(err.Error(), "SECRET-VALUE") {

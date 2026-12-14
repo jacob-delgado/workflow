@@ -65,12 +65,11 @@ func (c failedChoice) label() string {
 // to its Huh field. Every copy of the form shares it, as they share the Huh
 // form that fills it in.
 type setupAnswers struct {
-	place    int
-	address  string
-	token    string
-	failed   failedChoice
-	keychain bool
-	webhook  string
+	place   int
+	address string
+	token   string
+	failed  failedChoice
+	webhook string
 }
 
 // answers are the answers as the file takes them, without the spaces around
@@ -150,34 +149,14 @@ func (f setupForm) failedGroups() []*huh.Group {
 	return []*huh.Group{huh.NewGroup(chosen)}
 }
 
-// restGroups ask where the token is kept, where a keychain can keep it, and
-// for a webhook.
+// restGroups ask for a webhook. Where the token is kept is not asked: the
+// keychain keeps it wherever there is one, and the file where there is none.
 func (f setupForm) restGroups() []*huh.Group {
 	webhook := quietinput.New("A Slack incoming webhook URL", "", &f.bound.webhook).Secret().
 		Hinted("Masked as it is typed, and saved unchecked: a webhook cannot be checked without " +
 			"posting. Blank posts with your Slack user token; run `workflow slack login` for it.")
 
-	if !f.keychainAsked() {
-		return []*huh.Group{huh.NewGroup(webhook)}
-	}
-
-	keychain := huh.NewSelect[bool]().Title("Where should the token be kept?").Value(&f.bound.keychain).
-		Options(huh.NewOption("In your keychain, out of the file", true),
-			huh.NewOption("In the file, which only you can read", false))
-
-	return []*huh.Group{huh.NewGroup(keychain), huh.NewGroup(webhook)}
-}
-
-// keychainAsked reports Jira kept with a keychain that can keep its token
-// for the file chosen.
-func (f setupForm) keychainAsked() bool {
-	return !f.bound.jiraLeftOut() && f.keychainOffered()
-}
-
-// keychainOffered reports a keychain that can keep the token for the file
-// chosen, in the item for Jira's address, which any file may read.
-func (f setupForm) keychainOffered() bool {
-	return f.offer.Places[f.bound.place].Keychain
+	return []*huh.Group{huh.NewGroup(webhook)}
 }
 
 // asking is the form asking groups, at stage, opened on the group at, and
@@ -237,7 +216,7 @@ func (msg setupAnswered) apply(m Model) (Model, tea.Cmd) {
 // the only other form, to the last look.
 func (f setupForm) answered(m Model) (Model, tea.Cmd) {
 	if f.stage == stageJira {
-		f.who, f.bound.keychain = "", f.keychainOffered()
+		f.who = ""
 
 		if f.bound.jiraLeftOut() {
 			return f.asking(m, stageRest, 0, f.restGroups()...)

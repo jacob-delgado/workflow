@@ -128,8 +128,8 @@ Homebrew]({{< relref "/docs/install#with-homebrew" >}}).
 ### What is the quickest way to get set up?
 
 Run `workflow config init`. It asks for your Jira address and personal access
-token and checks them with Jira (on macOS it then offers to keep the token in
-the keychain). Then it asks for a Slack incoming webhook, which it saves
+token and checks them with Jira, and keeps the token in the keychain where
+there is one, and in the file where there is none. Then it asks for a Slack incoming webhook, which it saves
 unchecked; leave that blank to post with your user token after
 `workflow slack login` ([Should I use a Slack user token or an incoming
 webhook?](#should-i-use-a-slack-user-token-or-an-incoming-webhook)). It writes
@@ -235,7 +235,9 @@ Three settings run a program or read your environment: `jira.token_command`,
 `jira.token_env` and `taskwarrior.program`. A repository's file is part of a
 working tree you may have cloned from anyone, so only your home file may set
 them. Any other file that sets one is refused when it loads, and so is the
-current directory's file outside a repository. The error names the file and the
+current directory's file outside a repository; where there is a keychain, a
+`jira.token_command` or `jira.token_env` there is ignored with a warning
+instead, as every source of the Jira token in a file is. The error names the file and the
 setting, for example `/repo/.workflow.json: invalid .workflow.json:
 jira.token_command: only the home directory's file may set it`, and the exit
 status is 3. Move the setting to `~/.workflow.json`; the repository's file still
@@ -246,10 +248,13 @@ wins]({{< relref "/docs/configuration#where-it-looks-and-what-wins" >}}).
 
 ### Where can each token come from, and which one wins?
 
-For **Jira**, workflow takes the first of four sources: `jira.token` in the
-file, then the OS keychain (`"keychain": true`, where there is one), then the
-environment variable `jira.token_env` names, then the output of
-`jira.token_command`, which runs directly with no shell. For the **forge**, the
+For **Jira**, where there is a keychain, the token is the keychain item kept
+for `jira.base_url`, and nothing else: `jira.token`, `jira.token_env` and
+`jira.token_command` are ignored, and each command warns of each on stderr
+([Why does workflow say my jira.token is ignored?](#why-does-workflow-say-my-jiratoken-is-ignored)).
+Where there is none, workflow takes the first of three sources: `jira.token`
+in the file, then the environment variable `jira.token_env` names, then the
+output of `jira.token_command`, which runs directly with no shell. For the **forge**, the
 order is the environment (`$GITHUB_TOKEN` or `$GH_TOKEN` for github.com,
 `$GITLAB_TOKEN` or `$GLAB_TOKEN` for gitlab.com or the host `$GITLAB_HOST` (or
 `$GL_HOST`) names), then `gh auth token` for that host (GitHub only; there is no
@@ -277,8 +282,8 @@ not inherit `forge.token`, and one that changes `messaging.kind` does not
 inherit the webhook or the Slack user token. This keeps a cloned repository from
 sending your token to an address of its choosing; with no token, a Jira call
 fails with `no Jira token to send`. Keep a token for the new address yourself.
-Where there is a keychain, `"keychain": true` reads the keychain item kept for
-the address in effect, which Settings or `config init` can fill. Settings refuses to write any
+Where there is a keychain, the token is the keychain item kept for the address
+in effect, which Settings or `config init` can fill. Settings refuses to write any
 other new credential into a repository's file, and a token in your home file is
 not inherited at the new address either, so write the token into the
 repository's file by hand and keep that file out of git. See [Configuration:
@@ -299,16 +304,28 @@ D-Bus session there is none, and workflow reads credentials from
 `.workflow.json`, the environment and programs, as it always has.
 
 Where there is a keychain, workflow keeps the Jira token there in an item named
-`workflow-jira <jira.base_url>`, and `config init` offers to store it there.
-Where there is none, `config init` makes no keychain offer, and
-`"keychain": true` gives no token: Jira calls fail with `no keychain here`,
-naming why. A keychain that is there but locked fails closed rather than
+`workflow-jira <jira.base_url>`, reads it from nowhere else, and `config init`
+stores it there without asking. Where there is none, the file, a variable or a
+program gives it, as before. A keychain that is there but locked fails closed rather than
 falling back to the file: on macOS, answer the unlock prompt within 30
 seconds, or the read or save fails; on Linux, unlock your keyring and run the
 command again. The Slack user token is kept there too, as `workflow-slack`
 ([Where is my Slack token kept?](#where-is-my-slack-token-kept)). See
 [Configuration: The operating system's
 keychain]({{< relref "/docs/configuration#the-operating-systems-keychain" >}}).
+
+### Why does workflow say my jira.token is ignored?
+
+Where there is a keychain, workflow reads the Jira token from the keychain item
+for `jira.base_url` alone. A `jira.token` in any `.workflow.json`, a
+`jira.token_env` and a `jira.token_command` are never read there, so each
+command that loads the configuration says so once on stderr, naming the key and
+the file, never the value. Keep the token in the keychain with
+`workflow config init` or Settings, then delete those keys from the file, and
+the warnings stop. `workflow doctor` and the terminal interface do not warn on
+stderr. `jira.keychain` is gone: a file that still sets it is refused as an
+unknown key, exit 3; delete it. See [Configuration: Where credentials
+live]({{< relref "/docs/configuration#where-credentials-live" >}}).
 
 ## Jira
 
@@ -339,8 +356,8 @@ issue]({{< relref "/docs/usage#pick-up-an-issue" >}}).
 ### Which Jira token do I need?
 
 You need a personal access token (in Jira, avatar → **Profile** → **Personal
-Access Tokens**), set in `jira.token` or supplied by `jira.keychain`,
-`jira.token_command` or `jira.token_env`. Leave `jira.user` empty and the token
+Access Tokens**), kept in the keychain where there is one, or else set in
+`jira.token` or supplied by `jira.token_command` or `jira.token_env`. Leave `jira.user` empty and the token
 is sent as a bearer token, which is what Data Center expects; set `jira.user`
 only if your instance wants HTTP Basic, and the token is then the password.
 `workflow doctor` names the mode on its `Jira` line (`bearer token` or
@@ -383,7 +400,8 @@ sign-in page?`, a gateway in front of Jira is answering instead of Jira. First
 check whether the API takes a token directly: `curl -sik -H "Authorization:
 Bearer <token>" https://your-jira/rest/api/2/myself`. If the gateway issues its
 own bearer token, as Azure AD Application Proxy does, have `jira.token_command`
-fetch it. If the gateway checks headers of its own, as Cloudflare Access does,
+fetch it where there is no keychain; where there is one, the command is ignored,
+so keep a token the gateway issues for longer there. If the gateway checks headers of its own, as Cloudflare Access does,
 add them under `jira.headers`, next to your Jira token; their values are masked
 wherever the configuration is shown. See [Configuration: Jira behind single
 sign-on (Azure AD / Office 365, and

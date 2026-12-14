@@ -36,7 +36,7 @@ func TestASlackUserTokenPostsAsTheUser(t *testing.T) {
 		t.Fatalf("Load = %v, mode %v; want the user token", err, cfg.Messaging.Mode())
 	}
 
-	missing := cfg.Missing()
+	missing := cfg.Missing(config.CredentialStoreFiles)
 	if slices.ContainsFunc(missing, func(field string) bool { return strings.HasPrefix(field, "messaging") }) {
 		t.Errorf("Missing() = %q, want nothing of messaging's", missing)
 	}
@@ -114,7 +114,7 @@ func TestMissingNamesTheSlackLoginOrTheWebhook(t *testing.T) {
 			t.Parallel()
 
 			// Act
-			missing := config.Config{Messaging: tt.messaging}.Missing()
+			missing := config.Config{Messaging: tt.messaging}.Missing(config.CredentialStoreFiles)
 
 			// Assert
 			if !slices.Contains(missing, tt.want) {

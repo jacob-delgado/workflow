@@ -55,6 +55,10 @@ type Deps struct {
 	// CIInterval is how often CI is asked about while it runs, or while a post
 	// waits for it to pass. Zero means every twenty seconds.
 	CIInterval time.Duration
+	// Credentials is where credentials are kept here: where a keychain keeps
+	// them, the status line asks no Jira token of the files. The zero value,
+	// Unknown, claims no credential present.
+	Credentials config.CredentialStore
 	// After is the timer every wait goes through — the selection resting before
 	// an issue is read, the gap between CI checks: a command that delivers fire's
 	// message once the wait has passed. Nil means tea.Tick.

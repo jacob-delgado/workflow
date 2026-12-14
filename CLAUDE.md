@@ -38,7 +38,8 @@ internal/cli/issues/  the commands over the issue tracker: issues and issue read
 internal/cli/pr/      the pull or merge request's flow: workflow pr, and workflow announce, which tells the team
 internal/config/      .workflow.json loading, saving, redaction, validation
 internal/keychain/    storing a token in the OS keychain and reading it back
-internal/setup/       the first run: where the file goes, the Jira check, the keychain offer
+internal/credentials/ where each credential is read from, and which sources a keychain ignores
+internal/setup/       the first run: where the file goes, the Jira check, the token kept where credentials are
 internal/seams/       the seams every surface shares, over domain and loop types
 internal/wiring/      connects every surface's seams to the real clients
 internal/loop/        the loop composed once for every surface, over their seams

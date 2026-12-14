@@ -11,6 +11,7 @@ import (
 
 	"github.com/jacob-delgado/workflow/internal/api"
 	"github.com/jacob-delgado/workflow/internal/config"
+	"github.com/jacob-delgado/workflow/internal/credentials"
 	"github.com/jacob-delgado/workflow/internal/httpx"
 	"github.com/jacob-delgado/workflow/internal/jira"
 	"github.com/jacob-delgado/workflow/internal/report"
@@ -83,9 +84,14 @@ func (s *server) noConfigToUpdate() api.UpdateConfigResponseObject {
 }
 
 // GetSetup says whether a first configuration file is needed here, where it
-// may go, and whether the keychain can keep the token for each.
+// may go, and where the token is kept.
 func (s *server) GetSetup(context.Context, api.GetSetupRequestObject) (api.GetSetupResponseObject, error) {
-	offer := api.SetupOffer{Needed: s.setupNeeded(), Places: []api.SetupPlace{}}
+	store, err := credentialStoreDTO(s.deps.Credentials)
+	if err != nil {
+		return problem.Answer[api.GetSetupdefaultApplicationProblemPlusJSONResponse](s.fault(err)), nil
+	}
+
+	offer := api.SetupOffer{Needed: s.setupNeeded(), Places: []api.SetupPlace{}, CredentialStore: store}
 	if s.deps.Settings.Setup.Offer == nil {
 		return api.GetSetup200JSONResponse(offer), nil
 	}
@@ -93,11 +99,21 @@ func (s *server) GetSetup(context.Context, api.GetSetupRequestObject) (api.GetSe
 	for _, place := range s.deps.Settings.Setup.Offer().Places {
 		offer.Places = append(offer.Places, api.SetupPlace{
 			Place: api.SetupPlaceName(place.Place), Path: place.Path, Shown: s.shownFile(place.Path),
-			Keychain: place.Keychain,
 		})
 	}
 
 	return api.GetSetup200JSONResponse(offer), nil
+}
+
+// credentialStoreDTO is store as the API spells it; one no one has looked
+// for has no spelling, and is credentials.ErrUnknownStore.
+func credentialStoreDTO(store config.CredentialStore) (api.CredentialStore, error) {
+	spelled, known := store.Spelled()
+	if !known {
+		return "", credentials.ErrUnknownStore
+	}
+
+	return api.CredentialStore(spelled), nil
 }
 
 // shownFile is a file written from your home.
@@ -155,9 +171,7 @@ func (s *server) setUp(ctx context.Context, body api.SetupRequest) api.SetUpResp
 		return checkFailure(err)
 	}
 
-	written, err := s.deps.Settings.Setup.Write(ctx, setup.Request{
-		Place: setup.Place(body.Place), Answers: answers, Keychain: body.Keychain,
-	})
+	written, err := s.deps.Settings.Setup.Write(ctx, setup.Request{Place: setup.Place(body.Place), Answers: answers})
 	if err != nil {
 		return s.setupRefusal(ctx, err)
 	}
@@ -213,9 +227,6 @@ func (s *server) setupRefusal(ctx context.Context, err error) api.SetUpResponseO
 	switch {
 	case errors.Is(err, setup.ErrExists):
 		return s.alreadyThere(ctx)
-	case errors.Is(err, setup.ErrNoKeychain):
-		return api.SetUp422ApplicationProblemPlusJSONResponse(problem.New(api.ProblemCodeUnprocessable,
-			"there is no keychain here to keep the token in; keep it in the file instead"))
 	case errors.Is(err, setup.ErrNoHome):
 		return api.SetUp422ApplicationProblemPlusJSONResponse(problem.New(api.ProblemCodeUnprocessable,
 			"there is no home directory here to keep the file in; keep it in the repository instead"))

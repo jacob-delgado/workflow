@@ -161,7 +161,7 @@ func TestConfigInitTemplateWarnsWhenTheFileIsNotGitIgnored(t *testing.T) {
 	}
 }
 
-func TestGuidedInitStoresTheTokenInTheKeychainWhenChosen(t *testing.T) {
+func TestGuidedInitStoresTheTokenInTheKeychainWhereThereIsOne(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
@@ -182,10 +182,9 @@ func TestGuidedInitStoresTheTokenInTheKeychainWhenChosen(t *testing.T) {
 		t.Fatalf("loading: %v", err)
 	}
 
-	if stored := security.keptIn("workflow-jira " + jiraURL); cfg.Jira.Token != "" || !cfg.Jira.Keychain ||
-		stored != guidedToken {
-		t.Errorf("token not moved to the keychain item for its address: token kept %t, keychain %t, stored %t",
-			cfg.Jira.Token != "", cfg.Jira.Keychain, stored == guidedToken)
+	if stored := security.keptIn("workflow-jira " + jiraURL); cfg.Jira.Token != "" || stored != guidedToken {
+		t.Errorf("token not moved to the keychain item for its address: token kept %t, stored %t",
+			cfg.Jira.Token != "", stored == guidedToken)
 	}
 
 	if strings.Contains(printed.Stderr, guidedToken) || !strings.Contains(printed.Stderr, "workflow-jira "+jiraURL) {
@@ -207,39 +206,31 @@ func TestGuidedInitKeepsARepositoryFilesTokenInTheKeychainForItsAddress(t *testi
 
 	// Assert
 	cfg, loadErr := config.Load(dir, t.TempDir())
-	if err != nil || loadErr != nil || cfg.Jira.Token != "" || !cfg.Jira.Keychain ||
-		security.keptIn("workflow-jira "+jiraURL) != guidedToken {
-		t.Errorf("config init = %v (%+v), loaded keychain %t with a token %t (%v), stored %d; want the token in "+
-			"the keychain item for its address, the file reading it from there",
-			err, output, cfg.Jira.Keychain, cfg.Jira.Token != "", loadErr, security.holds())
+	if err != nil || loadErr != nil || cfg.Jira.Token != "" || security.keptIn("workflow-jira "+jiraURL) != guidedToken {
+		t.Errorf("config init = %v (%+v), loaded a token %t (%v), stored %d; want the token in the keychain item "+
+			"for its address alone", err, output, cfg.Jira.Token != "", loadErr, security.holds())
 	}
 }
 
-func TestGuidedInitKeepsTheTokenInTheFileWhenKeychainDeclined(t *testing.T) {
+func TestGuidedInitKeepsTheTokenInTheFileWhereThereIsNoKeychain(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
 	dir := t.TempDir()
 	jiraURL := clitest.WorkingJira(t)
-
-	prompt := clitest.Scripted([]string{jiraURL, "n"}, []string{guidedToken, ""})
-	security := newSecurity()
+	prompt := clitest.Scripted([]string{jiraURL}, []string{guidedToken, ""})
 
 	// Act
-	output, err := runOnMacOS(t, dir, security, prompt, "config", "init")
+	output, err := clitest.RunGuided(t, dir, prompt, "config", "init")
 	if err != nil {
-		t.Fatalf("config init: %v (%+v)", err, output)
+		t.Fatalf("config init: %v (%s)", err, output)
 	}
 
 	// Assert
 	cfg, err := config.Load(dir, t.TempDir())
-	if err != nil {
-		t.Fatalf("loading: %v", err)
-	}
-
-	if cfg.Jira.Token != guidedToken || cfg.Jira.Keychain || security.holds() != 0 {
-		t.Errorf("token not kept in the file: token=%q keychain=%t, the keychain holds %d",
-			cfg.Jira.Token, cfg.Jira.Keychain, security.holds())
+	if err != nil || cfg.Jira.Token != guidedToken || strings.Contains(output, "keychain") {
+		t.Errorf("config init said %q, loaded a token %t (%v); want the token in the file, no keychain named",
+			output, cfg.Jira.Token == guidedToken, err)
 	}
 }
 

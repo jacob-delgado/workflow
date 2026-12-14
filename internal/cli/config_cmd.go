@@ -74,7 +74,9 @@ func newConfigInitCmd(prompt cmdkit.Prompt) *cobra.Command {
 		Short: "Set up the configuration file, asking for the Jira token and a Slack webhook and checking the Jira token",
 		Long: "Ask for the Jira address and token and a Slack incoming webhook, check the\n" +
 			"Jira token, and write a " + config.FileName + " with what passed. The webhook is\n" +
-			"saved unchecked, since a webhook cannot be checked without posting.\n\n" +
+			"saved unchecked, since a webhook cannot be checked without posting. Where\n" +
+			"there is a keychain (macOS, or Linux with secret-tool and a Secret Service)\n" +
+			"the token is kept in it, and the file holds none; elsewhere the file holds it.\n\n" +
 			"By default it lands at the repository root, so every subdirectory sees it;\n" +
 			"outside a repository it lands in the current directory. Use --global to\n" +
 			"write it to your home directory instead, where every directory can see it.\n" +
@@ -236,8 +238,9 @@ func runConfigInit(cmd *cobra.Command, path string, opts initOptions) error {
 	// The file is what config init makes; everything it says is about the file.
 	notes := cmdkit.NotesOf(cmd)
 	notes.Note(fmt.Sprintf("Wrote %s (mode %#o).", path, config.FileMode))
-	notes.Note("\nNext: add your Jira and Slack tokens, then run `workflow doctor`.\n" +
-		"`workflow --help` explains how to create each token.")
+	notes.Note("\nNext: set your Jira address and Slack, keep your Jira token in the keychain\n" +
+		"through Settings where there is one, or add it to the file where there is\n" +
+		"none, then run `workflow doctor`. `workflow --help` explains how to create each token.")
 	warnIfNotIgnored(cmd.Context(), notes, path)
 
 	return nil
@@ -271,8 +274,9 @@ func writeEmptyLayer(cmd *cobra.Command, path string, opts initOptions) error {
 
 // runGuidedInit asks for each credential, checks the Jira token, saves a
 // webhook unchecked, and writes what it kept, unless the file is already
-// there. A dry run asks and checks the same, but offers no keychain — which
-// would store the token — and prints the file rather than writing it.
+// there, the token kept in the keychain where there is one. A dry run asks
+// and checks the same, but stores nothing, and prints the file rather than
+// writing it.
 func runGuidedInit(cmd *cobra.Command, path string, opts initOptions, prompt cmdkit.Prompt) error {
 	err := opts.refuseOverwrite(path)
 	if err != nil {
@@ -304,7 +308,7 @@ type guidedFile struct {
 
 // guidedAnswers asks setup's questions for the file at path, checking the Jira
 // token over the request log, and lays the answers over the home file beneath,
-// reading the token from the keychain when it was chosen. With nothing to
+// without the token where the keychain is to keep it. With nothing to
 // answer them, it says to write the template instead.
 func guidedAnswers(cmd *cobra.Command, path string, opts initOptions, prompt cmdkit.Prompt) (guidedFile, error) {
 	requestLog, closeLog, err := cmdkit.RequestLogFor(cmd)
@@ -336,14 +340,14 @@ func guidedAnswers(cmd *cobra.Command, path string, opts initOptions, prompt cmd
 type keeper = func(ctx context.Context, service keychain.Service, secret string) error
 
 // guidedAsking is what the guided setup asks with: the prompt, and the
-// keychain that can keep the Jira token, nil where none can.
+// keychain that keeps the Jira token, nil where there is none.
 type guidedAsking struct {
 	prompt cmdkit.Prompt
 	keep   keeper
 }
 
 // guidedKeeper is the keychain found where cmd runs, as the guided setup
-// offers it: none under a dry run, which would store the token.
+// keeps the token in it: none under a dry run, which would store the token.
 func guidedKeeper(cmd *cobra.Command, dryRun bool) keeper {
 	if dryRun {
 		return nil
@@ -353,7 +357,7 @@ func guidedKeeper(cmd *cobra.Command, dryRun bool) keeper {
 }
 
 // writeGuided writes the file the guided setup made at path, then keeps the
-// token in the keychain when that was chosen, so a setup refused before the
+// token in the keychain where there is one, so a setup refused before the
 // file is written leaves the keychain as it was, and one the keychain refuses
 // leaves the file as it was before the setup, or none where there was none.
 // It says what to do next.
@@ -371,7 +375,7 @@ func writeGuided(cmd *cobra.Command, path string, opts initOptions, guided guide
 			return err
 		}
 
-		notes.Note(fmt.Sprintf("Stored the Jira token in the keychain as %q; the file reads it from there.",
+		notes.Note(fmt.Sprintf("Stored the Jira token in the keychain as %q; the file holds none.",
 			keychain.JiraToken(guided.cfg.Jira.BaseURL)))
 	}
 
@@ -388,8 +392,8 @@ type guidedAsked struct {
 	keychain bool
 }
 
-// over is cfg with the answers in place of its own, reading the Jira token
-// from the keychain when the keychain is to keep it.
+// over is cfg with the answers in place of its own, without the Jira token
+// where the keychain is to keep it.
 func (a guidedAsked) over(cfg config.Config) config.Config {
 	cfg = a.answers.Over(cfg)
 	if a.keychain {
@@ -416,7 +420,8 @@ func askAnswers(ctx context.Context, out io.Writer, asking guidedAsking, doer ji
 
 // collectJira asks for the Jira address and token, checks them over doer, and
 // keeps them only if the check passed or the user chose to save them
-// regardless, and whether the keychain is to keep the token.
+// regardless, and whether the keychain is to keep the token: wherever there is
+// one, with a token to keep.
 func collectJira(ctx context.Context, out io.Writer, asking guidedAsking, doer jira.Doer) (config.Jira, bool, error) {
 	prompt := asking.prompt
 
@@ -442,9 +447,7 @@ func collectJira(ctx context.Context, out io.Writer, asking guidedAsking, doer j
 		return config.Jira{}, false, err
 	}
 
-	keychain, err := offerKeychain(asking, settings)
-
-	return settings, keychain, err
+	return settings, asking.keep != nil && settings.Token != "", nil
 }
 
 // checkTyped checks the address and token typed, saying how it went.
@@ -459,19 +462,6 @@ func checkTyped(ctx context.Context, out io.Writer, doer jira.Doer, settings con
 	fmt.Fprintf(out, "  %-10s authenticates as %s\n", "jira", who)
 
 	return nil
-}
-
-// offerKeychain offers to keep the token in the OS keychain, under the item
-// for its address, so the file reads it from there rather than holding the
-// secret. It asks nothing where the keychain is not wired for the platform or
-// there is no token to keep. Nothing is stored yet: writeGuided keeps the
-// token once the file is written.
-func offerKeychain(asking guidedAsking, settings config.Jira) (bool, error) {
-	if asking.keep == nil || settings.Token == "" {
-		return false, nil
-	}
-
-	return cmdkit.Confirm(asking.prompt, "Store the Jira token in your keychain, keeping it out of the file?")
 }
 
 // collectMessaging asks for a Slack incoming webhook, the setup with nothing to

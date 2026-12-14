@@ -207,6 +207,7 @@ HTTP transport and one subprocess seam.
 | `internal/forge` | GitHub / GitLab — remotes, tokens, pull/merge requests and their templates, CI status, review requests, forge-native issues |
 | `internal/messaging` | Team announcements — Slack (rotating user token or webhook), Teams, Discord, plain webhook |
 | `internal/slackauth` | Keeps a Slack user token posting: refreshes it, keeps each pair in the keychain or the file, under a lock |
+| `internal/credentials` | Where each credential is read from: the keychain alone where there is one, which ignores every source in a file and lists it by key, never value; the files, the environment and programs where there is none |
 | `internal/httpx` | The shared one-method `Doer` seam and a **redirect-refusing** HTTP client |
 | `internal/gitrepo` | Reads and changes the repository through git, via a caller-supplied `Runner` |
 | `internal/taskwarrior` | Your Taskwarrior tasks — read them, change them, and the Tasks list's orders and narrowing |

@@ -35,7 +35,7 @@ func TestSetUpMasksACredentialAsItIsTyped(t *testing.T) {
 			secret: firstRunToken,
 		},
 		"the webhook": {
-			keys:   append(toTheToken(), keyEnter, pasted(firstRunWebhook)),
+			keys:   append(toTheToken(), pasted(firstRunWebhook)),
 			secret: firstRunWebhook,
 		},
 	}

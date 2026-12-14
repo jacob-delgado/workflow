@@ -301,7 +301,7 @@ func (s surfaces) open(cmd *cobra.Command, flags cmdkit.RootFlags) error {
 	}
 	defer conn.CloseLog()
 
-	conn = conn.WithSetup(cmd)
+	conn = conn.WithSetup(cmd.Context(), cmd)
 
 	if flags.Web {
 		return serveWeb(cmd, conn, s.serveAt, flags)
@@ -440,7 +440,7 @@ func wireAt(ctx context.Context, cmd *cobra.Command, from cmdkit.Connection, dir
 
 	conn.CloseLog = from.CloseLog
 
-	return conn.WithSetup(cmd), nil
+	return conn.WithSetup(ctx, cmd), nil
 }
 
 // moveTo makes dir the process's working directory, so whatever the new

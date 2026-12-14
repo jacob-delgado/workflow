@@ -35,7 +35,7 @@ test('the Jira token says where one typed is kept', async () => {
 
   // Assert
   expect(description(token)).toContain(
-    'One typed here is kept in your keychain for this address on macOS, or in the file elsewhere.',
+    'One typed here is kept in your keychain for this address where there is one, or in the file where there is none.',
   )
 })
 

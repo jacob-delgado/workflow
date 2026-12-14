@@ -1870,7 +1870,13 @@ export type SetupOffer = {
      * Where the file may go, the repository first.
      */
     places: Array<SetupPlace>;
+    credential_store: CredentialStore;
 };
+
+/**
+ * Where workflow keeps credentials here: keychain is the macOS keychain, secret_service a Linux desktop's Secret Service, which a source the files, the environment or a program would give is ignored beside; files is the configuration files, the environment and programs, where there is no keychain.
+ */
+export type CredentialStore = 'keychain' | 'secret_service' | 'files';
 
 export type SetupPlace = {
     place: SetupPlaceName;
@@ -1882,10 +1888,6 @@ export type SetupPlace = {
      * The file written from your home.
      */
     shown: string;
-    /**
-     * The OS keychain can keep the Jira token out of this file, in the item for Jira's address, which any file may read: one is wired.
-     */
-    keychain: boolean;
 };
 
 /**
@@ -1900,17 +1902,13 @@ export type SetupRequest = {
      */
     jira_base_url: string;
     /**
-     * The Jira personal access token. Never echoed back.
+     * The Jira personal access token, kept in the keychain where there is one and in the file where there is none. Never echoed back.
      */
     jira_token: string;
     /**
      * A Slack incoming webhook, saved unchecked; empty posts with the Slack user token.
      */
     webhook_url: string;
-    /**
-     * Keep the Jira token in the OS keychain rather than in the file.
-     */
-    keychain: boolean;
     /**
      * Write Jira's address and token even when Jira does not accept them, or cannot be asked. An address that is not an https address, or http to this machine, or that carries a username and password, is never kept.
      */
@@ -1931,7 +1929,7 @@ export type SetupResult = {
      */
     jira_user: string;
     /**
-     * The OS keychain keeps the token, in the item for Jira's address, and the file reads it from there (jira.keychain).
+     * The keychain keeps the token, in the item for Jira's address, and the file holds none.
      */
     keychain: boolean;
     /**
@@ -1947,21 +1945,17 @@ export type SetupResult = {
 export type JiraConfig = {
     base_url?: string;
     /**
-     * Masked on read, or empty when none is stored; on write, empty or masked keeps the stored value and null removes it.
+     * Masked on read, or empty when none is stored; on write, empty or masked keeps the stored value and null removes it. Where a keychain keeps credentials, the token is the keychain item kept for base_url alone: a read shows none the file holds, and one typed is kept in that item.
      */
     token: string | null;
     /**
-     * A program that prints the token. workflow runs it as you, so a save keeps it as the file holds it, left out or not; one carrying another value is refused 422. It changes only in the file.
+     * A program that prints the token, where there is no keychain. workflow runs it as you, so a save keeps it as the file holds it, left out or not; one carrying a value other than a read showed is refused 422. It changes only in the file. Where a keychain keeps credentials it is never run, and a read shows none.
      */
     token_command?: string;
     /**
-     * An environment variable that holds the token. Held as token_command is: a save keeps it, and one carrying another value is refused 422.
+     * An environment variable that holds the token, where there is no keychain. Held as token_command is: a save keeps it, and one carrying a value other than a read showed is refused 422. Where a keychain keeps credentials it is never read, and a read shows none.
      */
     token_env?: string;
-    /**
-     * Read the token from the OS keychain item kept for base_url (macOS), one item for each address, so a token is only ever read back for the address it was kept for. After the file's own token, and before token_env and token_command.
-     */
-    keychain?: boolean;
     user?: string;
     /**
      * Extra request headers; values masked on read. On write, a value empty or masked keeps the stored one, and a header left out is removed.
@@ -1991,7 +1985,7 @@ export type MessagingConfig = {
      */
     client_id?: string;
     /**
-     * The Slack app's client secret, when this file keeps the user token's credentials rather than the macOS keychain. Masked on read, or empty when none is stored; on write, empty or masked keeps the stored value, and null removes it with the access token.
+     * The Slack app's client secret, when this file keeps the user token's credentials rather than the keychain. Masked on read, or empty when none is stored; on write, empty or masked keeps the stored value, and null removes it with the access token.
      */
     client_secret: string | null;
     /**
@@ -3500,7 +3494,7 @@ export type SetUpErrors = {
      */
     409: Problem;
     /**
-     * Jira did not accept the token, or could not be asked, and the request did not say to keep it unchecked (code check_failed; send keep_unchecked to write it anyway); or Jira's address is not an https address, or http to this machine, without a username and password, which is never kept, keep_unchecked or not (code unprocessable); or the keychain was asked for where there is none. Nothing was written.
+     * Jira did not accept the token, or could not be asked, and the request did not say to keep it unchecked (code check_failed; send keep_unchecked to write it anyway); or Jira's address is not an https address, or http to this machine, without a username and password, which is never kept, keep_unchecked or not (code unprocessable). Nothing was written.
      */
     422: Problem;
     /**

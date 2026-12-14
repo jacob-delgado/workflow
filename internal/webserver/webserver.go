@@ -25,7 +25,6 @@ import (
 	"github.com/jacob-delgado/workflow/internal/config"
 	"github.com/jacob-delgado/workflow/internal/forge"
 	"github.com/jacob-delgado/workflow/internal/jira"
-	"github.com/jacob-delgado/workflow/internal/keychain"
 	"github.com/jacob-delgado/workflow/internal/seams"
 	"github.com/jacob-delgado/workflow/internal/webserver/edge"
 	"github.com/jacob-delgado/workflow/internal/webserver/runs"
@@ -93,13 +92,17 @@ type Deps struct {
 	UseMessagingSettings func(settings config.Messaging)
 	// PlaceSlackCredentials keeps a Slack user token's secrets, typed into
 	// Settings, outside the file — refreshing the token once and saving the
-	// pair to the macOS keychain — once the file that holds none of them is
+	// pair to the keychain — once the file that holds none of them is
 	// written. Nil writes them into the file as they came.
 	PlaceSlackCredentials func(ctx context.Context, cfg config.Config) error
-	// KeepJiraToken keeps a Jira token typed into Settings in the macOS
-	// keychain, under the item for its address, so the file saved reads it
-	// from there. Nil writes it into the file as it came.
-	KeepJiraToken func(ctx context.Context, service keychain.Service, secret string) error
+	// KeepSecrets keeps each credential typed into Settings in the keychain,
+	// in the item for its key and address, so the file saved holds none. Nil
+	// writes them into the file as they came.
+	KeepSecrets func(ctx context.Context, typed []config.TypedSecret) error
+	// Credentials is where credentials are kept here: what a read of the
+	// configuration shows leaves out every source a keychain ignores. The
+	// zero value, Unknown, shows no configuration at all.
+	Credentials config.CredentialStore
 	// SaveLocks are the locks a save from Settings holds from its revision
 	// check through its rename. The zero value takes none.
 	SaveLocks config.SaveLocks

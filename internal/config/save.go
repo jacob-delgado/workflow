@@ -14,8 +14,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-
-	"github.com/jacob-delgado/workflow/internal/keychain"
 )
 
 // ErrChangedOnDisk is a save's refusal: the files are no longer at the
@@ -29,6 +27,21 @@ var ErrNotARevision = errors.New("not a configuration file revision")
 // ErrTokenNotKept is a save's refusal: the keychain did not keep the Jira
 // token typed into the editor, so nothing was written.
 var ErrTokenNotKept = errors.New("the keychain did not keep the Jira token typed; nothing was saved")
+
+// ErrNoAddress is a save's refusal, where a keychain keeps credentials: a
+// secret typed with no address to keep its item under, so nothing was
+// written. A Jira token needs jira.base_url.
+var ErrNoAddress = errors.New("a credential typed has no address to keep it under in the keychain; " +
+	"set its address first; nothing was saved")
+
+// TypedSecret is a credential typed into an editor, for a keychain to keep:
+// the key it was typed for, the address its item is kept under, and the
+// secret.
+type TypedSecret struct {
+	Key     string
+	Address string
+	Secret  Secret
+}
 
 // Revision is one state of the configuration file: a keyed SHA-256 (HMAC) of
 // its bytes, or, as the zero value, no file at all. Two revisions are the same
@@ -317,11 +330,11 @@ type Edit struct {
 	// It is called only once the file, which holds none of them, is written.
 	// Nil keeps them in the file.
 	PlaceSlackCredentials func(Config) error
-	// KeepJiraToken keeps a Jira token typed into the editor in the OS
-	// keychain, under the item service names, so the file written reads it
-	// from there. It is called only once that file is written. Nil, where no
-	// keychain is wired, keeps it in the file.
-	KeepJiraToken func(service keychain.Service, secret string) error
+	// KeepSecrets keeps each credential typed into the editor in the
+	// keychain, in the item for its key and address, so the file written
+	// holds none of them. It is called only once that file is written. Nil,
+	// where there is no keychain, keeps them in the file.
+	KeepSecrets func(typed []TypedSecret) error
 }
 
 // SaveEdit writes an edited configuration over the read it was made from,
@@ -330,8 +343,9 @@ type Edit struct {
 // ErrChangedOnDisk, and a credential the files read did not hold that would
 // land in a repository's file with ErrCredentialInRepository; either way
 // nothing is written. A Jira token typed is kept in the keychain item for its
-// address where KeepJiraToken is wired, and Slack secrets typed are placed
-// where PlaceSlackCredentials is, and so land in no file.
+// address where KeepSecrets is wired, and refused with ErrNoAddress where
+// there is no address; Slack secrets typed are placed where
+// PlaceSlackCredentials is; so neither lands in a file.
 //
 // The file is written first, so a save the files refuse neither replaces the
 // keychain's item nor spends the refresh token typed. The Jira token is kept
@@ -343,6 +357,10 @@ type Edit struct {
 func SaveEdit(edit Edit) (Config, Revision, error) {
 	incoming := KeepStored(edit.Edited, edit.Read, edit.Removed)
 	incoming.Path, incoming.Files = edit.Files.Target(), edit.Files
+
+	if edit.keepsJiraToken(incoming) && incoming.Jira.BaseURL == "" {
+		return Config{}, Revision{}, fmt.Errorf("jira.token: %w", ErrNoAddress)
+	}
 
 	err := edit.refuseUnheld(incoming, edit.heldSecretFields(incoming))
 	if err != nil {
@@ -370,13 +388,13 @@ func SaveEdit(edit Edit) (Config, Revision, error) {
 }
 
 // fileFor is what the file holds for incoming: without a Jira token the
-// keychain keeps, reading it from there, and without Slack secrets placed
-// elsewhere. Slack secrets typed drop the access token and its expiry, so the
+// keychain keeps, and without Slack secrets placed elsewhere. Slack secrets
+// typed drop the access token and its expiry, so the
 // next post refreshes with what was typed.
 func (edit Edit) fileFor(incoming Config) Config {
 	file := incoming
 	if edit.keepsJiraToken(incoming) {
-		file.Jira.Token, file.Jira.Keychain = "", true
+		file.Jira.Token = ""
 	}
 
 	if edit.typedSlackSecrets(incoming) {
@@ -395,7 +413,9 @@ func (edit Edit) fileFor(incoming Config) Config {
 // placed, which spends the refresh token.
 func (edit Edit) handOff(incoming Config) error {
 	if edit.keepsJiraToken(incoming) {
-		err := edit.KeepJiraToken(keychain.JiraToken(incoming.Jira.BaseURL), incoming.Jira.Token.Reveal())
+		err := edit.KeepSecrets([]TypedSecret{
+			{Key: KeyJiraToken, Address: incoming.Jira.BaseURL, Secret: incoming.Jira.Token},
+		})
 		if err != nil {
 			return fmt.Errorf("%w: %w", ErrTokenNotKept, err)
 		}
@@ -435,9 +455,9 @@ func (edit Edit) heldSecretFields(incoming Config) []secretField {
 }
 
 // keepsJiraToken reports a Jira token typed into the editor — not sent back as
-// it was shown — for an address, where a keychain can keep it.
+// it was shown — where a keychain keeps it.
 func (edit Edit) keepsJiraToken(incoming Config) bool {
 	typed := incoming.Jira.Token != "" && incoming.Jira.Token != edit.Read.Jira.Token
 
-	return typed && incoming.Jira.BaseURL != "" && edit.KeepJiraToken != nil
+	return typed && edit.KeepSecrets != nil
 }

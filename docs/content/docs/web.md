@@ -773,8 +773,11 @@ keys** lists every action the terminal binds, each with the key it is moved to
 where both work at once is refused when you save, as the terminal refuses it as
 it starts. A credential is shown masked and kept as it is unless you type a new
 one. Above its field it says where it is kept: *Stored in the file*; for the
-Jira token, *Kept in your keychain, for* its host, *Read from $JIRA_TOKEN* (the
-variable `jira.token_env` names) or *Printed by a command you set*; for Slack's
+Jira token, where there is no keychain, *Read from $JIRA_TOKEN* (the variable
+`jira.token_env` names) or *Printed by a command you set* — where there is a
+keychain, the token is its item for the Jira address alone, and Settings shows
+no token, variable or command the file holds, which it keeps as the file holds
+them when you save; for Slack's
 client secret and refresh token, not in the file, where the keychain may
 keep them; for the forge token, not in the file, read from the environment or
 the forge's CLI when either has one — both come before a token the file keeps;
@@ -801,17 +804,17 @@ first, with nothing saved and nothing spent, saying to unlock it — and where
 the file already keeps them it keeps what you type (see
 [Configuration]({{< relref "/docs/configuration" >}})). The access token and its
 expiry have no field: workflow writes them. Where there is a keychain, a Jira
-token you type goes
-to the keychain item for the Jira address, never into a file, and **Read the
-token from your keychain** is saved checked, so a repository whose file points
-Jira at another address takes a token of its own here; a token the keychain will
-not keep saves nothing. What
+token you type goes to the keychain item for the Jira address, never into a
+file, so a repository whose file points Jira at another address takes a token
+of its own here; a token the keychain will not keep saves nothing, and one
+typed with no Base URL to keep it under is refused, saving nothing. What
 the form has no field for is kept unchanged when you save: `version`,
 `jira.token_command`, `jira.token_env`, and the Slack access token and its
 expiry. The task program is shown but not typed into: workflow runs it, and
 `jira.token_command`, as you, and reads the variable `jira.token_env` names, so
-they change only in the file itself, and a save over the API that carries
-another value for one is refused. An edit made to the file by hand is taken up
+they change only in the file itself, and a save over the API that carries a
+value for one other than Settings read is refused: none, where the keychain
+leaves the Jira token's sources unread. An edit made to the file by hand is taken up
 as each frame of the event stream is read, every five seconds or sooner after a
 write, and reaches the page's other sections and its writes from then on; Jira's
 client, the issue tracker and Taskwarrior stay wired as they were until the next
@@ -843,11 +846,10 @@ With no `.workflow.json` where the server works, Settings asks what
 `workflow config init` asks instead of showing a form of defaults. First,
 where the file goes: the repository, where it applies across it, or your home
 directory, where it applies everywhere. Then Jira's address and your personal
-access token, typed into a field that shows nothing of it. With the OS
-keychain there (macOS, or Linux with a Secret Service), **Keep the token in your keychain, out of the file** is
-offered, checked, for either file: the token goes to the keychain item for
-Jira's address, and the file holds `"keychain": true`, which reads it back.
-Unchecked, the file keeps it, readable only by you. Last, a
+access token, typed into a field that shows nothing of it, whose hint says
+where it goes: with a keychain there (macOS, or Linux with a Secret Service),
+to the keychain item for Jira's address, the file holding none; with none, to
+the file, readable only by you. There is no choice to make. Last, a
 Slack incoming webhook, saved unchecked; blank posts with your Slack user token
 after `workflow slack login`. A blank address or webhook leaves that part out.
 

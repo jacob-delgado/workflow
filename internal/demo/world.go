@@ -170,7 +170,7 @@ func (w *World) Deps() tui.Deps {
 	return tui.Deps{
 		Jira: w.jiraDeps(), Git: w.gitDeps(), Forge: w.forgeDeps(), Messaging: w.messagingDeps(),
 		Store: w.storeDeps(), Tasks: w.taskDeps(), Repositories: w.repositoriesDeps(),
-		Clock: w.now, CIInterval: ciInterval,
+		Clock: w.now, CIInterval: ciInterval, Credentials: config.CredentialStoreFiles,
 	}
 }
 

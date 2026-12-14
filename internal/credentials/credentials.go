@@ -1,0 +1,150 @@
+// Copyright 2026 Jacob Delgado
+// SPDX-License-Identifier: Apache-2.0
+
+// Package credentials says where each credential is read from: the keychain
+// alone where one is available, else the files, the environment and
+// programs; and which sources a keychain leaves ignored, by where they are
+// and their key, never their value.
+package credentials
+
+import (
+	"cmp"
+	"errors"
+	"fmt"
+	"slices"
+
+	"github.com/jacob-delgado/workflow/internal/config"
+	"github.com/jacob-delgado/workflow/internal/sanitize"
+	"github.com/jacob-delgado/workflow/internal/workdirs"
+)
+
+// ErrUnknownStore is a store no one has looked for, which no credential is
+// read under: neither a keychain's nor the files'.
+var ErrUnknownStore = errors.New("where credentials are kept has not been looked for")
+
+// Where is where an ignored source is.
+type Where int
+
+const (
+	// WhereHomeFile is the home directory's configuration file.
+	WhereHomeFile Where = iota
+	// WhereRepositoryFile is the repository's configuration file.
+	WhereRepositoryFile
+	// WhereEnvironment is the environment workflow runs in.
+	WhereEnvironment
+)
+
+// IgnoredSource is a source of a credential a keychain leaves unread: where
+// it is, and what it is, a key of a file or a variable. It holds no value, so
+// nothing built from it can show one.
+type IgnoredSource struct {
+	Where Where
+	What  string
+}
+
+// Ignored is every source a keychain leaves unread, by where it is, then
+// what it is, each once.
+type Ignored []IgnoredSource
+
+// Apply is cfg as every surface shows it where store keeps credentials, and
+// the sources it ignores there. Where store is a keychain, every source of
+// the Jira token the files name, the token itself, jira.token_env and
+// jira.token_command, is taken out of the configuration (Shown) and listed by
+// where it is: the keychain alone gives the token. Where it is the files, cfg
+// is as it was, and a repository's file naming jira.token_env or
+// jira.token_command, which only the home file may, is refused, naming each.
+// A store not looked for is refused with ErrUnknownStore. A map keyed by
+// every store, not a switch, so exhaustive names a store added later until
+// it is placed here, as armed's afterPost is.
+func Apply(cfg config.Config, store config.CredentialStore) (config.Config, Ignored, error) {
+	ignored, err := map[config.CredentialStore]func(config.Config) (Ignored, error){
+		config.CredentialStoreMacOSKeychain: listed,
+		config.CredentialStoreSecretService: listed,
+		config.CredentialStoreFiles:         func(cfg config.Config) (Ignored, error) { return nil, refuseHomeOnly(cfg) },
+		config.CredentialStoreUnknown:       func(config.Config) (Ignored, error) { return nil, ErrUnknownStore },
+	}[store](cfg)
+
+	return Shown(cfg, store), ignored, err
+}
+
+// Shown is cfg as every surface shows it where store keeps credentials, the
+// configuration Apply gives, which a save made over a read Apply passed
+// shows with no refusal left to make: without a source a keychain ignores
+// where store is one, as it is where store is the files, and nothing where
+// no one has looked.
+func Shown(cfg config.Config, store config.CredentialStore) config.Config {
+	return map[config.CredentialStore]func(config.Config) config.Config{
+		config.CredentialStoreMacOSKeychain: withoutSources,
+		config.CredentialStoreSecretService: withoutSources,
+		config.CredentialStoreFiles:         func(cfg config.Config) config.Config { return cfg },
+		config.CredentialStoreUnknown:       func(config.Config) config.Config { return config.Config{} },
+	}[store](cfg)
+}
+
+// withoutSources is cfg without a source of the Jira token.
+func withoutSources(cfg config.Config) config.Config {
+	cfg.Jira.Token, cfg.Jira.TokenEnv, cfg.Jira.TokenCommand = "", "", ""
+
+	return cfg
+}
+
+// listed is every source of the Jira token the files hold, by where it is,
+// then what it is, each once.
+func listed(cfg config.Config) (Ignored, error) {
+	ignored := make(Ignored, 0, len(cfg.Held))
+	for _, held := range cfg.Held {
+		ignored = append(ignored, IgnoredSource{Where: fileOf(held.Layer), What: held.Key})
+	}
+
+	slices.SortFunc(ignored, func(a, b IgnoredSource) int {
+		return cmp.Or(cmp.Compare(a.Where, b.Where), cmp.Compare(a.What, b.What))
+	})
+
+	return slices.Compact(ignored), nil
+}
+
+// fileOf is the file a layer is.
+func fileOf(layer config.Layer) Where {
+	return map[config.Layer]Where{
+		config.LayerHome:       WhereHomeFile,
+		config.LayerRepository: WhereRepositoryFile,
+	}[layer]
+}
+
+// refuseHomeOnly refuses cfg where a repository's file names a source of the
+// Jira token only the home file may, naming each, as a read of the files
+// refuses a program: an exit 3, a configuration to fix.
+func refuseHomeOnly(cfg config.Config) error {
+	var refused []error
+
+	for _, held := range cfg.Held {
+		if held.Layer == config.LayerRepository && held.Key != config.KeyJiraToken {
+			refused = append(refused, fmt.Errorf("%s: %w", held.Key, config.ErrHomeOnly))
+		}
+	}
+
+	if len(refused) == 0 {
+		return nil
+	}
+
+	return fmt.Errorf("%s: %w: %w", cfg.Files.Repo, config.ErrInvalid, errors.Join(refused...))
+}
+
+// Sentence is the source in a person's words: what it is, where, and what to
+// do about it, the file written from home, every part of it free of control
+// characters, so a key a file chose reaches no terminal as a sequence.
+func (s IgnoredSource) Sentence(files config.Files, home string) string {
+	return fmt.Sprintf("%s in %s is ignored: workflow reads credentials from the keychain alone here. "+
+		"Keep the credential in the keychain through Settings, then remove it from there.",
+		sanitize.Line(s.What), sanitize.Line(s.place(files, home)))
+}
+
+// place is where the source is, for a person: its file written from home, or
+// the environment.
+func (s IgnoredSource) place(files config.Files, home string) string {
+	return map[Where]string{
+		WhereHomeFile:       workdirs.Shown(files.Home, home),
+		WhereRepositoryFile: workdirs.Shown(files.Repo, home),
+		WhereEnvironment:    "the environment",
+	}[s.Where]
+}

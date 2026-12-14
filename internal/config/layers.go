@@ -274,7 +274,7 @@ func readTrusted(file *os.File) ([]byte, error) {
 // parseLayers checks each file's keys, merges the files and validates the
 // result.
 func parseLayers(files Files, home, repo layer) (Config, error) {
-	merged, err := mergeLayers(home, repo)
+	merged, held, err := mergeLayers(home, repo)
 	if err != nil {
 		return Default(), err
 	}
@@ -284,6 +284,8 @@ func parseLayers(files Files, home, repo layer) (Config, error) {
 		return Default(), fmt.Errorf("%s: %w", files, err)
 	}
 
+	cfg.Held = held
+
 	return cfg, nil
 }
 
@@ -291,27 +293,31 @@ func parseLayers(files Files, home, repo layer) (Config, error) {
 // JSON object: an object in both is merged key by key, and anything else the
 // repository sets — a list, a string, an explicit false — replaces the home
 // file's. A section the repository points somewhere else inherits none of the
-// home file's credentials for it, and a setting only the home file may make is
-// refused.
-func mergeLayers(home, repo layer) ([]byte, error) {
+// home file's credentials for it. A program only the home file may name is
+// refused; a source of the Jira token only the home file may name is never
+// merged, and is held, with every source of it either file sets, for
+// credentials.Apply to refuse or ignore.
+func mergeLayers(home, repo layer) ([]byte, []HeldCredential, error) {
 	beneath, err := decodeLayer(home)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	over, err := decodeLayer(repo)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
-	err = refuseHomeOnly(repo.path, over.config, Default())
+	err = refuseHomeOnly(repo.path, over.config, Default(), programSettings())
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
-	moved := movedSections(beneath.config, configOf(mergeValues(beneath.value, over.value)))
+	held := append(heldIn(LayerHome, beneath.config), heldIn(LayerRepository, over.config)...)
+	own := withoutTokenSources(over.value)
+	moved := movedSections(beneath.config, configOf(mergeValues(beneath.value, own)))
 
-	return encodeValue(mergeValues(withoutCredentials(beneath.value, moved), over.value)), nil
+	return encodeValue(mergeValues(withoutCredentials(beneath.value, moved), own)), held, nil
 }
 
 // decodedLayer is one configuration file read two ways: as a configuration
@@ -380,7 +386,7 @@ func layerContents(files Files, home layer, cfg Config) ([]byte, error) {
 		return nil, err
 	}
 
-	err = refuseHomeOnly(files.Repo, cfg, beneath.config)
+	err = refuseHomeOnly(files.Repo, cfg, beneath.config, homeOnlySettings())
 	if err != nil {
 		return nil, err
 	}

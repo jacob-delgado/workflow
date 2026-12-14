@@ -35,7 +35,7 @@ func TestViewShowsTheLoadedConfiguration(t *testing.T) {
 	t.Parallel()
 
 	// Act
-	view := tui.New(completeConfig(), nil, tui.Deps{}).View().Content
+	view := tui.New(completeConfig(), nil, tui.Deps{Credentials: config.CredentialStoreFiles}).View().Content
 
 	// Assert
 	requireScreen(t, view, "workflow", "jira.example.com", devChannel, "bearer token", "quit")
@@ -242,7 +242,7 @@ func TestViewAcceptsAWebhookWithoutAChannel(t *testing.T) {
 	cfg.Messaging.WebhookURL = "https://hooks.messaging.com/services/T0/B0/secretpayload"
 
 	// Act
-	view := tui.New(cfg, nil, tui.Deps{}).View().Content
+	view := tui.New(cfg, nil, tui.Deps{Credentials: config.CredentialStoreFiles}).View().Content
 
 	// Assert
 	// A webhook carries its own channel, so this configuration is complete and
@@ -308,4 +308,19 @@ func TestAMessageNothingHandlesChangesNothing(t *testing.T) {
 	if concrete(t, after).View().Content != before {
 		t.Error("an unrelated message changed the screen")
 	}
+}
+
+func TestTheStatusLineAsksNoTokenOfTheFilesWhereAKeychainKeepsIt(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	cfg := completeConfig()
+	cfg.Jira.Token, cfg.Jira.TokenEnv, cfg.Jira.TokenCommand = "", "", ""
+
+	// Act
+	view := tui.New(cfg, nil, tui.Deps{Credentials: config.CredentialStoreSecretService}).View().Content
+
+	// Assert
+	requireScreen(t, view, "bearer token")
+	refuseScreen(t, view, "incomplete")
 }

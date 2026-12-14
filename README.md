@@ -110,8 +110,8 @@ Basic authentication, in which case the token is used as the password.
 web UI, so a personal access token still reaches the REST API directly — no
 special handling needed. When a gateway sits in front of the API too, the
 [configuration guide][sso] shows how to tell (a one-line `curl`), and how to
-carry the gateway's own token or headers with `jira.token_command` and
-`jira.headers`.
+carry the gateway's own token or headers with `jira.token_command` (ignored
+where there is a keychain) and `jira.headers`.
 
 [sso]: https://jacob-delgado.github.io/workflow/docs/configuration/
 
