@@ -109,9 +109,10 @@ vars:
   # Runs the container as the invoking user, whose "$(id -u):$(id -g)" the task
   # shell expands on the host. Rootless podman maps that user to root inside
   # the container, so under a bare --user the checkout reads as root's; keep-id
-  # maps it to its own uid instead.
+  # maps it to its own uid instead. Podman still names it with --user, since
+  # keep-id alone yields to the image's USER (build/Dockerfile's gate).
   CONTAINER_USER: >-
-    {{if eq .CONTAINER_RUNTIME "podman"}}--userns=keep-id{{else}}--user "$(id -u):$(id -g)"{{end}}
+    {{if eq .CONTAINER_RUNTIME "podman"}}--userns=keep-id --user "$(id -u):$(id -g)"{{else}}--user "$(id -u):$(id -g)"{{end}}
   BUILD_IMAGE: '{{.BUILD_IMAGE | default "workflow-build:local"}}'
   # Release targets, as GOOS/GOARCH pairs. The one list of them: the docs and
   # the release notes name a platform only as an example, such as

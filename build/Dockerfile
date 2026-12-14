@@ -228,7 +228,9 @@ RUN set -eux; \
 RUN set -eux; \
     mkdir -p /home/gate /src/web/node_modules; \
     chmod 1777 /home/gate /src/web/node_modules; \
-    git config --system --add safe.directory /src
+    git config --system --add safe.directory /src; \
+    useradd --uid 10001 --user-group --home-dir /home/gate --no-create-home \
+    --shell /usr/sbin/nologin gate
 
 ENV GOTOOLCHAIN=local \
     HOME=/home/gate \
@@ -236,6 +238,19 @@ ENV GOTOOLCHAIN=local \
     PATH="/go/bin:${PATH}"
 
 WORKDIR /src
+
+# The gate is never run as root (CLAUDE.md, Testing): root reads a file a
+# permission test locks. The container:* tasks name the invoking user with
+# --user under docker and podman alike (Taskfile.yml's CONTAINER_USER), which
+# takes the place of this one; a bare `docker run` of the image gets gate
+# (10001), a user with no privileges and the same HOME, rather than root.
+USER 10001:10001
+
+# The image runs one command to its end, `task check` or another task, and
+# serves nothing a health check could probe, so it declares none. Podman,
+# building the OCI format by default, warns that it keeps no HEALTHCHECK;
+# none is what it means to say.
+HEALTHCHECK NONE
 
 # The repo is bind-mounted at /src by the container:* tasks, so the image holds
 # only the toolchain — no source, nothing to go stale between runs.
