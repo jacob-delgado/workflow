@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"os/user"
 	"strings"
+	"unicode"
 
 	"github.com/jacob-delgado/workflow/internal/proc"
 )
@@ -21,6 +22,12 @@ import (
 // security's input: one holding a line break or a NUL byte, or one longer than
 // the line security reads.
 var ErrSecretNotOneLine = errors.New("the secret cannot be handed to security on one line")
+
+// ErrNameNotPrintable reports an item's name or account that holds a control
+// character: a line break, which security -i would read as the start of
+// another command, a NUL byte, which would cut its line short, or any other,
+// which no keychain is handed.
+var ErrNameNotPrintable = errors.New("the item's name or account holds a control character")
 
 // ErrNotStored reports a keychain that holds no secret under the service asked
 // for.
@@ -114,7 +121,7 @@ func Open(goos string, service Service, run Runner, currentUser UserLookup, gete
 // a command it failed cannot be relied on: an item that does not hold secret
 // afterwards is ErrNotKept. The cost is one more run of security per store.
 func (i Item) Store(ctx context.Context, secret string) error {
-	account, err := accountName(i.currentUser, i.getenv)
+	account, err := i.account()
 	if err != nil {
 		return err
 	}
@@ -146,7 +153,7 @@ func failed(outcome, err error) error {
 // Read is the secret the item holds, or ErrNotStored when there is none.
 // Any other failure is ErrNotRead.
 func (i Item) Read(ctx context.Context) (string, error) {
-	account, err := accountName(i.currentUser, i.getenv)
+	account, err := i.account()
 	if err != nil {
 		return "", err
 	}
@@ -174,7 +181,7 @@ func (i Item) Under(service Service) Item {
 // deleted already. Any other failure is ErrNotDeleted, told by security's
 // exit status alone, as failed tells a store's.
 func (i Item) Delete(ctx context.Context) error {
-	account, err := accountName(i.currentUser, i.getenv)
+	account, err := i.account()
 	if err != nil {
 		return err
 	}
@@ -258,6 +265,25 @@ func Wired(goos string) bool {
 	return goos == "darwin"
 }
 
+// account is the login name the item is kept under, as accountName finds
+// it, once the item's name and that account are each found free of control
+// characters: one, a line break that would begin a second command on
+// security's input say, is refused before anything runs, whichever
+// constructor named the item and wherever the account came from, $USER
+// included.
+func (i Item) account() (string, error) {
+	account, err := accountName(i.currentUser, i.getenv)
+	if err != nil {
+		return "", err
+	}
+
+	if strings.ContainsFunc(string(i.service), unicode.IsControl) || strings.ContainsFunc(account, unicode.IsControl) {
+		return "", fmt.Errorf("%w: %q", ErrNameNotPrintable, i.service)
+	}
+
+	return account, nil
+}
+
 // accountName is the login name of the user running this program: the one
 // currentUser finds, or $USER where that lookup fails or finds no name.
 func accountName(currentUser UserLookup, getenv func(string) string) (string, error) {
@@ -277,11 +303,17 @@ func accountName(currentUser UserLookup, getenv func(string) string) (string, er
 	return "", ErrNoAccount
 }
 
+// notOneLine are the bytes a word on security's input line cannot hold: a
+// line break ends the command and begins another, and a NUL cuts it short.
+const notOneLine = "\n\x00"
+
 // storeLine is security's command line that saves secret for account under
 // service, updating an existing entry (-U) rather than adding a second one.
 // The service is quoted too, since a Jira token's names the address it is for.
+// The item refuses a name or an account holding a line break before the
+// line is made.
 func storeLine(service Service, account, secret string) (string, error) {
-	if strings.ContainsAny(secret, "\n\x00") {
+	if strings.ContainsAny(secret, notOneLine) {
 		return "", fmt.Errorf("%w: it holds a line break or a NUL byte", ErrSecretNotOneLine)
 	}
 

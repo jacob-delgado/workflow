@@ -326,6 +326,66 @@ func TestStorerRefusesASecretThatCannotBeOneLine(t *testing.T) {
 	}
 }
 
+// security -i reads each line of its input as a command, so a name or an
+// account holding a line break would hand it a second command of the name's
+// choosing, and one holding a NUL would cut the line short. Any other
+// control character is refused alike, so a name never carries one into a
+// keychain, nor from it into a line a person reads.
+func TestStoreHandsSecurityOneLine(t *testing.T) {
+	t.Parallel()
+
+	login, injected, escape := "jacob", "\ndelete-keychain login.keychain", "\x1b]52;c;x\x07"
+	cases := map[string]struct {
+		service keychain.Service
+		user    string
+	}{
+		"a line break in the service": {service: keychain.Slack + keychain.Service(injected), user: login},
+		"a NUL in the service":        {service: keychain.Slack + "\x00", user: login},
+		"an escape in the service":    {service: keychain.Slack + keychain.Service(escape), user: login},
+		"a line break in the account": {service: keychain.Slack, user: login + injected},
+		"a NUL in the account":        {service: keychain.Slack, user: login + "\x00"},
+		"an escape in the account":    {service: keychain.Slack, user: login + escape},
+	}
+
+	for name, tt := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			// Arrange
+			var runs []ran
+
+			store := keychain.Storer("darwin", recordingRunner(&runs, nil), failedLookup, userIs(tt.user))
+
+			// Act
+			err := store(t.Context(), tt.service, "s3cret")
+
+			// Assert
+			if !errors.Is(err, keychain.ErrNameNotPrintable) || len(runs) != 0 {
+				t.Errorf("store = %v after %d runs; want ErrNameNotPrintable and security never run", err, len(runs))
+			}
+		})
+	}
+}
+
+// A name is refused whatever is asked of its item, not only a store.
+func TestReadOfAnItemNamedWithAControlCharacterRunsNothing(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	var runs []ran
+
+	item, _ := keychain.Open(
+		"darwin", keychain.Slack+"\x1b[2J", recordingRunner(&runs, nil), failedLookup, userIs("jacob"))
+
+	// Act
+	_, err := item.Read(t.Context())
+
+	// Assert
+	if !errors.Is(err, keychain.ErrNameNotPrintable) || len(runs) != 0 {
+		t.Errorf("read = %v after %d runs; want ErrNameNotPrintable and security never run", err, len(runs))
+	}
+}
+
 func TestStorerReportsARefusedStore(t *testing.T) {
 	t.Parallel()
 
