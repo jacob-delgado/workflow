@@ -61,7 +61,7 @@ func (e Environment) ResolveToken(
 // cannot hold the save open; nil where workflow drives no keychain, so the file
 // keeps it.
 func (k Keychain) JiraTokenKeeper() func(ctx context.Context, service keychain.Service, secret string) error {
-	if !keychain.Wired(k.GOOS) {
+	if !keychain.Wired(k.Platform.GOOS) {
 		return nil
 	}
 

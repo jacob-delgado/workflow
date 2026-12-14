@@ -192,7 +192,7 @@ func TestAKeychainWhereNoneIsWiredIsNoToken(t *testing.T) {
 
 	// Arrange
 	held := &keychainHolding{tokens: map[string]string{homeItem: homeToken}}
-	elsewhere := wiring.Keychain{GOOS: noKeychainOS, Run: held.run, Getenv: os.Getenv}
+	elsewhere := wiring.Keychain{Platform: keychain.Platform{GOOS: noKeychainOS, Run: held.run, Getenv: os.Getenv}}
 
 	// Act
 	process := processEnvironment()
@@ -262,7 +262,8 @@ func TestNoTokenKeeperIsWiredWhereThereIsNoKeychain(t *testing.T) {
 	t.Parallel()
 
 	// Act
-	keep := wiring.Keychain{GOOS: noKeychainOS, Run: (&fakeSecurity{}).run, Getenv: os.Getenv}.JiraTokenKeeper()
+	elsewhere := keychain.Platform{GOOS: noKeychainOS, Run: (&fakeSecurity{}).run, Getenv: os.Getenv}
+	keep := wiring.Keychain{Platform: elsewhere}.JiraTokenKeeper()
 
 	// Assert
 	if keep != nil {

@@ -42,7 +42,7 @@ func exitedWith(code int) error {
 func itemFor(t *testing.T, runner keychain.Runner) keychain.Item {
 	t.Helper()
 
-	item, ok := keychain.Open("darwin", slackService, runner, loggedInAs("jacob"), userIs(""))
+	item, ok := keychain.Open(onMacOS(runner, loggedInAs("jacob"), ""), slackService)
 	if !ok {
 		t.Fatal("Open on darwin gave no item")
 	}
@@ -53,14 +53,17 @@ func itemFor(t *testing.T, runner keychain.Runner) keychain.Item {
 func TestOpenGivesAnItemOnMacOSOnly(t *testing.T) {
 	t.Parallel()
 
-	cases := map[string]bool{"darwin": true, "linux": false}
+	cases := map[string]bool{macOS: true, "linux": false}
 
 	for goos, want := range cases {
 		t.Run(goos, func(t *testing.T) {
 			t.Parallel()
 
+			// Arrange
+			platform := keychain.Platform{GOOS: goos, CurrentUser: loggedInAs("jacob"), Getenv: userIs("")}
+
 			// Act
-			_, ok := keychain.Open(goos, slackService, nil, loggedInAs("jacob"), userIs(""))
+			_, ok := keychain.Open(platform, slackService)
 
 			// Assert
 			if ok != want {
@@ -177,8 +180,7 @@ func TestReadRefusesWithoutAnAccountName(t *testing.T) {
 	// Arrange
 	var runs []ran
 
-	item, ok := keychain.Open("darwin", slackService, answeringRunner(&runs, "stored-secret\n", nil),
-		failedLookup, userIs(""))
+	item, ok := keychain.Open(onMacOS(answeringRunner(&runs, "stored-secret\n", nil), failedLookup, ""), slackService)
 	if !ok {
 		t.Fatal("Open on darwin gave no item")
 	}
@@ -442,7 +444,7 @@ func TestDeleteRefusesWithoutAnAccountName(t *testing.T) {
 	// Arrange
 	var runs []ran
 
-	item, ok := keychain.Open("darwin", slackService, answeringRunner(&runs, "", nil), failedLookup, userIs(""))
+	item, ok := keychain.Open(onMacOS(answeringRunner(&runs, "", nil), failedLookup, ""), slackService)
 	if !ok {
 		t.Fatal("Open on darwin gave no item")
 	}

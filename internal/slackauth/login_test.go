@@ -10,7 +10,6 @@ package slackauth_test
 import (
 	"context"
 	"errors"
-	"os/user"
 	"testing"
 
 	"github.com/jacob-delgado/workflow/internal/config"
@@ -40,8 +39,7 @@ func refusingKeychain(t *testing.T) keychain.Item {
 
 	refusing := func(context.Context, proc.Command, []byte) ([]byte, error) { return nil, errSecurityRefused }
 
-	item, ok := keychain.Open("darwin", keychain.Slack, refusing,
-		func() (*user.User, error) { return &user.User{Username: keychainUser}, nil }, func(string) string { return "" })
+	item, ok := keychain.Open(macOSRunning(refusing), keychain.Slack)
 	if !ok {
 		t.Fatal("no keychain item on darwin")
 	}

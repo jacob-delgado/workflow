@@ -351,7 +351,8 @@ for again the next time.
 ### The operating system's keychain
 
 The keychain is where a token belongs. On macOS, workflow keeps a Jira token
-there with the built-in `security`, linking nothing, in a generic password item
+there with the built-in `security`, run as `/usr/bin/security` and never
+looked up on your `PATH`, linking nothing, in a generic password item
 named for the address it is for — `workflow-jira https://jira.example.com` —
 under your login name. Each Jira address has an item of its own, so the
 keychain can hold a token for every Jira you work with, and

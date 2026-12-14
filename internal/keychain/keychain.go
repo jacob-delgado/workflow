@@ -11,7 +11,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"os/user"
+	"runtime"
 	"strings"
 	"unicode"
 
@@ -48,6 +50,11 @@ var ErrNotDeleted = errors.New("the keychain did not delete the secret")
 // than holding no such secret.
 var ErrNotRead = errors.New("the keychain could not be read")
 
+// ErrNoRunner reports a platform handed no way to run the keychain's program:
+// one a test built without a runner, which reaches no keychain rather than
+// the machine's own.
+var ErrNoRunner = errors.New("no runner to reach the keychain with")
+
 // ErrNotWired reports a system with no keychain workflow drives: every one but
 // macOS.
 var ErrNotWired = errors.New("workflow drives no keychain on this system")
@@ -55,6 +62,11 @@ var ErrNotWired = errors.New("workflow drives no keychain on this system")
 // itemNotFound is the status security exits with when the keychain holds no
 // such item (errSecItemNotFound).
 const itemNotFound = 44
+
+// securityPath is macOS's own security, run by its path and never looked up
+// on PATH, where a program of the same name earlier on it would be handed
+// every secret on its input.
+const securityPath = "/usr/bin/security"
 
 // maxLine is the longest command line security reads whole from its input, its
 // newline included; it would read the rest of a longer one as a second command.
@@ -66,6 +78,28 @@ type Runner func(ctx context.Context, program proc.Command, input []byte) ([]byt
 
 // UserLookup returns the user running this program. user.Current satisfies it.
 type UserLookup func() (*user.User, error)
+
+// Platform is what reaching a keychain reads of the machine: the system it
+// is, how its keychain's program is run, and how the account a secret is kept
+// under is found: the current user, or the environment variables it reads the
+// user's name from where the system cannot say. It is handed in, so a test
+// chooses the system and the runner, and the zero Platform, the one every
+// test's world gets unless it sets one, reaches no keychain at all. System
+// is this machine's.
+type Platform struct {
+	GOOS        string
+	Run         Runner
+	CurrentUser UserLookup
+	Getenv      func(name string) string
+}
+
+// System is this machine's Platform: the system it runs, its programs run as
+// proc.Capture runs them, and its user. Only the command's main asks for it,
+// which TestOnlyMainReachesTheSystemKeychain holds, so no test reaches the
+// keychain of the machine it runs on.
+func System() Platform {
+	return Platform{GOOS: runtime.GOOS, Run: proc.Capture, CurrentUser: user.Current, Getenv: os.Getenv}
+}
 
 // Service is the name an item is kept under in the keychain. The constructors
 // here are the only place a name is spelled, so two callers can never come to
@@ -102,14 +136,20 @@ type Item struct {
 	getenv      func(string) string
 }
 
-// Open is the keychain item for service on goos, and false where no keychain is
-// wired: everywhere but macOS, whose built-in `security` it drives.
-func Open(goos string, service Service, run Runner, currentUser UserLookup, getenv func(string) string) (Item, bool) {
-	if !Wired(goos) {
+// Open is the keychain item for service on platform, and false where no
+// keychain is wired: everywhere but macOS, whose built-in `security` it
+// drives.
+func Open(platform Platform, service Service) (Item, bool) {
+	if !Wired(platform.GOOS) {
 		return Item{}, false
 	}
 
-	return Item{service: service, run: run, currentUser: currentUser, getenv: getenv}, true
+	return platform.item(service), true
+}
+
+// item is the item for service on platform, wired or not.
+func (p Platform) item(service Service) Item {
+	return Item{service: service, run: p.Run, currentUser: p.CurrentUser, getenv: p.Getenv}
 }
 
 // Store saves secret, replacing any the item held. security runs with -i,
@@ -232,30 +272,30 @@ func (i Item) holds(ctx context.Context, account, secret string) error {
 // hold what waits on it without end. As with proc.Run, only the bound's own
 // expiry answers to proc.ErrTimedOut, carried as the context's cause.
 func (i Item) security(ctx context.Context, args []string, input []byte) ([]byte, error) {
+	if i.run == nil {
+		return nil, ErrNoRunner
+	}
+
 	timedOut := fmt.Errorf("%w after %s", proc.ErrTimedOut, proc.DefaultRunTimeout)
 
 	bounded, cancel := context.WithTimeoutCause(ctx, proc.DefaultRunTimeout, timedOut)
 	defer cancel()
 
-	return i.run(bounded, proc.Command{Name: "security", Args: args}, input)
+	return i.run(bounded, proc.Command{Name: "security", Path: securityPath, Args: args}, input)
 }
 
-// Storer keeps a secret under the service named, in the keychain on goos,
-// through run, under the context it is asked under and bounded as Item.Store
-// is. It is nil where storing is not wired for goos, so a caller keeps the
+// Storer keeps a secret under the service named, in the keychain on
+// platform, under the context it is asked under and bounded as Item.Store is.
+// It is nil where storing is not wired for platform, so a caller keeps the
 // secret elsewhere there. Storing is wired for macOS, through the built-in
 // `security`.
-func Storer(
-	goos string, run Runner, currentUser UserLookup, getenv func(string) string,
-) func(ctx context.Context, service Service, secret string) error {
-	if !Wired(goos) {
+func Storer(platform Platform) func(ctx context.Context, service Service, secret string) error {
+	if !Wired(platform.GOOS) {
 		return nil
 	}
 
 	return func(ctx context.Context, service Service, secret string) error {
-		item := Item{service: service, run: run, currentUser: currentUser, getenv: getenv}
-
-		return item.Store(ctx, secret)
+		return platform.item(service).Store(ctx, secret)
 	}
 }
 

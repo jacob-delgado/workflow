@@ -18,6 +18,18 @@ import (
 // keychainUser is the user a fake keychain's items are kept for.
 const keychainUser = "jacob"
 
+// macOS is the system whose keychain a store is kept in.
+const macOS = "darwin"
+
+// macOSRunning is macOS reaching its keychain through run, for keychainUser.
+func macOSRunning(run keychain.Runner) keychain.Platform {
+	return keychain.Platform{
+		GOOS: macOS, Run: run,
+		CurrentUser: func() (*user.User, error) { return &user.User{Username: keychainUser}, nil },
+		Getenv:      func(string) string { return "" },
+	}
+}
+
 // keychainByService is macOS's security keeping a secret under each service:
 // it keeps what an add line on its input hands it, answers a find with what
 // it keeps, and forgets what a delete names, exiting 44 for a service it
@@ -99,8 +111,7 @@ func (k *keychainByService) made() []string {
 func (k *keychainByService) item(t *testing.T) keychain.Item {
 	t.Helper()
 
-	item, ok := keychain.Open("darwin", keychain.Slack, k.run,
-		func() (*user.User, error) { return &user.User{Username: keychainUser}, nil }, func(string) string { return "" })
+	item, ok := keychain.Open(macOSRunning(k.run), keychain.Slack)
 	if !ok {
 		t.Fatal("no keychain item on darwin")
 	}
