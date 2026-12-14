@@ -35,25 +35,35 @@ type Runner func(ctx context.Context, program proc.Command, input []byte) ([]byt
 type UserLookup func() (*user.User, error)
 
 // Platform is what reaching a keychain reads of the machine: the system it
-// is, how its keychain's program is run, and how the account a secret is kept
-// under is found: the current user, or the environment variables it reads the
-// user's name from where the system cannot say. It is handed in, so a test
-// chooses the system and the runner, and the zero Platform, the one every
-// test's world gets unless it sets one, reaches no keychain at all. System
-// is this machine's.
+// is, how its keychain's program is run, whether a file is there, and how the
+// account a secret is kept under is found: the current user, or the
+// environment variables it reads the user's name from where the system cannot
+// say. It is handed in, so a test chooses the system and the runner, and the
+// zero Platform, the one every test's world gets unless it sets one, reaches
+// no keychain at all. System is this machine's.
 type Platform struct {
 	GOOS        string
 	Run         Runner
+	Exists      func(path string) bool
 	CurrentUser UserLookup
 	Getenv      func(name string) string
 }
 
 // System is this machine's Platform: the system it runs, its programs run as
-// proc.Capture runs them, and its user. Only the command's main asks for it,
-// which TestOnlyMainReachesTheSystemKeychain holds, so no test reaches the
-// keychain of the machine it runs on.
+// proc.Capture runs them, its files, and its user. Only the command's main
+// asks for it, which TestOnlyMainReachesTheSystemKeychain holds, so no test
+// reaches the keychain of the machine it runs on.
 func System() Platform {
-	return Platform{GOOS: runtime.GOOS, Run: proc.Capture, CurrentUser: user.Current, Getenv: os.Getenv}
+	return Platform{
+		GOOS: runtime.GOOS, Run: proc.Capture, Exists: exists, CurrentUser: user.Current, Getenv: os.Getenv,
+	}
+}
+
+// exists reports whether there is a file at path, as os.Stat finds it.
+func exists(path string) bool {
+	_, err := os.Stat(path)
+
+	return err == nil
 }
 
 // Service is the name an item is kept under in the keychain. The constructors

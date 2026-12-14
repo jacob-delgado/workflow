@@ -69,7 +69,7 @@ func TestAPlatformWithNoRunnerReachesNoKeychain(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	store := keychain.Storer(onMacOS(nil, loggedInAs("jacob"), ""))
+	store := keychain.Storer(onMacOS(nil, loggedInAs(loginName), ""))
 
 	// Act
 	err := store(t.Context(), keychain.Slack, "s3cret")
@@ -83,12 +83,20 @@ func TestAPlatformWithNoRunnerReachesNoKeychain(t *testing.T) {
 func TestSystemIsThisMachine(t *testing.T) {
 	t.Parallel()
 
+	// Arrange
+	missing := filepath.Join(t.TempDir(), "missing")
+
 	// Act
 	system := keychain.System()
 
 	// Assert
 	if system.GOOS != runtime.GOOS || system.Run == nil || system.CurrentUser == nil || system.Getenv == nil {
 		t.Errorf("System() = %+v, want this machine's system with a runner, a user lookup and its variables", system)
+	}
+
+	if !system.Exists(t.TempDir()) || system.Exists(missing) {
+		t.Errorf("System().Exists finds a directory there %t and one missing %t, want only the first",
+			system.Exists(t.TempDir()), system.Exists(missing))
 	}
 }
 

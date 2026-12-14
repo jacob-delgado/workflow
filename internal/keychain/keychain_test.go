@@ -162,7 +162,7 @@ const jiraItem = "workflow-jira https://jira.example.com"
 // storerFor is the macOS store for a user logged in as jacob, running
 // security through a recordingRunner that answers with err.
 func storerFor(runs *[]ran, err error) func(ctx context.Context, service keychain.Service, secret string) error {
-	return keychain.Storer(onMacOS(recordingRunner(runs, err), loggedInAs("jacob"), ""))
+	return keychain.Storer(onMacOS(recordingRunner(runs, err), loggedInAs(loginName), ""))
 }
 
 func TestEachJiraAddressNamesAnItemOfItsOwn(t *testing.T) {
@@ -196,7 +196,7 @@ func TestEachJiraAddressNamesAnItemOfItsOwn(t *testing.T) {
 func TestStorerIsWiredForMacOSOnly(t *testing.T) {
 	t.Parallel()
 
-	cases := map[string]bool{macOS: true, "linux": false}
+	cases := map[string]bool{macOS: true, linux: false}
 
 	for goos, wired := range cases {
 		t.Run(goos, func(t *testing.T) {
@@ -206,7 +206,7 @@ func TestStorerIsWiredForMacOSOnly(t *testing.T) {
 			var runs []ran
 
 			platform := keychain.Platform{
-				GOOS: goos, Run: recordingRunner(&runs, nil), CurrentUser: loggedInAs("jacob"), Getenv: userIs(""),
+				GOOS: goos, Run: recordingRunner(&runs, nil), CurrentUser: loggedInAs(loginName), Getenv: userIs(""),
 			}
 
 			// Act
@@ -347,17 +347,17 @@ func TestStorerRefusesASecretThatCannotBeOneLine(t *testing.T) {
 func TestStoreHandsSecurityOneLine(t *testing.T) {
 	t.Parallel()
 
-	login, injected, escape := "jacob", "\ndelete-keychain login.keychain", "\x1b]52;c;x\x07"
+	injected, escape := "\ndelete-keychain login.keychain", "\x1b]52;c;x\x07"
 	cases := map[string]struct {
 		service keychain.Service
 		user    string
 	}{
-		"a line break in the service": {service: keychain.Slack + keychain.Service(injected), user: login},
-		"a NUL in the service":        {service: keychain.Slack + "\x00", user: login},
-		"an escape in the service":    {service: keychain.Slack + keychain.Service(escape), user: login},
-		"a line break in the account": {service: keychain.Slack, user: login + injected},
-		"a NUL in the account":        {service: keychain.Slack, user: login + "\x00"},
-		"an escape in the account":    {service: keychain.Slack, user: login + escape},
+		"a line break in the service": {service: keychain.Slack + keychain.Service(injected), user: loginName},
+		"a NUL in the service":        {service: keychain.Slack + "\x00", user: loginName},
+		"an escape in the service":    {service: keychain.Slack + keychain.Service(escape), user: loginName},
+		"a line break in the account": {service: keychain.Slack, user: loginName + injected},
+		"a NUL in the account":        {service: keychain.Slack, user: loginName + "\x00"},
+		"an escape in the account":    {service: keychain.Slack, user: loginName + escape},
 	}
 
 	for name, tt := range cases {
@@ -387,7 +387,7 @@ func TestReadOfAnItemNamedWithAControlCharacterRunsNothing(t *testing.T) {
 	// Arrange
 	var runs []ran
 
-	item, _ := keychain.Open(onMacOS(recordingRunner(&runs, nil), failedLookup, "jacob"), keychain.Slack+"\x1b[2J")
+	item, _ := keychain.Open(onMacOS(recordingRunner(&runs, nil), failedLookup, loginName), keychain.Slack+"\x1b[2J")
 
 	// Act
 	_, err := item.Read(t.Context())
@@ -452,7 +452,7 @@ func TestStorerBoundsSecurityByTheDefaultRunTimeout(t *testing.T) {
 
 		return keeping(ctx, program, input)
 	}
-	store := keychain.Storer(onMacOS(runner, loggedInAs("jacob"), ""))
+	store := keychain.Storer(onMacOS(runner, loggedInAs(loginName), ""))
 	before := time.Now()
 
 	// Act
@@ -477,7 +477,7 @@ func TestStorerNamesTheAccountAfterTheUser(t *testing.T) {
 		user    string
 		account string
 	}{
-		"the current user's login name": {lookup: loggedInAs("jacob"), user: "someone-else", account: `"jacob"`},
+		"the current user's login name": {lookup: loggedInAs(loginName), user: "someone-else", account: `"jacob"`},
 		"$USER when the lookup fails":   {lookup: failedLookup, user: "fallback", account: `"fallback"`},
 		"$USER when the user has no login name": {
 			lookup: loggedInAs(""), user: "fallback", account: `"fallback"`,
