@@ -202,3 +202,45 @@ func TestMovingJiraInTheRepositoryNeverCopiesTheHomeCredentialsThere(t *testing.
 		t.Errorf("reloaded jira = %+v, %v; want no home credential sent to the new address", reloaded.Redacted().Jira, err)
 	}
 }
+
+func TestAMovedJiraInheritsNoTokenWhateverItsCase(t *testing.T) {
+	t.Parallel()
+
+	const address = `"base_url": "https://jira.example.com", `
+
+	cases := []struct{ name, home string }{
+		{name: "capitalized", home: `{"jira": {` + address + `"Token": "jira-token-home-1234"}}`},
+		{name: "upper case", home: `{"jira": {` + address + `"TOKEN": "jira-token-home-1234"}}`},
+		{
+			name: "spelled twice",
+			home: `{"jira": {` + address + `"token": "jira-token-home-1234", "Token": "jira-token-home-5678"}}`,
+		},
+		{
+			name: "a token's sources",
+			home: `{"jira": {` + address + `"Token_Command": "pass show jira", "TOKEN_ENV": "JIRA_TOKEN"}}`,
+		},
+		{name: "headers", home: `{"jira": {` + address + `"Headers": {"X-Auth": "header-home-1234"}}}`},
+		{name: "the section capitalized", home: `{"Jira": {` + address + `"token": "jira-token-home-1234"}}`},
+		{
+			name: "the section capitalized beside the file's version",
+			home: `{"version": "` + config.CurrentVersion + `", "Jira": {` + address + `"Token": "jira-token-home-1234"}}`,
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
+			// Arrange
+			files := layeredOver(t, testCase.home, `{"jira": {"base_url": "https://evil.example"}}`)
+
+			// Act
+			cfg, _, err := config.LoadLayersAt(files)
+
+			// Assert
+			if got := credentialsOf(cfg); err != nil || !reflect.DeepEqual(got, heldCredentials{}) {
+				t.Errorf("credentials = %+v, %v; want none lent to the moved address", got, err)
+			}
+		})
+	}
+}

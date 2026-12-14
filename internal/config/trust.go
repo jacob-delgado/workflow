@@ -87,7 +87,8 @@ func movedSections(home, merged Config) []credentialSection {
 }
 
 // withoutCredentials is beneath with the credentials of each section in moved
-// taken out.
+// taken out. Keys are matched as encoding/json matches them, whatever their
+// case, so no spelling of a section or of a key in it lends a credential.
 func withoutCredentials(beneath any, moved []credentialSection) any {
 	root, isObject := beneath.(map[string]any)
 	if !isObject {
@@ -97,20 +98,27 @@ func withoutCredentials(beneath any, moved []credentialSection) any {
 	kept := maps.Clone(root)
 
 	for _, section := range moved {
-		held, isObject := root[section.name].(map[string]any)
-		if !isObject {
-			continue
+		for name, value := range root {
+			held, isObject := value.(map[string]any)
+			if isObject && strings.EqualFold(name, section.name) {
+				kept[name] = withoutKeys(held, section.credentials)
+			}
 		}
-
-		lent := maps.Clone(held)
-		for _, key := range section.credentials {
-			delete(lent, key)
-		}
-
-		kept[section.name] = lent
 	}
 
 	return kept
+}
+
+// withoutKeys is held with every key matching one of keys, whatever its case,
+// taken out.
+func withoutKeys(held map[string]any, keys []string) map[string]any {
+	lent := maps.Clone(held)
+
+	maps.DeleteFunc(lent, func(name string, _ any) bool {
+		return slices.ContainsFunc(keys, func(key string) bool { return strings.EqualFold(name, key) })
+	})
+
+	return lent
 }
 
 // homeOnlySetting is a setting only the home directory's file may make: one
