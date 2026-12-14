@@ -19,6 +19,9 @@ import (
 // securityProgram is the program the keychain drives.
 const securityProgram = "security"
 
+// macOS is the system whose keychain is reached through security.
+const macOS = "darwin"
+
 // errKeychainLocked stands in for security refusing to store.
 var errKeychainLocked = errors.New("security: exit status 51")
 
@@ -123,6 +126,12 @@ func wordAfter(words []string, flag string) string {
 	return words[at+1]
 }
 
+// onMacOS is macOS running security through run, for the user lookup finds,
+// with $USER set to user.
+func onMacOS(run keychain.Runner, lookup keychain.UserLookup, user string) keychain.Platform {
+	return keychain.Platform{GOOS: macOS, Run: run, CurrentUser: lookup, Getenv: userIs(user)}
+}
+
 // loggedInAs is a user lookup that finds a user whose login name is name.
 func loggedInAs(name string) keychain.UserLookup {
 	return func() (*user.User, error) {
@@ -153,7 +162,7 @@ const jiraItem = "workflow-jira https://jira.example.com"
 // storerFor is the macOS store for a user logged in as jacob, running
 // security through a recordingRunner that answers with err.
 func storerFor(runs *[]ran, err error) func(ctx context.Context, service keychain.Service, secret string) error {
-	return keychain.Storer("darwin", recordingRunner(runs, err), loggedInAs("jacob"), userIs(""))
+	return keychain.Storer(onMacOS(recordingRunner(runs, err), loggedInAs("jacob"), ""))
 }
 
 func TestEachJiraAddressNamesAnItemOfItsOwn(t *testing.T) {
@@ -187,7 +196,7 @@ func TestEachJiraAddressNamesAnItemOfItsOwn(t *testing.T) {
 func TestStorerIsWiredForMacOSOnly(t *testing.T) {
 	t.Parallel()
 
-	cases := map[string]bool{"darwin": true, "linux": false}
+	cases := map[string]bool{macOS: true, "linux": false}
 
 	for goos, wired := range cases {
 		t.Run(goos, func(t *testing.T) {
@@ -196,8 +205,12 @@ func TestStorerIsWiredForMacOSOnly(t *testing.T) {
 			// Arrange
 			var runs []ran
 
+			platform := keychain.Platform{
+				GOOS: goos, Run: recordingRunner(&runs, nil), CurrentUser: loggedInAs("jacob"), Getenv: userIs(""),
+			}
+
 			// Act
-			store := keychain.Storer(goos, recordingRunner(&runs, nil), loggedInAs("jacob"), userIs(""))
+			store := keychain.Storer(platform)
 
 			// Assert
 			if got := store != nil; got != wired {
@@ -354,7 +367,7 @@ func TestStoreHandsSecurityOneLine(t *testing.T) {
 			// Arrange
 			var runs []ran
 
-			store := keychain.Storer("darwin", recordingRunner(&runs, nil), failedLookup, userIs(tt.user))
+			store := keychain.Storer(onMacOS(recordingRunner(&runs, nil), failedLookup, tt.user))
 
 			// Act
 			err := store(t.Context(), tt.service, "s3cret")
@@ -374,8 +387,7 @@ func TestReadOfAnItemNamedWithAControlCharacterRunsNothing(t *testing.T) {
 	// Arrange
 	var runs []ran
 
-	item, _ := keychain.Open(
-		"darwin", keychain.Slack+"\x1b[2J", recordingRunner(&runs, nil), failedLookup, userIs("jacob"))
+	item, _ := keychain.Open(onMacOS(recordingRunner(&runs, nil), failedLookup, "jacob"), keychain.Slack+"\x1b[2J")
 
 	// Act
 	_, err := item.Read(t.Context())
@@ -440,7 +452,7 @@ func TestStorerBoundsSecurityByTheDefaultRunTimeout(t *testing.T) {
 
 		return keeping(ctx, program, input)
 	}
-	store := keychain.Storer("darwin", runner, loggedInAs("jacob"), userIs(""))
+	store := keychain.Storer(onMacOS(runner, loggedInAs("jacob"), ""))
 	before := time.Now()
 
 	// Act
@@ -480,7 +492,7 @@ func TestStorerNamesTheAccountAfterTheUser(t *testing.T) {
 			// Arrange
 			var runs []ran
 
-			store := keychain.Storer("darwin", recordingRunner(&runs, nil), tt.lookup, userIs(tt.user))
+			store := keychain.Storer(onMacOS(recordingRunner(&runs, nil), tt.lookup, tt.user))
 
 			// Act
 			err := store(t.Context(), jiraItem, "s3cret")
@@ -512,7 +524,7 @@ func TestStorerRefusesWithoutAnAccountName(t *testing.T) {
 			// Arrange
 			var runs []ran
 
-			store := keychain.Storer("darwin", recordingRunner(&runs, nil), tt.lookup, userIs(""))
+			store := keychain.Storer(onMacOS(recordingRunner(&runs, nil), tt.lookup, ""))
 
 			// Act
 			err := store(t.Context(), jiraItem, "s3cret")

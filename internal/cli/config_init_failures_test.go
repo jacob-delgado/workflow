@@ -200,7 +200,8 @@ func TestGuidedInitStopsTheKeychainWriteWhenTheCommandIsCanceled(t *testing.T) {
 	}
 	fred := func() (*user.User, error) { return &user.User{Username: "fred"}, nil }
 	prompt := clitest.Scripted([]string{clitest.WorkingJira(t), "y"}, []string{guidedToken, ""})
-	prompt.StoreSecret = keychain.Storer("darwin", security, fred, os.Getenv)
+	macOS := keychain.Platform{GOOS: "darwin", Run: security, CurrentUser: fred, Getenv: os.Getenv}
+	prompt.StoreSecret = keychain.Storer(macOS)
 	root := cli.NewRootCmdOver(
 		prompt, nil, nil, clitest.EnvironmentFor(t, clitest.Place{Dir: t.TempDir(), Home: t.TempDir()}),
 	)

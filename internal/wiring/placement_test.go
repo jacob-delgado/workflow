@@ -224,7 +224,7 @@ func noVariables(string) string {
 
 // onMacOSRunning is the keychain macOS has, run through run, for testUser.
 func onMacOSRunning(run keychain.Runner) wiring.Keychain {
-	return wiring.Keychain{GOOS: macOS, Run: run, CurrentUser: testUser, Getenv: noVariables}
+	return wiring.Keychain{Platform: keychain.Platform{GOOS: macOS, Run: run, CurrentUser: testUser, Getenv: noVariables}}
 }
 
 // onMacOS is the keychain macOS has, run through security.
@@ -298,7 +298,7 @@ func TestPlacingSlackSecretsOffMacOSIsLeftToTheFile(t *testing.T) {
 	// Arrange
 	slack := &slackRefreshes{answer: renewedPair}
 	security := &fakeSecurity{}
-	system := wiring.Keychain{GOOS: noKeychainOS, Run: security.run, Getenv: os.Getenv}
+	system := wiring.Keychain{Platform: keychain.Platform{GOOS: noKeychainOS, Run: security.run, Getenv: os.Getenv}}
 
 	// Act
 	place := placing(t).PlaceSlackCredentials(slack.do, system)

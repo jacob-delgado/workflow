@@ -8,14 +8,16 @@ import (
 	"time"
 
 	"github.com/jacob-delgado/workflow/internal/config"
+	"github.com/jacob-delgado/workflow/internal/keychain"
 	"github.com/jacob-delgado/workflow/internal/proc"
 )
 
 // Environment is what the wiring reads of the process it serves: the home
 // directory, the environment's variables, the directory the store keeps its
-// files in, and where a program is found. The command line builds it from the
-// operating system and hands it over, so the wiring never reads the process's
-// own, and a test hands each run one of its own.
+// files in, where a program is found, and the platform a keychain is reached
+// on. The command line builds it from the operating system and hands it over,
+// so the wiring never reads the process's own, and a test hands each run one
+// of its own.
 type Environment struct {
 	// Home is the home directory, or "" where there is none.
 	Home string
@@ -27,6 +29,10 @@ type Environment struct {
 	// LookPath finds a program on the environment's PATH, or answers
 	// proc.ErrNotFound, as proc.LookPath does.
 	LookPath func(name string) (string, error)
+	// Platform is what reaching a keychain reads of the machine; the zero
+	// Platform, which a test's environment has unless it sets one, reaches
+	// none.
+	Platform keychain.Platform
 }
 
 // SaveLocks are the locks every save of the configuration holds, kept in the
@@ -66,11 +72,6 @@ func (e Environment) CaptureWithin(
 	}
 
 	return proc.CaptureWithin(ctx, timeout, found, input)
-}
-
-// capture is proc.Capture over a program found on the environment's PATH.
-func (e Environment) capture(ctx context.Context, program proc.Command, input []byte) ([]byte, error) {
-	return e.CaptureWithin(ctx, 0, program, input)
 }
 
 // runCommand is proc.RunCommand over a program found on the environment's

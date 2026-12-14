@@ -128,10 +128,10 @@ func TestChooseKeepsThePairWhereItBelongs(t *testing.T) {
 		want      string
 	}{
 		"macOS keeps it in the keychain": {
-			goos: "darwin", messaging: config.Messaging{ClientID: clientID}, want: "keychain",
+			goos: macOS, messaging: config.Messaging{ClientID: clientID}, want: "keychain",
 		},
 		"macOS keeps it in a file that already holds it": {
-			goos: "darwin", messaging: config.Messaging{ClientID: clientID, RefreshToken: oldRefresh}, want: inTheFile,
+			goos: macOS, messaging: config.Messaging{ClientID: clientID, RefreshToken: oldRefresh}, want: inTheFile,
 		},
 		"linux keeps it in the file": {goos: "linux", messaging: config.Messaging{ClientID: clientID}, want: inTheFile},
 	}

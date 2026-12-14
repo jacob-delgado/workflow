@@ -288,7 +288,8 @@ wins]({{< relref "/docs/configuration#where-it-looks-and-what-wins" >}}).
 ### Does workflow use the keychain on Linux?
 
 No. workflow drives only the macOS keychain, through the built-in `security`
-tool. It keeps the Jira token there in a generic password item named
+tool, which it runs as `/usr/bin/security` and never looks up on your `PATH`,
+so a program of that name earlier on it is never handed a secret. It keeps the Jira token there in a generic password item named
 `workflow-jira <jira.base_url>`, and `config init` offers to store it there. On
 Linux, `config init` makes no keychain offer, and `"keychain": true`
 gives no token: Jira calls fail with `workflow drives no keychain on this

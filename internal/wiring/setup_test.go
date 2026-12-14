@@ -110,7 +110,8 @@ func TestSetupKeepsTheTokenUnderTheContextItsWriteIsAskedUnder(t *testing.T) {
 	}
 	fred := func() (*user.User, error) { return &user.User{Username: "fred"}, nil }
 	where := setup.Where{WorkDir: t.TempDir(), HomeDir: t.TempDir()}
-	deps := wiring.SetupDeps(where, nil, keychain.Storer("darwin", security, fred, os.Getenv))
+	platform := keychain.Platform{GOOS: macOS, Run: security, CurrentUser: fred, Getenv: os.Getenv}
+	deps := wiring.SetupDeps(where, nil, keychain.Storer(platform))
 	request := setup.Request{
 		Place:    setup.Home,
 		Answers:  setup.Answers{Jira: config.Jira{BaseURL: acceptingJira(t), Token: setupToken}},

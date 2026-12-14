@@ -9,8 +9,6 @@ import (
 	"bufio"
 	"io"
 	"os"
-	"os/user"
-	"runtime"
 
 	"golang.org/x/term"
 
@@ -30,7 +28,7 @@ func main() {
 
 // processEnvironment is the process workflow runs in, as the operating system
 // tells it: the one place a command's working directory, home, variables,
-// store and programs are read from it.
+// store, programs and keychain are read from it.
 func processEnvironment() cmdkit.Environment {
 	// A machine without a home directory is unusual but not a failure: the
 	// working directory alone is still a valid place to find a configuration.
@@ -41,6 +39,7 @@ func processEnvironment() cmdkit.Environment {
 		Chdir:      os.Chdir,
 		Process: wiring.Environment{
 			Home: home, Getenv: os.Getenv, StateDir: store.DefaultDir, LookPath: proc.LookPath,
+			Platform: keychain.System(),
 		},
 	}
 }
@@ -57,7 +56,7 @@ func terminalPrompt() cmdkit.Prompt {
 	return cmdkit.Prompt{
 		Line:        cli.LineReader(reader, os.Stderr),
 		Secret:      cli.SecretReader(os.Stdin, os.Stderr),
-		StoreSecret: keychain.Storer(runtime.GOOS, proc.Capture, user.Current, os.Getenv),
+		StoreSecret: keychain.Storer(keychain.System()),
 		Input:       reader,
 		IsTerminal:  isTerminal,
 	}

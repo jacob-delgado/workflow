@@ -24,6 +24,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/cli"
 	"github.com/jacob-delgado/workflow/internal/cli/cmdkit"
 	"github.com/jacob-delgado/workflow/internal/config"
+	"github.com/jacob-delgado/workflow/internal/keychain"
 )
 
 // errUnexpectedPrompt is a command reading from the prompt when the test wired
@@ -69,7 +70,8 @@ func RunStreams(t *testing.T, dir string, prompt cmdkit.Prompt, args ...string) 
 
 // Place is where a run happens: the working directory, and the home directory
 // the test chose, for a test that puts something there first; state, when set,
-// is $XDG_STATE_HOME, which is otherwise empty.
+// is $XDG_STATE_HOME, which is otherwise empty; and the keychain's platform,
+// which reaches no keychain unless the test sets one, never the machine's.
 type Place struct {
 	// Dir is the working directory the command runs from.
 	Dir string
@@ -77,6 +79,9 @@ type Place struct {
 	Home string
 	// State, when set, is $XDG_STATE_HOME.
 	State string
+	// Keychain, when set, is the platform a keychain is reached on: a
+	// system the test names, with a runner of its own.
+	Keychain keychain.Platform
 }
 
 // RunStreamsAt is RunStreams in the home directory the test chose.
