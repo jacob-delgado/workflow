@@ -30,6 +30,24 @@ func macOSRunning(run keychain.Runner) keychain.Platform {
 	}
 }
 
+// keychainItem is the Slack token's item in the keychain platform offers,
+// found as a command finds it.
+func keychainItem(t *testing.T, platform keychain.Platform) keychain.Item {
+	t.Helper()
+
+	finding, err := keychain.Remembered(platform).Find(t.Context())
+	if err != nil {
+		t.Fatalf("finding the keychain: %v", err)
+	}
+
+	item, err := finding.Item(keychain.Slack)
+	if err != nil {
+		t.Fatalf("the keychain's item: %v", err)
+	}
+
+	return item
+}
+
 // keychainByService is macOS's security keeping a secret under each service:
 // it keeps what an add line on its input hands it, answers a find with what
 // it keeps, and forgets what a delete names, exiting 44 for a service it
@@ -111,12 +129,7 @@ func (k *keychainByService) made() []string {
 func (k *keychainByService) item(t *testing.T) keychain.Item {
 	t.Helper()
 
-	item, ok := keychain.Open(macOSRunning(k.run), keychain.Slack)
-	if !ok {
-		t.Fatal("no keychain item on darwin")
-	}
-
-	return item
+	return keychainItem(t, macOSRunning(k.run))
 }
 
 // securityItemNotFound is the status security exits with for an item it does not keep.

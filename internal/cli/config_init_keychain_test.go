@@ -4,7 +4,6 @@
 package cli_test
 
 import (
-	"context"
 	"errors"
 	"net/http"
 	"os"
@@ -16,18 +15,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/cli/clitest"
 	"github.com/jacob-delgado/workflow/internal/cli/cmdkit"
 	"github.com/jacob-delgado/workflow/internal/config"
-	"github.com/jacob-delgado/workflow/internal/keychain"
 )
-
-// recordingKeychain is a keychain that only notes that it was asked to keep
-// a secret, for a test of whether setup touched it.
-func recordingKeychain(stored *atomic.Bool) func(context.Context, keychain.Service, string) error {
-	return func(context.Context, keychain.Service, string) error {
-		stored.Store(true)
-
-		return nil
-	}
-}
 
 func TestGuidedInitKeepsNothingInTheKeychainWhenTheWebhookCannotBeRead(t *testing.T) {
 	t.Parallel()
@@ -36,22 +24,19 @@ func TestGuidedInitKeepsNothingInTheKeychainWhenTheWebhookCannotBeRead(t *testin
 	// The Jira check passes and the keychain is chosen, then the input ends
 	// before the webhook is answered, so no file is written.
 	dir := t.TempDir()
-
-	var stored atomic.Bool
-
+	security := newSecurity()
 	prompt := cmdkit.Prompt{
-		Line:        clitest.AnswersThenEnds(clitest.WorkingJira(t), "y"),
-		Secret:      clitest.AnswersThenEnds(guidedToken),
-		StoreSecret: recordingKeychain(&stored),
+		Line:   clitest.AnswersThenEnds(clitest.WorkingJira(t), "y"),
+		Secret: clitest.AnswersThenEnds(guidedToken),
 	}
 
 	// Act
-	_, err := clitest.RunGuided(t, dir, prompt, "config", "init")
+	_, err := runOnMacOS(t, dir, security, prompt, "config", "init")
 
 	// Assert
-	if err == nil || stored.Load() {
-		t.Errorf("config init = %v, keychain replaced: %t; want the setup refused and the keychain as it was",
-			err, stored.Load())
+	if err == nil || security.holds() != 0 {
+		t.Errorf("config init = %v, keychain holds %d; want the setup refused and the keychain as it was",
+			err, security.holds())
 	}
 
 	noConfigWritten(t, dir)
@@ -64,11 +49,10 @@ func TestGuidedInitKeepsNothingInTheKeychainWhenTheFileCannotBeWritten(t *testin
 	// The home file beneath changes while the keychain offer is answered, so
 	// the repository's file over it is refused.
 	where := clitest.HomeAndRepository(t)
+	security := newSecurity()
+	where.Keychain = onMacOS(security)
 	homeFile := filepath.Join(where.Home, config.FileName)
 	lines := clitest.AnswersThenEnds(clitest.WorkingJira(t), "y")
-
-	var stored atomic.Bool
-
 	prompt := cmdkit.Prompt{
 		Line: func(question string) (string, error) {
 			if strings.Contains(question, "keychain") {
@@ -77,17 +61,16 @@ func TestGuidedInitKeepsNothingInTheKeychainWhenTheFileCannotBeWritten(t *testin
 
 			return lines(question)
 		},
-		Secret:      clitest.Scripted(nil, []string{guidedToken, ""}).Secret,
-		StoreSecret: recordingKeychain(&stored),
+		Secret: clitest.Scripted(nil, []string{guidedToken, ""}).Secret,
 	}
 
 	// Act
 	_, err := clitest.RunStreamsAt(t, where, prompt, "config", "init")
 
 	// Assert
-	if !errors.Is(err, config.ErrChangedOnDisk) || stored.Load() {
-		t.Errorf("config init = %v, keychain replaced: %t; want the write refused for the change and the "+
-			"keychain as it was", err, stored.Load())
+	if !errors.Is(err, config.ErrChangedOnDisk) || security.holds() != 0 {
+		t.Errorf("config init = %v, keychain holds %d; want the write refused for the change and the "+
+			"keychain as it was", err, security.holds())
 	}
 
 	noConfigWritten(t, where.Dir)
@@ -99,10 +82,9 @@ func TestGuidedInitLeavesNoFileWhenTheKeychainCannotKeepTheToken(t *testing.T) {
 	// Arrange
 	dir := t.TempDir()
 	prompt := clitest.Scripted([]string{clitest.WorkingJira(t), "y"}, []string{guidedToken, ""})
-	prompt.StoreSecret = func(context.Context, keychain.Service, string) error { return errPromptBroke }
 
 	// Act
-	_, err := clitest.RunGuided(t, dir, prompt, "config", "init")
+	_, err := runOnMacOS(t, dir, refusingSecurity(), prompt, "config", "init")
 
 	// Assert
 	if !errors.Is(err, errPromptBroke) {
@@ -123,40 +105,39 @@ func TestGuidedInitOffersNoKeychainForAnEmptyToken(t *testing.T) {
 	badJira := clitest.JiraServer(t, http.StatusUnauthorized, "<html>login</html>", new(atomic.Bool)).URL
 	lines := clitest.Scripted([]string{badJira, "y"}, nil).Line
 
-	var (
-		asked  []string
-		stored atomic.Bool
-	)
+	var asked []string
 
+	security := newSecurity()
 	prompt := cmdkit.Prompt{
 		Line: func(question string) (string, error) {
 			asked = append(asked, question)
 
 			return lines(question)
 		},
-		Secret:      clitest.Scripted(nil, []string{"", ""}).Secret,
-		StoreSecret: recordingKeychain(&stored),
+		Secret: clitest.Scripted(nil, []string{"", ""}).Secret,
 	}
 
 	// Act
-	_, err := clitest.RunGuided(t, t.TempDir(), prompt, "config", "init")
+	_, err := runOnMacOS(t, t.TempDir(), security, prompt, "config", "init")
 
 	// Assert
-	if err != nil || stored.Load() || strings.Contains(strings.Join(asked, "\n"), "keychain") {
-		t.Errorf("config init = %v, keychain used %t, asked %q; want no keychain offered with no token to keep",
-			err, stored.Load(), asked)
+	if err != nil || security.holds() != 0 || strings.Contains(strings.Join(asked, "\n"), "keychain") {
+		t.Errorf("config init = %v, keychain holds %d, asked %q; want no keychain offered with no token to keep",
+			err, security.holds(), asked)
 	}
 }
 
 // refusingKeychainSetup answers a guided setup that checks a working Jira,
-// keeps its token in a keychain that refuses it, and leaves the webhook blank.
+// keeps its token in the keychain, and leaves the webhook blank.
 func refusingKeychainSetup(t *testing.T) cmdkit.Prompt {
 	t.Helper()
 
-	prompt := clitest.Scripted([]string{clitest.WorkingJira(t), "y"}, []string{guidedToken, ""})
-	prompt.StoreSecret = func(context.Context, keychain.Service, string) error { return errPromptBroke }
+	return clitest.Scripted([]string{clitest.WorkingJira(t), "y"}, []string{guidedToken, ""})
+}
 
-	return prompt
+// refusingSecurity is a macOS keychain that refuses every store.
+func refusingSecurity() *securityAt {
+	return &securityAt{kept: map[string]string{}, refusal: errPromptBroke}
 }
 
 // heldBytes is what the file at path holds, failing the test where it holds
@@ -190,7 +171,7 @@ func TestConfigInitForceWhoseKeychainRefusesGivesBackTheFileItReplaced(t *testin
 		t.Fatalf("linking the home file into the dotfiles: %v", err)
 	}
 
-	where := clitest.Place{Dir: t.TempDir(), Home: home}
+	where := clitest.Place{Dir: t.TempDir(), Home: home, Keychain: onMacOS(refusingSecurity())}
 
 	// Act
 	_, err = clitest.RunStreamsAt(t, where, refusingKeychainSetup(t), "config", "init", "--force", "--global")
@@ -211,6 +192,7 @@ func TestConfigInitForceOverARepositoryFileWhoseKeychainRefusesGivesItBack(t *te
 
 	// Arrange
 	where := clitest.HomeAndRepository(t)
+	where.Keychain = onMacOS(refusingSecurity())
 	old := `{"jira": {"project": "OLD"}}` + "\n"
 	clitest.WriteFile(t, where.Dir, old)
 

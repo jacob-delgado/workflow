@@ -4,7 +4,6 @@
 package cli_test
 
 import (
-	"context"
 	"errors"
 	"net/http"
 	"os"
@@ -16,7 +15,6 @@ import (
 	"github.com/jacob-delgado/workflow/internal/cli/clitest"
 	"github.com/jacob-delgado/workflow/internal/cli/cmdkit"
 	"github.com/jacob-delgado/workflow/internal/config"
-	"github.com/jacob-delgado/workflow/internal/keychain"
 )
 
 // errPromptBroke is a prompt that cannot read, such as a closed input.
@@ -167,17 +165,10 @@ func TestGuidedInitStoresTheTokenInTheKeychainWhenChosen(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	where := clitest.Place{Dir: t.TempDir(), Home: t.TempDir()}
+	security := newSecurity()
+	where := clitest.Place{Dir: t.TempDir(), Home: t.TempDir(), Keychain: onMacOS(security)}
 	jiraURL := clitest.WorkingJira(t)
-
-	var stored atomic.Value
-
 	prompt := clitest.Scripted([]string{jiraURL, "y"}, []string{guidedToken, ""})
-	prompt.StoreSecret = func(_ context.Context, service keychain.Service, secret string) error {
-		stored.Store(string(service) + " holds " + secret)
-
-		return nil
-	}
 
 	// Act
 	printed, err := clitest.RunStreamsAt(t, where, prompt, "config", "init", "--global")
@@ -191,9 +182,10 @@ func TestGuidedInitStoresTheTokenInTheKeychainWhenChosen(t *testing.T) {
 		t.Fatalf("loading: %v", err)
 	}
 
-	if cfg.Jira.Token != "" || !cfg.Jira.Keychain || stored.Load() != "workflow-jira "+jiraURL+" holds "+guidedToken {
-		t.Errorf("token not moved to the keychain item for its address: token kept %t, keychain %t, stored %v",
-			cfg.Jira.Token != "", cfg.Jira.Keychain, stored.Load())
+	if stored := security.keptIn("workflow-jira " + jiraURL); cfg.Jira.Token != "" || !cfg.Jira.Keychain ||
+		stored != guidedToken {
+		t.Errorf("token not moved to the keychain item for its address: token kept %t, keychain %t, stored %t",
+			cfg.Jira.Token != "", cfg.Jira.Keychain, stored == guidedToken)
 	}
 
 	if strings.Contains(printed.Stderr, guidedToken) || !strings.Contains(printed.Stderr, "workflow-jira "+jiraURL) {
@@ -207,26 +199,19 @@ func TestGuidedInitKeepsARepositoryFilesTokenInTheKeychainForItsAddress(t *testi
 	// Arrange
 	dir := t.TempDir()
 	jiraURL := clitest.WorkingJira(t)
-
-	var stored atomic.Value
-
+	security := newSecurity()
 	prompt := clitest.Scripted([]string{jiraURL, "y"}, []string{guidedToken, ""})
-	prompt.StoreSecret = func(_ context.Context, service keychain.Service, secret string) error {
-		stored.Store(string(service) + " holds " + secret)
-
-		return nil
-	}
 
 	// Act
-	output, err := clitest.RunGuided(t, dir, prompt, "config", "init")
+	output, err := runOnMacOS(t, dir, security, prompt, "config", "init")
 
 	// Assert
 	cfg, loadErr := config.Load(dir, t.TempDir())
 	if err != nil || loadErr != nil || cfg.Jira.Token != "" || !cfg.Jira.Keychain ||
-		stored.Load() != "workflow-jira "+jiraURL+" holds "+guidedToken {
-		t.Errorf("config init = %v (%s), loaded keychain %t with a token %t (%v), stored %v; want the token in "+
+		security.keptIn("workflow-jira "+jiraURL) != guidedToken {
+		t.Errorf("config init = %v (%+v), loaded keychain %t with a token %t (%v), stored %d; want the token in "+
 			"the keychain item for its address, the file reading it from there",
-			err, output, cfg.Jira.Keychain, cfg.Jira.Token != "", loadErr, stored.Load())
+			err, output, cfg.Jira.Keychain, cfg.Jira.Token != "", loadErr, security.holds())
 	}
 }
 
@@ -238,16 +223,12 @@ func TestGuidedInitKeepsTheTokenInTheFileWhenKeychainDeclined(t *testing.T) {
 	jiraURL := clitest.WorkingJira(t)
 
 	prompt := clitest.Scripted([]string{jiraURL, "n"}, []string{guidedToken, ""})
-	prompt.StoreSecret = func(context.Context, keychain.Service, string) error {
-		t.Error("stored the token though the offer was declined")
-
-		return errPromptBroke
-	}
+	security := newSecurity()
 
 	// Act
-	output, err := clitest.RunGuided(t, dir, prompt, "config", "init")
+	output, err := runOnMacOS(t, dir, security, prompt, "config", "init")
 	if err != nil {
-		t.Fatalf("config init: %v (%s)", err, output)
+		t.Fatalf("config init: %v (%+v)", err, output)
 	}
 
 	// Assert
@@ -256,8 +237,9 @@ func TestGuidedInitKeepsTheTokenInTheFileWhenKeychainDeclined(t *testing.T) {
 		t.Fatalf("loading: %v", err)
 	}
 
-	if cfg.Jira.Token != guidedToken || cfg.Jira.Keychain {
-		t.Errorf("token not kept in the file: token=%q keychain=%t", cfg.Jira.Token, cfg.Jira.Keychain)
+	if cfg.Jira.Token != guidedToken || cfg.Jira.Keychain || security.holds() != 0 {
+		t.Errorf("token not kept in the file: token=%q keychain=%t, the keychain holds %d",
+			cfg.Jira.Token, cfg.Jira.Keychain, security.holds())
 	}
 }
 
@@ -269,10 +251,10 @@ func TestGuidedInitReportsAKeychainFailure(t *testing.T) {
 	jiraURL := clitest.WorkingJira(t)
 
 	prompt := clitest.Scripted([]string{jiraURL, "y"}, []string{guidedToken, ""})
-	prompt.StoreSecret = func(context.Context, keychain.Service, string) error { return errPromptBroke }
+	security := &securityAt{kept: map[string]string{}, refusal: errPromptBroke}
 
 	// Act
-	_, err := clitest.RunGuided(t, dir, prompt, "config", "init", "--global")
+	_, err := runOnMacOS(t, dir, security, prompt, "config", "init", "--global")
 
 	// Assert
 	if !errors.Is(err, errPromptBroke) {
@@ -397,25 +379,19 @@ func TestGuidedInitDryRunWritesAndStoresNothing(t *testing.T) {
 	dir := t.TempDir()
 	jiraURL := clitest.WorkingJira(t)
 
-	var stored atomic.Bool
-
+	security := newSecurity()
 	prompt := clitest.Scripted([]string{jiraURL, "y"}, []string{guidedToken, "https://hooks.slack.example/x"})
-	prompt.StoreSecret = func(context.Context, keychain.Service, string) error {
-		stored.Store(true)
-
-		return nil
-	}
 
 	// Act
-	printed, err := clitest.RunStreams(t, dir, prompt, "config", "init", "--dry-run")
+	printed, err := runOnMacOS(t, dir, security, prompt, "config", "init", "--dry-run")
 	if err != nil {
 		t.Fatalf("config init --dry-run: %v (%+v)", err, printed)
 	}
 
 	// Assert
 	_, statErr := os.Stat(filepath.Join(dir, config.FileName))
-	if !errors.Is(statErr, os.ErrNotExist) || stored.Load() {
-		t.Errorf("a dry run wrote the file (%v) or stored the token in the keychain (%v)", statErr, stored.Load())
+	if !errors.Is(statErr, os.ErrNotExist) || security.holds() != 0 {
+		t.Errorf("a dry run wrote the file (%v) or stored the token in the keychain (%d)", statErr, security.holds())
 	}
 
 	// What it would have written is shown, with the credential masked.

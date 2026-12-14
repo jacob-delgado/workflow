@@ -4,7 +4,6 @@
 package cmdkit
 
 import (
-	"context"
 	"errors"
 	"io"
 	"strings"
@@ -13,7 +12,6 @@ import (
 
 	"github.com/jacob-delgado/workflow/internal/cli/console"
 	"github.com/jacob-delgado/workflow/internal/config"
-	"github.com/jacob-delgado/workflow/internal/keychain"
 )
 
 // ErrNoTerminal reports a question asked with nothing to answer it: stdin was
@@ -22,12 +20,11 @@ var ErrNoTerminal = errors.New("no terminal to answer on")
 
 // Prompt is how a command asks the person at the terminal: reading an answer,
 // for the guided init and every scriptable write's yes/no question; reading
-// standard input whole, for a comment's text; keeping a
-// secret in the operating system's keychain; and composing a note in the
+// standard input whole, for a comment's text; and composing a note in the
 // editor. Each is a seam so a test can drive the conversation without a
-// terminal, a real keychain or an editor. The main package wires the two
-// terminal reads, which no test can make, and takes the keychain and the editor
-// from their own packages.
+// terminal or an editor. The main package wires the two terminal reads, which
+// no test can make, and takes the editor from its own package. The keychain
+// is the environment's, not the prompt's: wiring.Environment.Keychain.
 //
 // A zero Prompt is enough for a command that never asks anything — the doctor,
 // or the reference generator that only walks the tree.
@@ -37,10 +34,6 @@ type Prompt struct {
 	// Secret prints prompt and reads one line without echoing it, for a token;
 	// with no terminal to read it from, it answers io.EOF.
 	Secret func(prompt string) (string, error)
-	// StoreSecret saves secret in the OS keychain under the item service names,
-	// under ctx. It is nil where storing is not wired for the platform, and the
-	// guided flow then keeps the token in the file.
-	StoreSecret func(ctx context.Context, service keychain.Service, secret string) error
 	// Input is standard input, read to its end for a comment's text, as `git
 	// commit -F -` reads a message, so a script never quotes it. It shares Line's
 	// reader, so nothing read for one is lost to the other. Nil reads as empty.

@@ -52,6 +52,14 @@ const (
 	BackendSecretTool
 )
 
+// String is the keychain the backend reaches, in a person's words.
+func (b Backend) String() string {
+	return map[Backend]string{
+		BackendSecurity:   "the macOS keychain",
+		BackendSecretTool: "the Secret Service",
+	}[b]
+}
+
 // AbsentReason is why a machine offers no keychain workflow reaches.
 type AbsentReason int
 
@@ -154,7 +162,10 @@ func (o Outcome) item(service Service) Item {
 		BackendSecretTool: secretTool{run: o.platform.Run},
 	}[o.backend]
 
-	return Item{service: service, backend: program, currentUser: o.platform.CurrentUser, getenv: o.platform.Getenv}
+	return Item{
+		service: service, keeper: o.backend, backend: program,
+		currentUser: o.platform.CurrentUser, getenv: o.platform.Getenv,
+	}
 }
 
 // available is the outcome of a keychain on platform reached through backend.

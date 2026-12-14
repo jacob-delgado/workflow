@@ -775,7 +775,7 @@ it starts. A credential is shown masked and kept as it is unless you type a new
 one. Above its field it says where it is kept: *Stored in the file*; for the
 Jira token, *Kept in your keychain, for* its host, *Read from $JIRA_TOKEN* (the
 variable `jira.token_env` names) or *Printed by a command you set*; for Slack's
-client secret and refresh token, not in the file, where the macOS keychain may
+client secret and refresh token, not in the file, where the keychain may
 keep them; for the forge token, not in the file, read from the environment or
 the forge's CLI when either has one — both come before a token the file keeps;
 or *Not set*. Once you type one, it says it replaces the stored one when you
@@ -793,13 +793,15 @@ write is in flight, such as a git run started in another tab, or one after
 which the directory cannot be wired again, is written all the same; the save
 bar then says workflow could not reopen with it, naming both reasons, and that
 it applies at the next save, a switch or a restart. Slack's user token is
-three fields — Client ID, Client secret and Refresh token; on macOS a save
+three fields — Client ID, Client secret and Refresh token; where there is a
+keychain, a save
 refreshes the token with them and keeps the secrets in the keychain rather than
 the file — a keychain that cannot be read or will not store refuses the save
 first, with nothing saved and nothing spent, saying to unlock it — and where
 the file already keeps them it keeps what you type (see
 [Configuration]({{< relref "/docs/configuration" >}})). The access token and its
-expiry have no field: workflow writes them. On macOS a Jira token you type goes
+expiry have no field: workflow writes them. Where there is a keychain, a Jira
+token you type goes
 to the keychain item for the Jira address, never into a file, and **Read the
 token from your keychain** is saved checked, so a repository whose file points
 Jira at another address takes a token of its own here; a token the keychain will
@@ -842,7 +844,7 @@ With no `.workflow.json` where the server works, Settings asks what
 where the file goes: the repository, where it applies across it, or your home
 directory, where it applies everywhere. Then Jira's address and your personal
 access token, typed into a field that shows nothing of it. With the OS
-keychain wired (macOS), **Keep the token in your keychain, out of the file** is
+keychain there (macOS, or Linux with a Secret Service), **Keep the token in your keychain, out of the file** is
 offered, checked, for either file: the token goes to the keychain item for
 Jira's address, and the file holds `"keychain": true`, which reads it back.
 Unchecked, the file keeps it, readable only by you. Last, a

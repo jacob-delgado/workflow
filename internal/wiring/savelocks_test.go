@@ -53,7 +53,7 @@ func TestTheTerminalsSettingsSaveIsRefusedWhileAnotherWorkflowHoldsTheSaveLock(t
 	synctest.Test(t, func(t *testing.T) {
 		// Arrange
 		env, cfg, over := savedElsewhere(t, `{"jira": {"project": "PROJ"}}`)
-		deps, _ := env.Deps(cfg, onOrigin(t.TempDir(), ""), nil)
+		deps, _ := env.Deps(t.Context(), cfg, onOrigin(t.TempDir(), ""), nil)
 
 		_, _, err := deps.Settings.Read()
 		if err != nil {
@@ -82,7 +82,7 @@ func TestASlackPairTheFileKeepsIsRefusedWhileAnotherWorkflowHoldsTheSaveLock(t *
 			`"channel": "#dev", "client_secret": "kept-secret", "refresh_token": "xoxe-1-kept"}}`)
 
 		// Act
-		err := env.SlackStore(cfg).Save(t.Context(), slackauth.Credentials{
+		err := env.SlackStore(t.Context(), cfg).Save(t.Context(), slackauth.Credentials{
 			ClientSecret: "kept-secret", RefreshToken: "xoxe-1-renewed", AccessToken: "xoxp-renewed",
 		})
 

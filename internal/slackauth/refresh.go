@@ -3,7 +3,7 @@
 
 // Package slackauth keeps a Slack user token posting past the twelve hours a
 // rotating token lasts: it refreshes the token through Slack's oauth.v2.access,
-// keeps each new pair where the configuration says — the macOS keychain or the
+// keeps each new pair where the configuration says — the keychain or the
 // configuration file — and hands out a token with time left on it, refreshing
 // under a lock so two processes do not spend the same single-use refresh token.
 package slackauth

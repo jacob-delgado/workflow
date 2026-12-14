@@ -76,7 +76,7 @@ func TestMessagingSettingsSavedWhileRunningReachTheNextPost(t *testing.T) {
 
 	// Arrange
 	cfg := halfLoggedIn(t)
-	deps, controls := processEnvironment().Deps(cfg, onOrigin(t.TempDir(), ""), nil)
+	deps, controls := processEnvironment().Deps(t.Context(), cfg, onOrigin(t.TempDir(), ""), nil)
 
 	// Act
 	controls.UseMessagingSettings(config.Messaging{Kind: config.KindSlack, WebhookURL: "http://hooks.example.com/x"})

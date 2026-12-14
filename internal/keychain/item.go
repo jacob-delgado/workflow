@@ -64,9 +64,10 @@ type backend interface {
 }
 
 // Item is a secret the keychain holds under service, for the user running
-// this program, reached through its backend.
+// this program, reached through its backend, the program keeper names.
 type Item struct {
 	service     Service
+	keeper      Backend
 	backend     backend
 	currentUser UserLookup
 	getenv      func(string) string
@@ -94,6 +95,12 @@ func (i Item) Read(ctx context.Context) (string, error) {
 	}
 
 	return i.backend.find(ctx, i.service, account)
+}
+
+// Where says where the item is kept, for a person to read: the keychain and
+// the item's name in it.
+func (i Item) Where() string {
+	return i.keeper.String() + " (" + string(i.service) + ")"
 }
 
 // Under is the item for service, run as i is, for the same user.

@@ -29,7 +29,7 @@ var errNoToken = errors.New("no token")
 var errTokenCommandFailed = errors.New("the token command failed")
 
 // ResolveToken finds the Jira token settings name — the file's own, the
-// keychain item kept for its address, read through system, an environment
+// keychain item kept for its address in the keychain found here, an environment
 // variable, or a command, in that order — and names where it came from, so a
 // token need never be written into the file. The keychain item is the one for
 // the address the token goes to, so a token kept for another address is never
@@ -37,14 +37,12 @@ var errTokenCommandFailed = errors.New("the token command failed")
 //
 // A command is split on spaces and run as a program, no shell, so it stays pure
 // Go and works on every platform; wrap a pipeline in a script if one is needed.
-func (e Environment) ResolveToken(
-	ctx context.Context, settings config.Jira, system Keychain,
-) (config.Secret, string, error) {
+func (e Environment) ResolveToken(ctx context.Context, settings config.Jira) (config.Secret, string, error) {
 	switch {
 	case settings.Token != "":
 		return settings.Token, sourceFile, nil
 	case settings.Keychain:
-		return system.jiraToken(ctx, settings)
+		return e.jiraToken(ctx, settings)
 	case settings.TokenEnv != "":
 		variable := settings.TokenEnv
 
@@ -56,31 +54,61 @@ func (e Environment) ResolveToken(
 	}
 }
 
-// JiraTokenKeeper keeps a Jira token typed into Settings in k, under the item
-// named, bounded as keychain.Item.Store is so a security that never answers
-// cannot hold the save open; nil where workflow drives no keychain, so the file
-// keeps it.
-func (k Keychain) JiraTokenKeeper() func(ctx context.Context, service keychain.Service, secret string) error {
-	if !keychain.Wired(k.Platform.GOOS) {
+// Keeper keeps a secret typed into setup or Settings in the keychain found
+// here, under the item named, bounded as keychain.Item.Store is so a keychain
+// that never answers cannot hold the save open. It is nil where no keychain
+// is found under ctx, so the file keeps the secret.
+func (e Environment) Keeper(
+	ctx context.Context,
+) func(ctx context.Context, service keychain.Service, secret string) error {
+	if !e.keychainKeeps(ctx) {
 		return nil
 	}
 
 	return func(ctx context.Context, service keychain.Service, secret string) error {
-		item, _ := k.item(service)
+		item, err := e.keychainItem(ctx, service)
+		if err != nil {
+			return err
+		}
 
 		return item.Store(ctx, secret)
 	}
 }
 
+// keychainKeeps reports whether a keychain keeps typed secrets here, by what
+// finding it under ctx found: one does at every stage but Absent, which found
+// none. A keychain that refused, or one whose finding ctx cut short, keeps
+// them too, so a secret is never written into the file while a keychain may
+// be there: its keep fails, as the keychain's item does, and the save with it.
+func (e Environment) keychainKeeps(ctx context.Context) bool {
+	finding, err := e.Keychain.Find(ctx)
+	if err != nil {
+		return true
+	}
+
+	return finding.Stage() != keychain.StageAbsent
+}
+
+// keychainItem is the item for service in the keychain found here, or why
+// there is none to reach.
+func (e Environment) keychainItem(ctx context.Context, service keychain.Service) (keychain.Item, error) {
+	finding, err := e.Keychain.Find(ctx)
+	if err != nil {
+		return keychain.Item{}, fmt.Errorf("finding the keychain: %w", err)
+	}
+
+	return finding.Item(service)
+}
+
 // jiraToken reads the token the keychain keeps for settings' address, naming
 // the item it read as its source.
-func (k Keychain) jiraToken(ctx context.Context, settings config.Jira) (config.Secret, string, error) {
+func (e Environment) jiraToken(ctx context.Context, settings config.Jira) (config.Secret, string, error) {
 	service := keychain.JiraToken(settings.BaseURL)
 	source := "the keychain item " + string(service)
 
-	item, wired := k.item(service)
-	if !wired {
-		return "", source, fmt.Errorf("%w: jira.keychain reads none here", keychain.ErrNotWired)
+	item, err := e.keychainItem(ctx, service)
+	if err != nil {
+		return "", source, fmt.Errorf("jira.keychain reads none here: %w", err)
 	}
 
 	token, err := item.Read(ctx)
@@ -124,10 +152,8 @@ func commandFailure(program string, err error) error {
 // where it came from, and refuses one that gives nothing: sent, an empty
 // credential would only be turned away, for a reason the user could not act
 // on.
-func (e Environment) resolveSetToken(
-	ctx context.Context, settings config.Jira, system Keychain,
-) (config.Secret, string, error) {
-	token, source, err := e.ResolveToken(ctx, settings, system)
+func (e Environment) resolveSetToken(ctx context.Context, settings config.Jira) (config.Secret, string, error) {
+	token, source, err := e.ResolveToken(ctx, settings)
 	if err != nil {
 		return "", source, err
 	}

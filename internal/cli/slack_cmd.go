@@ -58,7 +58,8 @@ func newSlackLoginCmd(prompt cmdkit.Prompt) *cobra.Command {
 		Short: "Set up the Slack user token workflow posts with",
 		Long: `Ask for your Slack app's client ID, its client secret and a refresh token
 (xoxe-1-…), refresh the token once to prove them, and keep what Slack gives
-back: in the macOS keychain, or in ` + config.FileName + ` on Linux or when the
+back: in the keychain where there is one (macOS, or Linux with secret-tool and
+a Secret Service), or in ` + config.FileName + ` where there is none or when the
 file already holds them. The client ID is written to ` + config.FileName + `.
 
 The app needs token rotation turned on and the chat:write user token scope.
@@ -104,7 +105,7 @@ func slackLogin(cmd *cobra.Command, prompt cmdkit.Prompt, conn cmdkit.Connection
 
 	if cmdkit.DryRunRequested(cmd) {
 		notes.Note("dry run: would ask for the Slack app's client ID and secret and a refresh token, " +
-			"refresh it once, and keep it in " + conn.Process.SlackStore(conn.Config).Where() +
+			"refresh it once, and keep it in " + conn.Process.SlackStore(cmd.Context(), conn.Config).Where() +
 			"; nothing was asked or written")
 
 		return nil
@@ -224,7 +225,7 @@ func refreshAndKeep(ctx context.Context, conn cmdkit.Connection, answers loginAn
 	}
 	defer unlock()
 
-	store := conn.Process.SlackStore(conn.Config)
+	store := conn.Process.SlackStore(ctx, conn.Config)
 
 	err = store.ProveLogin(ctx)
 	if err != nil {
@@ -248,7 +249,7 @@ func sayWhoseToken(
 	ctx context.Context, notes console.Notes, process wiring.Environment, cfg config.Config, transport httpx.Doer,
 ) error {
 	base, toSlack := process.SlackAPI(transport)
-	where := process.SlackStore(cfg).Where()
+	where := process.SlackStore(ctx, cfg).Where()
 
 	identity, err := messaging.New(toSlack, base, cfg.Messaging).
 		WithToken(process.SlackToken(cfg, transport)).AuthTest(ctx)

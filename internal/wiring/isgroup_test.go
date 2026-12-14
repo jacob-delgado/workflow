@@ -56,7 +56,7 @@ func TestIsGroupAsksGitLabOnceSettingsSavedWhileRunningSwitchToIt(t *testing.T) 
 	write(t, filepath.Join(glab.dir, "glab"), onceAGroupScript(glab.dir), 0o755)
 
 	where := onOrigin(t.TempDir(), onPremisesRemote)
-	deps, controls := processEnvironment().Deps(config.Config{Forge: throughCLIOnPremises()}, where, nil)
+	deps, controls := processEnvironment().Deps(t.Context(), config.Config{Forge: throughCLIOnPremises()}, where, nil)
 
 	controls.UseForgeSettings(config.Forge{CLI: true, Kind: "gitlab", Host: onPremisesHost})
 
@@ -183,7 +183,7 @@ func TestAGroupAnswerIsAskedAgainUnderOtherSettings(t *testing.T) {
 	write(t, filepath.Join(glab.dir, "glab"), notFoundOnceScript(glab.dir), 0o755)
 
 	where := onOrigin(t.TempDir(), remoteGitLab)
-	deps, controls := processEnvironment().Deps(config.Config{Forge: gitlabWithToken("t1")}, where, nil)
+	deps, controls := processEnvironment().Deps(t.Context(), config.Config{Forge: gitlabWithToken("t1")}, where, nil)
 	_, _ = deps.Forge.IsGroup(t.Context(), "team")
 
 	controls.UseForgeSettings(gitlabWithToken("t2"))
@@ -206,7 +206,7 @@ func TestAGroupAnswerOutlivesASaveOfTheSameSettings(t *testing.T) {
 	write(t, filepath.Join(glab.dir, "glab"), onceAGroupScript(glab.dir), 0o755)
 
 	where := onOrigin(t.TempDir(), remoteGitLab)
-	deps, controls := processEnvironment().Deps(config.Config{Forge: gitlabWithToken("t1")}, where, nil)
+	deps, controls := processEnvironment().Deps(t.Context(), config.Config{Forge: gitlabWithToken("t1")}, where, nil)
 	_, _ = deps.Forge.IsGroup(t.Context(), "acme")
 
 	controls.UseForgeSettings(gitlabWithToken("t1"))

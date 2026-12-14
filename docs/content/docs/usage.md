@@ -1093,7 +1093,7 @@ names why and offers to type the token again, keep both anyway, or leave Jira
 out; an address that is not an https address, or
 http to this machine, or that carries a username and password, is never kept,
 so it offers to type the address again or leave Jira out. With the OS
-keychain wired (macOS), it then asks where to keep the token: in the keychain
+keychain there (macOS, or Linux with a Secret Service), it then asks where to keep the token: in the keychain
 item for Jira's address, so the file holds only `"keychain": true`, which
 reads it back from there, or in the file, which only you can read. It asks
 for either file, since an item is only ever read for its own address. Last comes
@@ -1161,7 +1161,8 @@ repository's over your home's as described in
 is as Settings found it: one changed since — edited on disk, or saved from the
 web — is not written over, and `r` reads it again in place of your edits.
 Slack's user-token secrets are kept where the web's Settings keeps them, and so
-is a Jira token you type: on macOS, in the keychain item for the Jira address,
+is a Jira token you type: where there is a keychain, in the keychain item for
+the Jira address,
 the file saved reading it from there, which the row under the token turns on and
 off. Once saved, workflow reopens in the same directory, as a switch to another
 one does, so what was saved applies at once; the session's Jira comments, Tasks
@@ -1291,7 +1292,8 @@ troubleshooting]({{< relref "/docs/faq" >}}).
   not a write: a quit neither stops its opening nor waits for it. A signal
   (SIGTERM, or the SIGINT a second `ctrl+c` sends while workflow is finishing)
   stops reads and writes alike, and workflow exits at once. Work that would
-  carry on regardless, such as Settings renewing a Slack user token on macOS, is
+  carry on regardless, such as Settings renewing a Slack user token kept in the
+  keychain, is
   cut short by that exit: a signal after Slack has taken the renewal and before
   the keychain keeps the new token can lose the token, since Slack retires the
   old one as it answers; `workflow slack login` then sets it up again. An

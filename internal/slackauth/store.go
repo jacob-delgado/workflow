@@ -51,7 +51,7 @@ var ErrAppOverridden = errors.New("the repository's own configuration file names
 // and a try after that reads the file again.
 const keepTries = 3
 
-// Store is where a user token's credentials are kept: the macOS keychain, or the
+// Store is where a user token's credentials are kept: the keychain, or the
 // configuration file.
 type Store struct {
 	where      string
@@ -150,15 +150,37 @@ func (s Store) keepTrying(save func() error) error {
 	return fmt.Errorf("%w (in %s): %w", ErrNotKept, s.where, err)
 }
 
-// Choose is where the configuration keeps a user token's credentials: in the
-// configuration file when it already holds them, or on any system but macOS,
-// which has no keychain workflow drives; otherwise in item, the macOS keychain.
-func Choose(goos string, cfg config.Config, item keychain.Item, locks config.SaveLocks) Store {
-	if goos != "darwin" || cfg.Messaging.HoldsUserTokenSecrets() {
+// Choose is where the configuration keeps a user token's credentials, by
+// what finding found of this machine's keychain: in the configuration file
+// where there is no keychain, or where that file already holds them;
+// otherwise in the keychain's item. A keychain that refused, or one not yet
+// looked for, keeps them nowhere: every read and write of the store it gives
+// fails as the keychain's item does, and no credential is read from anywhere
+// else meanwhile.
+func Choose(finding keychain.Finding, cfg config.Config, locks config.SaveLocks) Store {
+	if finding.Stage() == keychain.StageAbsent || cfg.Messaging.HoldsUserTokenSecrets() {
 		return FileStore(locks, cfg.Layers())
 	}
 
+	item, err := finding.Item(keychain.Slack)
+	if err != nil {
+		return Unreachable(err)
+	}
+
 	return KeychainStore(item, locks, cfg.Layers())
+}
+
+// Unreachable is a store in a keychain that cannot be reached, for the
+// reason err gives: each read, write and prove fails with it.
+func Unreachable(err error) Store {
+	return Store{
+		where:      "the keychain",
+		load:       func(context.Context) (Credentials, error) { return Credentials{}, err },
+		save:       func(context.Context, Credentials) error { return err },
+		login:      func(context.Context, string, Credentials) error { return err },
+		prove:      func(context.Context) error { return err },
+		proveLogin: func(context.Context) error { return err },
+	}
 }
 
 // FileStore keeps the credentials in one of the configuration files: the one
@@ -353,7 +375,7 @@ type stored struct {
 	ExpiresAt    string `json:"expires_at"`
 }
 
-// KeychainStore keeps the credentials in item, one line of JSON in the macOS
+// KeychainStore keeps the credentials in item, one line of JSON in the
 // keychain, and a login's app in the one of files the secrets would be read
 // from were the file to keep them: the home directory's where there is one,
 // which every directory reads, as every directory reads the keychain. A
@@ -362,7 +384,7 @@ func KeychainStore(item keychain.Item, locks config.SaveLocks, files config.File
 	probe := item.Under(keychain.SlackProbe)
 
 	return Store{
-		where: "the macOS keychain (" + string(keychain.Slack) + ")",
+		where: item.Where(),
 		load:  func(ctx context.Context) (Credentials, error) { return loadKeychain(ctx, item) },
 		save:  func(ctx context.Context, credentials Credentials) error { return saveKeychain(ctx, item, credentials) },
 		login: keychainLogin(item, locks, files),

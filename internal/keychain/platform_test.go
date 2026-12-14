@@ -53,13 +53,15 @@ func TestItemRunsSecurityFromUsrBin(t *testing.T) {
 func TestTheZeroPlatformReachesNoKeychain(t *testing.T) {
 	t.Parallel()
 
+	// Arrange
+	finding, err := keychain.Remembered(keychain.Platform{}).Find(t.Context())
+
 	// Act
-	_, opened := keychain.Open(keychain.Platform{}, keychain.Slack)
-	store := keychain.Storer(keychain.Platform{})
+	_, itemErr := finding.Item(keychain.Slack)
 
 	// Assert
-	if opened || store != nil {
-		t.Errorf("the zero platform opened an item %t, gave a store %t; want neither", opened, store != nil)
+	if err != nil || !errors.Is(itemErr, keychain.ErrNoKeychain) {
+		t.Errorf("the zero platform's item = %v (finding: %v); want %v", itemErr, err, keychain.ErrNoKeychain)
 	}
 }
 
@@ -69,7 +71,7 @@ func TestAPlatformWithNoRunnerReachesNoKeychain(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	store := keychain.Storer(onMacOS(nil, loggedInAs(loginName), ""))
+	store := storeOn(t, onMacOS(nil, loggedInAs(loginName), ""))
 
 	// Act
 	err := store(t.Context(), keychain.Slack, "s3cret")

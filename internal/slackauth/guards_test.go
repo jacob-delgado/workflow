@@ -214,12 +214,7 @@ func keychainAnswering(t *testing.T, out string, code int) keychain.Item {
 		return proc.Capture(ctx, proc.Command{Name: "sh", Args: []string{"-c", "exit " + strconv.Itoa(code)}}, nil)
 	}
 
-	item, ok := keychain.Open(macOSRunning(run), keychain.Slack)
-	if !ok {
-		t.Fatal("no keychain item on darwin")
-	}
-
-	return item
+	return keychainItem(t, macOSRunning(run))
 }
 
 func TestTheKeychainStoreSaysWhyItHoldsNoPair(t *testing.T) {

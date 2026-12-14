@@ -14,8 +14,8 @@ import (
 
 // Environment is what the wiring reads of the process it serves: the home
 // directory, the environment's variables, the directory the store keeps its
-// files in, where a program is found, and the platform a keychain is reached
-// on. The command line builds it from the operating system and hands it over,
+// files in, where a program is found, and the keychain found on the machine.
+// The command line builds it from the operating system and hands it over,
 // so the wiring never reads the process's own, and a test hands each run one
 // of its own.
 type Environment struct {
@@ -29,10 +29,10 @@ type Environment struct {
 	// LookPath finds a program on the environment's PATH, or answers
 	// proc.ErrNotFound, as proc.LookPath does.
 	LookPath func(name string) (string, error)
-	// Platform is what reaching a keychain reads of the machine; the zero
-	// Platform, which a test's environment has unless it sets one, reaches
-	// none.
-	Platform keychain.Platform
+	// Keychain is the keychain found on the machine, looked for once at the
+	// first ask and remembered for the process; the zero Memo, which a
+	// test's environment has unless it sets one, finds none.
+	Keychain keychain.Memo
 }
 
 // SaveLocks are the locks every save of the configuration holds, kept in the

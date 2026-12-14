@@ -47,8 +47,12 @@ import (
 // Slack user token is asked for on every post, refreshed as it runs out.
 //
 // Every seam and control does its I/O under the context it is called with,
-// and none holds one of its own: what asks decides how long it waits.
-func (e Environment) Deps(cfg config.Config, where Workspace, log *RequestLog) (tui.Deps, Controls) {
+// and none holds one of its own: what asks decides how long it waits. ctx
+// bounds the one look Deps makes itself, for the keychain, which decides
+// whether Settings keeps a typed secret there or in the file.
+func (e Environment) Deps(
+	ctx context.Context, cfg config.Config, where Workspace, log *RequestLog,
+) (tui.Deps, Controls) {
 	timeout := requestTimeout(cfg)
 	httpTransport := httpx.Client(timeout).Do
 	settings := &liveForge{settings: cfg.Forge}
@@ -59,7 +63,7 @@ func (e Environment) Deps(cfg config.Config, where Workspace, log *RequestLog) (
 	})
 	jiraClient := newJiraConnection(func(asked context.Context) (jiraConnected, error) {
 		//nolint:bodyclose // Wrap only relays the response; the jira client reads and closes its body.
-		return e.connectJira(asked, cfg.Jira, e.Keychain(), log.Wrap("jira", httpTransport))
+		return e.connectJira(asked, cfg.Jira, log.Wrap("jira", httpTransport))
 	})
 	messagingSettings := &liveMessaging{settings: cfg.Messaging}
 	messagingSet := messagingSetup{
@@ -83,8 +87,8 @@ func (e Environment) Deps(cfg config.Config, where Workspace, log *RequestLog) (
 			slack.Swap(func() { messagingSettings.replace(settings) })
 		},
 		//nolint:bodyclose // Wrap only relays the response; the refresh reads and closes its body.
-		PlaceSlackCredentials: e.PlaceSlackCredentials(log.Wrap("slack", httpTransport), e.Keychain()),
-		KeepJiraToken:         e.Keychain().JiraTokenKeeper(),
+		PlaceSlackCredentials: e.PlaceSlackCredentials(ctx, log.Wrap("slack", httpTransport)),
+		KeepJiraToken:         e.Keeper(ctx),
 		SaveLocks:             e.SaveLocks(),
 	}
 

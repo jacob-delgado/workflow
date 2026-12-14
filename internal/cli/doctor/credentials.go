@@ -344,10 +344,8 @@ func userTokenSource(
 		return process.SlackToken(cfg, doer)
 	}
 
-	store := process.SlackStore(cfg)
-
 	return func(ctx context.Context, _ config.Secret) (config.Secret, error) {
-		held, err := store.Load(ctx)
+		held, err := process.SlackStore(ctx, cfg).Load(ctx)
 		if err != nil {
 			return "", fmt.Errorf("%w: %w", messaging.ErrNoCredential, err)
 		}
@@ -364,7 +362,7 @@ func userTokenSource(
 // so the reader knows which keychain or file to look in and when the next
 // refresh is due.
 func userTokenNote(ctx context.Context, process wiring.Environment, cfg config.Config) string {
-	store := process.SlackStore(cfg)
+	store := process.SlackStore(ctx, cfg)
 
 	held, err := store.Load(ctx)
 	if err != nil {
@@ -421,7 +419,7 @@ func checkJira(
 		return credentialUnchecked("jira", "not configured — the forge's issues are the tracker")
 	}
 
-	token, source, err := process.ResolveToken(ctx, settings, process.Keychain())
+	token, source, err := process.ResolveToken(ctx, settings)
 	if err != nil {
 		return credentialMissing("jira", err.Error())
 	}

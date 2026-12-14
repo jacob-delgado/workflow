@@ -94,24 +94,29 @@ func TestSetupWritesTheFileWithTheTokenInTheKeychainWhenChosen(t *testing.T) {
 	}
 }
 
-// A first run's keychain write runs security under the context the write was
-// asked under, so a caller that has gone (a page whose server stopped, a
-// command a signal ended) stops it, rather than leaving it to its own bound.
+// A first run's keychain write runs under the context the write was asked
+// under, so a caller that has gone (a page whose server stopped, a command a
+// signal ended) stops it, rather than leaving it to its own bound: security
+// runs under that ended context, or, where the keychain is found again under
+// it first, never runs.
 func TestSetupKeepsTheTokenUnderTheContextItsWriteIsAskedUnder(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	var ranUnder error
+	var (
+		ran      bool
+		ranUnder error
+	)
 
 	security := func(ctx context.Context, _ proc.Command, _ []byte) ([]byte, error) {
-		ranUnder = ctx.Err()
+		ran, ranUnder = true, ctx.Err()
 
 		return nil, context.Cause(ctx)
 	}
 	fred := func() (*user.User, error) { return &user.User{Username: "fred"}, nil }
 	where := setup.Where{WorkDir: t.TempDir(), HomeDir: t.TempDir()}
 	platform := keychain.Platform{GOOS: macOS, Run: security, CurrentUser: fred, Getenv: os.Getenv}
-	deps := wiring.SetupDeps(where, nil, keychain.Storer(platform))
+	deps := wiring.SetupDeps(where, nil, keeping(processEnvironment(), keychain.Remembered(platform)).Keeper(t.Context()))
 	request := setup.Request{
 		Place:    setup.Home,
 		Answers:  setup.Answers{Jira: config.Jira{BaseURL: acceptingJira(t), Token: setupToken}},
@@ -124,8 +129,8 @@ func TestSetupKeepsTheTokenUnderTheContextItsWriteIsAskedUnder(t *testing.T) {
 	_, err := deps.Write(gone, request)
 
 	// Assert
-	if !errors.Is(ranUnder, context.Canceled) || !errors.Is(err, context.Canceled) {
-		t.Errorf("Write = %v, with security run under a context ended by %v; want security run under the "+
-			"canceled caller's context, and the write refused with it", err, ranUnder)
+	if (ran && !errors.Is(ranUnder, context.Canceled)) || !errors.Is(err, context.Canceled) {
+		t.Errorf("Write = %v, with security run %t under a context ended by %v; want security run, if at all, "+
+			"under the canceled caller's context, and the write refused with it", err, ran, ranUnder)
 	}
 }

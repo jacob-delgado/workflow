@@ -77,7 +77,8 @@ MESSAGING — SLACK, TEAMS, DISCORD OR A PLAIN WEBHOOK
      client ID and secret (Basic Information) and the refresh token.
 
   workflow refreshes the token before it runs out and keeps each new one in
-  the macOS keychain, or in .workflow.json on Linux.
+  the keychain where there is one (macOS, or Linux with secret-tool and a
+  Secret Service), or in .workflow.json where there is none.
 
   Teams, Discord or a plain webhook: create an incoming webhook in the service,
   set messaging.kind, and put the URL in messaging.webhook_url.

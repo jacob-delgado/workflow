@@ -247,7 +247,7 @@ wins]({{< relref "/docs/configuration#where-it-looks-and-what-wins" >}}).
 ### Where can each token come from, and which one wins?
 
 For **Jira**, workflow takes the first of four sources: `jira.token` in the
-file, then the OS keychain (`"keychain": true`, macOS only), then the
+file, then the OS keychain (`"keychain": true`, where there is one), then the
 environment variable `jira.token_env` names, then the output of
 `jira.token_command`, which runs directly with no shell. For the **forge**, the
 order is the environment (`$GITHUB_TOKEN` or `$GH_TOKEN` for github.com,
@@ -277,8 +277,8 @@ not inherit `forge.token`, and one that changes `messaging.kind` does not
 inherit the webhook or the Slack user token. This keeps a cloned repository from
 sending your token to an address of its choosing; with no token, a Jira call
 fails with `no Jira token to send`. Keep a token for the new address yourself.
-On macOS, `"keychain": true` reads the keychain item kept for the address in
-effect, which Settings or `config init` can fill. Settings refuses to write any
+Where there is a keychain, `"keychain": true` reads the keychain item kept for
+the address in effect, which Settings or `config init` can fill. Settings refuses to write any
 other new credential into a repository's file, and a token in your home file is
 not inherited at the new address either, so write the token into the
 repository's file by hand and keep that file out of git. See [Configuration:
@@ -287,19 +287,27 @@ wins]({{< relref "/docs/configuration#where-it-looks-and-what-wins" >}}).
 
 ### Does workflow use the keychain on Linux?
 
-No. workflow drives only the macOS keychain, through the built-in `security`
-tool, which it runs as `/usr/bin/security` and never looks up on your `PATH`,
-so a program of that name earlier on it is never handed a secret. It keeps the Jira token there in a generic password item named
-`workflow-jira <jira.base_url>`, and `config init` offers to store it there. On
-Linux, `config init` makes no keychain offer, and `"keychain": true`
-gives no token: Jira calls fail with `workflow drives no keychain on this
-system: jira.keychain reads none here`. On Linux, store the token with your own
-tool and set `jira.token_command` in `~/.workflow.json`, for example
-`secret-tool lookup service workflow-jira`. On macOS, if the keychain is locked,
-answer the unlock prompt within 30 seconds, or the read or save fails. The Slack
-user token is kept there too, as `workflow-slack` ([Where is my Slack token
-kept?](#where-is-my-slack-token-kept)). See [Configuration: The operating
-system's
+Yes, where one answers. On macOS workflow always has a keychain: it drives the
+built-in `security` tool, which it runs as `/usr/bin/security` and never looks
+up on your `PATH`, so a program of that name earlier on it is never handed a
+secret. On Linux it has one where `/usr/bin/secret-tool` (libsecret's, in the
+`libsecret-tools` package) is installed and a Secret Service answers on your
+D-Bus session — GNOME Keyring or KeePassXC on a desktop. workflow finds out
+once per run by keeping, reading back and clearing an item of its own,
+`workflow-probe`. On a server, in a container, under WSL or over SSH without a
+D-Bus session there is none, and workflow reads credentials from
+`.workflow.json`, the environment and programs, as it always has.
+
+Where there is a keychain, workflow keeps the Jira token there in an item named
+`workflow-jira <jira.base_url>`, and `config init` offers to store it there.
+Where there is none, `config init` makes no keychain offer, and
+`"keychain": true` gives no token: Jira calls fail with `no keychain here`,
+naming why. A keychain that is there but locked fails closed rather than
+falling back to the file: on macOS, answer the unlock prompt within 30
+seconds, or the read or save fails; on Linux, unlock your keyring and run the
+command again. The Slack user token is kept there too, as `workflow-slack`
+([Where is my Slack token kept?](#where-is-my-slack-token-kept)). See
+[Configuration: The operating system's
 keychain]({{< relref "/docs/configuration#the-operating-systems-keychain" >}}).
 
 ## Jira
@@ -760,16 +768,17 @@ sessions]({{< relref "/docs/configuration#what-is-kept-between-sessions" >}}).
 
 ### Where is my Slack token kept?
 
-On macOS, it is kept in the login keychain as a generic password named
-`workflow-slack`, so the configuration file holds no Slack secret. To check it's
-there, run `security find-generic-password -s workflow-slack`. On Linux,
-where workflow drives no keychain ([Does workflow use the keychain on
+Where there is a keychain, it is kept there as an item named `workflow-slack`,
+so the configuration file holds no Slack secret. To check it's there, run
+`security find-generic-password -s workflow-slack` on macOS, or
+`secret-tool lookup application workflow service workflow-slack account "$USER"`
+on Linux. Where there is none ([Does workflow use the keychain on
 Linux?](#does-workflow-use-the-keychain-on-linux)), it is kept in the
 configuration file (your home `.workflow.json` unless another file already
 holds it). workflow rewrites `messaging.refresh_token`,
 `messaging.access_token` and `messaging.expires_at` after every refresh, and
-writes the file readable only by you. If the file on macOS already holds the
-token's secrets, they stay in the file. `workflow doctor --online` prints which
+writes the file readable only by you. If the file already holds the token's
+secrets where there is a keychain, they stay in the file. `workflow doctor --online` prints which
 place is in use. See [Configuration: Slack: a user token or a
 webhook]({{< relref "/docs/configuration#slack-a-user-token-or-a-webhook" >}}).
 
