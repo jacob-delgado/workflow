@@ -142,6 +142,13 @@ image's headless shell, the kind of binary CI runs.
   no other js-yaml request and matches nothing once no package asks for
   4.2.0: remove it then, as the openapi-ts bump that brings a ref-parser
   asking for js-yaml 5 will.
+- **`resolutions` `cross-spawn@npm:7.0.6 ^7.1.1`** lifts the cross-spawn
+  7.0.6 that `@hey-api/shared` pins exactly (through
+  `@hey-api/openapi-ts`) to 7.1.1 or later, which fixes one critical and two
+  high-severity advisories (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh,
+  GHSA-w3gc-668g-rf8f). It is keyed by that exact descriptor, as js-yaml's
+  is, so eslint's own `^7.0.6` resolves as it would, and it matches nothing
+  once no package asks for 7.0.6: remove it then.
 - **`typescript ~6.0.3`** stays on 6.0: typescript-eslint accepts only
   `<6.1.0`. TypeScript 7 waits on typescript-eslint and on
   `@hey-api/openapi-ts`, which builds the client with the compiler API that
