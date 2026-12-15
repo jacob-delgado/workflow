@@ -44,7 +44,7 @@ internal/config/save.go indented any 1 err != nil
 internal/forge/client.go Client.newRequest any 1 err != nil
 internal/jira/jira.go Client.newJSONRequest any 1 err != nil
 internal/messaging/post.go Client.postJSON any 1 err != nil
-internal/slackauth/store.go saveKeychain any 1 err != nil
+internal/slackauth/keychainstore.go saveKeychain any 1 err != nil
 internal/tui/settingsremove.go settingsForm.readWithout any 1 err != nil
 internal/tui/settingsvalues.go settingsForm.edited any 1 err != nil
 internal/tui/settingsvalues.go seed any 1 err == nil
