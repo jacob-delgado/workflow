@@ -116,6 +116,7 @@ concept that needs a new word adds a row.
 | Ordering | **Sort** (`O` in the terminal) |
 | Finishing a Taskwarrior task | **Mark done** … **Marked done** |
 | The local stores | **Local data**, **Remove** … **Removed** |
+| A credential put in the keychain, and one outside it the keychain leaves unread | **Keep** … **kept in** the keychain; **ignored** |
 | Reading again after a failure | **Try again** |
 | Reading | **Reading …** |
 | `esc` | **discard** when it drops work, **close** when it keeps it, **cancel** for an unsent form, **back** for a step inside a flow, **stay** at a guard, **skip** for an offer after a done act (the constants beside `everyPaneKeys`, `internal/tui/keys.go`) |
@@ -185,6 +186,7 @@ them.
 | **Settings and local data** | | | |
 | Set up from nothing | `config init`, `slack login` | `enter` on the no-file screen, or `S` on the Repositories pane | Settings, with no file |
 | Read the configuration | `config show` | Settings: `S` on the Repositories pane | Settings |
+| Keep a credential in the keychain | `secret set jira`, the value at a hidden prompt or on stdin; `secret remove jira` | Settings | Settings |
 | Remove a stored credential or header | edit the file | Settings: `D`, after a last look | Settings: Remove…, after a confirm |
 | Change it, every section and list | edit the file | Settings, `ctrl+s` | Settings, Save changes |
 | Check the setup | `doctor [--online]` | a failure names `workflow doctor` | a failure names `workflow doctor` |

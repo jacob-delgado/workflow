@@ -125,7 +125,7 @@ func (e Environment) readKept(ctx context.Context, service keychain.Service) (st
 		return "", lockedErr
 	}
 
-	return "", fmt.Errorf("%w; keep one through Settings or `workflow config init`", err)
+	return "", fmt.Errorf("%w; keep one with `workflow secret set jira`", err)
 }
 
 // Keeper keeps a secret typed into setup or config init in the keychain

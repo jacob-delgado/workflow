@@ -36,6 +36,7 @@ internal/cli/clitest/ running the command line for a test in a world of its own,
 internal/cli/status/  workflow status: where the work stands, gathered from each service and printed
 internal/cli/issues/  the commands over the issue tracker: issues and issue read, transition, assign, worklog and comment write
 internal/cli/pr/      the pull or merge request's flow: workflow pr, and workflow announce, which tells the team
+internal/cli/secret/  workflow secret: keeping a credential in the keychain, and removing it
 internal/config/      .workflow.json loading, saving, redaction, validation
 internal/keychain/    storing a token in the OS keychain and reading it back
 internal/credentials/ where each credential is read from, and which sources a keychain ignores

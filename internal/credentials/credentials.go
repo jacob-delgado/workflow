@@ -135,7 +135,7 @@ func refuseHomeOnly(cfg config.Config) error {
 // characters, so a key a file chose reaches no terminal as a sequence.
 func (s IgnoredSource) Sentence(files config.Files, home string) string {
 	return fmt.Sprintf("%s in %s is ignored: workflow reads credentials from the keychain alone here. "+
-		"Keep the credential in the keychain through Settings, then remove it from there.",
+		"Keep it with `workflow secret set jira`, then remove it from there.",
 		sanitize.Line(s.What), sanitize.Line(s.place(files, home)))
 }
 

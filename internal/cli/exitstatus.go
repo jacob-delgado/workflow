@@ -12,6 +12,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/cli/doctor"
 	"github.com/jacob-delgado/workflow/internal/cli/issues"
 	"github.com/jacob-delgado/workflow/internal/cli/pr"
+	"github.com/jacob-delgado/workflow/internal/cli/secret"
 	"github.com/jacob-delgado/workflow/internal/config"
 	"github.com/jacob-delgado/workflow/internal/forge"
 	"github.com/jacob-delgado/workflow/internal/gitrepo"
@@ -115,7 +116,7 @@ func configurationErrors() []error {
 		jira.ErrUnauthorized, jira.ErrForbidden, forge.ErrUnauthorized, messaging.ErrRejected,
 		doctor.ErrCredentialRejected, doctor.ErrCredentialMissing, doctor.ErrIncomplete, doctor.ErrInvalid, doctor.ErrShared,
 		cmdkit.ErrMessagingNotConfigured, errLoginNeedsConfig, errLoginOverWebhook, errLoginNotSlack,
-		issues.ErrWorklogNeedsJira,
+		issues.ErrWorklogNeedsJira, secret.ErrNoAddress, secret.ErrRepositoryAddress,
 		slackauth.ErrRefreshRefused, slackauth.ErrNotAUserToken, slackauth.ErrAppOverridden,
 	}, config.KeyRefusals()...)
 }
@@ -141,5 +142,6 @@ func refusalErrors() []error {
 		armed.ErrMergingFirst,
 		armed.ErrUnheard,
 		pr.ErrOnlyReadyWaits,
+		secret.ErrNoKeychain,
 	}
 }

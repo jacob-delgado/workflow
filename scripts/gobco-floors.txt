@@ -35,6 +35,10 @@ internal/armed 98
 # masks the origin and base remote addresses it reports.
 internal/cli/doctor 98
 
+# internal/cli/secret keeps a credential typed or piped to it in the keychain,
+# and refuses an address a repository's file chose for it.
+internal/cli/secret 98
+
 # internal/config reads, validates and saves .workflow.json, the file that
 # names every credential and which file may lend them, and refuses one
 # someone else could have written.
