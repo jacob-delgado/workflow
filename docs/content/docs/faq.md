@@ -329,6 +329,24 @@ stderr. `jira.keychain` is gone: a file that still sets it is refused as an
 unknown key, exit 3; delete it. See [Configuration: Where credentials
 live]({{< relref "/docs/configuration#where-credentials-live" >}}).
 
+### Why does workflow doctor warn of git's credential helper?
+
+`git push` never uses workflow's tokens: git authenticates with its own
+credential helper, which may keep your forge password or token anywhere. For
+a base remote reached over https, `workflow doctor` lists, on its `Git helper`
+rows, each helper git would ask for that remote's password, from
+`credential.helper` and any `credential.<url>.helper` naming the remote. One
+that keeps passwords in the keychain workflow uses is accepted: `osxkeychain`,
+or Git Credential Manager (`manager`), on macOS; `libsecret` on Linux. Any other is
+a warning, and `store`'s says it keeps them in plaintext, in
+`~/.git-credentials` by default. Set `credential.helper` to `osxkeychain`
+(macOS) or `libsecret` (Linux) and remove the others. A helper is named by
+its program alone, never its arguments or a shell command's text, which can
+hold a password of their own. The check runs on macOS and Linux, on Linux
+whether or not a Secret Service answers, and on no other system; an SSH
+remote asks no helper. The warning leaves doctor's exit status alone, and
+`doctor --json` carries it as `repository.credential_helpers`.
+
 ## Jira
 
 ### Does workflow work with Jira Cloud?
@@ -578,7 +596,8 @@ Commit statuses and Checks. On GitLab the token needs the `api` scope, not just
 request). `workflow doctor --online` warns
 `can read but not write: it has read_api, not api` when GitLab says what the
 token may do. Pushing is never the token's job: git pushes with its own
-credentials. See [Configuration: What the token needs to be
+credentials ([Why does workflow doctor warn of git's credential
+helper?](#why-does-workflow-doctor-warn-of-gits-credential-helper)). See [Configuration: What the token needs to be
 allowed]({{< relref "/docs/configuration#what-the-token-needs-to-be-allowed" >}}).
 
 ### I work from a fork. Why does the pull request go to the wrong repository, or to my fork?

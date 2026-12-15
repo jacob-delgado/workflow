@@ -210,6 +210,14 @@ func Remembered(platform Platform) Memo {
 	return Memo{platform: platform, slot: slot}
 }
 
+// Offers is the backend a keychain is reached through on the Memo's system,
+// whether or not one answers there, and true: macOS's security, Linux's
+// secret-tool. On any other system, where Probe finds none, it is false. It
+// asks nothing, so it holds before, and whatever, any probe answers.
+func (m Memo) Offers() (Backend, bool) {
+	return offeredOn(m.platform.GOOS)
+}
+
 // Find is the Finding remembered, probing first where none is definite:
 // before the first ask, after one cut short, and while Unusable. Its error
 // is ErrProbeCutShort alone, for an ask ctx ended before its probe answered,

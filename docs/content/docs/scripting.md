@@ -394,7 +394,11 @@ base remote's forge — and, while a git operation is stopped part way,
 `operation`, the git command that continues or aborts it (`rebase`, `merge`,
 `cherry-pick` or `revert`), and, for a rebase of a branch, `rebasing`, the
 branch it replays; and, in a fork's clone only, `base_remote` and `base`, its
-name and address; or, outside a work tree, `problem`: that git is not on `PATH`, that the directory is in no
+name and address; `credential_helpers`, for a base remote reached over https
+on macOS and Linux, each helper git asks for its password, in
+order: `helper`, its program's name, never its arguments; `keychain`, whether
+it keeps them in that keychain; and, where it does not, `warning`, which leaves
+the exit status alone; left out where git asks none; or, outside a work tree, `problem`: that git is not on `PATH`, that the directory is in no
 work tree, or that the working directory cannot be read);
 `tooling`, one entry per program (`name`, `found`, `required`, `effect`, and
 `detail` where finding it took more than a look at `PATH`: the Taskwarrior

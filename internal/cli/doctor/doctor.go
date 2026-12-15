@@ -79,7 +79,8 @@ func NewCmd(prompt cmdkit.Prompt) *cobra.Command {
 			"programs are installed, where the store keeps its files — or why it\n" +
 			"keeps none — which " + config.FileName + " is in effect, which\n" +
 			"required fields are still empty, and where credentials are kept,\n" +
-			"with each source a keychain leaves ignored.\n\n" +
+			"with each source a keychain leaves ignored. It warns of a credential\n" +
+			"helper git keeps the remote's passwords with outside the keychain.\n\n" +
 			"Makes no network calls by default, so it is safe to run anywhere and\n" +
 			"tells you only that a credential is present. Add --online to ask Jira,\n" +
 			"your forge and Slack whether each credential works; a webhook is left\n" +
@@ -185,6 +186,7 @@ func runDoctor(ctx context.Context, out io.Writer, run doctorRun) error {
 
 	repository, remote := repositoryFactsFor(ctx, run)
 	reportRepository(out, repository)
+	reportCredentialHelpers(out, repository.CredentialHelpers)
 	fmt.Fprintln(out)
 
 	toolingErr := reportTooling(ctx, out, run, remote)
@@ -221,7 +223,11 @@ type repositoryFacts struct {
 	BaseRemote string `json:"base_remote,omitempty"`
 	Base       string `json:"base,omitempty"`
 	Forge      string `json:"forge,omitempty"`
-	Problem    string `json:"problem,omitempty"`
+	// CredentialHelpers are the helpers git asks for the base remote's
+	// password, each held to the keychain macOS or Linux offers, whether or
+	// not one answers; left out where git asks none, or on any other system.
+	CredentialHelpers []helperFacts `json:"credential_helpers,omitempty"`
+	Problem           string        `json:"problem,omitempty"`
 }
 
 // repositoryFactsFor gathers the git facts of the directory run was run from,
@@ -234,7 +240,9 @@ func repositoryFactsFor(ctx context.Context, run doctorRun) (repositoryFacts, st
 		return repositoryFacts{Problem: run.dirErr.Error()}, ""
 	}
 
-	repo, err := gitrepo.At(run.env.Process.Run, run.dir).Describe(ctx)
+	repository := gitrepo.At(run.env.Process.Run, run.dir)
+
+	repo, err := repository.Describe(ctx)
 	if err != nil {
 		return repositoryFacts{Problem: noRepositoryReason(run.dir, err)}, ""
 	}
@@ -243,6 +251,7 @@ func repositoryFactsFor(ctx context.Context, run doctorRun) (repositoryFacts, st
 		InsideWorkTree: true, Root: repo.Root, Branch: repo.Branch, Detached: repo.Detached,
 		Operation: repo.Operation.Command(), Rebasing: repo.Rebasing,
 		Remote: config.DisplayURL(repo.Origin), Forge: forgeLabel(repo.Base.URL),
+		CredentialHelpers: credentialHelperFacts(ctx, run.env.Process.Keychain, repository, repo.Base.URL),
 	}
 
 	if repo.Base.Name != gitrepo.DefaultRemote {
