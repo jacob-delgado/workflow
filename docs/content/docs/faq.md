@@ -403,9 +403,12 @@ check whether the API takes a token directly: `curl -sik -H "Authorization:
 Bearer <token>" https://your-jira/rest/api/2/myself`. If the gateway issues its
 own bearer token, as Azure AD Application Proxy does, have `jira.token_command`
 fetch it where there is no keychain; where there is one, the command is ignored,
-so keep a token the gateway issues for longer there. If the gateway checks headers of its own, as Cloudflare Access does,
-add them under `jira.headers`, next to your Jira token; their values are masked
-wherever the configuration is shown. See [Configuration: Jira behind single
+so keep a token the gateway issues for longer there. If the gateway checks
+headers of its own, as Cloudflare Access does, add them under `jira.headers`,
+next to your Jira token; their values are masked
+wherever the configuration is shown, and where there is a keychain each is kept
+there with `workflow secret set jira-header <Name>`, the file naming the header
+alone. See [Configuration: Jira behind single
 sign-on (Azure AD / Office 365, and
 others)]({{< relref "/docs/configuration#jira-behind-single-sign-on-azure-ad--office-365-and-others" >}}).
 

@@ -5,6 +5,7 @@ package secret
 
 import (
 	"fmt"
+	"net/textproto"
 	"regexp"
 	"strings"
 
@@ -20,9 +21,10 @@ import (
 
 // The kinds of credential `secret` keeps, by the word that names each.
 const (
-	kindJira    = "jira"
-	kindForge   = "forge"
-	kindWebhook = "webhook"
+	kindJira       = "jira"
+	kindForge      = "forge"
+	kindWebhook    = "webhook"
+	kindJiraHeader = "jira-header"
 )
 
 // hostName matches a host as the forge names one (forge.Hostname): letters,
@@ -31,40 +33,104 @@ var hostName = regexp.MustCompile(`^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$`)
 
 // kind is a kind of credential `secret` keeps: the word that names it, what
 // it is in a person's words, the argument that addresses its item, how an
-// address given is checked and named, the address taken where none is
-// given, and the item an address names.
+// argument given is checked and named, what an argument left out is, and
+// where the item an argument, or none, names is.
 type kind struct {
 	word     string
 	noun     string
 	argument string
 	given    func(argument string) (string, error)
-	fallback func(cmd *cobra.Command) (string, string, error)
-	service  func(address string) keychain.Service
+	missing  func() error
+	locate   func(cmd *cobra.Command, given string) (place, error)
+}
+
+// place is where a credential is kept: the address it is for, in a person's
+// words, where that came from, and the item it names.
+type place struct {
+	address string
+	from    string
+	service keychain.Service
 }
 
 // kinds are every kind of credential `secret` keeps, by its word.
 func kinds() map[string]kind {
 	return map[string]kind{
 		kindJira: {
-			word: kindJira, noun: "Jira token", argument: "<base_url>", given: jiraAddress,
-			fallback: func(cmd *cobra.Command) (string, string, error) { return homeAddress(cmd, jiraBaseURL()) },
-			service:  keychain.JiraToken,
+			word: kindJira, noun: "Jira token", argument: "<base_url>", given: jiraAddress, missing: optional,
+			locate: addressed(keychain.JiraToken, func(cmd *cobra.Command) (string, string, error) {
+				return homeAddress(cmd, jiraBaseURL())
+			}),
 		},
 		kindForge: {
-			word: kindForge, noun: "forge token", argument: "<host>", given: forgeHost, fallback: remoteHost,
-			service: keychain.ForgeToken,
+			word: kindForge, noun: "forge token", argument: "<host>", given: forgeHost, missing: optional,
+			locate: addressed(keychain.ForgeToken, remoteHost),
 		},
 		kindWebhook: {
-			word: kindWebhook, noun: "webhook URL", argument: "<name>", given: webhookName,
-			fallback: func(cmd *cobra.Command) (string, string, error) { return homeAddress(cmd, webhookSetting()) },
-			service:  keychain.Webhook,
+			word: kindWebhook, noun: "webhook URL", argument: "<name>", given: webhookName, missing: optional,
+			locate: addressed(keychain.Webhook, func(cmd *cobra.Command) (string, string, error) {
+				return homeAddress(cmd, webhookSetting())
+			}),
+		},
+		kindJiraHeader: {
+			word: kindJiraHeader, noun: "jira.headers value", argument: "<Name>", given: headerName,
+			missing: func() error {
+				return fmt.Errorf("%w: give the header's name, as `workflow secret set jira-header <Name>`",
+					cmdkit.ErrUsage)
+			},
+			locate: headerPlace,
 		},
 	}
 }
 
 // words are the words that name each kind, in order.
 func words() []string {
-	return []string{kindJira, kindForge, kindWebhook}
+	return []string{kindJira, kindForge, kindWebhook, kindJiraHeader}
+}
+
+// optional is no fault: a kind whose address has a default.
+func optional() error {
+	return nil
+}
+
+// addressed locates the item service names for an address: the one given,
+// or else fallback's.
+func addressed(
+	service func(address string) keychain.Service, fallback func(cmd *cobra.Command) (string, string, error),
+) func(cmd *cobra.Command, given string) (place, error) {
+	return func(cmd *cobra.Command, given string) (place, error) {
+		if given != "" {
+			return place{address: given, from: givenAsArgument, service: service(given)}, nil
+		}
+
+		address, from, err := fallback(cmd)
+		if err != nil {
+			return place{}, err
+		}
+
+		return place{address: address, from: from, service: service(address)}, nil
+	}
+}
+
+// headerName is a header's name given, in its canonical form; one that is
+// no HTTP token is a usage error.
+func headerName(given string) (string, error) {
+	err := config.CheckHeaderName(given)
+	if err != nil {
+		return "", fmt.Errorf("%w: %w", cmdkit.ErrUsage, err)
+	}
+
+	return textproto.CanonicalMIMEHeaderKey(given), nil
+}
+
+// headerPlace is the item the value of the header named is kept in, for the
+// home file's jira.base_url.
+func headerPlace(cmd *cobra.Command, name string) (place, error) {
+	base, from, err := homeAddress(cmd, jiraBaseURL())
+	if err != nil {
+		return place{}, err
+	}
+
+	return place{address: name + " at " + base, from: from, service: keychain.JiraHeader(base, name)}, nil
 }
 
 // webhookName is a webhook's name given; one no keychain item can be named

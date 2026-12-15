@@ -111,28 +111,6 @@ func TestSettingsKeepsAStoredTokenLeftMaskedWhereItWas(t *testing.T) {
 	}
 }
 
-func TestSettingsTouchesNoKeychainWhenAnotherCredentialIsRefused(t *testing.T) {
-	t.Parallel()
-
-	// Arrange
-	files, read, revision := readLayered(t, otherAddressRepo)
-	edited := read.Redacted()
-	edited.Jira.Token = typedToken
-	edited.Jira.Headers = map[string]config.Secret{"X-Gateway": "typed-header-value"}
-	kept := keptTokens{}
-
-	// Act
-	_, _, err := config.SaveEdit(config.Edit{
-		Files: files, Read: read, Over: revision, Edited: edited, KeepSecrets: kept.keep,
-	})
-
-	// Assert
-	if !errors.Is(err, config.ErrCredentialInRepository) || len(kept) != 0 {
-		t.Errorf("SaveEdit = %v, the keychain handed %d; want the header refused before the keychain is touched",
-			err, len(kept))
-	}
-}
-
 func TestSettingsTouchesNoKeychainWhenAHomeOnlySettingIsRefused(t *testing.T) {
 	t.Parallel()
 

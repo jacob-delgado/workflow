@@ -51,10 +51,11 @@ type Ignored []IgnoredSource
 // the sources it ignores there. Where store is a keychain, every credential,
 // and every source of one, the files name is taken out of the configuration
 // (Shown) and listed by where it is: the Jira token, jira.token_env and
-// jira.token_command, the Slack user token's secrets, the forge token and a
-// webhook's URL; the keychain alone gives each. forge.cli is listed and left in. Where it is the files, cfg
-// is as it was, and a repository's file naming jira.token_env or
-// jira.token_command, which only the home file may, is refused, naming each.
+// jira.token_command, the Slack user token's secrets, the forge token, a
+// webhook's URL and each jira.headers value; the keychain alone gives each.
+// forge.cli is listed and left in. Where it is the files, cfg is as it was,
+// and a repository's file naming jira.token_env or jira.token_command, which
+// only the home file may, is refused, naming each.
 // A store not looked for is refused with ErrUnknownStore. A map keyed by
 // every store, not a switch, so exhaustive names a store added later until
 // it is placed here, as armed's afterPost is.
@@ -98,14 +99,31 @@ func Shown(cfg config.Config, store config.CredentialStore) config.Config {
 
 // withoutSources is cfg without a credential, or a source of one, a
 // keychain ignores: the Jira token's, the Slack user token's, the forge
-// token and a webhook's URL. forge.cli stays as the file sets it, a setting Settings turns off,
-// which the wiring never routes through where a keychain keeps the token.
+// token, a webhook's URL and each jira.headers value, its name kept.
+// forge.cli stays as the file sets it, a setting Settings turns off, which
+// the wiring never routes through where a keychain keeps the token.
 func withoutSources(cfg config.Config) config.Config {
 	cfg.Jira.Token, cfg.Jira.TokenEnv, cfg.Jira.TokenCommand = "", "", ""
 	cfg.Messaging.ClientSecret, cfg.Messaging.RefreshToken, cfg.Messaging.AccessToken = "", "", ""
 	cfg.Forge.Token, cfg.Messaging.WebhookURL = "", ""
+	cfg.Jira.Headers = valuesless(cfg.Jira.Headers)
 
 	return cfg
+}
+
+// valuesless is headers by their names alone, each value empty: a new map,
+// so the configuration read keeps its own; none where there were none.
+func valuesless(headers map[string]config.Secret) map[string]config.Secret {
+	if headers == nil {
+		return nil
+	}
+
+	named := make(map[string]config.Secret, len(headers))
+	for name := range headers {
+		named[name] = ""
+	}
+
+	return named
 }
 
 // listed is every credential, and every source of one, the files hold, by
@@ -179,7 +197,8 @@ func (s IgnoredSource) Place(files config.Files, home string) string {
 // Fix is what to do about the source, a sentence of its own, which every
 // surface that lists the source gives beside it: the Slack API's address
 // pointed here or unset; forge.cli, a switch, by a token kept and the switch
-// turned off; any other credential kept with the command that keeps its
+// turned off; a jira.headers value by its own item, the value emptied and
+// the name kept; any other credential kept with the command that keeps its
 // kind, then taken out of where it is.
 func (s IgnoredSource) Fix() string {
 	if s.What == "$"+SlackAPIVariable {
@@ -191,8 +210,11 @@ func (s IgnoredSource) Fix() string {
 		WhereRepositoryFile: "remove it from there.",
 		WhereEnvironment:    "unset it.",
 	}[s.Where]
-	if s.What == config.KeyForgeCLI {
+	switch {
+	case s.What == config.KeyForgeCLI:
 		kept, then = "a token", "turn it off there."
+	case strings.HasPrefix(s.What, config.KeyJiraHeaders+"."):
+		then = "empty its value there, keeping its name."
 	}
 
 	return "Keep " + kept + " with `" + keptWith(s.What) + "`, then " + then
@@ -211,8 +233,13 @@ func (s IgnoredSource) reason() string {
 }
 
 // keptWith is the command that keeps the credential what names in the
-// keychain: the first whose keys' prefix what starts with.
+// keychain: for a header's value, secret set jira-header and its name, free
+// of control characters; else the first whose keys' prefix what starts with.
 func keptWith(what string) string {
+	if name, header := strings.CutPrefix(what, config.KeyJiraHeaders+"."); header {
+		return "workflow secret set jira-header " + sanitize.Line(name)
+	}
+
 	commands := []struct{ prefix, command string }{
 		{prefix: config.KeyWebhookURL, command: "workflow secret set webhook"},
 		{prefix: "messaging.", command: "workflow slack login"},

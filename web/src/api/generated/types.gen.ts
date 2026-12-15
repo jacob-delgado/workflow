@@ -1995,7 +1995,7 @@ export type JiraConfig = {
     token_env?: string;
     user?: string;
     /**
-     * Extra request headers; values masked on read. On write, a value empty or masked keeps the stored one, and a header left out is removed.
+     * Extra request headers; values masked on read. On write, a value empty or masked keeps the stored one, and a header left out is removed. Each name is an HTTP token. Where there is a keychain (macOS, or Linux with secret-tool and a Secret Service), each value sent is the keychain item workflow-jira-header <base_url> <Name> alone: one a file holds is ignored, read as empty, and one typed is kept in that item, refused with 422 where base_url is empty; the file keeps the name.
      */
     headers?: {
         [key: string]: string;

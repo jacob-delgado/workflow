@@ -1167,8 +1167,8 @@ paths:
         left empty taking the keychain's own, never the file's, and the pair
         kept in the keychain. A read there shows no jira.token,
         jira.token_env, jira.token_command, messaging.client_secret,
-        messaging.refresh_token, messaging.access_token, messaging.webhook_url
-        or forge.token the files hold, which the keychain leaves unread; a save keeps them as the
+        messaging.refresh_token, messaging.access_token, messaging.webhook_url,
+        forge.token or jira.headers value the files hold, which the keychain leaves unread; a save keeps them as the
         file holds them. A Jira header left out of jira.headers is removed. The body is validated the same way a file read is,
         and its ui.keys map is checked as the terminal interface checks one
         before it starts; a body that fails either is rejected with 422. What
@@ -5685,7 +5685,12 @@ components:
           description: >-
             Extra request headers; values masked on read. On write, a value
             empty or masked keeps the stored one, and a header left out is
-            removed.
+            removed. Each name is an HTTP token. Where there is a keychain
+            (macOS, or Linux with secret-tool and a Secret Service), each
+            value sent is the keychain item workflow-jira-header <base_url>
+            <Name> alone: one a file holds is ignored, read as empty, and one
+            typed is kept in that item, refused with 422 where base_url is
+            empty; the file keeps the name.
         views:
           type: array
           items: {$ref: "#/components/schemas/JiraView"}

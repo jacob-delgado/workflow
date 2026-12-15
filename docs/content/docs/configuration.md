@@ -169,7 +169,7 @@ refused]({{< relref "/docs/faq#when-the-configuration-file-is-refused" >}}).
 | `jira.token_env` | where there is no keychain, one of these three, with `jira.base_url` | An environment variable that holds the token. Your home file's alone, as `token_command` is. Ignored, never read, where there is a keychain. |
 | `jira.user` | no | Only for instances requiring HTTP Basic. See below. |
 | `jira.views` | no | Named issue lists (`name` + `jql`) the pane moves between with `v`. Empty keeps the one built-in list. See below. |
-| `jira.headers` | no | Extra HTTP headers sent with every Jira request, for a Jira reached through an SSO proxy that checks one. Values are masked wherever the configuration is shown. Two names that differ only in case are one HTTP header, and are refused, as is a name that is no HTTP token — anything but letters, digits and ``!#$%&'*+-.^_`|~``, a space or a control character among them — which no request could send. See below. |
+| `jira.headers` | no | Extra HTTP headers sent with every Jira request, for a Jira reached through an SSO proxy that checks one. Values are masked wherever the configuration is shown; where there is a keychain, each value is its item alone, and the file keeps the name with an empty value. Two names that differ only in case are one HTTP header, and are refused, as is a name that is no HTTP token — anything but letters, digits and ``!#$%&'*+-.^_`|~``, a space or a control character among them — which no request could send. See below. |
 | `jira.project` | no | The Jira project key, e.g. `PROJ`. When set, only a branch naming a key in that project is read as an issue, so a name like `fix/UTF-8-decoding` is not mistaken for one. Empty (the default) falls back to a looser guard that rejects common technical tokens (`UTF`, `SHA`, `CVE`) by shape alone. |
 | `jira.markdown_comments` | no | Write comments in Markdown and have them posted as Jira's wiki markup. On by default; `false` posts a comment unchanged, for one already written in wiki markup. A comment on a forge issue is always posted as written, since the forge renders Markdown itself. |
 | `jira.review_status` | no | The status an issue moves to once its pull request is open, e.g. `In Review`. Opening a pull request offers the move to this status by name. Empty (the default) makes no offer. |
@@ -291,6 +291,36 @@ A Jira token is still required — `jira.headers` adds the gateway's headers on 
 of it, rather than replacing your Jira credential. Where there is a keychain, the
 token is its keychain item, and the file holds no `token`.
 
+Where there is a keychain, each value sent is the keychain item kept for the
+Jira address and the header's name — `workflow-jira-header
+https://jira.example.com CF-Access-Client-Secret` — and the file names the
+header with an empty value; a value written there is ignored, with a warning.
+Keep each with `workflow secret set jira-header <Name>`, for the home file's
+`jira.base_url`, typed at a hidden prompt or piped in:
+
+```sh
+workflow secret set jira-header CF-Access-Client-Id
+workflow secret set jira-header CF-Access-Client-Secret
+```
+
+The file then holds the address and the headers' names alone, the token and
+each value kept in the keychain:
+
+```json
+{
+  "jira": {
+    "base_url": "https://jira.example.com",
+    "headers": {
+      "CF-Access-Client-Id": "",
+      "CF-Access-Client-Secret": ""
+    }
+  }
+}
+```
+
+A header the keychain keeps no value for is said, with how to keep one, before
+anything is sent to Jira.
+
 ## Issue views
 
 By default the Issues pane shows one list: the open issues assigned to you. If
@@ -340,7 +370,7 @@ token's secrets from the item `workflow-slack`, and the forge token from the
 item kept for the forge's host, and from nowhere else. A `jira.token` in any
 `.workflow.json`, `jira.token_env` and `jira.token_command`; a
 `messaging.client_secret`, `refresh_token` or `access_token`; a
-`messaging.webhook_url`; and a
+`messaging.webhook_url`; a `jira.headers` value; and a
 `forge.token`, `forge.cli`, `$GITHUB_TOKEN`, `$GH_TOKEN`,
 `$GH_ENTERPRISE_TOKEN`, `$GITHUB_ENTERPRISE_TOKEN`, `$GITLAB_TOKEN`,
 `$GLAB_TOKEN` and `gh`'s login are ignored there: never read, never run,

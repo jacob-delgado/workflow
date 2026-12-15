@@ -94,7 +94,7 @@ export function JiraFieldset({ register, control }: JiraFieldsetProps) {
         name="jira.headers"
         legend="Headers"
         entry="header"
-        hint="Sent with every Jira request, for a proxy that wants one. Each value is a credential: leave it as-is to keep it."
+        hint="Sent with every Jira request, for a proxy that wants one. Each value is a credential: leave it as-is to keep it. Where there is a keychain, one typed is kept there for this address and the header's name."
         columns={[
           { field: 'name', label: 'Name' },
           { field: 'value', label: 'Value', secret: true, wide: true },

@@ -127,3 +127,16 @@ test('the webhook kept in the keychain is named in Messaging', async () => {
   expect(name.value).toBe('releases')
   expect(description(name)).toContain('workflow secret set webhook')
 })
+
+test("a header's value is said to be kept in the keychain for the address and its name", async () => {
+  // Arrange
+  readsAs(mockConfig)
+
+  // Act
+  const headers = await screen.findByRole('group', { name: 'Headers' })
+
+  // Assert
+  expect(headers.textContent).toContain(
+    "one typed is kept there for this address and the header's name",
+  )
+})

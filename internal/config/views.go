@@ -42,6 +42,17 @@ var ErrHeaderName = errors.New("a jira.headers name is a token of letters, digit
 // one or more of the letters, the digits and !#$%&'*+-.^_`|~.
 var headerToken = regexp.MustCompile("^[!#$%&'*+\\-.^_`|~0-9A-Za-z]+$")
 
+// CheckHeaderName reports whether name can be a jira.headers name: an HTTP
+// token, quoted with %q where it is not, so no control character in it
+// reaches a terminal.
+func CheckHeaderName(name string) error {
+	if !headerToken.MatchString(name) {
+		return fmt.Errorf("%w: %q", ErrHeaderName, name)
+	}
+
+	return nil
+}
+
 // validateHeaders refuses a jira.headers name that is no HTTP token, which
 // net/http would refuse on every request, and which would otherwise reach a
 // keychain item's name and every warning, quoting it with %q so no control
@@ -50,8 +61,9 @@ var headerToken = regexp.MustCompile("^[!#$%&'*+\\-.^_`|~0-9A-Za-z]+$")
 // to set last.
 func (c Config) validateHeaders() error {
 	for _, name := range slices.Sorted(maps.Keys(c.Jira.Headers)) {
-		if !headerToken.MatchString(name) {
-			return refusing("jira.headers", fmt.Errorf("%w: %q", ErrHeaderName, name))
+		err := CheckHeaderName(name)
+		if err != nil {
+			return refusing("jira.headers", err)
 		}
 	}
 

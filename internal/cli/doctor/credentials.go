@@ -428,7 +428,8 @@ func credentialUnchecked(service, why string) (credentialLine, error) {
 	return credentialLine{Service: service, Detail: why}, fmt.Errorf("%w: %s", errUnchecked, service)
 }
 
-// checkJira asks Jira who the configured token authenticates as. With no
+// checkJira asks Jira who the configured token authenticates as, carrying
+// the jira.headers values every command's requests carry. With no
 // jira.base_url there is no Jira to ask: the forge's issues are the tracker, and
 // the forge's own check covers them. Doctor asks only of a configuration that
 // loaded, and loading refuses any jira.base_url the client would.
@@ -449,6 +450,12 @@ func checkJira(
 	}
 
 	settings.Token = token
+
+	settings.Headers, err = process.HeadersSent(ctx, settings)
+	if err != nil {
+		return credentialMissing("jira", err.Error())
+	}
+
 	client := jira.New(doer, settings)
 
 	user, err := client.Myself(ctx)

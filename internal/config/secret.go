@@ -5,6 +5,8 @@ package config
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 	"strconv"
 )
 
@@ -122,6 +124,9 @@ const (
 	// KeyWebhook names the webhook a keychain keeps: a name, not a
 	// credential.
 	KeyWebhook = "messaging.webhook"
+	// KeyJiraHeaders is jira.headers, each of whose values is held as
+	// KeyJiraHeaders, a dot, and the header's name.
+	KeyJiraHeaders = "jira.headers"
 )
 
 // heldIn is every credential, and every source of one, the layer decoded as
@@ -141,6 +146,12 @@ func heldIn(layer Layer, cfg Config) []HeldCredential {
 		}
 	}
 
+	for name, value := range cfg.Jira.Headers {
+		if value != "" {
+			held = append(held, HeldCredential{Layer: layer, Key: KeyJiraHeaders + "." + name})
+		}
+	}
+
 	return held
 }
 
@@ -155,11 +166,12 @@ func turnedOn(on bool) string {
 }
 
 // keptCredential is a credential an editor may type that a keychain keeps,
-// in the item for its key and the address it names: its field, that address,
-// and the configuration without it, as the file is written where the
-// keychain keeps it.
+// in the item for its key, the address it names and, for a header, its
+// name: its field, that address, and the configuration without it, as the
+// file is written where the keychain keeps it.
 type keptCredential struct {
 	key   string
+	name  string
 	field secretField
 	// addressKey is the key that sets the address, for a refusal to name.
 	addressKey string
@@ -168,9 +180,39 @@ type keptCredential struct {
 }
 
 // keptCredentials are every credential a keychain keeps that an editor may
-// type: the Jira token, for jira.base_url, the forge token, for its host
-// as Edit.addressed sets it, and the webhook's URL, for messaging.webhook.
-func keptCredentials() []keptCredential {
+// type into cfg: the Jira token, for jira.base_url, the forge token, for
+// its host as Edit.addressed sets it, the webhook's URL, for
+// messaging.webhook, and each header cfg names, for jira.base_url and its
+// name.
+func keptCredentials(cfg Config) []keptCredential {
+	return append(fixedCredentials(), headerCredentials(cfg)...)
+}
+
+// headerCredentials are the value of each header cfg names, kept for
+// jira.base_url and its name; the file keeps the name, with no value.
+func headerCredentials(cfg Config) []keptCredential {
+	kept := make([]keptCredential, 0, len(cfg.Jira.Headers))
+	for _, name := range slices.Sorted(maps.Keys(cfg.Jira.Headers)) {
+		kept = append(kept, keptCredential{
+			key: KeyJiraHeaders, name: name,
+			field:      secretField{path: KeyJiraHeaders, value: func(cfg Config) Secret { return cfg.Jira.Headers[name] }},
+			addressKey: "jira.base_url",
+			address:    func(cfg Config) string { return cfg.Jira.BaseURL },
+			without: func(cfg Config) Config {
+				cfg.Jira.Headers = maps.Clone(cfg.Jira.Headers)
+				cfg.Jira.Headers[name] = ""
+
+				return cfg
+			},
+		})
+	}
+
+	return kept
+}
+
+// fixedCredentials are the credentials a keychain keeps that every
+// configuration has a field for.
+func fixedCredentials() []keptCredential {
 	return []keptCredential{
 		{
 			key:        KeyJiraToken,
@@ -206,4 +248,10 @@ func keptCredentials() []keptCredential {
 			},
 		},
 	}
+}
+
+// same reports other the same credential as k: the same key, and for a
+// header the same name.
+func (k keptCredential) same(other keptCredential) bool {
+	return other.key == k.key && other.name == k.name
 }
