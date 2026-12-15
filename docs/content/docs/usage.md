@@ -146,9 +146,14 @@ focused again:
   it waits behind the failure, behind another such notice not yet read, or for
   a search covering the row to close, and each shows in turn, oldest first, as
   keys clear what is before it; one a later result lands on shows again after
-  that result. Where that row would leave the focused pane fewer than four
-  rows, as at 80 by 24, the result takes the bottom row instead, and a search
-  being typed shares it with its keys.
+  that result. Among them, as the interface opens, and again after a switch or
+  a save that reopens it: where a keychain keeps credentials, which sources of
+  one the files name that it ignores, by key and file, never by value —
+  *Ignoring 2 credentials outside the keychain (workflow doctor lists them):
+  jira.token in ~/.workflow.json; …* — the directory's own, never one left.
+  Where that row would leave the focused pane fewer than four rows, as at 80
+  by 24, the result takes the bottom row instead, and a search being typed
+  shares it with its keys.
 
 Each pane fails on its own. A Jira that cannot be reached puts its reason in
 the Issues pane, and the repository panes carry on.

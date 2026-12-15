@@ -187,6 +187,7 @@ them.
 | Set up from nothing | `config init`, `slack login` | `enter` on the no-file screen, or `S` on the Repositories pane | Settings, with no file |
 | Read the configuration | `config show` | Settings: `S` on the Repositories pane | Settings |
 | Keep a credential in the keychain | `secret set jira`, the value at a hidden prompt or on stdin; `secret remove jira` | Settings | Settings |
+| See which credentials the keychain ignores | a warning on stderr, once a run for each; `doctor` lists them | the footer's notice as it opens | a banner under the header |
 | Remove a stored credential or header | edit the file | Settings: `D`, after a last look | Settings: Remove…, after a confirm |
 | Change it, every section and list | edit the file | Settings, `ctrl+s` | Settings, Save changes |
 | Check the setup | `doctor [--online]` | a failure names `workflow doctor` | a failure names `workflow doctor` |
