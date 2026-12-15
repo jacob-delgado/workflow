@@ -40,6 +40,12 @@ const (
 // securityProgram is the program the keychain runs.
 const securityProgram = "security"
 
+// notKept is security's answer to a read or a delete of an item it does
+// not keep.
+func notKept() error {
+	return &proc.ExitError{Program: securityProgram, Code: itemNotFound, Stderr: "could not be found"}
+}
+
 // keychainHolding is macOS's security as a read drives it: it answers
 // find-generic-password with the token kept under the service asked for, and
 // remembers each service asked.
@@ -59,7 +65,7 @@ func (k *keychainHolding) run(_ context.Context, program proc.Command, _ []byte)
 
 	token, kept := k.tokens[service]
 	if !kept {
-		return nil, &proc.ExitError{Program: securityProgram, Code: itemNotFound, Stderr: "could not be found"}
+		return nil, notKept()
 	}
 
 	return []byte(token + "\n"), nil

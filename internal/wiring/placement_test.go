@@ -51,7 +51,8 @@ const probeItem = "workflow-slack-probe"
 
 // fakeSecurity is macOS's security as the keychain drives it: it keeps the
 // line each store hands it and reads the secret back, and keeps the prove's
-// probe item apart, deleting it as asked. Where refusing, it will store
+// probe item apart, deleting it as asked; an item it does not keep it reads
+// and deletes as security does, exiting 44. Where refusing, it will store
 // nothing but the probe, and where blind, it cannot read back what it has
 // stored. Like the program it stands in for, it is never run for a caller
 // that has left.
@@ -84,8 +85,18 @@ func (s *fakeSecurity) run(ctx context.Context, program proc.Command, input []by
 		return s.probe(program.Args[0], service)
 	}
 
+	if s.kept == "" {
+		return nil, notKept()
+	}
+
 	if s.blind && s.stored != "" {
 		return nil, errKeychainLocked
+	}
+
+	if program.Args[0] == "delete-generic-password" {
+		s.stored, s.kept = "", ""
+
+		return nil, nil
 	}
 
 	return []byte(s.kept + "\n"), nil
@@ -120,7 +131,7 @@ func (s *fakeSecurity) store(line string) error {
 func (s *fakeSecurity) probe(command, service string) ([]byte, error) {
 	secret, kept := s.probes[service]
 	if !kept {
-		return nil, &proc.ExitError{Program: securityProgram, Code: itemNotFound, Stderr: "could not be found"}
+		return nil, notKept()
 	}
 
 	if command == "delete-generic-password" {
