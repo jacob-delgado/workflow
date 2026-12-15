@@ -14,7 +14,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"slices"
 )
 
 // ErrChangedOnDisk is a save's refusal: the files are no longer at the
@@ -24,29 +23,6 @@ var ErrChangedOnDisk = errors.New("the configuration file changed on disk")
 
 // ErrNotARevision is ParseRevision's refusal of text no Revision writes.
 var ErrNotARevision = errors.New("not a configuration file revision")
-
-// ErrTokenNotKept is a save's refusal: the keychain did not keep a token
-// typed into the editor, so nothing was written.
-var ErrTokenNotKept = errors.New("the keychain did not keep the token typed; nothing was saved")
-
-// ErrNoAddress is a save's refusal, where a keychain keeps credentials: a
-// secret typed with no address to keep its item under, so nothing was
-// written. A Jira token needs jira.base_url, and a forge token a remote that
-// names its host or forge.host; the refusal names the key to set.
-var ErrNoAddress = errors.New("a credential typed has no address to keep it under in the keychain, " +
-	"so nothing was saved")
-
-// TypedSecret is a credential typed into an editor, for a keychain to keep:
-// the key it was typed for, the address its item is kept under, and the
-// secret.
-type TypedSecret struct {
-	Key     string
-	Address string
-	// Name is a header's name, which with Address names a jira.headers
-	// value's item; empty for every other key.
-	Name   string
-	Secret Secret
-}
 
 // Revision is one state of the configuration file: a keyed SHA-256 (HMAC) of
 // its bytes, or, as the zero value, no file at all. Two revisions are the same
@@ -417,130 +393,4 @@ func (edit Edit) fileFor(incoming Config) Config {
 	}
 
 	return file
-}
-
-// handOff hands what the file written does not hold to where it is kept: the
-// tokens typed to the keychain, then the Slack secrets typed to be placed,
-// which spends the refresh token.
-func (edit Edit) handOff(incoming Config) error {
-	kept := edit.typedKept(incoming)
-	if len(kept) > 0 {
-		err := edit.KeepSecrets(typedSecrets(edit.addressed(incoming), kept))
-		if err != nil {
-			return fmt.Errorf("%w: %w", ErrTokenNotKept, err)
-		}
-	}
-
-	if edit.placesSlackCredentials(incoming) {
-		return edit.PlaceSlackCredentials(edit.slackTyped(incoming))
-	}
-
-	return nil
-}
-
-// typedSlackSecrets reports Slack user-token secrets that differ from the
-// ones read: typed into the editor, not sent back as they were shown.
-func (edit Edit) typedSlackSecrets(incoming Config) bool {
-	return incoming.Messaging.ClientSecret != edit.Read.Messaging.ClientSecret ||
-		incoming.Messaging.RefreshToken != edit.Read.Messaging.RefreshToken
-}
-
-// placesSlackCredentials reports Slack secrets typed that are placed outside
-// the file: wherever PlaceSlackCredentials is wired, whatever the file read
-// holds, which a keychain ignores. Secrets removed are no secrets typed.
-func (edit Edit) placesSlackCredentials(incoming Config) bool {
-	return edit.PlaceSlackCredentials != nil && edit.slackTyped(incoming).Messaging.HoldsUserTokenSecrets()
-}
-
-// slackTyped is incoming with only the Slack secrets typed into the editor:
-// each one sent back as it was read left blank, so the keychain's own stands
-// for it where they are placed, never the file's, which a keychain ignores;
-// and no access token, which a refresh replaces.
-func (edit Edit) slackTyped(incoming Config) Config {
-	typed := incoming
-	if typed.Messaging.ClientSecret == edit.Read.Messaging.ClientSecret {
-		typed.Messaging.ClientSecret = ""
-	}
-
-	if typed.Messaging.RefreshToken == edit.Read.Messaging.RefreshToken {
-		typed.Messaging.RefreshToken = ""
-	}
-
-	typed.Messaging.AccessToken, typed.Messaging.ExpiresAt = "", ""
-
-	return typed
-}
-
-// heldSecretFields are the credentials incoming may hold in the file: every
-// one but a token typed that the keychain will keep.
-func (edit Edit) heldSecretFields(incoming Config) []secretField {
-	var fields []secretField
-
-	typed := edit.typedKept(incoming)
-
-	for _, kept := range keptCredentials(incoming) {
-		if !slices.ContainsFunc(typed, kept.same) {
-			fields = append(fields, kept.field)
-		}
-	}
-
-	return fields
-}
-
-// typedKept are the tokens typed into the editor — not sent back as they
-// were shown — where a keychain keeps them.
-func (edit Edit) typedKept(incoming Config) []keptCredential {
-	if edit.KeepSecrets == nil {
-		return nil
-	}
-
-	var typed []keptCredential
-
-	for _, kept := range keptCredentials(incoming) {
-		value := kept.field.value(incoming)
-		if value != "" && value != kept.field.value(edit.Read) {
-			typed = append(typed, kept)
-		}
-	}
-
-	return typed
-}
-
-// typedSecrets are the tokens kept, typed into incoming, as the keychain is
-// handed them: each with its key and the address it is kept for.
-func typedSecrets(incoming Config, kept []keptCredential) []TypedSecret {
-	typed := make([]TypedSecret, 0, len(kept))
-	for _, credential := range kept {
-		typed = append(typed, TypedSecret{
-			Key: credential.key, Address: credential.address(incoming), Name: credential.name,
-			Secret: credential.field.value(incoming),
-		})
-	}
-
-	return typed
-}
-
-// refuseAddressless refuses a token typed, each of typed, with no address in
-// incoming to keep its item under, naming each and the key to set.
-func refuseAddressless(incoming Config, typed []keptCredential) error {
-	var refused []error
-
-	for _, kept := range typed {
-		if kept.address(incoming) == "" {
-			refused = append(refused, fmt.Errorf("%s: %w; set %s first", kept.key, ErrNoAddress, kept.addressKey))
-		}
-	}
-
-	return errors.Join(refused...)
-}
-
-// addressed is incoming as the keychain addresses its credentials: with
-// forge.host the host the base remote names, where it names one, since the
-// forge is reached there and its token read from that host's item.
-func (edit Edit) addressed(incoming Config) Config {
-	if edit.RemoteHost != "" {
-		incoming.Forge.Host = edit.RemoteHost
-	}
-
-	return incoming
 }

@@ -391,75 +391,6 @@ func (m Messaging) hasUserToken() bool {
 	return m.ClientID != "" || m.HoldsUserTokenSecrets()
 }
 
-// missing names the messaging fields still needed where store keeps
-// credentials. Slack's two transports are reported as ONE entry, because
-// either satisfies the requirement and naming both would read as an
-// instruction to set both; a webhook-only kind names just the webhook: its
-// name where a keychain keeps it, its URL where the file does.
-func (m Messaging) missing(store CredentialStore) []string {
-	webhook := webhookKey(store)
-
-	switch m.Mode() {
-	case MessagingNone:
-		if m.Kind.webhookOnly() {
-			return []string{webhook}
-		}
-
-		return []string{"messaging.client_id (workflow slack login) or " + webhook}
-	case MessagingUser:
-		return m.missingForUserToken()
-	case MessagingWebhook:
-		// A webhook is bound to its channel when it is created, so asking for
-		// messaging.channel as well would be asking for something with no
-		// effect; only the key that sets it up where store keeps it is.
-		if !webhookSetUp(store, m) {
-			return []string{webhook}
-		}
-	}
-
-	return nil
-}
-
-// webhookKey is the key that sets a webhook up where store keeps
-// credentials: the name of the one a keychain keeps, or the URL the file
-// holds. A store not looked for asks for the name, as a keychain does. A map
-// keyed by every store, as AuthModeUnder's is.
-func webhookKey(store CredentialStore) string {
-	return map[CredentialStore]string{
-		CredentialStoreUnknown:       KeyWebhook,
-		CredentialStoreMacOSKeychain: KeyWebhook,
-		CredentialStoreSecretService: KeyWebhook,
-		CredentialStoreFiles:         KeyWebhookURL,
-	}[store]
-}
-
-// webhookSetUp reports m's webhook set up where store keeps credentials: by
-// its name where a keychain keeps it, by its URL where the file does.
-func webhookSetUp(store CredentialStore, m Messaging) bool {
-	if webhookKey(store) == KeyWebhookURL {
-		return m.WebhookURL != ""
-	}
-
-	return m.Webhook != ""
-}
-
-// missingForUserToken names what a user token still needs: the app its
-// secrets are for, which a login writes beside them, so secrets without it
-// are a login to make again; and the channel it posts to.
-func (m Messaging) missingForUserToken() []string {
-	var missing []string
-
-	if m.ClientID == "" {
-		missing = append(missing, "messaging.client_id (workflow slack login again)")
-	}
-
-	if m.Channel == "" {
-		missing = append(missing, "messaging.channel")
-	}
-
-	return missing
-}
-
 // Problems reports settings that load but are unwise — a webhook sent over
 // plain http — as opposed to Missing, which reports what is still empty. A
 // configuration can be complete and still not work, so doctor should say
@@ -507,40 +438,6 @@ func secureURL(raw string) bool {
 	parsed, err := url.Parse(raw)
 
 	return err == nil && parsed.Scheme == "https" && parsed.Host != ""
-}
-
-// Missing names the configuration fields that are still empty, in the order a
-// person would fill them in. An empty result means the configuration is
-// complete.
-//
-// Jira is optional: with no jira.base_url the forge's own issues are the
-// tracker, so no Jira field is required. Once jira.base_url is set, Jira is
-// the tracker and its token is required with it.
-func (c Config) Missing(store CredentialStore) []string {
-	return append(append(c.Jira.missing(store), c.Messaging.missing(store)...), c.Forge.missing()...)
-}
-
-// missing names the Jira field still needed where store keeps credentials:
-// none when Jira is not the tracker, nor where a keychain keeps its token,
-// which is read at first use and doctor checks; the token where the files
-// set none, or where no store has been looked for, which never claims one.
-func (j Jira) missing(store CredentialStore) []string {
-	if j.AuthModeUnder(store) == AuthNone && j.Configured() {
-		return []string{"jira.token"}
-	}
-
-	return nil
-}
-
-// missing names the forge field still needed. forge.kind describes forge.host,
-// so by itself it describes nothing; everything else about the forge is
-// optional, and a configuration that sets none of it is complete.
-func (f Forge) missing() []string {
-	if f.Kind != "" && f.Host == "" {
-		return []string{"forge.host"}
-	}
-
-	return nil
 }
 
 // validateJira refuses a jira.base_url that can never be Jira's address, so a
