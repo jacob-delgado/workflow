@@ -17,6 +17,8 @@ import (
 	"testing"
 
 	"github.com/jacob-delgado/workflow/internal/cli/clitest"
+	"github.com/jacob-delgado/workflow/internal/config"
+	"github.com/jacob-delgado/workflow/internal/credentials"
 )
 
 // The Jira tokens a world keeps: the keychain's, the file's and the
@@ -249,4 +251,55 @@ func errText(err error) string {
 	}
 
 	return err.Error()
+}
+
+func TestTheWebServerIsHandedTheSourcesTheKeychainIgnores(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	_, url := hearingJira(t)
+	where := everyJiraSource(t, url, newSecurity())
+
+	// Act
+	ran := runRootAt(t, where, "--web")
+
+	// Assert
+	want := credentials.Ignored{
+		{Where: credentials.WhereHomeFile, What: config.KeyJiraToken},
+		{Where: credentials.WhereHomeFile, What: config.KeyJiraTokenEnv},
+	}
+
+	if got := ran.deps.Settings.Ignored; ran.err != nil || !slices.Equal(got, want) {
+		t.Errorf("workflow --web = %v, handed the server %+v as ignored; want %+v", ran.err, got, want)
+	}
+}
+
+// ignoringHereNotThere is a Mac whose keychain keeps credentials, working in
+// a directory whose own file holds a Jira token, and a directory to switch
+// to whose configuration names none.
+func ignoringHereNotThere(t *testing.T) (clitest.Place, string) {
+	t.Helper()
+
+	start, other := twoDirectories(t)
+	clitest.WriteFile(t, start, `{"jira": {"token": "`+fileJiraToken+`"}}`)
+
+	return clitest.Place{Dir: start, Home: t.TempDir(), Keychain: onMacOS(newSecurity())}, other
+}
+
+func TestTheWebServerReachesADirectoryWithItsOwnIgnoredSources(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	where, other := ignoringHereNotThere(t)
+	ran := runRootSwitching(t, where, nil, "--web")
+
+	// Act
+	world, err := ran.deps.Reach(t.Context(), other)
+
+	// Assert
+	left, reached := ran.deps.Settings.Ignored, world.Deps.Settings.Ignored
+	if err != nil || len(left) != 1 || len(reached) != 0 {
+		t.Errorf("Reach = %v, ignoring %+v where it left and %+v where it went; want the one source, then none",
+			err, left, reached)
+	}
 }

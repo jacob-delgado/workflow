@@ -229,7 +229,7 @@ func statusesOf(
 		}
 
 		conn := cmdkit.ConnectAt(cmd.Context(), cmd, status.found, requestLog)
-		cmdkit.WarnIgnored(cmd, conn.Config.Layers(), conn.Ignored)
+		cmdkit.WarnIgnored(cmd, conn.Config.Layers(), conn.Deps.Settings.Ignored)
 		statuses[index].facts, statuses[index].err = statusOf(cmd.Context(), conn)
 		statuses[index].ascii = conn.Config.UI.ASCII
 	}

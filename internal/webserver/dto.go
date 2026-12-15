@@ -8,6 +8,7 @@ import (
 
 	"github.com/jacob-delgado/workflow/internal/api"
 	"github.com/jacob-delgado/workflow/internal/config"
+	"github.com/jacob-delgado/workflow/internal/credentials"
 	"github.com/jacob-delgado/workflow/internal/forge"
 	"github.com/jacob-delgado/workflow/internal/gitrepo"
 	"github.com/jacob-delgado/workflow/internal/jira"
@@ -371,4 +372,61 @@ func statusChangeFieldDTO(field jira.Field) api.StatusChangeField {
 	}[field.Kind]
 
 	return api.StatusChangeField{ID: field.ID, Name: field.Name, Kind: kind, Options: options}
+}
+
+// credentialsDTO is where credentials are kept here and each source a
+// keychain leaves ignored in the configuration in effect, each file written
+// from your home.
+func (s *server) credentialsDTO() api.Credentials {
+	places := s.deps.Repositories
+	inEffect := s.ignoredInEffect()
+	ignored := make([]api.IgnoredCredential, 0, len(inEffect))
+
+	for _, source := range inEffect {
+		ignored = append(ignored, ignoredCredentialDTO(source, places.Here.Config, places.Home))
+	}
+
+	return api.Credentials{Store: storeShown(s.deps.Credentials), Ignored: ignored}
+}
+
+// ignoredInEffect is every source a keychain leaves unread in the
+// configuration in effect.
+func (s *server) ignoredInEffect() credentials.Ignored {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	return s.ignored
+}
+
+// storeShown is store as the API spells it, or nil for one no one has looked
+// for, credentialStoreDTO's one refusal, which a frame shows as no store.
+func storeShown(store config.CredentialStore) *api.CredentialStore {
+	spelled, err := credentialStoreDTO(store)
+	if err != nil {
+		return nil
+	}
+
+	return &spelled
+}
+
+// ignoredCredentialDTO is source as the API gives it: where it is, its file
+// written from home where it is one, its key or variable, and what to do
+// about it.
+func ignoredCredentialDTO(source credentials.IgnoredSource, files config.Files, home string) api.IgnoredCredential {
+	place := source.Place(files, home)
+
+	return api.IgnoredCredential{
+		Where: map[credentials.Where]api.IgnoredCredentialWhere{
+			credentials.WhereHomeFile:       api.IgnoredCredentialWhereHomeFile,
+			credentials.WhereRepositoryFile: api.IgnoredCredentialWhereRepositoryFile,
+			credentials.WhereEnvironment:    api.IgnoredCredentialWhereEnvironment,
+		}[source.Where],
+		File: map[credentials.Where]*string{
+			credentials.WhereHomeFile:       &place,
+			credentials.WhereRepositoryFile: &place,
+			credentials.WhereEnvironment:    nil,
+		}[source.Where],
+		What: source.What,
+		Fix:  source.Fix(),
+	}
 }

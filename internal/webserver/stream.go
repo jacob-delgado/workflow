@@ -245,8 +245,9 @@ func (s *server) snapshot(ctx context.Context, view string) api.Snapshot {
 		SubjectLimit:   commit.SubjectLimit(),
 		SuggestedScope: s.suggestedScope(ctx, branch.Head),
 
-		Tasks: s.Summary(ctx),
-		Here:  s.deps.Repositories.Here.Dir,
+		Tasks:       s.Summary(ctx),
+		Here:        s.deps.Repositories.Here.Dir,
+		Credentials: s.credentialsDTO(),
 	}
 	frame.Stages = s.frameStages(branch, read, frame)
 	frame.Branches = s.snapshotBranches(ctx, branch.Name, frame.Stages)

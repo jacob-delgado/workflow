@@ -170,6 +170,43 @@ func TestApplyRefusesAnUnknownStore(t *testing.T) {
 	}
 }
 
+func TestIgnoredInIsWhatApplyListsWithoutItsRefusal(t *testing.T) {
+	t.Parallel()
+
+	cases := map[string]struct {
+		store config.CredentialStore
+		want  credentials.Ignored
+	}{
+		"on macOS": {config.CredentialStoreMacOSKeychain, credentials.Ignored{
+			{Where: credentials.WhereRepositoryFile, What: config.KeyJiraTokenCommand},
+			{Where: credentials.WhereRepositoryFile, What: config.KeyJiraTokenEnv},
+		}},
+		"on Linux with a Secret Service": {config.CredentialStoreSecretService, credentials.Ignored{
+			{Where: credentials.WhereRepositoryFile, What: config.KeyJiraTokenCommand},
+			{Where: credentials.WhereRepositoryFile, What: config.KeyJiraTokenEnv},
+		}},
+		"the files, which Apply refuses here": {config.CredentialStoreFiles, nil},
+		"a store no one looked for":           {config.CredentialStoreUnknown, nil},
+	}
+
+	for name, test := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			// Arrange
+			cfg := layered(t, `{"jira": {"base_url": "`+jiraURL+`"}}`, programRepo)
+
+			// Act
+			ignored := credentials.IgnoredIn(cfg, test.store)
+
+			// Assert
+			if !reflect.DeepEqual(ignored, test.want) {
+				t.Errorf("IgnoredIn = %+v; want %+v", ignored, test.want)
+			}
+		})
+	}
+}
+
 // sourcesValued is a home file naming each source of the Jira token with the
 // values given.
 func sourcesValued(t *testing.T, token, variable, command string) string {

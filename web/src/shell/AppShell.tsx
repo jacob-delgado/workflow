@@ -10,6 +10,7 @@ import { HereBadge } from '@/features/repositories/HereBadge.tsx'
 import { useFollowSwitch } from '@/features/repositories/useFollowSwitch.ts'
 import { useFocusedControlInView } from '@/lib/focus.ts'
 import { cn } from '@/lib/utils.ts'
+import { CredentialsBanner } from './CredentialsBanner.tsx'
 import { LoopTrack } from './LoopTrack.tsx'
 import { NavRail } from './NavRail.tsx'
 import { SectionPanel } from './SectionPanel.tsx'
@@ -86,6 +87,7 @@ export function AppShell() {
           </span>
         </p>
       ) : null}
+      <CredentialsBanner />
       <SessionRefused />
       <div className="flex min-h-0 flex-1">
         <NavRail />

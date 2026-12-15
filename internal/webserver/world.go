@@ -266,6 +266,7 @@ func (w *worlds) install(world World) (*server, error) {
 		deps: world.Deps, info: world.Info, files: world.Config.Layers(), cfg: inEffect, seen: seen,
 		forgeKind: world.Info.ForgeKind, opened: newOpenedPulls(), worlds: w, retired: make(chan struct{}),
 		forgeAnswer: newForgeCache(), issuesHeld: newIssuesCache(), held: heldSlot{current: &heldRound{}},
+		ignored: world.Deps.Settings.Ignored,
 	}
 	srv.Handlers = srv.taskHandlers()
 	srv.Runner = runs.New(runs.Seams{Git: world.Deps.Git, Hooks: world.Deps.Hooks},

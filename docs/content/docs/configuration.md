@@ -358,7 +358,8 @@ it under it. They are warnings: they
 leave doctor's verdict and exit status as they were. A Secret Service that is
 there but did not answer — a locked keyring, or an unlock prompt nobody
 answered — gives no credential until it does, and doctor says so and why:
-unlock the keyring and run it again.
+unlock the keyring and run it again. The `--web` page lists the ignored sources
+in a banner under its header.
 
 ```text
 Credentials:   the macOS keychain (/usr/bin/security) alone

@@ -53,8 +53,8 @@ func (s *server) GetConfig(
 }
 
 // reread takes up the configuration file when it is at a revision other than
-// the one the server last read or wrote, and returns the configuration in
-// effect with what it stands for. The file is read once, so the revision taken
+// the one the server last read or wrote, with the sources a keychain ignores
+// in it, and returns the configuration in effect with what it stands for. The file is read once, so the revision taken
 // up is always that of the configuration taken up with it. A file that is not
 // valid is refused, and the configuration in effect stands. So it does for a
 // file that is gone, which is remembered as gone, so a save made over that read
@@ -75,6 +75,7 @@ func (s *server) reread() (config.Config, basis, error) {
 		s.gone = true
 	default:
 		s.putInEffect(cfg, current)
+		s.ignored = credentials.IgnoredIn(cfg, s.deps.Credentials)
 	}
 
 	return s.cfg, basis{seen: s.seen, gone: s.gone}, nil

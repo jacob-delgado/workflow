@@ -261,6 +261,27 @@ func (e HealthForgeKind) Valid() bool {
 	}
 }
 
+// Defines values for IgnoredCredentialWhere.
+const (
+	IgnoredCredentialWhereEnvironment    IgnoredCredentialWhere = "environment"
+	IgnoredCredentialWhereHomeFile       IgnoredCredentialWhere = "home_file"
+	IgnoredCredentialWhereRepositoryFile IgnoredCredentialWhere = "repository_file"
+)
+
+// Valid indicates whether the value is a known member of the IgnoredCredentialWhere enum.
+func (e IgnoredCredentialWhere) Valid() bool {
+	switch e {
+	case IgnoredCredentialWhereEnvironment:
+		return true
+	case IgnoredCredentialWhereHomeFile:
+		return true
+	case IgnoredCredentialWhereRepositoryFile:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for IssueTracker.
 const (
 	IssueTrackerForge IssueTracker = "forge"
@@ -1551,6 +1572,15 @@ type CreatedWorktree struct {
 // CredentialStore Where workflow keeps credentials here: keychain is the macOS keychain, secret_service a Linux desktop's Secret Service, which a source the files, the environment or a program would give is ignored beside; files is the configuration files, the environment and programs, where there is no keychain.
 type CredentialStore string
 
+// Credentials Where workflow keeps credentials here, and each source of one the configuration files name that a keychain leaves ignored in the configuration in effect: a switch, a setup, a save in Settings, or an edit of the file the server takes up, reads it again.
+type Credentials struct {
+	// Ignored Each source a keychain leaves unread, never read, run or moved, by where it is, then what it is, each once; empty where there is no keychain, or nothing for one to ignore.
+	Ignored []IgnoredCredential `json:"ignored"`
+
+	// Store Where credentials are kept; absent where no one has looked for a keychain, as for a session cut short before it could.
+	Store *CredentialStore `json:"store,omitempty"`
+}
+
 // DirectoryChoice A directory, as an absolute path.
 type DirectoryChoice struct {
 	Dir string `json:"dir"`
@@ -1751,6 +1781,30 @@ type HookSetupWritten struct {
 	// Scripts How many scripts were written under .lefthook beside lefthook.yml.
 	Scripts int `json:"scripts"`
 }
+
+// IgnoredCredential A source of a credential a keychain leaves unread: where it is, the file written from your home where it is one, what it is, a key of that file or a variable, never its value, and what to do about it.
+type IgnoredCredential struct {
+	// File The file the source is in, written from your home with ~ where it is under it, such as ~/.workflow.json; absent for the environment.
+	//
+	// Example: ~/.workflow.json
+	File *string `json:"file,omitempty"`
+
+	// Fix What to do about the source, in a sentence of its own: keep the credential with the command that keeps its kind, then take it out of where it is. A command it names is between backticks. The same sentence closes the warning a command prints, and doctor prints it under the source.
+	//
+	// Example: Keep it with `workflow secret set jira`, then remove it from there.
+	Fix string `json:"fix"`
+
+	// What The key the file sets, or the variable, never its value.
+	//
+	// Example: jira.token
+	What string `json:"what"`
+
+	// Where home_file is the home directory's .workflow.json, repository_file the repository's, environment the environment workflow runs in.
+	Where IgnoredCredentialWhere `json:"where"`
+}
+
+// IgnoredCredentialWhere home_file is the home directory's .workflow.json, repository_file the repository's, environment the environment workflow runs in.
+type IgnoredCredentialWhere string
 
 // Issue defines model for Issue.
 type Issue struct {
@@ -2649,6 +2703,9 @@ type Snapshot struct {
 	//
 	// Example: ["feat","fix","docs"]
 	CommitTypes []string `json:"commit_types"`
+
+	// Credentials Where workflow keeps credentials here, and each source of one the configuration files name that a keychain leaves ignored in the configuration in effect: a switch, a setup, a save in Settings, or an edit of the file the server takes up, reads it again.
+	Credentials Credentials `json:"credentials"`
 
 	// Here The directory the server works in, as an absolute path, so a page notices a switch made elsewhere and reads again.
 	Here string `json:"here"`

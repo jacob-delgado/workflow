@@ -57,14 +57,27 @@ type Ignored []IgnoredSource
 // every store, not a switch, so exhaustive names a store added later until
 // it is placed here, as armed's afterPost is.
 func Apply(cfg config.Config, store config.CredentialStore) (config.Config, Ignored, error) {
-	ignored, err := map[config.CredentialStore]func(config.Config) (Ignored, error){
-		config.CredentialStoreMacOSKeychain: listed,
-		config.CredentialStoreSecretService: listed,
-		config.CredentialStoreFiles:         func(cfg config.Config) (Ignored, error) { return nil, refuseHomeOnly(cfg) },
-		config.CredentialStoreUnknown:       func(config.Config) (Ignored, error) { return nil, ErrUnknownStore },
+	refusal := map[config.CredentialStore]func(config.Config) error{
+		config.CredentialStoreMacOSKeychain: func(config.Config) error { return nil },
+		config.CredentialStoreSecretService: func(config.Config) error { return nil },
+		config.CredentialStoreFiles:         refuseHomeOnly,
+		config.CredentialStoreUnknown:       func(config.Config) error { return ErrUnknownStore },
 	}[store](cfg)
 
-	return Shown(cfg, store), ignored, err
+	return Shown(cfg, store), IgnoredIn(cfg, store), refusal
+}
+
+// IgnoredIn is every source of a credential the files cfg was read from
+// name that store leaves unread, the list Apply gives, without the refusal
+// Apply makes where store is the files: none there, nor where no one has
+// looked for a keychain. A map keyed by every store, as Apply's is.
+func IgnoredIn(cfg config.Config, store config.CredentialStore) Ignored {
+	return map[config.CredentialStore]func(config.Config) Ignored{
+		config.CredentialStoreMacOSKeychain: listed,
+		config.CredentialStoreSecretService: listed,
+		config.CredentialStoreFiles:         func(config.Config) Ignored { return nil },
+		config.CredentialStoreUnknown:       func(config.Config) Ignored { return nil },
+	}[store](cfg)
 }
 
 // Shown is cfg as every surface shows it where store keeps credentials, the
@@ -90,7 +103,7 @@ func withoutSources(cfg config.Config) config.Config {
 
 // listed is every source of the Jira token the files hold, by where it is,
 // then what it is, each once.
-func listed(cfg config.Config) (Ignored, error) {
+func listed(cfg config.Config) Ignored {
 	ignored := make(Ignored, 0, len(cfg.Held))
 	for _, held := range cfg.Held {
 		ignored = append(ignored, IgnoredSource{Where: fileOf(held.Layer), What: held.Key})
@@ -100,7 +113,7 @@ func listed(cfg config.Config) (Ignored, error) {
 		return cmp.Or(cmp.Compare(a.Where, b.Where), cmp.Compare(a.What, b.What))
 	})
 
-	return slices.Compact(ignored), nil
+	return slices.Compact(ignored)
 }
 
 // fileOf is the file a layer is.
