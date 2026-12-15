@@ -283,3 +283,37 @@ func TestTheZeroMemoReachesNoKeychain(t *testing.T) {
 		}
 	})
 }
+
+// Offers is a fact of the system, not of a probe: it runs nothing, and holds
+// on a Linux whose Secret Service never answers.
+func TestOffersNamesTheBackendOfEachSystem(t *testing.T) {
+	t.Parallel()
+
+	cases := map[string]struct {
+		platform keychain.Platform
+		want     keychain.Backend
+		offered  bool
+	}{
+		"macOS":        {platform: keychain.Platform{GOOS: "darwin"}, want: keychain.BackendSecurity, offered: true},
+		"Linux":        {platform: keychain.Platform{GOOS: "linux"}, want: keychain.BackendSecretTool, offered: true},
+		"Windows":      {platform: keychain.Platform{GOOS: "windows"}, offered: false},
+		"the zero one": {platform: keychain.Platform{}, offered: false},
+	}
+
+	for name, tt := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			// Arrange
+			memo := keychain.Remembered(tt.platform)
+
+			// Act
+			backend, offered := memo.Offers()
+
+			// Assert
+			if offered != tt.offered || (offered && backend != tt.want) {
+				t.Errorf("Offers() = %v, %t; want %v, %t", backend, offered, tt.want, tt.offered)
+			}
+		})
+	}
+}

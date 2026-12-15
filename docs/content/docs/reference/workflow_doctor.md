@@ -15,7 +15,8 @@ Report the git repository this session is in, which external
 programs are installed, where the store keeps its files — or why it
 keeps none — which .workflow.json is in effect, which
 required fields are still empty, and where credentials are kept,
-with each source a keychain leaves ignored.
+with each source a keychain leaves ignored. It warns of a credential
+helper git keeps the remote's passwords with outside the keychain.
 
 Makes no network calls by default, so it is safe to run anywhere and
 tells you only that a credential is present. Add --online to ask Jira,

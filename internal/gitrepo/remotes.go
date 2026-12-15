@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"slices"
 	"strings"
 
@@ -144,3 +145,109 @@ func (r Repository) configValue(ctx context.Context, key string) (string, bool, 
 // configUnset is the status git config --get exits with for a key that is not
 // set.
 const configUnset = 1
+
+// CredentialHelper is a credential helper as git's configuration names it: a
+// name git runs as git-credential-<name>, a path to a program, or a shell
+// command after "!", any of them perhaps with arguments.
+type CredentialHelper string
+
+// CredentialHelpers are the helpers git asks for a password to remoteURL, in
+// the order it asks them: each credential.helper, and each
+// credential.<url>.helper whose URL names the remote as urlMatches reads it,
+// in the order git reads its configuration, an empty value dropping every
+// helper set before it, as git's does. git asks a helper only over http and
+// https, so a remote reached any other way, over SSH say, has none, and a
+// configuration git cannot read has none, as BaseRemote reads one.
+func (r Repository) CredentialHelpers(ctx context.Context, remoteURL string) []CredentialHelper {
+	remote, err := url.Parse(remoteURL)
+	if err != nil || !slices.Contains([]string{"http", "https"}, remote.Scheme) {
+		return nil
+	}
+
+	config := optional(ctx, r.run, "-C", r.dir, "config", "-z", "--get-regexp", `^credential(\..+)?\.helper$`)
+
+	var helpers []CredentialHelper
+
+	for record := range strings.SplitSeq(config, "\x00") {
+		key, value, _ := strings.Cut(record, "\n")
+
+		switch {
+		case !helperFor(key, remote):
+			continue
+		case value == "":
+			helpers = helpers[:0]
+		default:
+			helpers = append(helpers, CredentialHelper(value))
+		}
+	}
+
+	return helpers
+}
+
+// helperFor reports whether key, a record's key from git config -z, sets a
+// helper git asks for remote: credential.helper, or credential.<url>.helper
+// for a URL that matches it. The empty key after the last record sets none.
+func helperFor(key string, remote *url.URL) bool {
+	section, ok := strings.CutSuffix(key, ".helper")
+	if !ok {
+		return false
+	}
+
+	if section == "credential" {
+		return true
+	}
+
+	return urlMatches(strings.TrimPrefix(section, "credential."), remote)
+}
+
+// urlMatches reports whether pattern, the URL of a credential.<url> section,
+// names remote, as git matches one: by the same scheme where pattern names
+// one, a section with none being a bare host for any scheme; by the same host
+// and port, whatever their case, the scheme's default port named or not; by
+// the same user where pattern names one; and, where pattern names a path, by
+// one remote's path is, or starts with, a whole segment at a time. A pattern
+// git cannot read as a URL names nothing. It approximates git's own match: no
+// wildcard host, a bare host compared whatever its case where git compares it
+// exactly, and a bare host with a path, which git compares only under
+// credential.useHttpPath, read as naming nothing.
+func urlMatches(pattern string, remote *url.URL) bool {
+	want, ok := patternURL(pattern)
+	if !ok {
+		return false
+	}
+
+	return (want.Scheme == "" || want.Scheme == remote.Scheme) &&
+		strings.EqualFold(portless(want.Host, remote.Scheme), portless(remote.Host, remote.Scheme)) &&
+		(want.User == nil || want.User.Username() == remote.User.Username()) &&
+		pathWithin(strings.TrimSuffix(want.Path, "/"), remote.Path)
+}
+
+// patternURL reads pattern as a URL, a bare host one with no scheme, and
+// false where git would match it to nothing: a URL it cannot parse, or a bare
+// host with a path.
+func patternURL(pattern string) (*url.URL, bool) {
+	if !strings.Contains(pattern, "://") {
+		if strings.Contains(pattern, "/") {
+			return nil, false
+		}
+
+		pattern = "//" + pattern
+	}
+
+	want, err := url.Parse(pattern)
+
+	return want, err == nil
+}
+
+// portless is host without the port scheme reaches by default, as git
+// normalizes a URL before it compares one: github.com:443 is github.com over
+// https.
+func portless(host, scheme string) string {
+	return strings.TrimSuffix(host, ":"+map[string]string{"http": "80", "https": "443"}[scheme])
+}
+
+// pathWithin reports whether path is prefix, or lies under it, prefix being
+// a path with no trailing slash, and the empty prefix every path's.
+func pathWithin(prefix, path string) bool {
+	return prefix == "" || path == prefix || strings.HasPrefix(path, prefix+"/")
+}

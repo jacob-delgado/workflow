@@ -192,14 +192,36 @@ func unusable(reason UnusableReason) Outcome {
 // system is Absent. Its error is ErrProbeCutShort alone, for a probe ctx
 // ended before it answered.
 func Probe(ctx context.Context, platform Platform) (Outcome, error) {
-	switch platform.GOOS {
-	case "darwin":
-		return available(platform, BackendSecurity), nil
-	case "linux":
-		return probeSecretService(ctx, platform)
-	default:
+	backend, offered := offeredOn(platform.GOOS)
+	if !offered {
 		return absent(AbsentNotOffered), nil
 	}
+
+	return map[Backend]func(context.Context, Platform) (Outcome, error){
+		BackendSecurity:   unprobed,
+		BackendSecretTool: probeSecretService,
+	}[backend](ctx, platform)
+}
+
+// offeredOn is the backend a keychain is reached through on goos, whether or
+// not one answers there, and true: macOS's security, Linux's secret-tool. Any
+// other system offers none, and is false. It is the one place a system is
+// told to its backend, for Probe and Memo.Offers alike.
+func offeredOn(goos string) (Backend, bool) {
+	switch goos {
+	case "darwin":
+		return BackendSecurity, true
+	case "linux":
+		return BackendSecretTool, true
+	default:
+		return BackendSecurity, false
+	}
+}
+
+// unprobed is macOS's keychain on platform, which is always there, so
+// nothing runs to say so.
+func unprobed(_ context.Context, platform Platform) (Outcome, error) {
+	return available(platform, BackendSecurity), nil
 }
 
 // probeSecretService is the Secret Service's answer to a probe on platform,
