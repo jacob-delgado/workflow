@@ -7,6 +7,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -17,6 +18,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/forge"
 	"github.com/jacob-delgado/workflow/internal/httpx"
 	"github.com/jacob-delgado/workflow/internal/jira"
+	"github.com/jacob-delgado/workflow/internal/keychain"
 	"github.com/jacob-delgado/workflow/internal/setup"
 	"github.com/jacob-delgado/workflow/internal/tui"
 	"github.com/jacob-delgado/workflow/internal/wiring"
@@ -126,11 +128,18 @@ func ConnectAt(ctx context.Context, cmd *cobra.Command, dir string, requestLog *
 // files hold it, Read, which a save writes back so; as every surface shows
 // it where credentials are kept here, Shown; every source of a credential a
 // keychain leaves unread there, Ignored, which the wiring never reads; and
-// where credentials are kept, Store.
+// what was found of the machine's keychain, Keychain, which says where
+// credentials are kept.
 type Credentialed struct {
 	Read, Shown config.Config
 	Ignored     credentials.Ignored
-	Store       config.CredentialStore
+	Keychain    keychain.Finding
+}
+
+// Store is where credentials are kept, as the keychain found says: Unknown
+// where none was looked for.
+func (c Credentialed) Store() config.CredentialStore {
+	return credentials.StoreOf(c.Keychain)
 }
 
 // LoadCredentialed is the configuration that applies in dir, credentialed
@@ -144,14 +153,14 @@ func LoadCredentialed(ctx context.Context, process wiring.Environment, dir strin
 		return Credentialed{Read: cfg, Shown: cfg}, err
 	}
 
-	store, err := process.CredentialStore(ctx)
+	found, err := process.Keychain.Find(ctx)
 	if err != nil {
-		return Credentialed{Read: config.Default(), Shown: config.Default()}, err
+		return Credentialed{Read: config.Default(), Shown: config.Default()}, fmt.Errorf("finding the keychain: %w", err)
 	}
 
-	shown, ignored, err := credentials.Apply(cfg, store)
+	shown, ignored, err := credentials.Apply(cfg, credentials.StoreOf(found))
 
-	return Credentialed{Read: cfg, Shown: shown, Ignored: ignored, Store: store}, err
+	return Credentialed{Read: cfg, Shown: shown, Ignored: ignored, Keychain: found}, err
 }
 
 // WithSetup is the connection offering a first run where it works, with the

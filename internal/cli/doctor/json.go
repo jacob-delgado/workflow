@@ -50,8 +50,13 @@ type configFacts struct {
 	Problems        []string `json:"problems"`
 }
 
-// credentialsFacts is the outcome of the online checks, or that none were run.
+// credentialsFacts is where credentials are kept here, and why, every source
+// a keychain leaves unread, and the outcome of the online checks, or that
+// none were run.
 type credentialsFacts struct {
+	Store   string           `json:"store,omitempty"`
+	Why     string           `json:"why,omitempty"`
+	Ignored []ignoredFacts   `json:"ignored"`
 	Checked bool             `json:"checked"`
 	Results []credentialLine `json:"results,omitempty"`
 }
@@ -104,17 +109,25 @@ func configurationFacts(cfg config.Config, store config.CredentialStore) (config
 	}, review.err()
 }
 
-// credentialFacts runs the online checks through the same functions the prose
-// report uses, keeping each one's line as data: one model, so the two reports
-// can never mask or word a check differently.
+// credentialFacts is where credentials are kept and what is ignored, and
+// runs the online checks through the same functions the prose report uses,
+// keeping each one's line as data: one model, so the two reports can never
+// mask or word a check differently.
 func credentialFacts(ctx context.Context, run doctorRun, remote string) (credentialsFacts, error) {
+	store, _ := run.store.Spelled()
+	facts := credentialsFacts{
+		Store: store, Why: whyKept(run.keychain),
+		Ignored: ignoredAsData(run.ignored, run.cfg.Layers(), run.env.Process.Home),
+	}
+
 	if !run.online {
-		return credentialsFacts{Checked: false}, nil
+		return facts, nil
 	}
 
 	var results []credentialLine
 
 	err := checkCredentials(ctx, run, remote, func(line credentialLine) { results = append(results, line) })
+	facts.Checked, facts.Results = true, results
 
-	return credentialsFacts{Checked: true, Results: results}, err
+	return facts, err
 }
