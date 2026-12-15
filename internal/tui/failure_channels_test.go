@@ -191,8 +191,8 @@ func everyNotSetUpCause() map[string]spoken {
 	return map[string]spoken{
 		"jira no credential": {
 			fmt.Errorf("searching: %w", jira.ErrNoCredential), "Jira has no token",
-			"Jira has no token; keep it with `workflow secret set jira`, or, where there is no keychain, " +
-				"set jira.token, or check that jira.token_command or jira.token_env gives one",
+			"Jira has no token; keep it with `workflow secret set jira`, and a jira.headers value with " +
+				"`workflow secret set jira-header <Name>`, or, where there is no keychain, set jira.token",
 		},
 		"forge no token": briefOnly(
 			fmt.Errorf("connecting: %w", fmt.Errorf("%w: %s", forge.ErrNoToken, forge.Sources(forge.KindGitLab, "gitlab.com"))),

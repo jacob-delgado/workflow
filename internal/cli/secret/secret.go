@@ -69,6 +69,8 @@ const kindsHelp = "The kinds, and the address each is kept for:\n" +
 	"  forge [<host>]      the forge token; the base remote's host, or else the\n" +
 	"                      home " + config.FileName + "'s forge.host\n" +
 	"  webhook [<name>]    a webhook's URL; the home " + config.FileName + "'s messaging.webhook\n" +
+	"  jira-header <Name>  a jira.headers value, for the home " + config.FileName + "'s\n" +
+	"                      jira.base_url\n" +
 	"A default a repository's file overrides is refused: the address is then\n" +
 	"given as the argument, so a repository never chooses where a credential is\n" +
 	"kept."
@@ -88,6 +90,7 @@ func newSetCmd(prompt cmdkit.Prompt) *cobra.Command {
 			`pass show jira | workflow secret set jira https://jira.example.com`,
 			`gh auth token | workflow secret set forge github.com`,
 			`workflow secret set webhook releases                         # then set messaging.webhook`,
+			`workflow secret set jira-header X-Gateway`,
 		),
 		ValidArgs: words(),
 		Args:      cobra.MatchAll(cobra.RangeArgs(1, mostArguments), knownKind),
@@ -228,17 +231,17 @@ func itemFor(cmd *cobra.Command, args []string) (target, error) {
 		return target{}, err
 	}
 
-	address, from, err := addressFor(cmd, kind, given)
+	located, err := kind.locate(cmd, given)
 	if err != nil {
 		return target{}, err
 	}
 
-	item, err := finding.Item(kind.service(address))
+	item, err := finding.Item(located.service)
 	if err != nil {
 		return target{}, fmt.Errorf("reaching the keychain: %w", err)
 	}
 
-	return target{item: item, kind: kind, address: address, from: from}, nil
+	return target{item: item, kind: kind, address: located.address, from: located.from}, nil
 }
 
 // keychainHere is the keychain found on this machine, refused with
@@ -262,23 +265,14 @@ func keychainHere(cmd *cobra.Command) (keychain.Finding, error) {
 const givenAsArgument = "given as an argument"
 
 // givenAddress is the address args give, as kind names it, or "" where they
-// give none; one that is no address of kind is a usage error.
+// give none and kind has a default; one that is no address of kind, or none
+// where kind has no default, is a usage error. A default a repository's file
+// sets in its place is refused where it is located, so that file never
+// chooses the item a credential goes to.
 func givenAddress(kind kind, args []string) (string, error) {
 	if len(args) < mostArguments {
-		return "", nil
+		return "", kind.missing()
 	}
 
 	return kind.given(args[1])
-}
-
-// addressFor is given, the address the arguments gave, or else kind's
-// fallback, and where it came from. A fallback a repository's file sets in
-// its place is refused, so that file never chooses the item a credential
-// goes to.
-func addressFor(cmd *cobra.Command, kind kind, given string) (string, string, error) {
-	if given != "" {
-		return given, givenAsArgument, nil
-	}
-
-	return kind.fallback(cmd)
 }

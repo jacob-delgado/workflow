@@ -10,6 +10,7 @@ package keychain
 import (
 	"context"
 	"errors"
+	"net/textproto"
 	"os"
 	"os/user"
 	"runtime"
@@ -89,6 +90,19 @@ const forgeItemPrefix = "workflow-forge "
 // so a token is only ever sent to the host it was kept for.
 func ForgeToken(host string) Service {
 	return Service(forgeItemPrefix + host)
+}
+
+// jiraHeaderItemPrefix begins the name of every item a jira.headers value is
+// kept in; the Jira address and the header's name complete it.
+const jiraHeaderItemPrefix = "workflow-jira-header "
+
+// JiraHeader is the item the value of the header named name, sent to the
+// Jira at base, is kept in: one item for each address and header, the
+// address without its trailing slashes and the name in its canonical form,
+// so a name written in another case names the same item, as HTTP reads it as
+// the same header.
+func JiraHeader(base, name string) Service {
+	return Service(jiraHeaderItemPrefix + strings.TrimRight(base, "/") + " " + textproto.CanonicalMIMEHeaderKey(name))
 }
 
 // webhookItemPrefix begins the name of every item a webhook's URL is kept

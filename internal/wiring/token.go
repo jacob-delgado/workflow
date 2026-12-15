@@ -178,19 +178,27 @@ func (e Environment) SecretsKeeper(ctx context.Context) func(ctx context.Context
 	}
 }
 
-// itemFor is the keychain item a credential typed is kept in, by its key and
-// address, and false for a key no item is named for.
+// itemFor is the keychain item a credential typed is kept in, by its key,
+// its address and, for a header, its name, and false for a key no item is
+// named for.
 func itemFor(typed config.TypedSecret) (keychain.Service, bool) {
-	named, known := map[string]func(address string) keychain.Service{
-		config.KeyJiraToken:  keychain.JiraToken,
-		config.KeyForgeToken: func(host string) keychain.Service { return keychain.ForgeToken(forge.Hostname(host)) },
-		config.KeyWebhookURL: keychain.Webhook,
+	named, known := map[string]func(typed config.TypedSecret) keychain.Service{
+		config.KeyJiraToken: func(typed config.TypedSecret) keychain.Service {
+			return keychain.JiraToken(typed.Address)
+		},
+		config.KeyForgeToken: func(typed config.TypedSecret) keychain.Service {
+			return keychain.ForgeToken(forge.Hostname(typed.Address))
+		},
+		config.KeyWebhookURL: func(typed config.TypedSecret) keychain.Service { return keychain.Webhook(typed.Address) },
+		config.KeyJiraHeaders: func(typed config.TypedSecret) keychain.Service {
+			return keychain.JiraHeader(typed.Address, typed.Name)
+		},
 	}[typed.Key]
 	if !known {
 		return "", false
 	}
 
-	return named(typed.Address), true
+	return named(typed), true
 }
 
 // keychainKeeps reports whether a keychain keeps typed secrets here, by what

@@ -132,7 +132,8 @@ func jiraSettings(noun string, read map[string]any, held func(string) any) []set
 		views.rows(section, "jira.views", "The issue lists v moves between, each a name and its JQL. "+
 			"None keeps the one built-in list: open issues assigned to you.", held("jira.views")),
 		headerCollection().rows(section, "jira.headers", "Sent with every Jira request, for a proxy that "+
-			"wants one. Each value is a credential: leave it empty to keep it.", held("jira.headers")),
+			"wants one. Each value is a credential: leave it empty to keep it. Where there is a keychain, "+
+			"one typed is kept there for this address and the header's name.", held("jira.headers")),
 	)
 
 	return slices.Concat([]setting{

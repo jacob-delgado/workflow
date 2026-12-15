@@ -196,8 +196,11 @@ func TestSecretsKeeperUnderAKeychain(t *testing.T) {
 		"keeps a webhook's URL in the item for its name": {
 			typed: config.TypedSecret{Key: config.KeyWebhookURL, Address: teamWebhook, Secret: secondToken},
 		},
+		"keeps a header's value in the item for its address and name": {
+			typed: config.TypedSecret{Key: config.KeyJiraHeaders, Address: homeJira, Name: "x-gateway", Secret: secondToken},
+		},
 		"refuses a credential no item is named for": {
-			typed: config.TypedSecret{Key: "jira.headers", Address: "X-Gateway", Secret: secondToken},
+			typed: config.TypedSecret{Key: "jira.user", Address: homeJira, Secret: secondToken},
 			want:  errUnknownCredentialWords,
 		},
 		"says the keychain refused it": {

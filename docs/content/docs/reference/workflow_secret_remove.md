@@ -20,6 +20,8 @@ The kinds, and the address each is kept for:
   forge [<host>]      the forge token; the base remote's host, or else the
                       home .workflow.json's forge.host
   webhook [<name>]    a webhook's URL; the home .workflow.json's messaging.webhook
+  jira-header <Name>  a jira.headers value, for the home .workflow.json's
+                      jira.base_url
 A default a repository's file overrides is refused: the address is then
 given as the argument, so a repository never chooses where a credential is
 kept.

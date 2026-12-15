@@ -7,12 +7,15 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/textproto"
+	"strings"
 	"time"
 
 	"github.com/jacob-delgado/workflow/internal/config"
 	"github.com/jacob-delgado/workflow/internal/convention"
 	"github.com/jacob-delgado/workflow/internal/credentials"
 	"github.com/jacob-delgado/workflow/internal/jira"
+	"github.com/jacob-delgado/workflow/internal/keychain"
 	"github.com/jacob-delgado/workflow/internal/seams"
 )
 
@@ -113,9 +116,43 @@ func (e Environment) connectJira(
 
 	settings.Token = token
 
+	settings.Headers, err = e.HeadersSent(ctx, settings)
+	if err != nil {
+		return jiraConnected{}, err
+	}
+
 	return jiraConnected{
 		client: jira.New(doer, settings), fromCommand: origin.Source == credentials.SourceProgram,
 	}, nil
+}
+
+// HeadersSent are the jira.headers values settings' requests carry: where a
+// keychain keeps credentials, each name's value the keychain item for
+// settings' address and that name keeps, never the file's; where there is
+// none, the file's. A header the keychain keeps no value for is no
+// credential, saying how to keep one, and nothing is sent. Every client of
+// Jira carries them, doctor's own check among them.
+func (e Environment) HeadersSent(ctx context.Context, settings config.Jira) (map[string]config.Secret, error) {
+	if !e.keychainKeeps(ctx) || len(settings.Headers) == 0 {
+		return settings.Headers, nil
+	}
+
+	kept := make(map[string]config.Secret, len(settings.Headers))
+
+	for name := range settings.Headers {
+		canonical := textproto.CanonicalMIMEHeaderKey(name)
+
+		value, err := e.readKept(ctx, keychain.JiraHeader(settings.BaseURL, name),
+			"keep one with `workflow secret set jira-header "+canonical+"`")
+		if err != nil {
+			return nil, fmt.Errorf("%w: reading the jira.headers %s value from the keychain: %w",
+				jira.ErrNoCredential, canonical, err)
+		}
+
+		kept[name] = config.Secret(strings.TrimSpace(value))
+	}
+
+	return kept, nil
 }
 
 // jiraConnection is the Jira client found the first time Jira is asked and

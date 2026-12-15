@@ -42,7 +42,10 @@ var ErrNoAddress = errors.New("a credential typed has no address to keep it unde
 type TypedSecret struct {
 	Key     string
 	Address string
-	Secret  Secret
+	// Name is a header's name, which with Address names a jira.headers
+	// value's item; empty for every other key.
+	Name   string
+	Secret Secret
 }
 
 // Revision is one state of the configuration file: a keyed SHA-256 (HMAC) of
@@ -471,11 +474,12 @@ func (edit Edit) slackTyped(incoming Config) Config {
 // heldSecretFields are the credentials incoming may hold in the file: every
 // one but a token typed that the keychain will keep.
 func (edit Edit) heldSecretFields(incoming Config) []secretField {
-	fields := fileSecretFields(incoming)
+	var fields []secretField
+
 	typed := edit.typedKept(incoming)
 
-	for _, kept := range keptCredentials() {
-		if !slices.ContainsFunc(typed, func(other keptCredential) bool { return other.key == kept.key }) {
+	for _, kept := range keptCredentials(incoming) {
+		if !slices.ContainsFunc(typed, kept.same) {
 			fields = append(fields, kept.field)
 		}
 	}
@@ -492,7 +496,7 @@ func (edit Edit) typedKept(incoming Config) []keptCredential {
 
 	var typed []keptCredential
 
-	for _, kept := range keptCredentials() {
+	for _, kept := range keptCredentials(incoming) {
 		value := kept.field.value(incoming)
 		if value != "" && value != kept.field.value(edit.Read) {
 			typed = append(typed, kept)
@@ -508,7 +512,8 @@ func typedSecrets(incoming Config, kept []keptCredential) []TypedSecret {
 	typed := make([]TypedSecret, 0, len(kept))
 	for _, credential := range kept {
 		typed = append(typed, TypedSecret{
-			Key: credential.key, Address: credential.address(incoming), Secret: credential.field.value(incoming),
+			Key: credential.key, Address: credential.address(incoming), Name: credential.name,
+			Secret: credential.field.value(incoming),
 		})
 	}
 

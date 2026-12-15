@@ -220,13 +220,15 @@ keychain, then save again.
 Status 422. The service the request needs is not set up, so nothing was asked
 of it: a Jira token that is not configured — where there is a keychain, not
 kept in its item for the Jira address, which `workflow secret set jira`
-keeps — or that its command or variable did not give; no forge token found
-(where there is a keychain, none kept in its item for the forge's host, which
-`workflow secret set forge` keeps; else `$GITHUB_TOKEN`, a `gh` sign-in,
-`$GITLAB_TOKEN` or `forge.token`); no messaging credential (no Slack user
-token signed in with `workflow slack login`, and no webhook: where there is a
-keychain, none kept in the item `messaging.webhook` names, which `workflow
-secret set webhook` keeps; else no `messaging.webhook_url`); a base remote (upstream in a fork's clone, else origin) or a
+keeps, or a `jira.headers` value not kept in its item, which `workflow secret
+set jira-header <Name>` keeps — or that its command or variable did not give;
+no forge token found (where there is a keychain, none kept in its item for the
+forge's host, which `workflow secret set forge` keeps; else `$GITHUB_TOKEN`, a
+`gh` sign-in, `$GITLAB_TOKEN` or `forge.token`); no messaging credential (no
+Slack user token signed in with `workflow slack login`, and no webhook: where
+there is a keychain, none kept in the item `messaging.webhook` names, which
+`workflow secret set webhook` keeps; else no `messaging.webhook_url`); a base
+remote (upstream in a fork's clone, else origin) or a
 branch's push remote that names no repository on a forge, or a forge workflow
 cannot tell (set `forge.kind` and `forge.host`); no Taskwarrior
 installed, a task program that is not Taskwarrior (go-task, most likely), or

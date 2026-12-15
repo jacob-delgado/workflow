@@ -252,20 +252,6 @@ func slackSecretFields() []secretField {
 	}
 }
 
-// fileSecretFields are every credential cfg holds but the Slack secrets and
-// those an editor may hand to the keychain (keptCredentials), each of Jira's
-// headers among them.
-func fileSecretFields(cfg Config) []secretField {
-	headers := make([]secretField, 0, len(cfg.Jira.Headers))
-	for name := range cfg.Jira.Headers {
-		headers = append(headers, secretField{
-			path: "jira.headers", value: func(cfg Config) Secret { return cfg.Jira.Headers[name] },
-		})
-	}
-
-	return append([]secretField{}, headers...)
-}
-
 // refuseUnheld refuses incoming, edit's read with the editor's changes, when
 // edit saves to a repository's file and incoming holds a credential among
 // fields that the files read did not hold the same. A read of no file held
