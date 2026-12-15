@@ -25,6 +25,7 @@ export const mockConfig: Config = {
     access_token: '',
     expires_at: '',
     webhook_url: '',
+    webhook: '',
     channel: '#dev-workflow',
     channels: ['#dev-workflow', '#releases'],
     announcement: '',

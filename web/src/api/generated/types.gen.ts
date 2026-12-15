@@ -1943,7 +1943,7 @@ export type SetupRequest = {
      */
     jira_token: string;
     /**
-     * A Slack incoming webhook, saved unchecked; empty posts with the Slack user token.
+     * A Slack incoming webhook, saved unchecked; empty posts with the Slack user token. Where there is a keychain it is kept in the keychain item workflow-webhook slack, and the file names it, messaging.webhook "slack", rather than holding it.
      */
     webhook_url: string;
     /**
@@ -2038,9 +2038,13 @@ export type MessagingConfig = {
      */
     expires_at?: string;
     /**
-     * A credential: masked on read, or empty when none is stored; on write, empty or masked keeps the stored value and null removes it.
+     * A credential, where there is no keychain: masked on read, or empty when none is stored; on write, empty or masked keeps the stored value and null removes it. Where there is a keychain, the URL is the keychain item webhook names alone: one a file holds is ignored, read as empty, and one typed is kept in that item, refused with 422 where webhook is empty.
      */
     webhook_url: string | null;
+    /**
+     * The name of the incoming webhook a keychain keeps, in its item workflow-webhook <name>, where there is one. Not a secret: at most 64 characters, each one printable; refused beside a Slack user token, as webhook_url is.
+     */
+    webhook?: string;
     channel?: string;
     channels?: Array<string> | null;
     announcement?: string;

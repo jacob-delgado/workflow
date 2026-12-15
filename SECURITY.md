@@ -77,8 +77,9 @@ In scope:
   `jira.token_env`, `taskwarrior.program`) and inherits no home credential for
   an address it moves; only `~/.workflow.json` may. Where there is a keychain,
   the Jira token is the keychain item for its address alone, Slack's secrets
-  the item `workflow-slack` alone, sent to Slack or to this machine alone, and
-  the forge token the item for its host alone; no file, variable or program,
+  the item `workflow-slack` alone, sent to Slack or to this machine alone, the
+  forge token the item for its host alone, and a webhook's URL the item
+  `messaging.webhook` names alone; no file, variable or program,
   `gh` and `glab` among them, is read for them. No configuration file is
   read that another user owns or that others may write. A way around any of
   these is a security bug.

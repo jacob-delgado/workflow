@@ -127,6 +127,11 @@ type Messaging struct {
 	// anyone holding it can post to that channel — so it is masked wherever a
 	// token would be.
 	WebhookURL Secret `json:"webhook_url"`
+	// Webhook names the incoming webhook a keychain keeps, in its item
+	// workflow-webhook <name>, where there is one; WebhookURL is read there
+	// no longer. It is no secret, a name, so a repository's file may name
+	// another of the webhooks you keep.
+	Webhook string `json:"webhook"`
 	// Channel is the channel updates are posted to, e.g. "#dev-workflow". It
 	// applies to a Slack user token only; a webhook carries its own channel.
 	Channel string `json:"channel"`
@@ -313,7 +318,7 @@ func (m Messaging) Service() string {
 // so at most one transport is ever set up.
 func (m Messaging) Mode() MessagingMode {
 	if m.Kind.webhookOnly() {
-		if m.WebhookURL != "" {
+		if m.hasWebhook() {
 			return MessagingWebhook
 		}
 
@@ -323,7 +328,7 @@ func (m Messaging) Mode() MessagingMode {
 	switch {
 	case m.hasUserToken():
 		return MessagingUser
-	case m.WebhookURL != "":
+	case m.hasWebhook():
 		return MessagingWebhook
 	default:
 		return MessagingNone
@@ -374,32 +379,68 @@ func (m Messaging) HoldsUserTokenSecrets() bool {
 	return m.ClientSecret != "" || m.RefreshToken != "" || m.AccessToken != ""
 }
 
+// hasWebhook reports a webhook set up: its URL in this file, or the name of
+// one a keychain keeps.
+func (m Messaging) hasWebhook() bool {
+	return m.WebhookURL != "" || m.Webhook != ""
+}
+
 // hasUserToken reports that a Slack user token is set up: its app named, or any
 // of its rotating credentials held in this file.
 func (m Messaging) hasUserToken() bool {
 	return m.ClientID != "" || m.HoldsUserTokenSecrets()
 }
 
-// missing names the messaging fields still needed. Slack's two transports are
-// reported as ONE entry, because either satisfies the requirement and naming
-// both would read as an instruction to set both; a webhook-only kind names just
-// the webhook URL.
-func (m Messaging) missing() []string {
+// missing names the messaging fields still needed where store keeps
+// credentials. Slack's two transports are reported as ONE entry, because
+// either satisfies the requirement and naming both would read as an
+// instruction to set both; a webhook-only kind names just the webhook: its
+// name where a keychain keeps it, its URL where the file does.
+func (m Messaging) missing(store CredentialStore) []string {
+	webhook := webhookKey(store)
+
 	switch m.Mode() {
 	case MessagingNone:
 		if m.Kind.webhookOnly() {
-			return []string{"messaging.webhook_url"}
+			return []string{webhook}
 		}
 
-		return []string{"messaging.client_id (workflow slack login) or messaging.webhook_url"}
+		return []string{"messaging.client_id (workflow slack login) or " + webhook}
 	case MessagingUser:
 		return m.missingForUserToken()
 	case MessagingWebhook:
 		// A webhook is bound to its channel when it is created, so asking for
-		// messaging.channel as well would be asking for something with no effect.
+		// messaging.channel as well would be asking for something with no
+		// effect; only the key that sets it up where store keeps it is.
+		if !webhookSetUp(store, m) {
+			return []string{webhook}
+		}
 	}
 
 	return nil
+}
+
+// webhookKey is the key that sets a webhook up where store keeps
+// credentials: the name of the one a keychain keeps, or the URL the file
+// holds. A store not looked for asks for the name, as a keychain does. A map
+// keyed by every store, as AuthModeUnder's is.
+func webhookKey(store CredentialStore) string {
+	return map[CredentialStore]string{
+		CredentialStoreUnknown:       KeyWebhook,
+		CredentialStoreMacOSKeychain: KeyWebhook,
+		CredentialStoreSecretService: KeyWebhook,
+		CredentialStoreFiles:         KeyWebhookURL,
+	}[store]
+}
+
+// webhookSetUp reports m's webhook set up where store keeps credentials: by
+// its name where a keychain keeps it, by its URL where the file does.
+func webhookSetUp(store CredentialStore, m Messaging) bool {
+	if webhookKey(store) == KeyWebhookURL {
+		return m.WebhookURL != ""
+	}
+
+	return m.Webhook != ""
 }
 
 // missingForUserToken names what a user token still needs: the app its
@@ -476,7 +517,7 @@ func secureURL(raw string) bool {
 // tracker, so no Jira field is required. Once jira.base_url is set, Jira is
 // the tracker and its token is required with it.
 func (c Config) Missing(store CredentialStore) []string {
-	return append(append(c.Jira.missing(store), c.Messaging.missing()...), c.Forge.missing()...)
+	return append(append(c.Jira.missing(store), c.Messaging.missing(store)...), c.Forge.missing()...)
 }
 
 // missing names the Jira field still needed where store keeps credentials:

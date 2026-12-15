@@ -112,3 +112,18 @@ test('a token typed over the stored one says it replaces it when saved', async (
   // Assert
   expect(description(token)).toContain('Replaces the stored token when you save')
 })
+
+test('the webhook kept in the keychain is named in Messaging', async () => {
+  // Arrange
+  readsAs({ ...mockConfig, messaging: { ...mockConfig.messaging, webhook: 'releases' } })
+  await inSection('Messaging')
+
+  // Act
+  const name = within(
+    await screen.findByRole('group', { name: 'Messaging' }),
+  ).getByLabelText<HTMLInputElement>('Webhook name')
+
+  // Assert
+  expect(name.value).toBe('releases')
+  expect(description(name)).toContain('workflow secret set webhook')
+})

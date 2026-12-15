@@ -371,7 +371,8 @@ func TestAnnounceNeverForwardsTheWebhook(t *testing.T) {
 	}{
 		"nothing set up": {
 			messaging.ErrNoCredential, unprocessable,
-			"run workflow slack login to post to Slack with your user token, or set messaging.webhook_url",
+			"run workflow slack login to post to Slack with your user token, or keep a webhook with " +
+				"`workflow secret set webhook`",
 		},
 		"a webhook not on https": {messaging.ErrInsecureWebhook, unprocessable, "not an https address"},
 		"the service refused":    {messaging.ErrRejected, unprocessable, "or that the webhook URL is current"},

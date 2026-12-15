@@ -795,7 +795,8 @@ else that the environment or the forge's CLI gives it when either has one —
 both come before a token the file keeps; a forge token typed is kept in the
 keychain item for the host the repository's remote points at, or with no
 remote for `forge.host`, where there is a keychain, and refused, saving
-nothing, with neither;
+nothing, with neither, as a webhook URL typed is kept in the item for
+**Webhook name** (`messaging.webhook`), refused with none;
 or *Not set*. Once you type one, it says it replaces the stored one when you
 save. Beside each one the file holds — the Jira token, the forge token, Slack's
 client secret and refresh token, the webhook URL and each Jira header —
@@ -867,8 +868,10 @@ access token, typed into a field that shows nothing of it, whose hint says
 where it goes: with a keychain there (macOS, or Linux with a Secret Service),
 to the keychain item for Jira's address, the file holding none; with none, to
 the file, readable only by you. There is no choice to make. Last, a
-Slack incoming webhook, saved unchecked; blank posts with your Slack user token
-after `workflow slack login`. A blank address or webhook leaves that part out.
+Slack incoming webhook, saved unchecked — with a keychain there, to its item
+`workflow-webhook slack`, the file naming it (`messaging.webhook`); with none,
+to the file — and blank posts with your Slack user token after `workflow slack
+login`. A blank address or webhook leaves that part out.
 
 **Write ~/src/api/.workflow.json** — named for the file chosen — checks the
 token with Jira first, saying *Checking with Jira…*. A check that does not

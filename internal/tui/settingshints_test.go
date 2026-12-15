@@ -18,8 +18,8 @@ const (
 
 // The rows of Settings whose hints and choices the tests read.
 const (
-	channelRow      = messagingKindRow + 5
-	announcementRow = messagingKindRow + 7
+	channelRow      = messagingKindRow + 6
+	announcementRow = messagingKindRow + 8
 	titleSourceRow  = branchTemplateRow + 4
 
 	taskwarriorDisabledRow = storeDisabledRow + 2

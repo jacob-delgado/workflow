@@ -571,3 +571,15 @@ func TestAForgeTokensItemIsNamedForItsHost(t *testing.T) {
 		t.Errorf("ForgeToken = %q, want workflow-forge and the host", service)
 	}
 }
+
+func TestAWebhooksItemIsNamedForItsName(t *testing.T) {
+	t.Parallel()
+
+	// Act
+	service := keychain.Webhook("team releases")
+
+	// Assert
+	if service != "workflow-webhook team releases" {
+		t.Errorf("Webhook = %q, want workflow-webhook and the name", service)
+	}
+}

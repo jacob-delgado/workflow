@@ -177,7 +177,8 @@ refused]({{< relref "/docs/faq#when-the-configuration-file-is-refused" >}}).
 | `messaging.kind` | no | Service to post to: `slack` (the default when empty), `teams`, `discord`, or a plain `webhook`, spelled in lowercase; any other value is refused when the file loads. It decides the message body and link markup. |
 | `messaging.client_id` | for a Slack user token | Your Slack app's client ID, which its rotating user token is refreshed with. Not a secret; `workflow slack login` writes it. Slack only, and never together with `messaging.webhook_url`. |
 | `messaging.client_secret`, `messaging.refresh_token`, `messaging.access_token`, `messaging.expires_at` | written by workflow | The user token's rotating credentials where there is no keychain; where there is one, the keychain alone keeps them and these are ignored, with a warning. workflow rewrites the last three on every refresh. All but `expires_at` are **credentials**. |
-| `messaging.webhook_url` | for a webhook | Incoming webhook URL. **This is a credential**, not just an address. The only transport for Teams, Discord and a plain webhook; for Slack, set it or a user token, never both. |
+| `messaging.webhook_url` | for a webhook, where there is no keychain | Incoming webhook URL. **This is a credential**, not just an address. The only transport for Teams, Discord and a plain webhook; for Slack, set it or a user token, never both. Where there is a keychain it is ignored, with a warning: `messaging.webhook` names the one the keychain keeps. |
+| `messaging.webhook` | for a webhook, where there is a keychain | The name of the incoming webhook the keychain keeps, in its item `workflow-webhook <name>`; `workflow secret set webhook <name>` keeps one, and `config init` and the first-run setup keep theirs as `slack`. Not a secret: at most 64 characters, each one printable. A repository's file may name another of the webhooks you keep, to post to its own channel — and so a repository you clone can send announcements to any channel one of your kept webhooks posts to, never to one you did not keep. Never together with a user token. |
 | `messaging.channel` | with a Slack user token | Channel to post in, e.g. `#dev-workflow`. You must be in it. A webhook carries its own. `workflow announce --channel` and `workflow summary --post --channel` post one message elsewhere instead. |
 | `messaging.channels` | no | Further channels a user-token announcement can go to, for a change that concerns another team, e.g. `["#platform"]`. The announcement preview offers them after `messaging.channel`, which is always a choice; you must be in each. A webhook carries its own channel and offers none. |
 | `messaging.announcement` | no | Slack template for the review message, from `{author}`, `{noun}`, `{title}`, `{url}`, `{key}`, `{summary}`, `{issue_url}`. Empty, or any non-Slack kind, uses the built-in message. |
@@ -338,7 +339,8 @@ token is read from the keychain item kept for `jira.base_url`, a Slack user
 token's secrets from the item `workflow-slack`, and the forge token from the
 item kept for the forge's host, and from nowhere else. A `jira.token` in any
 `.workflow.json`, `jira.token_env` and `jira.token_command`; a
-`messaging.client_secret`, `refresh_token` or `access_token`; and a
+`messaging.client_secret`, `refresh_token` or `access_token`; a
+`messaging.webhook_url`; and a
 `forge.token`, `forge.cli`, `$GITHUB_TOKEN`, `$GH_TOKEN`,
 `$GH_ENTERPRISE_TOKEN`, `$GITHUB_ENTERPRISE_TOKEN`, `$GITLAB_TOKEN`,
 `$GLAB_TOKEN` and `gh`'s login are ignored there: never read, never run,
@@ -697,7 +699,10 @@ install is a request to its administrators either way.
    workspace.
 2. Turn on **Incoming Webhooks**, choose **Add New Webhook to Workspace**, and
    pick the channel it posts to.
-3. Copy the URL into `messaging.webhook_url` (with `"kind": "slack"`).
+3. Where there is a keychain, keep the URL there under a name with `workflow
+   secret set webhook <name>`, and set `messaging.webhook` to that name (with
+   `"kind": "slack"`); where there is none, copy the URL into
+   `messaging.webhook_url`.
 
 The webhook is bound to the channel you chose, so `messaging.channel` does not
 apply and is not required. There is no scope to request and no token to keep
@@ -710,7 +715,9 @@ replies, and it can never post anywhere but that one channel.
 ### Teams, Discord or a plain webhook
 
 Create an incoming webhook in the service, set `messaging.kind` to `teams`,
-`discord` or `webhook`, and copy the URL into `messaging.webhook_url`. A user
+`discord` or `webhook`, and keep the URL as above: in the keychain under
+`messaging.webhook`'s name where there is one, or in `messaging.webhook_url`
+where there is none. A user
 token and channel do not apply — the webhook carries its own destination. The
 notifier renders each message in the service's own markup: Markdown links for
 Teams and Discord, and a bare URL for a plain webhook.

@@ -214,7 +214,8 @@ func everyNotSetUpCause() map[string]spoken {
 		"messaging no credential": {
 			fmt.Errorf("posting: %w", messaging.ErrNoCredential), "messaging has no credential",
 			"messaging has no credential; run workflow slack login to post to Slack with your user token, " +
-				"or set messaging.webhook_url",
+				"or keep a webhook with `workflow secret set webhook` and name it in messaging.webhook, or, " +
+				"where there is no keychain, set messaging.webhook_url",
 		},
 	}
 }

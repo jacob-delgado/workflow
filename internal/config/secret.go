@@ -118,6 +118,10 @@ const (
 	KeyAccessToken      = "messaging.access_token"  //nolint:gosec // a setting's key, not a credential
 	KeyForgeToken       = "forge.token"
 	KeyForgeCLI         = "forge.cli"
+	KeyWebhookURL       = "messaging.webhook_url"
+	// KeyWebhook names the webhook a keychain keeps: a name, not a
+	// credential.
+	KeyWebhook = "messaging.webhook"
 )
 
 // heldIn is every credential, and every source of one, the layer decoded as
@@ -130,6 +134,7 @@ func heldIn(layer Layer, cfg Config) []HeldCredential {
 		KeyJiraTokenCommand: cfg.Jira.TokenCommand, KeyClientSecret: cfg.Messaging.ClientSecret.Reveal(),
 		KeyRefreshToken: cfg.Messaging.RefreshToken.Reveal(), KeyAccessToken: cfg.Messaging.AccessToken.Reveal(),
 		KeyForgeToken: cfg.Forge.Token.Reveal(), KeyForgeCLI: turnedOn(cfg.Forge.CLI),
+		KeyWebhookURL: cfg.Messaging.WebhookURL.Reveal(),
 	} {
 		if value != "" {
 			held = append(held, HeldCredential{Layer: layer, Key: key})
@@ -163,8 +168,8 @@ type keptCredential struct {
 }
 
 // keptCredentials are every credential a keychain keeps that an editor may
-// type: the Jira token, for jira.base_url, and the forge token, for
-// forge.host, as Edit.addressed sets it.
+// type: the Jira token, for jira.base_url, the forge token, for its host
+// as Edit.addressed sets it, and the webhook's URL, for messaging.webhook.
 func keptCredentials() []keptCredential {
 	return []keptCredential{
 		{
@@ -185,6 +190,17 @@ func keptCredentials() []keptCredential {
 			address:    func(cfg Config) string { return cfg.Forge.Host },
 			without: func(cfg Config) Config {
 				cfg.Forge.Token = ""
+
+				return cfg
+			},
+		},
+		{
+			key:        KeyWebhookURL,
+			field:      secretField{path: KeyWebhookURL, value: func(cfg Config) Secret { return cfg.Messaging.WebhookURL }},
+			addressKey: "messaging.webhook",
+			address:    func(cfg Config) string { return cfg.Messaging.Webhook },
+			without: func(cfg Config) Config {
+				cfg.Messaging.WebhookURL = ""
 
 				return cfg
 			},

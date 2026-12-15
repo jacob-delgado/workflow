@@ -105,7 +105,9 @@ func TestTokenSourcesInARepositoryAreHeldAndNeverMerged(t *testing.T) {
 func TestMissingUnderEachStore(t *testing.T) {
 	t.Parallel()
 
-	tokenless := config.Config{Jira: config.Jira{BaseURL: jiraURL}, Messaging: config.Messaging{WebhookURL: webhookURL}}
+	tokenless := config.Config{
+		Jira: config.Jira{BaseURL: jiraURL}, Messaging: config.Messaging{WebhookURL: webhookURL, Webhook: teamWebhook},
+	}
 	withToken := tokenless
 	withToken.Jira.Token = "jira-token-1234"
 

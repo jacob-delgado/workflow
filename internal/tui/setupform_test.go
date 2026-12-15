@@ -42,7 +42,7 @@ const (
 // that answers with status, keeping a token in a fake keychain.
 type firstRun struct {
 	where  setup.Where
-	stored string
+	kept   map[keychain.Service]string
 	status int
 	// noKeychain, when set, is a machine with no keychain, whose file keeps
 	// the token.
@@ -68,17 +68,25 @@ func (r *firstRun) jira(request *http.Request) (*http.Response, error) {
 }
 
 // keep is the fake keychain.
-func (r *firstRun) keep(_ context.Context, _ keychain.Service, secret string) error {
-	r.stored = secret
+func (r *firstRun) keep(_ context.Context, service keychain.Service, secret string) error {
+	r.kept[service] = secret
 
 	return nil
+}
+
+// stored is the Jira token the fake keychain keeps for the first run's Jira.
+func (r *firstRun) stored() string {
+	return r.kept[keychain.JiraToken(firstRunJira)]
 }
 
 // newFirstRun is a first run over a Jira that answers with status.
 func newFirstRun(t *testing.T, status int) *firstRun {
 	t.Helper()
 
-	return &firstRun{where: setup.Where{WorkDir: t.TempDir(), HomeDir: t.TempDir()}, status: status}
+	return &firstRun{
+		where: setup.Where{WorkDir: t.TempDir(), HomeDir: t.TempDir()}, kept: map[keychain.Service]string{},
+		status: status,
+	}
 }
 
 // deps is the session's world, with the setup the run guides.
@@ -214,13 +222,14 @@ func TestSetUpWritesTheFileWithTheTokenInTheKeychainAndReopens(t *testing.T) {
 	}
 
 	contents, err := os.ReadFile(run.where.Path(setup.Home))
-	if err != nil || strings.Contains(string(contents), firstRunToken) || run.stored != firstRunToken {
-		t.Errorf("wrote %q (%v), keychain %q; want the token in the keychain alone", contents, err, run.stored)
+	if err != nil || strings.Contains(string(contents), firstRunToken) || run.stored() != firstRunToken {
+		t.Errorf("wrote %q (%v), keychain %q; want the token in the keychain alone", contents, err, run.stored())
 	}
 
 	cfg, _, err := config.LoadLayersAt(config.Files{Home: run.where.Path(setup.Home)})
-	if err != nil || cfg.Jira.BaseURL != firstRunJira || cfg.Messaging.WebhookURL != firstRunWebhook {
-		t.Errorf("wrote %+v (%v), want Jira's address and the webhook", cfg, err)
+	if err != nil || cfg.Jira.BaseURL != firstRunJira || cfg.Messaging.WebhookURL != "" ||
+		cfg.Messaging.Webhook != "slack" || run.kept["workflow-webhook slack"] != firstRunWebhook {
+		t.Errorf("wrote %+v (%v), want Jira's address and the webhook named, its URL in the keychain", cfg, err)
 	}
 }
 
@@ -238,8 +247,8 @@ func TestSetUpKeepsTheTokenInTheFileWhereThereIsNoKeychain(t *testing.T) {
 
 	// Assert
 	cfg, _, err := config.LoadLayersAt(config.Files{Home: run.where.Path(setup.Home)})
-	if err != nil || cfg.Jira.Token.Reveal() != firstRunToken || run.stored != "" {
-		t.Errorf("wrote %+v (%v), keychain %q; want the token in the file alone", cfg.Redacted().Jira, err, run.stored)
+	if err != nil || cfg.Jira.Token.Reveal() != firstRunToken || len(run.kept) != 0 {
+		t.Errorf("wrote %+v (%v), keychain %q; want the token in the file alone", cfg.Redacted().Jira, err, run.kept)
 	}
 }
 
@@ -256,10 +265,10 @@ func TestSetUpInARepositoryKeepsTheTokenInTheKeychain(t *testing.T) {
 
 	// Assert
 	cfg, _, err := config.LoadLayersAt(config.Files{Repo: run.where.Path(setup.Repository)})
-	if err != nil || cfg.Jira.Token != "" || run.stored != firstRunToken || written.Destination().Dir() != apiCmd {
+	if err != nil || cfg.Jira.Token != "" || run.stored() != firstRunToken || written.Destination().Dir() != apiCmd {
 		t.Errorf("wrote %+v (%v), keychain kept the token %t, reopened in %q; want the repository's file holding "+
 			"no token, the keychain keeping it, and workflow reopened", cfg.Redacted().Jira, err,
-			run.stored == firstRunToken, written.Destination().Dir())
+			run.stored() == firstRunToken, written.Destination().Dir())
 	}
 }
 

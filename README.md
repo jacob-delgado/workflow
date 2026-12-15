@@ -127,9 +127,10 @@ that sets up both is refused.
 
 **Incoming webhook**, the two-minute option: create an app at
 <https://api.slack.com/apps>, turn on **Incoming Webhooks**, add one to the
-workspace, pick its channel, and put the URL in `messaging.webhook_url`. It is
-bound to that channel, so `messaging.channel` does not apply. Treat the URL as a
-password.
+workspace, pick its channel, and put the URL in `messaging.webhook_url`, or,
+where there is a keychain, keep it there with `workflow secret set webhook
+<name>` and set `messaging.webhook` to the name. It is bound to that channel,
+so `messaging.channel` does not apply. Treat the URL as a password.
 
 **User token**, to post as you and choose the channel at runtime:
 
@@ -148,7 +149,7 @@ keychain where there is one (macOS, or Linux with `secret-tool` and a Secret
 Service), or in the configuration file where there is none.
 
 **Teams, Discord or a plain webhook**: create an incoming webhook in the service,
-set `messaging.kind` accordingly, and put the URL in `messaging.webhook_url`.
+set `messaging.kind` accordingly, and keep the URL as a Slack webhook's.
 
 A configuration written before this block was renamed still names it `slack`;
 rename the key to `messaging` and add `"kind": "slack"`. `workflow --help`

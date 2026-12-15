@@ -18,7 +18,7 @@ import (
 const (
 	addViewRow        = projectRow + 2
 	addHeaderRow      = projectRow + 3
-	channelsRow       = messagingKindRow + 6
+	channelsRow       = messagingKindRow + 7
 	addPrefixRow      = branchTemplateRow + 2
 	requestTimeoutRow = storeDisabledRow + 3
 	asciiRow          = storeDisabledRow + 5

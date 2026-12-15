@@ -56,12 +56,7 @@ export function MessagingFieldset({
         elsewhere={{ from: 'keychain' }}
         hint="Slack user token: a refresh token (xoxe-1-…); workflow refreshes it and keeps each new one."
       />
-      <SecretField
-        register={register}
-        name="messaging.webhook_url"
-        label="Webhook URL"
-        hint="A credential; leave as-is to keep it. For Slack, set this or the user token, not both."
-      />
+      <WebhookFields register={register} />
       <TextField
         register={register}
         name="messaging.channel"
@@ -90,5 +85,26 @@ export function MessagingFieldset({
         label="Announce a pull request opened here once its CI passes"
       />
     </Fieldset>
+  )
+}
+
+// WebhookFields are an incoming webhook's: its URL, a credential, and the
+// name a keychain keeps it under, where there is one.
+function WebhookFields({ register }: { register: Register }) {
+  return (
+    <>
+      <SecretField
+        register={register}
+        name="messaging.webhook_url"
+        label="Webhook URL"
+        hint="A credential; leave as-is to keep it. For Slack, set this or the user token, not both. Where there is a keychain, one typed is kept there under the webhook's name."
+      />
+      <TextField
+        register={register}
+        name="messaging.webhook"
+        label="Webhook name"
+        hint="The webhook your keychain keeps, where there is one: workflow secret set webhook <name> keeps it."
+      />
+    </>
   )
 }

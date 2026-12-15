@@ -68,6 +68,7 @@ func setUpCauses() []setUpCause {
 		{taskwarrior.ErrNotConfigured, "Taskwarrior has never been run: run it once in a terminal so it creates " +
 			"its configuration; workflow doctor names the program."},
 		{messaging.ErrNoCredential, "messaging has no credential; run workflow slack login to post to Slack " +
-			"with your user token, or set messaging.webhook_url (Settings on the web)"},
+			"with your user token, or keep a webhook with `workflow secret set webhook` and name it in " +
+			"messaging.webhook, or, where there is no keychain, set messaging.webhook_url (Settings on the web)"},
 	}
 }

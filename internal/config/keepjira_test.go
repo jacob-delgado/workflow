@@ -117,7 +117,8 @@ func TestSettingsTouchesNoKeychainWhenAnotherCredentialIsRefused(t *testing.T) {
 	// Arrange
 	files, read, revision := readLayered(t, otherAddressRepo)
 	edited := read.Redacted()
-	edited.Jira.Token, edited.Messaging.WebhookURL = typedToken, "https://hooks.example.com/typed"
+	edited.Jira.Token = typedToken
+	edited.Jira.Headers = map[string]config.Secret{"X-Gateway": "typed-header-value"}
 	kept := keptTokens{}
 
 	// Act
@@ -127,7 +128,7 @@ func TestSettingsTouchesNoKeychainWhenAnotherCredentialIsRefused(t *testing.T) {
 
 	// Assert
 	if !errors.Is(err, config.ErrCredentialInRepository) || len(kept) != 0 {
-		t.Errorf("SaveEdit = %v, the keychain handed %d; want the webhook refused before the keychain is touched",
+		t.Errorf("SaveEdit = %v, the keychain handed %d; want the header refused before the keychain is touched",
 			err, len(kept))
 	}
 }

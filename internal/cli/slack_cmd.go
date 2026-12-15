@@ -26,9 +26,10 @@ var (
 	// the Slack app in.
 	errLoginNeedsConfig = errors.New("no " + config.FileName + " to log in with; run `workflow config init` first")
 	// errLoginOverWebhook reports a login while Slack posts through a webhook,
-	// which a user token cannot stand beside.
-	errLoginOverWebhook = errors.New("slack posts through messaging.webhook_url here; " +
-		"remove it first, since Slack posts with a user token or a webhook, not both")
+	// its URL in the file or a kept one named, which a user token cannot
+	// stand beside.
+	errLoginOverWebhook = errors.New("slack posts through a webhook here, messaging.webhook_url or " +
+		"messaging.webhook; remove it first, since Slack posts with a user token or a webhook, not both")
 	// errLoginNotSlack reports a login while messaging posts to another service.
 	errLoginNotSlack = errors.New("messaging.kind is not slack; a user token is Slack's alone")
 	// errLoginBlank reports an answer left blank that the login cannot do
@@ -127,7 +128,7 @@ func loginAllowed(cfg config.Config) error {
 		return errLoginNeedsConfig
 	case cfg.Messaging.Kind != "" && cfg.Messaging.Kind != config.KindSlack:
 		return errLoginNotSlack
-	case cfg.Messaging.WebhookURL != "":
+	case cfg.Messaging.Mode() == config.MessagingWebhook:
 		return errLoginOverWebhook
 	default:
 		return nil

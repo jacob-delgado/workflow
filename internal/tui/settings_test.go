@@ -23,9 +23,9 @@ const (
 const (
 	tokenRow          = 1
 	projectRow        = 3
-	subjectLimitRow   = 24
-	branchTemplateRow = 26
-	storeDisabledRow  = 31
+	subjectLimitRow   = 25
+	branchTemplateRow = 27
+	storeDisabledRow  = 32
 )
 
 // editedProject is the Jira project a test types in place of the one read.
@@ -229,7 +229,7 @@ const (
 	baseURLRow       = 0
 	markdownRow      = 7
 	messagingKindRow = 9
-	commitTypesRow   = 23
+	commitTypesRow   = 24
 )
 
 // errSettingsUnreadable is a configuration file that cannot be read.

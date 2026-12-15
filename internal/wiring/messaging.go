@@ -17,6 +17,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/config"
 	"github.com/jacob-delgado/workflow/internal/credentials"
 	"github.com/jacob-delgado/workflow/internal/httpx"
+	"github.com/jacob-delgado/workflow/internal/keychain"
 	"github.com/jacob-delgado/workflow/internal/messaging"
 	"github.com/jacob-delgado/workflow/internal/messaging/directory"
 	"github.com/jacob-delgado/workflow/internal/seams"
@@ -76,17 +77,53 @@ type messagingSetup struct {
 // token.
 func messagingDeps(setup messagingSetup, slack *directory.Slack) seams.Messaging {
 	bound := seams.Messaging{Post: func(ctx context.Context, channel, text string) error {
-		return messagingClient(setup).Post(ctx, channel, text)
+		settings, err := setup.env.postedWith(ctx, setup.store, setup.settings())
+		if err != nil {
+			return err
+		}
+
+		return messagingClient(setup, settings).Post(ctx, channel, text)
 	}}
 
 	return withDirectory(bound, slack)
 }
 
-// messagingClient builds the client a post is made with: over the webhook the
-// settings name, whose path is its credential and is never logged, or with
-// the Slack user token the settings set up.
-func messagingClient(setup messagingSetup) messaging.Client {
-	settings := setup.settings()
+// postedWith is settings as a post is made with them where store keeps
+// credentials: over a webhook under a keychain, with the URL the keychain
+// item settings name keeps in place of any the file holds, which is never
+// read there; otherwise as they are. A webhook named nowhere, or kept
+// nowhere, is no credential, saying how to keep one.
+func (e Environment) postedWith(
+	ctx context.Context, store config.CredentialStore, settings config.Messaging,
+) (config.Messaging, error) {
+	if settings.Mode() != config.MessagingWebhook || store == config.CredentialStoreFiles {
+		return settings, nil
+	}
+
+	if settings.Webhook == "" {
+		return config.Messaging{}, fmt.Errorf("%w: no webhook is named; set messaging.webhook, and keep its URL "+
+			"with `workflow secret set webhook <name>`", messaging.ErrNoCredential)
+	}
+
+	kept, err := e.readKept(ctx, keychain.Webhook(settings.Webhook),
+		"keep one with `workflow secret set webhook "+settings.Webhook+"`")
+	if errors.Is(err, keychain.ErrNotStored) {
+		return config.Messaging{}, fmt.Errorf("%w: %w", messaging.ErrNoCredential, err)
+	}
+
+	if err != nil {
+		return config.Messaging{}, fmt.Errorf("reading the webhook %s from the keychain: %w", settings.Webhook, err)
+	}
+
+	settings.WebhookURL = config.Secret(strings.TrimSpace(kept))
+
+	return settings, nil
+}
+
+// messagingClient builds the client a post is made with, from settings: over
+// the webhook they name, whose path is its credential and is never logged,
+// or with the Slack user token they set up.
+func messagingClient(setup messagingSetup, settings config.Messaging) messaging.Client {
 	service := strings.ToLower(settings.Service())
 
 	if settings.Mode() != config.MessagingUser {
@@ -336,7 +373,7 @@ func slackUserClient(setup messagingSetup) func() (messaging.Client, error) {
 			return messaging.Client{}, messaging.ErrNoCredential
 		}
 
-		return messagingClient(setup), nil
+		return messagingClient(setup, setup.settings()), nil
 	}
 }
 
