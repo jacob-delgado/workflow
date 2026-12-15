@@ -14,7 +14,7 @@ import {
 // a Slack user token or a webhook, one or the other — the channel, the
 // announcement's template, and whether a pull request opened here is announced
 // once its CI passes. The user token's secrets are kept where workflow
-// keeps them: the macOS keychain, unless the file already holds them.
+// keeps them: the keychain alone, where there is one, whatever a file holds.
 export function MessagingFieldset({
   register,
   control,
@@ -46,14 +46,14 @@ export function MessagingFieldset({
         register={register}
         name="messaging.client_secret"
         label="Client secret"
-        elsewhere={{ from: 'macOS keychain' }}
+        elsewhere={{ from: 'keychain' }}
         hint="Slack user token: your app's client secret; leave as-is to keep the stored one."
       />
       <SecretField
         register={register}
         name="messaging.refresh_token"
         label="Refresh token"
-        elsewhere={{ from: 'macOS keychain' }}
+        elsewhere={{ from: 'keychain' }}
         hint="Slack user token: a refresh token (xoxe-1-…); workflow refreshes it and keeps each new one."
       />
       <SecretField

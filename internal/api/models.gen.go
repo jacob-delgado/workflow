@@ -2059,7 +2059,7 @@ type MergeRequest struct {
 
 // MessagingConfig defines model for MessagingConfig.
 type MessagingConfig struct {
-	// AccessToken The user token's current access token (xoxe.xoxp-…), when this file keeps it. workflow replaces it on every refresh. Masked on read; empty or masked on write keeps the stored value. It goes when the client secret or the refresh token is removed.
+	// AccessToken The user token's current access token (xoxe.xoxp-…), where there is no keychain; where there is one, one a file holds is ignored, read as empty. workflow replaces it on every refresh. Masked on read; empty or masked on write keeps the stored value. It goes when the client secret or the refresh token is removed.
 	AccessToken  *string `json:"access_token,omitempty"`
 	Announcement *string `json:"announcement,omitempty"`
 
@@ -2071,7 +2071,7 @@ type MessagingConfig struct {
 	// ClientID The Slack app's client ID, which its rotating user token is refreshed with. Slack only; set together with webhook_url it is refused. Not a secret.
 	ClientID *string `json:"client_id,omitempty"`
 
-	// ClientSecret The Slack app's client secret, when this file keeps the user token's credentials rather than the keychain. Masked on read, or empty when none is stored; on write, empty or masked keeps the stored value, and null removes it with the access token.
+	// ClientSecret The Slack app's client secret, where there is no keychain to keep the user token's credentials; where there is one, the keychain alone keeps it, and one a file holds is ignored, read as empty. Masked on read, or empty when none is stored; on write, empty or masked keeps the stored value, and null removes it with the access token.
 	ClientSecret *string `json:"client_secret"`
 
 	// ExpiresAt When the access token expires, RFC 3339 UTC; written by workflow.
@@ -2080,7 +2080,7 @@ type MessagingConfig struct {
 	// Kind The service posts go to. Empty is read as slack. It decides the message body and link markup the notifier sends.
 	Kind *MessagingConfigKind `json:"kind,omitempty"`
 
-	// RefreshToken The user token's current refresh token (xoxe-1-…), when this file keeps it. workflow replaces it on every refresh. Masked on read, or empty when none is stored; on write, empty or masked keeps the stored value, and null removes it with the access token.
+	// RefreshToken The user token's current refresh token (xoxe-1-…), where there is no keychain; where there is one, the keychain alone keeps it, and one a file holds is ignored, read as empty. workflow replaces it on every refresh. Masked on read, or empty when none is stored; on write, empty or masked keeps the stored value, and null removes it with the access token.
 	RefreshToken *string `json:"refresh_token"`
 
 	// WebhookURL A credential: masked on read, or empty when none is stored; on write, empty or masked keeps the stored value and null removes it.

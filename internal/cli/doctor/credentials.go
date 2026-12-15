@@ -310,7 +310,7 @@ func checkMessaging(ctx context.Context, doer messaging.Doer, run doctorRun) (cr
 	label := strings.ToLower(cfg.Messaging.Service())
 
 	process := run.env.Process
-	base, toSlack := process.SlackAPI(doer)
+	base, toSlack := process.SlackAPI(ctx, doer)
 
 	client := messaging.New(toSlack, base, cfg.Messaging)
 	if cfg.Messaging.Mode() == config.MessagingUser {

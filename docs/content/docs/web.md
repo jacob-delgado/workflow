@@ -789,8 +789,8 @@ Jira token, where there is no keychain, *Read from $JIRA_TOKEN* (the variable
 keychain, the token is its item for the Jira address alone, and Settings shows
 no token, variable or command the file holds, which it keeps as the file holds
 them when you save; for Slack's
-client secret and refresh token, not in the file, where the keychain may
-keep them; for the forge token, not in the file, read from the environment or
+client secret and refresh token, that your keychain keeps it, where there is
+one; for the forge token, not in the file, read from the environment or
 the forge's CLI when either has one — both come before a token the file keeps;
 or *Not set*. Once you type one, it says it replaces the stored one when you
 save. Beside each one the file holds — the Jira token, the forge token, Slack's
@@ -809,10 +809,12 @@ bar then says workflow could not reopen with it, naming both reasons, and that
 it applies at the next save, a switch or a restart. Slack's user token is
 three fields — Client ID, Client secret and Refresh token; where there is a
 keychain, a save
-refreshes the token with them and keeps the secrets in the keychain rather than
-the file — a keychain that cannot be read or will not store refuses the save
-first, with nothing saved and nothing spent, saying to unlock it — and where
-the file already keeps them it keeps what you type (see
+refreshes the token with them — a field left blank takes the keychain's own,
+never one a file holds — and keeps the secrets in the keychain alone, so
+Settings shows none a file holds, which it keeps as the file holds them when
+you save; a keychain that cannot be read or will not store refuses the save
+first, with nothing saved and nothing spent, saying to unlock it. Where there
+is none, the file keeps what you type (see
 [Configuration]({{< relref "/docs/configuration" >}})). The access token and its
 expiry have no field: workflow writes them. Where there is a keychain, a Jira
 token you type goes to the keychain item for the Jira address, never into a

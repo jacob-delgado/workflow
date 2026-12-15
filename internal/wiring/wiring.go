@@ -69,7 +69,8 @@ func (e Environment) Deps(
 	})
 	messagingSettings := &liveMessaging{settings: cfg.Messaging}
 	messagingSet := messagingSetup{
-		settings: messagingSettings.current, files: cfg.Layers(), httpTransport: httpTransport, log: log, env: e,
+		settings: messagingSettings.current, files: cfg.Layers(), store: credentialStore,
+		httpTransport: httpTransport, log: log, env: e,
 	}
 	slack := directory.New(slackUserClient(messagingSet), time.Now)
 

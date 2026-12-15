@@ -70,7 +70,7 @@ test.each([
     group: 'Messaging',
     label: 'Client secret',
     kept: { messaging: { ...mockConfig.messaging, client_secret: '' } },
-    said: 'Not in the file; on macOS, your keychain may keep it',
+    said: 'Not in the file; your keychain keeps it, where there is one',
   },
 ])(
   'in $section, the $label says where it is kept',

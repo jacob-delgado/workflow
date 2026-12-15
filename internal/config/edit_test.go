@@ -4,6 +4,7 @@
 package config_test
 
 import (
+	"cmp"
 	"errors"
 	"os"
 	"strings"
@@ -130,13 +131,71 @@ func TestSaveEditHandsTypedSlackSecretsToBePlaced(t *testing.T) {
 	}
 }
 
+// typedClientSecret is a Slack client secret typed into the editor.
+const typedClientSecret = "typed-client-secret"
+
+func TestSaveEditPlacesSlackSecretsTypedOverAFileHoldingThem(t *testing.T) {
+	t.Parallel()
+
+	// Each secret not typed is handed on empty, for the keychain's own to
+	// stand for it, never the file's.
+	cases := map[string]struct {
+		typed config.Messaging
+	}{
+		"the refresh token alone": {typed: config.Messaging{RefreshToken: typedRefresh}},
+		"the client secret alone": {typed: config.Messaging{ClientSecret: typedClientSecret}},
+		"both of them":            {typed: config.Messaging{ClientSecret: typedClientSecret, RefreshToken: typedRefresh}},
+	}
+
+	for name, tt := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			// Arrange
+			files := config.Files{Home: write(t, t.TempDir(), slackUserHome)}
+
+			read, revision, err := config.LoadLayersAt(files)
+			if err != nil {
+				t.Fatalf("reading the home file: %v", err)
+			}
+
+			edited := read.Redacted()
+			edited.Messaging.ClientSecret = cmp.Or(tt.typed.ClientSecret, edited.Messaging.ClientSecret)
+			edited.Messaging.RefreshToken = cmp.Or(tt.typed.RefreshToken, edited.Messaging.RefreshToken)
+
+			var handed config.Messaging
+
+			place := func(cfg config.Config) error {
+				handed = cfg.Messaging
+
+				return nil
+			}
+
+			// Act
+			_, _, err = config.SaveEdit(config.Edit{
+				Files: files, Read: read, Over: revision, Edited: edited, PlaceSlackCredentials: place,
+			})
+
+			// Assert
+			saved := reread(t, files).Messaging
+
+			typedInFile := saved.ClientSecret.Reveal() == typedClientSecret || saved.RefreshToken.Reveal() == typedRefresh
+			if err != nil || handed.ClientSecret != tt.typed.ClientSecret || handed.RefreshToken != tt.typed.RefreshToken ||
+				handed.AccessToken != "" || typedInFile {
+				t.Errorf("SaveEdit = %v, handed %+v, the file keeps what was typed: %t; want the typed alone placed, "+
+					"none of the file's, and nothing typed in the file", err, handed, typedInFile)
+			}
+		})
+	}
+}
+
 func TestSaveEditWithNowhereToPlaceSlackSecretsKeepsThemInTheFile(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
 	files, read, revision := readHome(t)
 	edited := read.Redacted()
-	edited.Messaging.ClientSecret = "typed-client-secret"
+	edited.Messaging.ClientSecret = typedClientSecret
 	edited.Messaging.AccessToken = "xoxe.xoxp-stale"
 
 	// Act
@@ -144,7 +203,7 @@ func TestSaveEditWithNowhereToPlaceSlackSecretsKeepsThemInTheFile(t *testing.T) 
 
 	// Assert
 	saved, readErr := os.ReadFile(files.Home)
-	if err != nil || readErr != nil || !strings.Contains(string(saved), "typed-client-secret") ||
+	if err != nil || readErr != nil || !strings.Contains(string(saved), typedClientSecret) ||
 		strings.Contains(string(saved), "xoxe.xoxp-stale") {
 		t.Errorf("saved %v, %v; want the typed secret in the file and no access token", err, readErr)
 	}
@@ -195,40 +254,6 @@ func TestKeepStoredDropsJiraHeadersTheEditRemoved(t *testing.T) {
 	// Assert
 	if kept.Jira.Headers != nil {
 		t.Errorf("headers = %v, want none: the edit removed them", kept.Jira.Headers)
-	}
-}
-
-func TestSaveEditOverAFileKeepingSlackSecretsKeepsTheTypedOnesThere(t *testing.T) {
-	t.Parallel()
-
-	// Arrange
-	files := config.Files{Home: write(t, t.TempDir(), slackUserHome)}
-
-	read, revision, err := config.LoadLayersAt(files)
-	if err != nil {
-		t.Fatalf("reading the home file: %v", err)
-	}
-
-	edited := read.Redacted()
-	edited.Messaging.RefreshToken = typedRefresh
-	placed := false
-
-	// Act
-	_, _, err = config.SaveEdit(config.Edit{
-		Files: files, Read: read, Over: revision, Edited: edited,
-		PlaceSlackCredentials: func(config.Config) error {
-			placed = true
-
-			return nil
-		},
-	})
-
-	// Assert
-	saved := reread(t, files)
-	if err != nil || placed || saved.Messaging.RefreshToken.Reveal() != typedRefresh || saved.Messaging.AccessToken != "" {
-		t.Errorf("err %v, placed %t, file keeps typed %t, access token %t; want the typed token kept in the "+
-			"file, unplaced, and no access token", err, placed, saved.Messaging.RefreshToken.Reveal() == typedRefresh,
-			saved.Messaging.AccessToken != "")
 	}
 }
 

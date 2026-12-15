@@ -47,8 +47,8 @@ func TestSlackLoginWaitsForARefreshAnotherWorkflowIsMaking(t *testing.T) {
 	clitest.FakeSlack(t, map[string]clitest.SlackAnswer{slackRefresh: {Status: http.StatusOK, Body: slackRenewed}})
 
 	where := clitest.Place{Dir: t.TempDir(), Home: t.TempDir()}
-	// The file already keeps the app's secret, so the token is kept there on
-	// every system, never in the keychain of the machine the test runs on.
+	// The test's world has no keychain, so the file keeps the token, never
+	// the keychain of the machine the test runs on.
 	contents := `{"messaging": {"kind": "slack", "client_id": "` + clitest.SlackClientID + `",` +
 		` "client_secret": "client-secret-old", "channel": "#dev"}}`
 	path := clitest.WriteFile(t, where.Dir, contents)

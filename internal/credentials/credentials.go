@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/jacob-delgado/workflow/internal/config"
 	"github.com/jacob-delgado/workflow/internal/sanitize"
@@ -47,10 +48,11 @@ type IgnoredSource struct {
 type Ignored []IgnoredSource
 
 // Apply is cfg as every surface shows it where store keeps credentials, and
-// the sources it ignores there. Where store is a keychain, every source of
-// the Jira token the files name, the token itself, jira.token_env and
-// jira.token_command, is taken out of the configuration (Shown) and listed by
-// where it is: the keychain alone gives the token. Where it is the files, cfg
+// the sources it ignores there. Where store is a keychain, every credential,
+// and every source of one, the files name is taken out of the configuration
+// (Shown) and listed by where it is: the Jira token, jira.token_env and
+// jira.token_command, and the Slack user token's secrets; the keychain alone
+// gives each. Where it is the files, cfg
 // is as it was, and a repository's file naming jira.token_env or
 // jira.token_command, which only the home file may, is refused, naming each.
 // A store not looked for is refused with ErrUnknownStore. A map keyed by
@@ -94,15 +96,17 @@ func Shown(cfg config.Config, store config.CredentialStore) config.Config {
 	}[store](cfg)
 }
 
-// withoutSources is cfg without a source of the Jira token.
+// withoutSources is cfg without a credential, or a source of one, a
+// keychain ignores: the Jira token's and the Slack user token's.
 func withoutSources(cfg config.Config) config.Config {
 	cfg.Jira.Token, cfg.Jira.TokenEnv, cfg.Jira.TokenCommand = "", "", ""
+	cfg.Messaging.ClientSecret, cfg.Messaging.RefreshToken, cfg.Messaging.AccessToken = "", "", ""
 
 	return cfg
 }
 
-// listed is every source of the Jira token the files hold, by where it is,
-// then what it is, each once.
+// listed is every credential, and every source of one, the files hold, by
+// where it is, then what it is, each once.
 func listed(cfg config.Config) Ignored {
 	ignored := make(Ignored, 0, len(cfg.Held))
 	for _, held := range cfg.Held {
@@ -130,8 +134,10 @@ func fileOf(layer config.Layer) Where {
 func refuseHomeOnly(cfg config.Config) error {
 	var refused []error
 
+	homeOnly := []string{config.KeyJiraTokenEnv, config.KeyJiraTokenCommand}
+
 	for _, held := range cfg.Held {
-		if held.Layer == config.LayerRepository && held.Key != config.KeyJiraToken {
+		if held.Layer == config.LayerRepository && slices.Contains(homeOnly, held.Key) {
 			refused = append(refused, fmt.Errorf("%s: %w", held.Key, config.ErrHomeOnly))
 		}
 	}
@@ -146,14 +152,7 @@ func refuseHomeOnly(cfg config.Config) error {
 // Sentence is the source in a person's words: what it is, where, why it is
 // ignored and what to do about it, as Named names it and Fix says.
 func (s IgnoredSource) Sentence(files config.Files, home string) string {
-	return s.Named(files, home) + " is ignored: workflow reads credentials from the keychain alone here. " + s.Fix()
-}
-
-// Fix is what to do about the source, a sentence of its own: keep the
-// credential with the command that keeps it, then take it out of where it
-// is. Every surface that lists the source gives it beside it.
-func (s IgnoredSource) Fix() string {
-	return "Keep it with `workflow secret set jira`, then remove it from there."
+	return s.Named(files, home) + " is ignored: " + s.reason() + " " + s.Fix()
 }
 
 // Named is the source in a few words: what it is, in its Place, free of
@@ -172,4 +171,49 @@ func (s IgnoredSource) Place(files config.Files, home string) string {
 		WhereRepositoryFile: workdirs.Shown(files.Repo, home),
 		WhereEnvironment:    "the environment",
 	}[s.Where])
+}
+
+// Fix is what to do about the source, a sentence of its own, which every
+// surface that lists the source gives beside it: the Slack API's address
+// pointed here or unset; any other credential kept with the command that
+// keeps its kind, then taken out of where it is.
+func (s IgnoredSource) Fix() string {
+	if s.What == "$"+SlackAPIVariable {
+		return "Point it at this machine, or unset it."
+	}
+
+	return "Keep it with `" + keptWith(s.What) + "`, then " + map[Where]string{
+		WhereHomeFile:       "remove it from there.",
+		WhereRepositoryFile: "remove it from there.",
+		WhereEnvironment:    "unset it.",
+	}[s.Where]
+}
+
+// reason is why the source is ignored: the Slack API's address, for the
+// secrets it would carry off this machine; any other, a credential the
+// keychain alone gives here.
+func (s IgnoredSource) reason() string {
+	if s.What == "$"+SlackAPIVariable {
+		return "it names an address off this machine, and the Slack secrets the keychain keeps go to Slack, " +
+			"or to this machine, alone."
+	}
+
+	return "workflow reads credentials from the keychain alone here."
+}
+
+// keptWith is the command that keeps the credential what names in the
+// keychain: the first whose keys' prefix what starts with.
+func keptWith(what string) string {
+	commands := []struct{ prefix, command string }{
+		{prefix: "messaging.", command: "workflow slack login"},
+		{prefix: "jira.", command: "workflow secret set jira"},
+	}
+
+	for _, kept := range commands {
+		if strings.HasPrefix(what, kept.prefix) {
+			return kept.command
+		}
+	}
+
+	return "workflow secret set"
 }

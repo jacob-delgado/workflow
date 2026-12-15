@@ -1159,10 +1159,14 @@ paths:
         with secret-tool and a Secret Service), a new jira.token is kept in
         the keychain item for jira.base_url rather than in the file, whichever
         file it is; one the keychain will not keep, or one typed with no
-        jira.base_url to keep it under, is refused with 422. A read there
-        shows no jira.token, jira.token_env or jira.token_command the files
-        hold, which the keychain leaves unread; a save keeps them as the file
-        holds them. A Jira header left out of jira.headers is removed. The body is validated the same way a file read is,
+        jira.base_url to keep it under, is refused with 422; a new Slack
+        client secret or refresh token is spent on a refresh there, a field
+        left empty taking the keychain's own, never the file's, and the pair
+        kept in the keychain. A read there shows no jira.token,
+        jira.token_env, jira.token_command, messaging.client_secret,
+        messaging.refresh_token or messaging.access_token the files hold,
+        which the keychain leaves unread; a save keeps them as the file holds
+        them. A Jira header left out of jira.headers is removed. The body is validated the same way a file read is,
         and its ui.keys map is checked as the terminal interface checks one
         before it starts; a body that fails either is rejected with 422. What
         workflow runs, or reads the environment by, as you — jira.token_command,
@@ -5708,23 +5712,28 @@ components:
           type: string
           nullable: true
           description: >-
-            The Slack app's client secret, when this file keeps the user token's
-            credentials rather than the keychain. Masked on read, or empty
-            when none is stored; on write, empty or masked keeps the stored
-            value, and null removes it with the access token.
+            The Slack app's client secret, where there is no keychain to keep
+            the user token's credentials; where there is one, the keychain
+            alone keeps it, and one a file holds is ignored, read as empty.
+            Masked on read, or empty when none is stored; on write, empty or
+            masked keeps the stored value, and null removes it with the access
+            token.
         refresh_token:
           type: string
           nullable: true
           description: >-
-            The user token's current refresh token (xoxe-1-…), when this file
-            keeps it. workflow replaces it on every refresh. Masked on read, or
-            empty when none is stored; on write, empty or masked keeps the
-            stored value, and null removes it with the access token.
+            The user token's current refresh token (xoxe-1-…), where there is
+            no keychain; where there is one, the keychain alone keeps it, and
+            one a file holds is ignored, read as empty. workflow replaces it on
+            every refresh. Masked on read, or empty when none is stored; on
+            write, empty or masked keeps the stored value, and null removes it
+            with the access token.
         access_token:
           type: string
           description: >-
-            The user token's current access token (xoxe.xoxp-…), when this file
-            keeps it. workflow replaces it on every refresh. Masked on read;
+            The user token's current access token (xoxe.xoxp-…), where there is
+            no keychain; where there is one, one a file holds is ignored, read
+            as empty. workflow replaces it on every refresh. Masked on read;
             empty or masked on write keeps the stored value. It goes when the
             client secret or the refresh token is removed.
         expires_at:

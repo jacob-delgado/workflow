@@ -422,7 +422,7 @@ func (edit Edit) handOff(incoming Config) error {
 	}
 
 	if edit.placesSlackCredentials(incoming) {
-		return edit.PlaceSlackCredentials(incoming)
+		return edit.PlaceSlackCredentials(edit.slackTyped(incoming))
 	}
 
 	return nil
@@ -436,11 +436,29 @@ func (edit Edit) typedSlackSecrets(incoming Config) bool {
 }
 
 // placesSlackCredentials reports Slack secrets typed that are placed outside
-// the file: where PlaceSlackCredentials is wired, unless the file read
-// already keeps them, which goes on keeping them.
+// the file: wherever PlaceSlackCredentials is wired, whatever the file read
+// holds, which a keychain ignores. Secrets removed are no secrets typed.
 func (edit Edit) placesSlackCredentials(incoming Config) bool {
-	return edit.typedSlackSecrets(incoming) && edit.PlaceSlackCredentials != nil &&
-		!edit.Read.Messaging.HoldsUserTokenSecrets()
+	return edit.PlaceSlackCredentials != nil && edit.slackTyped(incoming).Messaging.HoldsUserTokenSecrets()
+}
+
+// slackTyped is incoming with only the Slack secrets typed into the editor:
+// each one sent back as it was read left blank, so the keychain's own stands
+// for it where they are placed, never the file's, which a keychain ignores;
+// and no access token, which a refresh replaces.
+func (edit Edit) slackTyped(incoming Config) Config {
+	typed := incoming
+	if typed.Messaging.ClientSecret == edit.Read.Messaging.ClientSecret {
+		typed.Messaging.ClientSecret = ""
+	}
+
+	if typed.Messaging.RefreshToken == edit.Read.Messaging.RefreshToken {
+		typed.Messaging.RefreshToken = ""
+	}
+
+	typed.Messaging.AccessToken, typed.Messaging.ExpiresAt = "", ""
+
+	return typed
 }
 
 // heldSecretFields are the credentials incoming may hold in the file: every

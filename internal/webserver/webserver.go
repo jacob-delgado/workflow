@@ -195,8 +195,9 @@ type server struct {
 	// ignored is every source of a credential a keychain leaves unread in
 	// the configuration in effect, under mu with cfg: the wiring's list,
 	// which the command line warned of, until a hand edit taken up lists
-	// the file's again. A save leaves it standing, since it reopens the
-	// server, which the wiring lists afresh.
+	// the file's again, beside the environment's, which no edit changes. A
+	// save leaves it standing, since it reopens the server, which the wiring
+	// lists afresh.
 	ignored credentials.Ignored
 
 	// indexWrites queues the page's index writes (a stage, a commit, a new

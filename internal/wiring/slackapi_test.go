@@ -22,6 +22,10 @@ import (
 	"time"
 
 	"github.com/jacob-delgado/workflow/internal/config"
+	"github.com/jacob-delgado/workflow/internal/credentials"
+	"github.com/jacob-delgado/workflow/internal/keychain"
+	"github.com/jacob-delgado/workflow/internal/messaging"
+	"github.com/jacob-delgado/workflow/internal/proc"
 	"github.com/jacob-delgado/workflow/internal/wiring"
 )
 
@@ -95,7 +99,7 @@ func TestASlackAddressOnThisMachineIsAskedInsteadOfSlack(t *testing.T) {
 			var slack slackSeen
 
 			port := slack.start(t)
-			t.Setenv(wiring.SlackAPIVariable, "http://"+net.JoinHostPort(host, port))
+			t.Setenv(credentials.SlackAPIVariable, "http://"+net.JoinHostPort(host, port))
 			seams := wired(t, loggedIn(t), onOrigin(t.TempDir(), ""), nil).Messaging
 
 			// Act
@@ -116,7 +120,7 @@ func TestAPostFromARepositoryFindsTheUserTokenTheHomeFileKeeps(t *testing.T) {
 	// Arrange
 	var slack slackSeen
 
-	t.Setenv(wiring.SlackAPIVariable, "http://"+net.JoinHostPort("127.0.0.1", slack.start(t)))
+	t.Setenv(credentials.SlackAPIVariable, "http://"+net.JoinHostPort("127.0.0.1", slack.start(t)))
 
 	home := loggedIn(t).Path
 	repo := filepath.Join(t.TempDir(), config.FileName)
@@ -157,15 +161,15 @@ func TestASlackAddressInClearTextOffThisMachineSendsNothing(t *testing.T) {
 			// Arrange
 			var slack slackSeen
 
-			t.Setenv(wiring.SlackAPIVariable, address(slack.start(t)))
+			t.Setenv(credentials.SlackAPIVariable, address(slack.start(t)))
 			seams := wired(t, loggedIn(t), onOrigin(t.TempDir(), ""), nil).Messaging
 
 			// Act
 			err := seams.Post(t.Context(), "", "hi")
 
 			// Assert
-			if !errors.Is(err, wiring.ErrSlackAPIRefused) || !strings.Contains(err.Error(), wiring.SlackAPIVariable) {
-				t.Errorf("Post = %v, want the address refused, naming %s", err, wiring.SlackAPIVariable)
+			if !errors.Is(err, wiring.ErrSlackAPIRefused) || !strings.Contains(err.Error(), credentials.SlackAPIVariable) {
+				t.Errorf("Post = %v, want the address refused, naming %s", err, credentials.SlackAPIVariable)
 			}
 
 			if seen := slack.seen(); len(seen) != 0 {
@@ -190,7 +194,7 @@ func TestAnHTTPSSlackAddressAnywhereIsAsked(t *testing.T) {
 	}
 	server.StartTLS()
 	t.Cleanup(server.Close)
-	t.Setenv(wiring.SlackAPIVariable, server.URL)
+	t.Setenv(credentials.SlackAPIVariable, server.URL)
 	seams := wired(t, loggedIn(t), onOrigin(t.TempDir(), ""), nil).Messaging
 
 	// Act
@@ -199,5 +203,115 @@ func TestAnHTTPSSlackAddressAnywhereIsAsked(t *testing.T) {
 	// Assert
 	if errors.Is(err, wiring.ErrSlackAPIRefused) || connections.Load() == 0 {
 		t.Errorf("Post = %v after %d connections, want the https address asked", err, connections.Load())
+	}
+}
+
+// slackProxy is an https address off this machine the Slack API variable
+// can name.
+const slackProxy = "https://slack-proxy.example.com"
+
+// namingSlackAPI is an environment whose Slack API variable names address,
+// over the keychain system finds.
+func namingSlackAPI(address string, system keychain.Memo) wiring.Environment {
+	return wiring.Environment{
+		Getenv: func(name string) string {
+			if name == credentials.SlackAPIVariable {
+				return address
+			}
+
+			return ""
+		},
+		Keychain: system,
+	}
+}
+
+func TestTheSlackAPIUnderEachStore(t *testing.T) {
+	t.Parallel()
+
+	noKeychain := keychain.Remembered(keychain.Platform{GOOS: linuxOS})
+	cases := map[string]struct {
+		address string
+		system  keychain.Memo
+		want    string
+	}{
+		"off this machine, under the keychain, is Slack's own": {
+			address: slackProxy, system: onMacOS(&fakeSecurity{}), want: messaging.APIBase,
+		},
+		"on this machine, under the keychain, is asked": {
+			address: "http://127.0.0.1:8080", system: onMacOS(&fakeSecurity{}), want: "http://127.0.0.1:8080",
+		},
+		"off this machine, with no keychain, is asked": {address: slackProxy, system: noKeychain, want: slackProxy},
+	}
+
+	for name, tt := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			// Act
+			base, _ := namingSlackAPI(tt.address, tt.system).SlackAPI(t.Context(), nil)
+
+			// Assert
+			if base != tt.want {
+				t.Errorf("SlackAPI asks %q, want %q", base, tt.want)
+			}
+		})
+	}
+}
+
+// itemToken is the Slack user token the keychain's item keeps.
+const itemToken = "xoxe.xoxp-1-item"
+
+func TestAPostUnderTheKeychainSendsTheItemsTokenAlone(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	var slack slackSeen
+
+	expires := time.Now().Add(time.Hour).UTC().Format(time.RFC3339)
+	security := &fakeSecurity{kept: `{"client_secret":"client-secret-item","refresh_token":"xoxe-1-item",` +
+		`"access_token":"` + itemToken + `","expires_at":"` + expires + `"}`}
+	env := namingSlackAPI("http://"+net.JoinHostPort("127.0.0.1", slack.start(t)), onMacOS(security))
+	env.StateDir, env.LookPath = stateDirAt(t.TempDir()), proc.LookPath
+	deps, _ := env.Deps(t.Context(), loggedIn(t), onOrigin(t.TempDir(), ""), nil)
+
+	// Act
+	err := deps.Messaging.Post(t.Context(), "", "hi")
+
+	// Assert
+	if seen := slack.seen(); err != nil || len(seen) != 1 || seen[0] != "Bearer "+itemToken {
+		t.Errorf("Post = %v, the fake was sent %q; want the post with the keychain item's token alone", err, seen)
+	}
+}
+
+func TestARefreshUnderTheKeychainSpendsTheItemsPairAndLeavesTheFileAsItWas(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	slack := &slackRefreshes{answer: renewedPair}
+	ranOut := time.Now().Add(-time.Hour).UTC().Format(time.RFC3339)
+	security := &fakeSecurity{kept: `{"client_secret":"client-secret-item","refresh_token":"xoxe-1-item",` +
+		`"access_token":"` + itemToken + `","expires_at":"` + ranOut + `"}`}
+	cfg := runOut(t)
+
+	before, err := os.ReadFile(cfg.Path)
+	if err != nil {
+		t.Fatalf("reading the file: %v", err)
+	}
+
+	source := keeping(stateIn(stateDirAt(t.TempDir())), onMacOS(security)).SlackToken(cfg, slack.do)
+
+	// Act
+	token, err := source(t.Context(), "")
+
+	// Assert
+	if err != nil || token.Reveal() != renewedAccess || len(slack.spent) != 1 || slack.spent[0] != "xoxe-1-item" ||
+		!strings.Contains(security.held(), renewedRefresh) {
+		t.Errorf("the token = %v after refreshing with %q, the keychain holds %q; want the item's refresh token "+
+			"spent and the renewed pair kept in the item", err, slack.spent, security.held())
+	}
+
+	after, readErr := os.ReadFile(cfg.Path)
+	if readErr != nil || string(after) != string(before) {
+		t.Errorf("the file = %q (%v), want it byte for byte as it was:\n%s", after, readErr, before)
 	}
 }

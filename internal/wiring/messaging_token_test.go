@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/jacob-delgado/workflow/internal/config"
+	"github.com/jacob-delgado/workflow/internal/credentials"
 	"github.com/jacob-delgado/workflow/internal/httpx"
 	"github.com/jacob-delgado/workflow/internal/messaging"
 	"github.com/jacob-delgado/workflow/internal/proc"
@@ -127,7 +128,7 @@ func TestARefreshSlackDidNotJudgeIsNoTokenItRefused(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			// Arrange
 			t.Setenv("XDG_STATE_HOME", t.TempDir())
-			t.Setenv(wiring.SlackAPIVariable, "")
+			t.Setenv(credentials.SlackAPIVariable, "")
 
 			answering := func(*http.Request) (*http.Response, error) {
 				return &http.Response{

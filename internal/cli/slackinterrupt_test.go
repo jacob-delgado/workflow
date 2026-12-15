@@ -24,7 +24,7 @@ import (
 
 	"github.com/jacob-delgado/workflow/internal/cli"
 	"github.com/jacob-delgado/workflow/internal/cli/clitest"
-	"github.com/jacob-delgado/workflow/internal/wiring"
+	"github.com/jacob-delgado/workflow/internal/credentials"
 )
 
 // patientTiming lets each request run two minutes, so a request the command's
@@ -80,7 +80,7 @@ func interruptingSlack(t *testing.T, path string, interrupt context.CancelFunc) 
 		}
 	}))
 	t.Cleanup(server.Close)
-	clitest.SetVariable(t, wiring.SlackAPIVariable, server.URL)
+	clitest.SetVariable(t, credentials.SlackAPIVariable, server.URL)
 
 	return held
 }
@@ -131,7 +131,7 @@ func interruptingThenAnsweringSlack(t *testing.T, path string, interrupt context
 		_, _ = writer.Write([]byte(slackRenewed))
 	}))
 	t.Cleanup(server.Close)
-	clitest.SetVariable(t, wiring.SlackAPIVariable, server.URL)
+	clitest.SetVariable(t, credentials.SlackAPIVariable, server.URL)
 
 	return held
 }

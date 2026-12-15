@@ -57,7 +57,9 @@ func TestHeldRecordsEachLayersKeys(t *testing.T) {
 
 	// Arrange
 	files := layeredOver(t, `{"jira": {"base_url": "`+jiraURL+`", "Token": "jira-token-home-1234",
-		"token_env": "JIRA_TOKEN"}}`, `{"jira": {"token_command": "pass show jira", "token": ""}}`)
+		"token_env": "JIRA_TOKEN"}, "messaging": {"Refresh_Token": "xoxe-1-home", "access_token": ""}}`,
+		`{"jira": {"token_command": "pass show jira", "token": ""},
+		"messaging": {"client_secret": "secret-repo-5678", "access_token": "xoxe.xoxp-repo"}}`)
 
 	// Act
 	cfg, _, err := config.LoadLayersAt(files)
@@ -66,7 +68,10 @@ func TestHeldRecordsEachLayersKeys(t *testing.T) {
 	want := []config.HeldCredential{
 		{Layer: config.LayerHome, Key: config.KeyJiraToken},
 		{Layer: config.LayerHome, Key: config.KeyJiraTokenEnv},
+		{Layer: config.LayerHome, Key: config.KeyRefreshToken},
 		{Layer: config.LayerRepository, Key: config.KeyJiraTokenCommand},
+		{Layer: config.LayerRepository, Key: config.KeyAccessToken},
+		{Layer: config.LayerRepository, Key: config.KeyClientSecret},
 	}
 
 	held := slices.SortedFunc(slices.Values(cfg.Held), func(a, b config.HeldCredential) int {

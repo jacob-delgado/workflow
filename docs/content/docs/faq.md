@@ -787,7 +787,8 @@ sessions]({{< relref "/docs/configuration#what-is-kept-between-sessions" >}}).
 ### Where is my Slack token kept?
 
 Where there is a keychain, it is kept there as an item named `workflow-slack`,
-so the configuration file holds no Slack secret. To check it's there, run
+and there alone: a Slack secret in a configuration file is ignored there, with
+a warning. To check it's there, run
 `security find-generic-password -s workflow-slack` on macOS, or
 `secret-tool lookup application workflow service workflow-slack account "$USER"`
 on Linux. Where there is none ([Does workflow use the keychain on
@@ -795,9 +796,9 @@ Linux?](#does-workflow-use-the-keychain-on-linux)), it is kept in the
 configuration file (your home `.workflow.json` unless another file already
 holds it). workflow rewrites `messaging.refresh_token`,
 `messaging.access_token` and `messaging.expires_at` after every refresh, and
-writes the file readable only by you. If the file already holds the token's
-secrets where there is a keychain, they stay in the file. `workflow doctor --online` prints which
-place is in use. See [Configuration: Slack: a user token or a
+writes the file readable only by you. To move a token a file holds into the
+keychain, run `workflow slack login`, then delete the secrets from the file.
+`workflow doctor --online` prints which place is in use. See [Configuration: Slack: a user token or a
 webhook]({{< relref "/docs/configuration#slack-a-user-token-or-a-webhook" >}}).
 
 ### What is `WORKFLOW_SLACK_API` for?
@@ -808,8 +809,10 @@ of Slack. It is only an environment variable, never a `.workflow.json` key, so a
 repository's file can't send your token anywhere. It takes an `https://`
 address, or `http://` only to `127.0.0.1`, `::1` or `localhost`. Anything else
 is refused with `WORKFLOW_SLACK_API must be an https:// address, or http:// to
-this machine (127.0.0.1, ::1 or localhost)`, and nothing is sent. Webhooks
-ignore it, since a webhook carries its own address. See [Configuration: Slack: a
+this machine (127.0.0.1, ::1 or localhost)`, and nothing is sent. Where a
+keychain keeps the token, only an address on this machine is honored; any
+other is ignored, with a warning, and Slack itself is asked. Webhooks ignore
+it, since a webhook carries its own address. See [Configuration: Slack: a
 user token or a
 webhook]({{< relref "/docs/configuration#slack-a-user-token-or-a-webhook" >}}).
 
