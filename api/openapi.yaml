@@ -1159,14 +1159,16 @@ paths:
         with secret-tool and a Secret Service), a new jira.token is kept in
         the keychain item for jira.base_url rather than in the file, whichever
         file it is; one the keychain will not keep, or one typed with no
-        jira.base_url to keep it under, is refused with 422; a new Slack
+        jira.base_url to keep it under, is refused with 422, as a new
+        forge.token is for the host the repository's remote points at, or
+        forge.host with no remote, its item's address; a new Slack
         client secret or refresh token is spent on a refresh there, a field
         left empty taking the keychain's own, never the file's, and the pair
         kept in the keychain. A read there shows no jira.token,
         jira.token_env, jira.token_command, messaging.client_secret,
-        messaging.refresh_token or messaging.access_token the files hold,
-        which the keychain leaves unread; a save keeps them as the file holds
-        them. A Jira header left out of jira.headers is removed. The body is validated the same way a file read is,
+        messaging.refresh_token, messaging.access_token or forge.token the
+        files hold, which the keychain leaves unread; a save keeps them as the
+        file holds them. A Jira header left out of jira.headers is removed. The body is validated the same way a file read is,
         and its ui.keys map is checked as the terminal interface checks one
         before it starts; a body that fails either is rejected with 422. What
         workflow runs, or reads the environment by, as you — jira.token_command,
@@ -1249,7 +1251,7 @@ paths:
             removed holds) or a setting only the home directory's file may
             make (jira.token_command, jira.token_env, taskwarrior.program); or
             Slack refused the user token's secrets typed, the keychain could
-            not be read, did not keep the Jira token typed or would not store
+            not be read, did not keep a token typed or would not store
             the Slack secrets typed, or another workflow was refreshing the
             Slack token; nothing was written.
           content:
@@ -5772,9 +5774,19 @@ components:
           type: string
           nullable: true
           description: >-
-            Masked on read, or empty when none is stored; on write, empty or
-            masked keeps the stored value and null removes it.
-        cli: {type: boolean}
+            Where there is no keychain, the token kept in the file. Where
+            there is one (macOS, or Linux with secret-tool and a Secret
+            Service), the keychain item for the forge's host alone gives the
+            token: one a file holds is ignored, read as empty, and one typed
+            is kept in the item for host, refused with 422 where host is
+            empty. Masked on read, or empty when none is stored; on write,
+            empty or masked keeps the stored value and null removes it.
+        cli:
+          type: boolean
+          description: >-
+            Route forge requests through gh or glab, where there is no
+            keychain; where there is one it is ignored, and requests carry
+            the keychain's token.
       additionalProperties: false
 
     UIConfig:

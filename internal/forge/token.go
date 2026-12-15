@@ -117,7 +117,7 @@ func (c Configured) tokenFor(host string) (Token, bool) {
 	}
 
 	if c.Host == "" {
-		name := hostname(host)
+		name := Hostname(host)
 
 		return c.Token, name == githubCom || name == gitlabCom
 	}
@@ -271,10 +271,26 @@ func (r Resolver) gitlabNames(host string) []string {
 	return []string{"GITLAB_TOKEN", "GLAB_TOKEN"}
 }
 
+// TokenVariables are every environment variable a token is read from, for
+// whichever host: GitHub's two and its enterprise two, and GitLab's two.
+// Where a keychain keeps credentials none of them is read, and each one set
+// is warned of.
+func TokenVariables() []string {
+	return []string{
+		"GITHUB_TOKEN", "GH_TOKEN", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN", "GITLAB_TOKEN", "GLAB_TOKEN",
+	}
+}
+
+// KeychainSource says how to keep a token for host where a keychain keeps
+// credentials, which read it from the keychain item for host alone.
+func KeychainSource(host string) string {
+	return "keep one with `workflow secret set forge " + Hostname(host) + "`"
+}
+
 // Sources says where a token for a host would be read from, for telling someone
 // who has none what to set. It names only what Resolve would read for that host.
 func Sources(kind Kind, host string) string {
-	name := hostname(host)
+	name := Hostname(host)
 
 	switch {
 	case kind == KindGitLab && name == gitlabCom:

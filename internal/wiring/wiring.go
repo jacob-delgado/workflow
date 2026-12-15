@@ -92,6 +92,7 @@ func (e Environment) Deps(
 		//nolint:bodyclose // Wrap only relays the response; the refresh reads and closes its body.
 		PlaceSlackCredentials: e.PlaceSlackCredentials(ctx, log.Wrap("slack", httpTransport)),
 		KeepSecrets:           e.SecretsKeeper(ctx),
+		RemoteHost:            remoteHost(where),
 		Credentials:           credentialStore,
 		SaveLocks:             e.SaveLocks(),
 	}
@@ -147,6 +148,10 @@ type Controls struct {
 	// file saved holds none; nil where there is no keychain, and the file
 	// keeps them.
 	KeepSecrets func(ctx context.Context, typed []config.TypedSecret) error
+	// RemoteHost is the host the workspace's base remote points at, which
+	// the forge is reached at and a forge token typed into Settings is kept
+	// for; empty where the remote names none.
+	RemoteHost string
 	// Credentials is where credentials are kept here, as the keychain found
 	// once Deps looked says.
 	Credentials config.CredentialStore

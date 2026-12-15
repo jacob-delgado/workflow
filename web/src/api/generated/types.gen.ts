@@ -2057,9 +2057,12 @@ export type ForgeConfig = {
     kind?: '' | 'github' | 'gitlab';
     host?: string;
     /**
-     * Masked on read, or empty when none is stored; on write, empty or masked keeps the stored value and null removes it.
+     * Where there is no keychain, the token kept in the file. Where there is one (macOS, or Linux with secret-tool and a Secret Service), the keychain item for the forge's host alone gives the token: one a file holds is ignored, read as empty, and one typed is kept in the item for host, refused with 422 where host is empty. Masked on read, or empty when none is stored; on write, empty or masked keeps the stored value and null removes it.
      */
     token: string | null;
+    /**
+     * Route forge requests through gh or glab, where there is no keychain; where there is one it is ignored, and requests carry the keychain's token.
+     */
     cli?: boolean;
 };
 
@@ -3444,7 +3447,7 @@ export type UpdateConfigErrors = {
      */
     409: Problem;
     /**
-     * The configuration is invalid, or holds a ui.keys map the terminal interface would refuse to start on, or, saved to a repository's file, holds a credential the files it was read from do not hold (one typed into it, or one a read made before the files were removed holds) or a setting only the home directory's file may make (jira.token_command, jira.token_env, taskwarrior.program); or Slack refused the user token's secrets typed, the keychain could not be read, did not keep the Jira token typed or would not store the Slack secrets typed, or another workflow was refreshing the Slack token; nothing was written.
+     * The configuration is invalid, or holds a ui.keys map the terminal interface would refuse to start on, or, saved to a repository's file, holds a credential the files it was read from do not hold (one typed into it, or one a read made before the files were removed holds) or a setting only the home directory's file may make (jira.token_command, jira.token_env, taskwarrior.program); or Slack refused the user token's secrets typed, the keychain could not be read, did not keep a token typed or would not store the Slack secrets typed, or another workflow was refreshing the Slack token; nothing was written.
      */
     422: Problem;
     /**

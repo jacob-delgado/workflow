@@ -39,6 +39,6 @@ workflow secret [flags]
 ### SEE ALSO
 
 * [workflow](../workflow/)	 - Run your Jira, Git forge and messaging workflow, in the terminal or a browser
-* [workflow secret remove](../workflow_secret_remove/)	 - Remove the Jira token from the keychain
-* [workflow secret set](../workflow_secret_set/)	 - Keep the Jira token in the keychain
+* [workflow secret remove](../workflow_secret_remove/)	 - Remove a credential from the keychain
+* [workflow secret set](../workflow_secret_set/)	 - Keep a credential in the keychain
 

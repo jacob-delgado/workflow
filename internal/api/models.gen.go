@@ -1687,13 +1687,14 @@ type FollowUpAction string
 
 // ForgeConfig defines model for ForgeConfig.
 type ForgeConfig struct {
+	// Cli Route forge requests through gh or glab, where there is no keychain; where there is one it is ignored, and requests carry the keychain's token.
 	Cli  *bool   `json:"cli,omitempty"`
 	Host *string `json:"host,omitempty"`
 
 	// Kind Empty for auto-detect, else github or gitlab.
 	Kind *ForgeConfigKind `json:"kind,omitempty"`
 
-	// Token Masked on read, or empty when none is stored; on write, empty or masked keeps the stored value and null removes it.
+	// Token Where there is no keychain, the token kept in the file. Where there is one (macOS, or Linux with secret-tool and a Secret Service), the keychain item for the forge's host alone gives the token: one a file holds is ignored, read as empty, and one typed is kept in the item for host, refused with 422 where host is empty. Masked on read, or empty when none is stored; on write, empty or masked keeps the stored value and null removes it.
 	Token *string `json:"token"`
 }
 

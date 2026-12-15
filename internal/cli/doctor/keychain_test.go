@@ -29,6 +29,9 @@ const (
 	otherRefusal        = "secret-tool: the keyring said no"
 )
 
+// lookup is secret-tool's command that reads an item.
+const lookup = "lookup"
+
 // secretService is a fake secret-tool a probe meets: it keeps what a store
 // hands it and reads it back, unless refusal makes every store fail with
 // those words, readBack answers every lookup instead, clearRefused fails the
@@ -54,7 +57,7 @@ func (s secretService) platform() keychain.Platform {
 		switch program.Args[0] {
 		case "store":
 			return s.store(program, input, &kept)
-		case "lookup":
+		case lookup:
 			return []byte(cmp.Or(s.readBack, kept)), nil
 		default:
 			return s.clear(program)

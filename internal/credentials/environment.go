@@ -4,9 +4,12 @@
 package credentials
 
 import (
+	"cmp"
 	"net/url"
+	"slices"
 
 	"github.com/jacob-delgado/workflow/internal/config"
+	"github.com/jacob-delgado/workflow/internal/forge"
 	"github.com/jacob-delgado/workflow/internal/httpx"
 )
 
@@ -41,7 +44,8 @@ func onThisMachine(address string) bool {
 }
 
 // InEnvironment is every variable getenv sets that store leaves unread, by
-// its name: where a keychain keeps credentials, SlackAPIVariable naming an
+// its name, in order: where a keychain keeps credentials, each forge token
+// variable set (forge.TokenVariables), and SlackAPIVariable naming an
 // address off this machine. None where the files keep them, nor where no
 // one has looked for a keychain. A map keyed by every store, as Apply's is.
 func InEnvironment(store config.CredentialStore, getenv func(string) string) Ignored {
@@ -52,11 +56,25 @@ func InEnvironment(store config.CredentialStore, getenv func(string) string) Ign
 		config.CredentialStoreFiles:         false,
 	}[store]
 
-	if !listedHere || !SlackAPIIgnored(store, getenv(SlackAPIVariable)) {
+	if !listedHere {
 		return nil
 	}
 
-	return Ignored{{Where: WhereEnvironment, What: "$" + SlackAPIVariable}}
+	var ignored Ignored
+
+	for _, name := range forge.TokenVariables() {
+		if getenv(name) != "" {
+			ignored = append(ignored, IgnoredSource{Where: WhereEnvironment, What: "$" + name})
+		}
+	}
+
+	if SlackAPIIgnored(store, getenv(SlackAPIVariable)) {
+		ignored = append(ignored, IgnoredSource{Where: WhereEnvironment, What: "$" + SlackAPIVariable})
+	}
+
+	slices.SortFunc(ignored, func(a, b IgnoredSource) int { return cmp.Compare(a.What, b.What) })
+
+	return ignored
 }
 
 // FromEnvironment is the sources of i in the environment, which a reread of

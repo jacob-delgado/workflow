@@ -17,8 +17,6 @@ import (
 	"github.com/jacob-delgado/workflow/internal/cli/cmdkit"
 	"github.com/jacob-delgado/workflow/internal/config"
 	"github.com/jacob-delgado/workflow/internal/keychain"
-	"github.com/jacob-delgado/workflow/internal/sanitize"
-	"github.com/jacob-delgado/workflow/internal/workdirs"
 )
 
 // ErrNoKeychain reports a machine with no keychain to keep a credential in:
@@ -38,8 +36,8 @@ var ErrRepositoryAddress = errors.New("the address in effect comes from a reposi
 // errUnknownKind is a kind of credential workflow keeps none of.
 var errUnknownKind = errors.New("unknown kind of credential")
 
-// kindJira is the one kind of credential kept so far: the Jira token.
-const kindJira = "jira"
+// errNoHost is a host given that names none.
+var errNoHost = errors.New("not a host")
 
 // mostArguments are the kind and the address it is kept for.
 const mostArguments = 2
@@ -65,23 +63,31 @@ func NewCmd(prompt cmdkit.Prompt) *cobra.Command {
 	return cmd
 }
 
+// kindsHelp is the help each command gives of the kinds and their addresses.
+const kindsHelp = "The kinds, and the address each is kept for:\n" +
+	"  jira  [<base_url>]  the Jira token; the home " + config.FileName + "'s jira.base_url\n" +
+	"  forge [<host>]      the forge token; the base remote's host, or else the\n" +
+	"                      home " + config.FileName + "'s forge.host\n" +
+	"A default a repository's file overrides is refused: the address is then\n" +
+	"given as the argument, so a repository never chooses where a credential is\n" +
+	"kept."
+
 // newSetCmd is `workflow secret set`.
 func newSetCmd(prompt cmdkit.Prompt) *cobra.Command {
 	return &cobra.Command{
-		Use:   "set jira [<base_url>]",
-		Short: "Keep the Jira token in the keychain",
-		Long: "Keep the Jira token for <base_url> in the keychain, replacing any kept for it.\n" +
-			"Without <base_url>, it is the home " + config.FileName + "'s jira.base_url; one a\n" +
-			"repository's file sets is given as the argument, so a repository never\n" +
-			"chooses where a token is kept. The token is typed at a hidden prompt, or\n" +
-			"read from standard input where that is no terminal, one trailing line\n" +
-			"break dropped. Nothing is printed on stdout; a note on stderr names the\n" +
-			"item, never the token. --dry-run keeps nothing.",
+		Use:   "set <kind> [<address>]",
+		Short: "Keep a credential in the keychain",
+		Long: "Keep a credential of <kind> for <address> in the keychain, replacing any kept\n" +
+			"for it. The value is typed at a hidden prompt, or read from standard input\n" +
+			"where that is no terminal, one trailing line break dropped. Nothing is\n" +
+			"printed on stdout; a note on stderr names the item, never the value.\n" +
+			"--dry-run keeps nothing.\n\n" + kindsHelp,
 		Example: cmdkit.Examples(
 			`workflow secret set jira                                     # typed at a hidden prompt`,
 			`pass show jira | workflow secret set jira https://jira.example.com`,
+			`gh auth token | workflow secret set forge github.com`,
 		),
-		ValidArgs: []string{kindJira},
+		ValidArgs: words(),
 		Args:      cobra.MatchAll(cobra.RangeArgs(1, mostArguments), knownKind),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return set(cmd, prompt, args)
@@ -92,16 +98,16 @@ func newSetCmd(prompt cmdkit.Prompt) *cobra.Command {
 // newRemoveCmd is `workflow secret remove`.
 func newRemoveCmd() *cobra.Command {
 	return &cobra.Command{
-		Use:   "remove jira [<base_url>]",
-		Short: "Remove the Jira token from the keychain",
-		Long: "Remove the Jira token kept for <base_url> from the keychain; one it holds\n" +
-			"none for is removed already. <base_url> defaults as `secret set`'s does.\n" +
-			"--dry-run removes nothing.",
+		Use:   "remove <kind> [<address>]",
+		Short: "Remove a credential from the keychain",
+		Long: "Remove the credential of <kind> kept for <address> from the keychain; one it\n" +
+			"holds none for is removed already. <address> defaults as `secret set`'s\n" +
+			"does. --dry-run removes nothing.\n\n" + kindsHelp,
 		Example: cmdkit.Examples(
 			`workflow secret remove jira                              # the home file's jira.base_url`,
-			`workflow secret remove jira https://jira.example.com`,
+			`workflow secret remove forge github.com`,
 		),
-		ValidArgs: []string{kindJira},
+		ValidArgs: words(),
 		Args:      cobra.MatchAll(cobra.RangeArgs(1, mostArguments), knownKind),
 		RunE:      remove,
 	}
@@ -109,22 +115,23 @@ func newRemoveCmd() *cobra.Command {
 
 // knownKind refuses a kind of credential workflow keeps none of.
 func knownKind(_ *cobra.Command, args []string) error {
-	if args[0] != kindJira {
-		return fmt.Errorf("%w %q: the kind workflow keeps is %s", errUnknownKind, args[0], kindJira)
+	if _, known := kinds()[args[0]]; !known {
+		return fmt.Errorf("%w %q: the kinds workflow keeps are %s", errUnknownKind, args[0],
+			strings.Join(words(), ", "))
 	}
 
 	return nil
 }
 
-// set keeps the token read through prompt in the item for the address args
-// name, or says what it would keep under --dry-run.
+// set keeps the value read through prompt in the item for the kind and
+// address args name, or says what it would keep under --dry-run.
 func set(cmd *cobra.Command, prompt cmdkit.Prompt, args []string) error {
 	target, err := itemFor(cmd, args)
 	if err != nil {
 		return err
 	}
 
-	value, err := readValue(prompt, "Jira token for "+target.address+" ("+target.from+"), not shown: ")
+	value, err := readValue(prompt, target.question())
 	if err != nil {
 		return err
 	}
@@ -138,7 +145,7 @@ func set(cmd *cobra.Command, prompt cmdkit.Prompt, args []string) error {
 
 	err = target.item.Store(cmd.Context(), value)
 	if err != nil {
-		return keptBadly(err)
+		return keptBadly(target.kind, err)
 	}
 
 	notes.Note("kept the " + target.said())
@@ -146,8 +153,8 @@ func set(cmd *cobra.Command, prompt cmdkit.Prompt, args []string) error {
 	return nil
 }
 
-// remove removes the token from the item for the address args name, or says
-// what it would remove under --dry-run.
+// remove removes the value from the item for the kind and address args
+// name, or says what it would remove under --dry-run.
 func remove(cmd *cobra.Command, args []string) error {
 	target, err := itemFor(cmd, args)
 	if err != nil {
@@ -163,44 +170,53 @@ func remove(cmd *cobra.Command, args []string) error {
 
 	err = target.item.Delete(cmd.Context())
 	if err != nil {
-		return fmt.Errorf("removing the Jira token from %s: %w", target.item.Where(), err)
+		return fmt.Errorf("removing the %s from %s: %w", target.kind.noun, target.item.Where(), err)
 	}
 
-	notes.Note(target.item.Where() + " holds no Jira token for " + target.address + " (" + target.from + ") now")
+	notes.Note(target.item.Where() + " holds no " + target.kind.noun + " for " + target.address + " (" +
+		target.from + ") now")
 
 	return nil
 }
 
-// keptBadly is why the keychain did not keep a value: one longer than
-// security reads on its one line is a usage error, as a value the command
-// refuses itself is.
-func keptBadly(err error) error {
+// keptBadly is why the keychain did not keep a value of kind: one longer
+// than security reads on its one line is a usage error, as a value the
+// command refuses itself is.
+func keptBadly(kind kind, err error) error {
 	if errors.Is(err, keychain.ErrSecretNotOneLine) {
 		return fmt.Errorf("%w: %w", cmdkit.ErrUsage, err)
 	}
 
-	return fmt.Errorf("keeping the Jira token: %w", err)
+	return fmt.Errorf("keeping the %s: %w", kind.noun, err)
 }
 
-// target is the item a run keeps a token in or removes it from, and the
-// address it is for with where that address came from.
+// target is the item a run keeps a value in or removes it from, its kind,
+// and the address it is for with where that address came from.
 type target struct {
 	item    keychain.Item
+	kind    kind
 	address string
 	from    string
 }
 
 // said is the target in a person's words.
 func (t target) said() string {
-	return "Jira token for " + t.address + " (" + t.from + ") in " + t.item.Where()
+	return t.kind.noun + " for " + t.address + " (" + t.from + ") in " + t.item.Where()
 }
 
-// itemFor is the item for the address args name, once the keychain here is
-// found: an address given is checked first, a usage error found with nothing
-// run; then where there is no keychain the run is refused before any address
-// is looked for in the files, which would only lead to that refusal.
+// question is the hidden prompt's question for the target's value.
+func (t target) question() string {
+	return strings.ToUpper(t.kind.noun[:1]) + t.kind.noun[1:] + " for " + t.address + " (" + t.from + "), not shown: "
+}
+
+// itemFor is the item for the kind and address args name, once the keychain
+// here is found: an address given is checked first, a usage error found with
+// nothing run; then where there is no keychain the run is refused before any
+// address is looked for, which would only lead to that refusal.
 func itemFor(cmd *cobra.Command, args []string) (target, error) {
-	given, err := givenAddress(args)
+	kind := kinds()[args[0]]
+
+	given, err := givenAddress(kind, args)
 	if err != nil {
 		return target{}, err
 	}
@@ -210,17 +226,17 @@ func itemFor(cmd *cobra.Command, args []string) (target, error) {
 		return target{}, err
 	}
 
-	address, from, err := addressFor(cmd, given)
+	address, from, err := addressFor(cmd, kind, given)
 	if err != nil {
 		return target{}, err
 	}
 
-	item, err := finding.Item(keychain.JiraToken(address))
+	item, err := finding.Item(kind.service(address))
 	if err != nil {
 		return target{}, fmt.Errorf("reaching the keychain: %w", err)
 	}
 
-	return target{item: item, address: address, from: from}, nil
+	return target{item: item, kind: kind, address: address, from: from}, nil
 }
 
 // keychainHere is the keychain found on this machine, refused with
@@ -243,66 +259,24 @@ func keychainHere(cmd *cobra.Command) (keychain.Finding, error) {
 // givenAsArgument is where an address given on the command line came from.
 const givenAsArgument = "given as an argument"
 
-// givenAddress is the address args give, without a trailing slash, or ""
-// where they give none; one that is no Jira address is a usage error.
-func givenAddress(args []string) (string, error) {
+// givenAddress is the address args give, as kind names it, or "" where they
+// give none; one that is no address of kind is a usage error.
+func givenAddress(kind kind, args []string) (string, error) {
 	if len(args) < mostArguments {
 		return "", nil
 	}
 
-	err := config.CheckBaseURL(args[1])
-	if err != nil {
-		return "", fmt.Errorf("%w: %w", cmdkit.ErrUsage, err)
-	}
-
-	return strings.TrimRight(args[1], "/"), nil
+	return kind.given(args[1])
 }
 
-// addressFor is given, the address the arguments gave, or else the home
-// file's jira.base_url, and where it came from. One a repository's file sets
-// in its place is refused, so that file never chooses the item a token goes
-// to.
-func addressFor(cmd *cobra.Command, given string) (string, string, error) {
+// addressFor is given, the address the arguments gave, or else kind's
+// fallback, and where it came from. A fallback a repository's file sets in
+// its place is refused, so that file never chooses the item a credential
+// goes to.
+func addressFor(cmd *cobra.Command, kind kind, given string) (string, string, error) {
 	if given != "" {
 		return given, givenAsArgument, nil
 	}
 
-	workDir, err := cmdkit.WorkingDir(cmd)
-	if err != nil {
-		return "", "", err
-	}
-
-	return homeAddress(workDir, cmdkit.ConfigHome(cmd))
-}
-
-// homeAddress is the jira.base_url the home file in homeDir sets, with that
-// file written from homeDir, refused where the configuration in effect from
-// workDir takes another from a repository's file, or where there is none.
-func homeAddress(workDir, homeDir string) (string, string, error) {
-	files, err := config.Locate(workDir, homeDir)
-	if err != nil {
-		return "", "", fmt.Errorf("%w: %w; give the address, as `workflow secret set jira <base_url>`", ErrNoAddress, err)
-	}
-
-	home, _, err := config.LoadLayersAt(config.Files{Home: files.Home})
-	if err != nil {
-		return "", "", err
-	}
-
-	inEffect, _, err := config.LoadLayersAt(files)
-	if err != nil {
-		return "", "", err
-	}
-
-	if inEffect.Jira.BaseURL != home.Jira.BaseURL {
-		return "", "", fmt.Errorf("%w: jira.base_url is set in %s; give the address, as "+
-			"`workflow secret set jira <base_url>`", ErrRepositoryAddress, sanitize.Line(files.Repo))
-	}
-
-	if home.Jira.BaseURL == "" {
-		return "", "", fmt.Errorf("%w: jira.base_url is not set in the home %s; set it, or give the address, as "+
-			"`workflow secret set jira <base_url>`", ErrNoAddress, config.FileName)
-	}
-
-	return strings.TrimRight(home.Jira.BaseURL, "/"), "from " + workdirs.Shown(files.Home, homeDir), nil
+	return kind.fallback(cmd)
 }

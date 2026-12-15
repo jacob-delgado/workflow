@@ -84,22 +84,28 @@ func TestSecretSetOverAFileThatDoesNotParseIsAConfigurationError(t *testing.T) {
 func TestSecretSetFromADirectoryThatCannotBeNamedKeepsNothing(t *testing.T) {
 	t.Parallel()
 
-	// Arrange
-	kept := newKeyring()
-	env := clitest.EnvironmentFor(t, homeWithJira(t, onMacOS(kept)))
-	env.WorkingDir = func() (string, error) { return "", clitest.ErrDirectoryGone }
+	for _, kind := range []string{"jira", "forge"} {
+		t.Run(kind, func(t *testing.T) {
+			t.Parallel()
 
-	var stderr bytes.Buffer
+			// Arrange
+			kept := newKeyring()
+			env := clitest.EnvironmentFor(t, homeWithJira(t, onMacOS(kept)))
+			env.WorkingDir = func() (string, error) { return "", clitest.ErrDirectoryGone }
 
-	// Act
-	err := cli.Execute([]string{"secret", "set", "jira"}, io.Discard, &stderr, clitest.UnusedPrompt(t), env)
+			var stderr bytes.Buffer
 
-	// Assert
-	wantExit(t, err, 1)
+			// Act
+			err := cli.Execute([]string{"secret", "set", kind}, io.Discard, &stderr, clitest.UnusedPrompt(t), env)
 
-	if !strings.Contains(stderr.String(), clitest.WorkdirUnread) || kept.runs() != 0 {
-		t.Errorf("stderr = %q, the keychain run %d times; want it to say the directory could not be named, "+
-			"nothing run", stderr.String(), kept.runs())
+			// Assert
+			wantExit(t, err, 1)
+
+			if !strings.Contains(stderr.String(), clitest.WorkdirUnread) || kept.runs() != 0 {
+				t.Errorf("stderr = %q, the keychain run %d times; want it to say the directory could not be "+
+					"named, nothing run", stderr.String(), kept.runs())
+			}
+		})
 	}
 }
 

@@ -10,6 +10,7 @@ import (
 
 	"github.com/jacob-delgado/workflow/internal/config"
 	"github.com/jacob-delgado/workflow/internal/credentials"
+	"github.com/jacob-delgado/workflow/internal/forge"
 	"github.com/jacob-delgado/workflow/internal/httpx"
 	"github.com/jacob-delgado/workflow/internal/keychain"
 	"github.com/jacob-delgado/workflow/internal/seams"
@@ -26,7 +27,7 @@ import (
 func (e Environment) settingsDeps(files config.Files, controls Controls) seams.Settings {
 	editor := &configEditor{
 		files: files, locks: controls.SaveLocks, store: controls.Credentials,
-		place: controls.PlaceSlackCredentials, keep: controls.KeepSecrets,
+		place: controls.PlaceSlackCredentials, keep: controls.KeepSecrets, remoteHost: controls.RemoteHost,
 	}
 
 	return seams.Settings{
@@ -68,6 +69,9 @@ type configEditor struct {
 	store config.CredentialStore
 	place func(ctx context.Context, cfg config.Config) error
 	keep  func(ctx context.Context, typed []config.TypedSecret) error
+	// remoteHost is the host a forge token typed is kept for, as
+	// Controls.RemoteHost.
+	remoteHost string
 
 	mu   sync.Mutex
 	last config.Config
@@ -120,6 +124,7 @@ func (e *configEditor) save(
 		Files: e.files, Locks: e.locks, Read: e.last, Over: over, Edited: edited, Removed: removed,
 		PlaceSlackCredentials: placeUnder(ctx, e.place),
 		KeepSecrets:           keepUnder(ctx, e.keep),
+		RemoteHost:            e.remoteHost,
 	})
 	if err != nil {
 		return config.Config{}, config.Revision{}, err
@@ -183,4 +188,16 @@ func (e Environment) removeLocalData(scope store.CleanScope) error {
 	}
 
 	return nil
+}
+
+// remoteHost is the host where's base remote points at, which the forge is
+// reached at and a forge token typed into Settings is kept for, or empty
+// where the remote names none.
+func remoteHost(where Workspace) string {
+	repo, err := forge.ParseRemote(where.Base.URL)
+	if err != nil {
+		return ""
+	}
+
+	return repo.Host
 }

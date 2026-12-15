@@ -178,8 +178,9 @@ export function TextField({
 
 // Kept is where a credential the file holds none of is read from instead: a
 // variable, or a command; the keychain, where there is one, for a Slack user
-// token's secrets, which workflow keeps there alone; the environment or the forge's
-// CLI, perhaps, for the forge token, which the page cannot see; or nowhere.
+// token's secrets, which workflow keeps there alone; the keychain, or else the
+// environment or the forge's CLI, for the forge token, which the page cannot
+// see; or nowhere.
 export type Kept =
   | { from: 'variable'; name: string }
   | { from: 'command' }
@@ -197,7 +198,7 @@ function keptWords(kept: Kept): string {
     case 'keychain':
       return 'Not in the file; your keychain keeps it, where there is one'
     case 'forge sources':
-      return "Not in the file; read from the environment or the forge's CLI, when either has one"
+      return "Not in the file; your keychain keeps it, where there is one, else the environment or the forge's CLI"
     case 'nowhere':
       return 'Not set'
   }

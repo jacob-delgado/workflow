@@ -116,6 +116,8 @@ const (
 	KeyClientSecret     = "messaging.client_secret" //nolint:gosec // a setting's key, not a credential
 	KeyRefreshToken     = "messaging.refresh_token" //nolint:gosec // a setting's key, not a credential
 	KeyAccessToken      = "messaging.access_token"  //nolint:gosec // a setting's key, not a credential
+	KeyForgeToken       = "forge.token"
+	KeyForgeCLI         = "forge.cli"
 )
 
 // heldIn is every credential, and every source of one, the layer decoded as
@@ -127,6 +129,7 @@ func heldIn(layer Layer, cfg Config) []HeldCredential {
 		KeyJiraToken: cfg.Jira.Token.Reveal(), KeyJiraTokenEnv: cfg.Jira.TokenEnv,
 		KeyJiraTokenCommand: cfg.Jira.TokenCommand, KeyClientSecret: cfg.Messaging.ClientSecret.Reveal(),
 		KeyRefreshToken: cfg.Messaging.RefreshToken.Reveal(), KeyAccessToken: cfg.Messaging.AccessToken.Reveal(),
+		KeyForgeToken: cfg.Forge.Token.Reveal(), KeyForgeCLI: turnedOn(cfg.Forge.CLI),
 	} {
 		if value != "" {
 			held = append(held, HeldCredential{Layer: layer, Key: key})
@@ -134,4 +137,57 @@ func heldIn(layer Layer, cfg Config) []HeldCredential {
 	}
 
 	return held
+}
+
+// turnedOn is a switch as heldIn reads it: a word where it is on, and empty
+// where it is off, as an unset key is.
+func turnedOn(on bool) string {
+	if on {
+		return "on"
+	}
+
+	return ""
+}
+
+// keptCredential is a credential an editor may type that a keychain keeps,
+// in the item for its key and the address it names: its field, that address,
+// and the configuration without it, as the file is written where the
+// keychain keeps it.
+type keptCredential struct {
+	key   string
+	field secretField
+	// addressKey is the key that sets the address, for a refusal to name.
+	addressKey string
+	address    func(Config) string
+	without    func(Config) Config
+}
+
+// keptCredentials are every credential a keychain keeps that an editor may
+// type: the Jira token, for jira.base_url, and the forge token, for
+// forge.host, as Edit.addressed sets it.
+func keptCredentials() []keptCredential {
+	return []keptCredential{
+		{
+			key:        KeyJiraToken,
+			field:      secretField{path: KeyJiraToken, value: func(cfg Config) Secret { return cfg.Jira.Token }},
+			addressKey: "jira.base_url",
+			address:    func(cfg Config) string { return cfg.Jira.BaseURL },
+			without: func(cfg Config) Config {
+				cfg.Jira.Token = ""
+
+				return cfg
+			},
+		},
+		{
+			key:        KeyForgeToken,
+			field:      secretField{path: KeyForgeToken, value: func(cfg Config) Secret { return cfg.Forge.Token }},
+			addressKey: "forge.host",
+			address:    func(cfg Config) string { return cfg.Forge.Host },
+			without: func(cfg Config) Config {
+				cfg.Forge.Token = ""
+
+				return cfg
+			},
+		},
+	}
 }

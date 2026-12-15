@@ -166,7 +166,7 @@ func kindOf(host string) Kind {
 	switch {
 	case githubsOwn(host):
 		return KindGitHub
-	case hostname(host) == gitlabCom:
+	case Hostname(host) == gitlabCom:
 		return KindGitLab
 	default:
 		return KindUnknown

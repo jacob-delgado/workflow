@@ -138,6 +138,14 @@ func (k *keyring) keptJira() string {
 	return k.kept[jiraItem]
 }
 
+// keptIn is the secret the keychain keeps under service, or "" for none.
+func (k *keyring) keptIn(service string) string {
+	k.lock.Lock()
+	defer k.lock.Unlock()
+
+	return k.kept[service]
+}
+
 // keep has the keychain keep secret under service, as an earlier run would
 // have.
 func (k *keyring) keep(service, secret string) {

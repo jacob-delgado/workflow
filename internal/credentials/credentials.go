@@ -51,8 +51,8 @@ type Ignored []IgnoredSource
 // the sources it ignores there. Where store is a keychain, every credential,
 // and every source of one, the files name is taken out of the configuration
 // (Shown) and listed by where it is: the Jira token, jira.token_env and
-// jira.token_command, and the Slack user token's secrets; the keychain alone
-// gives each. Where it is the files, cfg
+// jira.token_command, the Slack user token's secrets, and the forge token;
+// the keychain alone gives each. forge.cli is listed and left in. Where it is the files, cfg
 // is as it was, and a repository's file naming jira.token_env or
 // jira.token_command, which only the home file may, is refused, naming each.
 // A store not looked for is refused with ErrUnknownStore. A map keyed by
@@ -97,10 +97,13 @@ func Shown(cfg config.Config, store config.CredentialStore) config.Config {
 }
 
 // withoutSources is cfg without a credential, or a source of one, a
-// keychain ignores: the Jira token's and the Slack user token's.
+// keychain ignores: the Jira token's, the Slack user token's and the forge
+// token. forge.cli stays as the file sets it, a setting Settings turns off,
+// which the wiring never routes through where a keychain keeps the token.
 func withoutSources(cfg config.Config) config.Config {
 	cfg.Jira.Token, cfg.Jira.TokenEnv, cfg.Jira.TokenCommand = "", "", ""
 	cfg.Messaging.ClientSecret, cfg.Messaging.RefreshToken, cfg.Messaging.AccessToken = "", "", ""
+	cfg.Forge.Token = ""
 
 	return cfg
 }
@@ -175,18 +178,24 @@ func (s IgnoredSource) Place(files config.Files, home string) string {
 
 // Fix is what to do about the source, a sentence of its own, which every
 // surface that lists the source gives beside it: the Slack API's address
-// pointed here or unset; any other credential kept with the command that
-// keeps its kind, then taken out of where it is.
+// pointed here or unset; forge.cli, a switch, by a token kept and the switch
+// turned off; any other credential kept with the command that keeps its
+// kind, then taken out of where it is.
 func (s IgnoredSource) Fix() string {
 	if s.What == "$"+SlackAPIVariable {
 		return "Point it at this machine, or unset it."
 	}
 
-	return "Keep it with `" + keptWith(s.What) + "`, then " + map[Where]string{
+	kept, then := "it", map[Where]string{
 		WhereHomeFile:       "remove it from there.",
 		WhereRepositoryFile: "remove it from there.",
 		WhereEnvironment:    "unset it.",
 	}[s.Where]
+	if s.What == config.KeyForgeCLI {
+		kept, then = "a token", "turn it off there."
+	}
+
+	return "Keep " + kept + " with `" + keptWith(s.What) + "`, then " + then
 }
 
 // reason is why the source is ignored: the Slack API's address, for the
@@ -207,6 +216,8 @@ func keptWith(what string) string {
 	commands := []struct{ prefix, command string }{
 		{prefix: "messaging.", command: "workflow slack login"},
 		{prefix: "jira.", command: "workflow secret set jira"},
+		{prefix: "forge.", command: "workflow secret set forge"},
+		{prefix: "$", command: "workflow secret set forge"},
 	}
 
 	for _, kept := range commands {

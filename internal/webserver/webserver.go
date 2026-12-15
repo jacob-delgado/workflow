@@ -100,6 +100,10 @@ type Deps struct {
 	// in the item for its key and address, so the file saved holds none. Nil
 	// writes them into the file as they came.
 	KeepSecrets func(ctx context.Context, typed []config.TypedSecret) error
+	// RemoteHost is the host the repository's base remote points at, which
+	// the forge is reached at and a forge token typed into Settings is kept
+	// for. Empty leaves forge.host to name it.
+	RemoteHost string
 	// Credentials is where credentials are kept here: what a read of the
 	// configuration shows leaves out every source a keychain ignores. The
 	// zero value, Unknown, shows no configuration at all.
