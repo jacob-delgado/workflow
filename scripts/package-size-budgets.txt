@@ -64,8 +64,13 @@
 # the configuration is saved and changes with nothing else; 19 is saved.go, a
 # write a save made with what its file held before, so a write the keychain or
 # Slack then refuses is taken back through one value: how a save is undone,
-# which changes only with how a save is made.
-internal/config 19
+# which changes only with how a save is made; 20 is required.go, what a
+# configuration still needs under each credential store, which changes with
+# where credentials are kept and left config.go at 572 lines; 21 is
+# handoff.go, the credentials typed into a save handed to the keychain and to
+# Slack once the file is written, which changes with how a credential is kept,
+# not how a file is written, and left save.go at 546 lines.
+internal/config 21
 
 # internal/demo — the made-up world the docs' recordings run the real
 # interfaces over, spelled one file per service it fakes (Jira, the forge and
