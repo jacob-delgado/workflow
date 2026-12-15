@@ -27,12 +27,12 @@ concurrency:
 jobs:
   # Whether a pull request changes the docs alone (scripts/docs-only.sh): then
   # Lint runs the docs gates (task lint:docs), Scan its secret scans, and the
-  # Go, web and end-to-end jobs are skipped, which ci-gate accepts for such a
-  # change only. A push to main, and a change the script cannot classify, run
-  # everything. The base branch's copy of the script decides, never the pull
-  # request's own: a change to the classifier is judged by the rules already
-  # reviewed, so one that broke it cannot skip the Script tests that would
-  # catch the break. A base without the script runs everything.
+  # Go, web, end-to-end and keychain jobs are skipped, which ci-gate accepts
+  # for such a change only. A push to main, and a change the script cannot
+  # classify, run everything. The base branch's copy of the script decides,
+  # never the pull request's own: a change to the classifier is judged by the
+  # rules already reviewed, so one that broke it cannot skip the Script tests
+  # that would catch the break. A base without the script runs everything.
   changes:
     name: Changes
     runs-on: ubuntu-latest
@@ -505,6 +505,116 @@ jobs:
           path: ci-report.md
           retention-days: 7
 
+  # Credentials on macOS: the keychain alone, proven on a real one. Every
+  # other job's tests reach a fake runner; this one makes a throwaway default
+  # keychain under $RUNNER_TEMP, the only one the opt-in tests and the canary
+  # run on, and its search list alone, so no read reaches the runner's login
+  # keychain. It runs WORKFLOW_REAL_KEYCHAIN's tests (-p 1: workflow-slack is
+  # one item for every package), the credential packages' ordinary tests,
+  # which must leave the keychain as they found it, and
+  # scripts/keychain-canary.sh over the binary as release.yml builds it,
+  # without cgo, on arm64 as RELEASE_PLATFORMS ships darwin. The ordinary run
+  # leaves out internal/cli and internal/config, whose tests have not been
+  # proven on macOS yet: a run that passes them unchanged adds them.
+  keychain-macos:
+    name: Keychain (macOS)
+    needs: [changes]
+    if: needs.changes.outputs.docs != 'true'
+    runs-on: macos-26
+    timeout-minutes: 30
+    env:
+      CGO_ENABLED: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # lefthook for the wiring tests that run it.
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: 2026.10.8 # the mise binary itself; see min_version in mise.toml
+          install_args: go jq lefthook
+      - name: Make a throwaway default keychain
+        run: |
+          keychain="${RUNNER_TEMP}/workflow-canary.keychain-db"
+          password="$(openssl rand -hex 16)"
+          security create-keychain -p "${password}" "${keychain}"
+          security set-keychain-settings -lut 3600 "${keychain}"
+          security unlock-keychain -p "${password}" "${keychain}"
+          security list-keychains -d user -s "${keychain}"
+          security default-keychain -d user -s "${keychain}"
+          echo "KEYCHAIN=${keychain}" >>"${GITHUB_ENV}"
+      - name: Prove the keychain with the opt-in tests
+        env:
+          WORKFLOW_REAL_KEYCHAIN: "1"
+        run: go test -p 1 -count=1 -run RealKeychain ./internal/keychain/... ./internal/cli/...
+      - name: Run the credential packages' ordinary tests, which reach no keychain
+        run: go test -count=1 ./internal/keychain/... ./internal/credentials/... ./internal/wiring/... ./internal/setup/...
+      - run: go build -o bin/workflow ./cmd/workflow
+      - run: scripts/keychain-canary.sh keychain bin/workflow
+      - name: Prove nothing left an item in the keychain
+        run: |
+          if security dump-keychain "${KEYCHAIN}" | grep -qF '"svce"<blob>="workflow-'; then
+            echo "::error::an item named workflow-… is left in the throwaway keychain"
+            exit 1
+          fi
+      - name: Remove the throwaway keychain
+        if: always()
+        run: |
+          if [ -n "${KEYCHAIN:-}" ]; then security delete-keychain "${KEYCHAIN}"; fi
+
+  # Credentials on Linux, proven on GNOME Keyring and without it. With
+  # secret-tool installed but no D-Bus session (DBUS_SESSION_BUS_ADDRESS,
+  # XDG_RUNTIME_DIR and DISPLAY unset, so nothing can find or start one),
+  # doctor must say there is no keychain and why, and the canary's fallback
+  # mode must find the files and the environment read as before. Then, in a
+  # D-Bus session of the job's own with GNOME Keyring unlocked by a random
+  # password, WORKFLOW_REAL_KEYCHAIN's tests (-p 1, as on macOS) and the
+  # canary's keychain mode, after which no workflow item may be left.
+  keychain-linux:
+    name: Keychain (GNOME Keyring)
+    needs: [changes]
+    if: needs.changes.outputs.docs != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: 2026.10.8 # the mise binary itself; see min_version in mise.toml
+          install_args: go jq
+      - name: Install secret-tool, GNOME Keyring and a D-Bus daemon
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libsecret-tools gnome-keyring dbus-daemon
+      - run: go build -o bin/workflow ./cmd/workflow
+      - name: Prove the files and the environment are read where no D-Bus session answers
+        run: |
+          unset DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR DISPLAY
+          home="$(mktemp -d)"
+          printf '{}\n' >"${home}/.workflow.json"
+          chmod 600 "${home}/.workflow.json"
+          said="$(HOME="${home}" bin/workflow doctor || true)"
+          grep -E '^Credentials: +files, the environment and programs, since .+' <<<"${said}"
+          scripts/keychain-canary.sh fallback bin/workflow
+      - name: Prove GNOME Keyring in a D-Bus session of the job's own
+        env:
+          WORKFLOW_REAL_KEYCHAIN: "1"
+        # The session's commands are expanded by the shell inside it, not
+        # this one.
+        run: |
+          # shellcheck disable=SC2016
+          dbus-run-session -- bash -euo pipefail -c '
+            openssl rand -hex 16 | tr -d "\n" | gnome-keyring-daemon --unlock --components=secrets >/dev/null
+            go test -p 1 -count=1 -run RealKeychain ./internal/keychain/... ./internal/cli/...
+            scripts/keychain-canary.sh keychain bin/workflow
+            if secret-tool search --all application workflow 2>/dev/null | grep -q .; then
+              echo "::error::an item of workflow is left in GNOME Keyring"
+              exit 1
+            fi
+          '
+
   # The release build, run on every change but a docs-only pull request so a
   # broken cross-compilation — or a loop that names every target the same and
   # ships one — is caught on the pull request rather than at the tag. With E2E
@@ -744,7 +854,7 @@ jobs:
   # not allow, fails the test.
   ci-gate:
     name: ci-gate
-    needs: [changes, lint, test, scripts, branch-coverage, web, e2e, e2e-engines, e2e-server, cross, scan, commit-lint]
+    needs: [changes, lint, test, scripts, branch-coverage, web, e2e, e2e-engines, e2e-server, keychain-macos, keychain-linux, cross, scan, commit-lint]
     # always(), so the gate reports a verdict even when a dependency fails —
     # without it the gate would be skipped, and a skipped required check never
     # goes green.

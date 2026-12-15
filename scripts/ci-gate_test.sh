@@ -3,11 +3,11 @@
 # Tests for ci-gate.sh: it passes only when every job it is given succeeded,
 # but for the skips it allows: Commit messages' on a push, since the job is
 # pull-request-only, though not on a pull request or with no event named, and,
-# when the change is to the docs alone, the Go, web and end-to-end jobs that
-# skip for one. Any other skip, a failure or a cancellation fails it. And it
-# holds the script to the jobs ci.yml runs, read from the workflow alone:
-# ci-gate needs every job but the three reporting ones, a docs-only pull
-# request may skip exactly the jobs whose if: skips them for one, a code
+# when the change is to the docs alone, the Go, web, end-to-end and keychain
+# jobs that skip for one. Any other skip, a failure or a cancellation fails
+# it. And it holds the script to the jobs ci.yml runs, read from the workflow
+# alone: ci-gate needs every job but the three reporting ones, a docs-only
+# pull request may skip exactly the jobs whose if: skips them for one, a code
 # change may skip none but Commit messages on a push, Commit messages' if: is
 # pull-request-only, and no other job ci-gate needs skips on anything else.
 #
@@ -29,7 +29,7 @@ verdict() {
 }
 
 readonly all_ok='{"changes":{"result":"success"},"lint":{"result":"success"},"test":{"result":"success"},"commit-lint":{"result":"success"}}'
-readonly docs_skips='{"changes":{"result":"success"},"lint":{"result":"success"},"test":{"result":"skipped"},"scripts":{"result":"skipped"},"branch-coverage":{"result":"skipped"},"web":{"result":"skipped"},"e2e":{"result":"skipped"},"e2e-engines":{"result":"skipped"},"e2e-server":{"result":"skipped"},"cross":{"result":"skipped"},"scan":{"result":"success"},"commit-lint":{"result":"success"}}'
+readonly docs_skips='{"changes":{"result":"success"},"lint":{"result":"success"},"test":{"result":"skipped"},"scripts":{"result":"skipped"},"branch-coverage":{"result":"skipped"},"web":{"result":"skipped"},"e2e":{"result":"skipped"},"e2e-engines":{"result":"skipped"},"e2e-server":{"result":"skipped"},"keychain-macos":{"result":"skipped"},"keychain-linux":{"result":"skipped"},"cross":{"result":"skipped"},"scan":{"result":"success"},"commit-lint":{"result":"success"}}'
 
 # Act & Assert
 expect_exit 0 "every job succeeded" verdict false "${all_ok}" push

@@ -77,12 +77,13 @@ configuration and module files under `docs/`, or `.rumdl.toml` or
 gate that reads a file such a change can touch plus `docs:check` and
 `test:docs`, the Go tests that hold the contract pages to the code, and then
 `task secrets`. CI does the same for such a pull request: its Changes job asks
-the script, Lint runs `task lint:docs`, Scan its secret scans, and the Go, web
-and end-to-end jobs are skipped, which ci-gate (`scripts/ci-gate.sh`) accepts
-for that change alone. With nothing measured, the pull request's coverage
-comment becomes a note that coverage was not measured for that head, naming
-the head last measured. The base branch's copy of the script decides, so a
-pull request that changes it gets every check. A push to main runs everything.
+the script, Lint runs `task lint:docs`, Scan its secret scans, and the Go, web,
+end-to-end and keychain jobs are skipped, which ci-gate
+(`scripts/ci-gate.sh`) accepts for that change alone. With nothing measured,
+the pull request's coverage comment becomes a note that coverage was not
+measured for that head, naming the head last measured. The base branch's copy
+of the script decides, so a pull request that changes it gets every check. A
+push to main runs everything.
 
 The local gate needs Node, which `mise install` provisions, and installs the
 frontend's dependencies when they are missing. CI runs the same gates, and adds
@@ -92,6 +93,16 @@ staging, committing and pushing through it. Chromium, Firefox and WebKit each
 run every spec, so they need all three browsers, installed once with
 `yarn playwright install chromium firefox webkit` in `web/`; run them for a
 change under `web/` or `internal/webserver`.
+
+CI also proves credentials on real keychains, which nothing local does: its
+Keychain (macOS) job on a throwaway default keychain, and its Keychain (GNOME
+Keyring) job first with no D-Bus session, where the files and the environment
+are read as before, then in a session of its own with GNOME Keyring unlocked.
+Each runs the opt-in tests *Tests* describes and `scripts/keychain-canary.sh`
+over the binary, which keeps a canary of each credential with `workflow secret
+set`, plants one in every source the keychain stands in for, and fails where a
+kept one is found anywhere but the keychain or a planted one is read; on Linux
+both can be run as the job runs them.
 
 The documentation's images, the terminal's recording and the web page's
 screenshots, are made by `task docs:media`, on Linux with Chromium and ffmpeg,
