@@ -254,7 +254,9 @@ for `jira.base_url`, and nothing else: `jira.token`, `jira.token_env` and
 ([Why does workflow say my jira.token is ignored?](#why-does-workflow-say-my-jiratoken-is-ignored)).
 Where there is none, workflow takes the first of three sources: `jira.token`
 in the file, then the environment variable `jira.token_env` names, then the
-output of `jira.token_command`, which runs directly with no shell. For the **forge**, the
+output of `jira.token_command`, which runs directly with no shell. For the
+**forge**, where there is a keychain, it is the keychain item for the forge's
+host alone (`workflow secret set forge`); where there is none, the
 order is the environment (`$GITHUB_TOKEN` or `$GH_TOKEN` for github.com,
 `$GITLAB_TOKEN` or `$GLAB_TOKEN` for gitlab.com or the host `$GITLAB_HOST` (or
 `$GL_HOST`) names), then `gh auth token` for that host (GitHub only; there is no
@@ -523,7 +525,10 @@ workflow: Existing git hooks]({{< relref "/docs/usage#existing-git-hooks" >}}).
 
 ### Where does workflow get my GitHub or GitLab token, when it says "no forge token found"?
 
-It checks three places, in this order: an environment variable (`$GITHUB_TOKEN`
+Where there is a keychain, it reads the keychain item for the forge's host
+alone, and the message says ``keep one with `workflow secret set forge
+HOST` ``. Where there is none, it checks three places, in this order: an
+environment variable (`$GITHUB_TOKEN`
 or `$GH_TOKEN` for github.com, `$GITLAB_TOKEN` or `$GLAB_TOKEN` for gitlab.com),
 then `gh auth token` if `gh` is installed and signed in to that host, then
 `forge.token`. If you already ran `gh auth login`, there is nothing to set.

@@ -11,13 +11,14 @@ import (
 // sameHost reports two spellings of one host. A host that was never named is
 // the same as nothing.
 func sameHost(named, host string) bool {
-	return named != "" && hostname(named) == hostname(host)
+	return named != "" && Hostname(named) == Hostname(host)
 }
 
-// hostname is a host as it is compared: lowercased, and without the scheme,
-// path or port it may have been written with. A remote over SSH carries SSH's
+// Hostname is a host as it is compared, and as the keychain item its token is
+// kept in is named for it: lowercased, and without the scheme, path or port
+// it may have been written with. A remote over SSH carries SSH's
 // port, and GITLAB_HOST has been written both bare and as an address.
-func hostname(host string) string {
+func Hostname(host string) string {
 	if _, rest, found := strings.Cut(host, "://"); found {
 		host = rest
 	}
@@ -35,7 +36,7 @@ func hostname(host string) string {
 // githubsOwn reports a host GitHub itself runs: github.com, or an Enterprise
 // Cloud tenant under ghe.com.
 func githubsOwn(host string) bool {
-	name := hostname(host)
+	name := Hostname(host)
 
 	return name == githubCom || strings.HasSuffix(name, ".ghe.com")
 }

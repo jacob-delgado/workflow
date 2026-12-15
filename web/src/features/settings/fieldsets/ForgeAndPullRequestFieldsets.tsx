@@ -11,7 +11,7 @@ import {
 // tokenHint says when a forge token kept in the file is the one used: the
 // environment and the forge's CLI come first.
 const tokenHint =
-  "A personal access token. One kept in the file is read only when neither the environment nor the forge's CLI has one."
+  "A personal access token. One typed is kept in your keychain for the forge's host where there is one; in the file, where there is none, it is read only when neither the environment nor the forge's CLI has one."
 
 // ForgeFieldset is which forge the pull requests live on and how to reach it:
 // its kind, its host, and a token or the forge's own command line.

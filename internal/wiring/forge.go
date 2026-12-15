@@ -5,6 +5,7 @@ package wiring
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -14,6 +15,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/config"
 	"github.com/jacob-delgado/workflow/internal/forge"
 	"github.com/jacob-delgado/workflow/internal/httpx"
+	"github.com/jacob-delgado/workflow/internal/keychain"
 	"github.com/jacob-delgado/workflow/internal/seams"
 )
 
@@ -415,14 +417,22 @@ type Requests struct {
 }
 
 // ReachForge chooses how requests reach repo's forge at base, and finds the
-// credential they carry: through the forge's CLI when forge.cli routes them
-// there, and otherwise over requests' HTTP client. A forge reached through
-// its CLI needs no token, since the CLI signs every request with the login it
-// already holds. The commands and doctor --online both reach the forge
-// through here, so the two cannot come to reach it differently.
+// credential they carry. Where a keychain keeps credentials, they travel over
+// requests' HTTP client with the keychain item for repo's host alone,
+// whatever settings say of a token or the CLI, and no variable or program is
+// read. Where there is none, they travel through the forge's CLI when
+// forge.cli routes them there, and otherwise over requests' HTTP client. A
+// forge reached through its CLI needs no token, since the CLI signs every
+// request with the login it already holds. The commands and doctor --online
+// both reach the forge through here, so the two cannot come to reach it
+// differently.
 func (e Environment) ReachForge(
 	ctx context.Context, settings config.Forge, repo forge.Repo, base string, requests Requests,
 ) (ForgeAccess, error) {
+	if e.keychainKeeps(ctx) {
+		return e.keptForgeAccess(ctx, repo, requests)
+	}
+
 	transport, usingCLI := e.forgeTransport(settings, repo, base, requests)
 	if usingCLI {
 		program, _ := forgeProgram(repo.Kind)
@@ -438,6 +448,27 @@ func (e Environment) ReachForge(
 	}
 
 	return ForgeAccess{Doer: transport, Token: token, Via: "token from " + source.String()}, nil
+}
+
+// keptForgeAccess is how requests reach repo's forge where a keychain keeps
+// credentials: over requests' HTTP client, with the token the keychain item
+// for repo's host keeps. None kept there is forge.ErrNoToken, saying how to
+// keep one.
+func (e Environment) keptForgeAccess(ctx context.Context, repo forge.Repo, requests Requests) (ForgeAccess, error) {
+	service := keychain.ForgeToken(forge.Hostname(repo.Host))
+
+	token, err := e.readKept(ctx, service, forge.KeychainSource(repo.Host))
+	if errors.Is(err, keychain.ErrNotStored) {
+		return ForgeAccess{}, fmt.Errorf("%w: %w", forge.ErrNoToken, err)
+	}
+
+	if err != nil {
+		return ForgeAccess{}, fmt.Errorf("reading the forge token from the keychain item %s: %w", service, err)
+	}
+
+	via := "token from the keychain item " + string(service)
+
+	return ForgeAccess{Doer: requests.HTTP, Token: forge.Token(strings.TrimSpace(token)), Via: via}, nil
 }
 
 // templatesFor reads the repository's pull request templates, where its forge

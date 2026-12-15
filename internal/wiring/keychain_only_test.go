@@ -194,7 +194,7 @@ func TestSecretsKeeperUnderAKeychain(t *testing.T) {
 			typed: config.TypedSecret{Key: config.KeyJiraToken, Address: secondJira, Secret: secondToken},
 		},
 		"refuses a credential no item is named for": {
-			typed: config.TypedSecret{Key: "forge.token", Address: "github.com", Secret: secondToken},
+			typed: config.TypedSecret{Key: "messaging.webhook_url", Address: "team", Secret: secondToken},
 			want:  errUnknownCredentialWords,
 		},
 		"says the keychain refused it": {

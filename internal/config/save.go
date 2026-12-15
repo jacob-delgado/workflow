@@ -14,6 +14,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 )
 
 // ErrChangedOnDisk is a save's refusal: the files are no longer at the
@@ -24,15 +25,16 @@ var ErrChangedOnDisk = errors.New("the configuration file changed on disk")
 // ErrNotARevision is ParseRevision's refusal of text no Revision writes.
 var ErrNotARevision = errors.New("not a configuration file revision")
 
-// ErrTokenNotKept is a save's refusal: the keychain did not keep the Jira
-// token typed into the editor, so nothing was written.
-var ErrTokenNotKept = errors.New("the keychain did not keep the Jira token typed; nothing was saved")
+// ErrTokenNotKept is a save's refusal: the keychain did not keep a token
+// typed into the editor, so nothing was written.
+var ErrTokenNotKept = errors.New("the keychain did not keep the token typed; nothing was saved")
 
 // ErrNoAddress is a save's refusal, where a keychain keeps credentials: a
 // secret typed with no address to keep its item under, so nothing was
-// written. A Jira token needs jira.base_url.
-var ErrNoAddress = errors.New("a credential typed has no address to keep it under in the keychain; " +
-	"set its address first; nothing was saved")
+// written. A Jira token needs jira.base_url, and a forge token a remote that
+// names its host or forge.host; the refusal names the key to set.
+var ErrNoAddress = errors.New("a credential typed has no address to keep it under in the keychain, " +
+	"so nothing was saved")
 
 // TypedSecret is a credential typed into an editor, for a keychain to keep:
 // the key it was typed for, the address its item is kept under, and the
@@ -335,6 +337,11 @@ type Edit struct {
 	// holds none of them. It is called only once that file is written. Nil,
 	// where there is no keychain, keeps them in the file.
 	KeepSecrets func(typed []TypedSecret) error
+	// RemoteHost is the host the base remote of the repository the editor
+	// works in points at, which the forge is reached at and a forge token
+	// typed is kept for; empty where no remote names one, and forge.host
+	// names it.
+	RemoteHost string
 }
 
 // SaveEdit writes an edited configuration over the read it was made from,
@@ -342,27 +349,28 @@ type Edit struct {
 // with the revision it left. Files changed since the read are refused with
 // ErrChangedOnDisk, and a credential the files read did not hold that would
 // land in a repository's file with ErrCredentialInRepository; either way
-// nothing is written. A Jira token typed is kept in the keychain item for its
-// address where KeepSecrets is wired, and refused with ErrNoAddress where
-// there is no address; Slack secrets typed are placed where
-// PlaceSlackCredentials is; so neither lands in a file.
+// nothing is written. A Jira or forge token typed is kept in the keychain
+// item for its address where KeepSecrets is wired, and refused with
+// ErrNoAddress where there is no address; Slack secrets typed are placed
+// where PlaceSlackCredentials is; so none lands in a file.
 //
 // The file is written first, so a save the files refuse neither replaces the
-// keychain's item nor spends the refresh token typed. The Jira token is kept
+// keychain's items nor spends the refresh token typed. The tokens are kept
 // next, and the Slack secrets placed last, since that spends the refresh
 // token and nothing may fail after it. A keychain or a Slack that refuses
-// takes the write back, unless the files have changed since; the Jira token a
+// takes the write back, unless the files have changed since; a token a
 // keychain already kept when Slack then refuses stays kept, as the token
 // typed for its address.
 func SaveEdit(edit Edit) (Config, Revision, error) {
 	incoming := KeepStored(edit.Edited, edit.Read, edit.Removed)
 	incoming.Path, incoming.Files = edit.Files.Target(), edit.Files
 
-	if edit.keepsJiraToken(incoming) && incoming.Jira.BaseURL == "" {
-		return Config{}, Revision{}, fmt.Errorf("jira.token: %w", ErrNoAddress)
+	err := refuseAddressless(edit.addressed(incoming), edit.typedKept(incoming))
+	if err != nil {
+		return Config{}, Revision{}, err
 	}
 
-	err := edit.refuseUnheld(incoming, edit.heldSecretFields(incoming))
+	err = edit.refuseUnheld(incoming, edit.heldSecretFields(incoming))
 	if err != nil {
 		return Config{}, Revision{}, err
 	}
@@ -387,14 +395,14 @@ func SaveEdit(edit Edit) (Config, Revision, error) {
 	return file, saved.Revision(), nil
 }
 
-// fileFor is what the file holds for incoming: without a Jira token the
-// keychain keeps, and without Slack secrets placed elsewhere. Slack secrets
-// typed drop the access token and its expiry, so the
-// next post refreshes with what was typed.
+// fileFor is what the file holds for incoming: without a token the keychain
+// keeps, and without Slack secrets placed elsewhere. Slack secrets typed drop
+// the access token and its expiry, so the next post refreshes with what was
+// typed.
 func (edit Edit) fileFor(incoming Config) Config {
 	file := incoming
-	if edit.keepsJiraToken(incoming) {
-		file.Jira.Token = ""
+	for _, kept := range edit.typedKept(incoming) {
+		file = kept.without(file)
 	}
 
 	if edit.typedSlackSecrets(incoming) {
@@ -409,13 +417,12 @@ func (edit Edit) fileFor(incoming Config) Config {
 }
 
 // handOff hands what the file written does not hold to where it is kept: the
-// Jira token typed to the keychain, then the Slack secrets typed to be
-// placed, which spends the refresh token.
+// tokens typed to the keychain, then the Slack secrets typed to be placed,
+// which spends the refresh token.
 func (edit Edit) handOff(incoming Config) error {
-	if edit.keepsJiraToken(incoming) {
-		err := edit.KeepSecrets([]TypedSecret{
-			{Key: KeyJiraToken, Address: incoming.Jira.BaseURL, Secret: incoming.Jira.Token},
-		})
+	kept := edit.typedKept(incoming)
+	if len(kept) > 0 {
+		err := edit.KeepSecrets(typedSecrets(edit.addressed(incoming), kept))
 		if err != nil {
 			return fmt.Errorf("%w: %w", ErrTokenNotKept, err)
 		}
@@ -462,20 +469,73 @@ func (edit Edit) slackTyped(incoming Config) Config {
 }
 
 // heldSecretFields are the credentials incoming may hold in the file: every
-// one but a Jira token typed that the keychain will keep.
+// one but a token typed that the keychain will keep.
 func (edit Edit) heldSecretFields(incoming Config) []secretField {
 	fields := fileSecretFields(incoming)
-	if !edit.keepsJiraToken(incoming) {
-		fields = append(fields, jiraTokenField())
+	typed := edit.typedKept(incoming)
+
+	for _, kept := range keptCredentials() {
+		if !slices.ContainsFunc(typed, func(other keptCredential) bool { return other.key == kept.key }) {
+			fields = append(fields, kept.field)
+		}
 	}
 
 	return fields
 }
 
-// keepsJiraToken reports a Jira token typed into the editor — not sent back as
-// it was shown — where a keychain keeps it.
-func (edit Edit) keepsJiraToken(incoming Config) bool {
-	typed := incoming.Jira.Token != "" && incoming.Jira.Token != edit.Read.Jira.Token
+// typedKept are the tokens typed into the editor — not sent back as they
+// were shown — where a keychain keeps them.
+func (edit Edit) typedKept(incoming Config) []keptCredential {
+	if edit.KeepSecrets == nil {
+		return nil
+	}
 
-	return typed && edit.KeepSecrets != nil
+	var typed []keptCredential
+
+	for _, kept := range keptCredentials() {
+		value := kept.field.value(incoming)
+		if value != "" && value != kept.field.value(edit.Read) {
+			typed = append(typed, kept)
+		}
+	}
+
+	return typed
+}
+
+// typedSecrets are the tokens kept, typed into incoming, as the keychain is
+// handed them: each with its key and the address it is kept for.
+func typedSecrets(incoming Config, kept []keptCredential) []TypedSecret {
+	typed := make([]TypedSecret, 0, len(kept))
+	for _, credential := range kept {
+		typed = append(typed, TypedSecret{
+			Key: credential.key, Address: credential.address(incoming), Secret: credential.field.value(incoming),
+		})
+	}
+
+	return typed
+}
+
+// refuseAddressless refuses a token typed, each of typed, with no address in
+// incoming to keep its item under, naming each and the key to set.
+func refuseAddressless(incoming Config, typed []keptCredential) error {
+	var refused []error
+
+	for _, kept := range typed {
+		if kept.address(incoming) == "" {
+			refused = append(refused, fmt.Errorf("%s: %w; set %s first", kept.key, ErrNoAddress, kept.addressKey))
+		}
+	}
+
+	return errors.Join(refused...)
+}
+
+// addressed is incoming as the keychain addresses its credentials: with
+// forge.host the host the base remote names, where it names one, since the
+// forge is reached there and its token read from that host's item.
+func (edit Edit) addressed(incoming Config) Config {
+	if edit.RemoteHost != "" {
+		incoming.Forge.Host = edit.RemoteHost
+	}
+
+	return incoming
 }

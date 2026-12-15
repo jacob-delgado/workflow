@@ -255,7 +255,7 @@ func unsavable(err error) (string, bool) {
 	case errors.Is(err, errSlackRefused):
 		return "Slack refused the client ID, client secret or refresh token; check them, then save again", true
 	case errors.Is(err, config.ErrTokenNotKept):
-		return "the keychain did not keep the Jira token typed, so nothing was saved; unlock it, then save again", true
+		return "the keychain did not keep the token typed, so nothing was saved; unlock it, then save again", true
 	case errors.Is(err, keychain.ErrNotRead):
 		return "the keychain could not be read, so nothing was saved; unlock it, then save again", true
 	case errors.Is(err, slackauth.ErrKeepRefused):
@@ -377,6 +377,7 @@ func (s *server) save(
 	saved, written, err := config.SaveEdit(config.Edit{
 		Files: s.files, Locks: s.deps.SaveLocks, Read: read, Over: over.file(), Edited: held, Removed: removedIn(posted),
 		PlaceSlackCredentials: s.placeSlackCredentials(ctx), KeepSecrets: s.keepSecrets(ctx),
+		RemoteHost: s.deps.RemoteHost,
 	})
 	if err != nil {
 		return config.Config{}, config.Revision{}, err

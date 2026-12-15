@@ -80,6 +80,17 @@ const Slack Service = "workflow-slack"
 // credentials are kept in is never touched by a prove.
 const SlackProbe Service = "workflow-slack-probe"
 
+// forgeItemPrefix begins the name of every item a forge token is kept in;
+// the host it is for completes it.
+const forgeItemPrefix = "workflow-forge "
+
+// ForgeToken is the item the token for the forge at host is kept in, host
+// named as the forge compares one (forge.Hostname): one item for each host,
+// so a token is only ever sent to the host it was kept for.
+func ForgeToken(host string) Service {
+	return Service(forgeItemPrefix + host)
+}
+
 // JiraToken is the item the token for the Jira at base is kept in: one item
 // for each address, so a token is only ever read back for the address it was
 // kept for. An address and the same one with trailing slashes, which a

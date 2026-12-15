@@ -7,23 +7,31 @@ weight: 30
 
 ## workflow secret remove
 
-Remove the Jira token from the keychain
+Remove a credential from the keychain
 
 ### Synopsis
 
-Remove the Jira token kept for <base_url> from the keychain; one it holds
-none for is removed already. <base_url> defaults as `secret set`'s does.
---dry-run removes nothing.
+Remove the credential of <kind> kept for <address> from the keychain; one it
+holds none for is removed already. <address> defaults as `secret set`'s
+does. --dry-run removes nothing.
+
+The kinds, and the address each is kept for:
+  jira  [<base_url>]  the Jira token; the home .workflow.json's jira.base_url
+  forge [<host>]      the forge token; the base remote's host, or else the
+                      home .workflow.json's forge.host
+A default a repository's file overrides is refused: the address is then
+given as the argument, so a repository never chooses where a credential is
+kept.
 
 ```
-workflow secret remove jira [<base_url>] [flags]
+workflow secret remove <kind> [<address>] [flags]
 ```
 
 ### Examples
 
 ```
   workflow secret remove jira                              # the home file's jira.base_url
-  workflow secret remove jira https://jira.example.com
+  workflow secret remove forge github.com
 ```
 
 ### Options

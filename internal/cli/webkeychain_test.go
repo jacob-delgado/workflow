@@ -86,3 +86,26 @@ func TestWebConfigReadAfterAHandEditReadsTheItemAlone(t *testing.T) {
 			jira.carried())
 	}
 }
+
+func TestWebSettingsKeepsATypedForgeTokenForTheRemotesHost(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	security := newSecurity()
+	repo := clitest.RepoWithRemote(t, "git@github.com:acme/widgets.git")
+	where := clitest.Place{Dir: repo, Home: t.TempDir(), Keychain: onMacOS(security)}
+	clitest.WriteFile(t, where.Home, `{"jira": {"project": "PROJ"}}`)
+	handler := servedOnMacOS(t, where)
+	read := webtest.Get(t, handler, "/api/config")
+	shown := webtest.Decode[config.Config](t, read)
+	shown.Forge.Token = "typed-forge-token-5555"
+
+	// Act
+	saved := webtest.PutConfigOver(t, handler, webtest.Marshal(t, shown), read.Header().Get("ETag"))
+
+	// Assert
+	if saved.Code != http.StatusOK || security.kept["workflow-forge github.com"] != "typed-forge-token-5555" {
+		t.Errorf("PUT /api/config = %d: %s; the keychain keeps %v; want the token in the item for github.com",
+			saved.Code, saved.Body.String(), security.kept)
+	}
+}

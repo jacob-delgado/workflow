@@ -21,12 +21,23 @@ import (
 	"github.com/jacob-delgado/workflow/internal/tui"
 )
 
-// typedJiraToken is a Jira token typed into Settings.
-const typedJiraToken = "jira-typed-token-4242"
+// typedJiraToken and typedForgeToken are tokens typed into Settings.
+const (
+	typedJiraToken  = "jira-typed-token-4242"
+	typedForgeToken = "forge-typed-token-4343"
+)
 
 // settingsUnder is a home file holding contents, and the seams of a
-// workflow whose keychain is system, reading and saving it.
+// workflow whose keychain is system, reading and saving it, in a directory
+// with no remote.
 func settingsUnder(t *testing.T, contents string, system keychain.Memo) (string, tui.Deps) {
+	t.Helper()
+
+	return settingsOn(t, contents, system, "")
+}
+
+// settingsOn is settingsUnder in a repository whose base remote is remote.
+func settingsOn(t *testing.T, contents string, system keychain.Memo, remote string) (string, tui.Deps) {
 	t.Helper()
 
 	path := writeConfig(t, contents)
@@ -36,7 +47,7 @@ func settingsUnder(t *testing.T, contents string, system keychain.Memo) (string,
 		t.Fatalf("reading the configuration: %v", err)
 	}
 
-	deps, _ := keeping(placing(t), system).Deps(t.Context(), cfg, onOrigin(t.TempDir(), ""), nil)
+	deps, _ := keeping(placing(t), system).Deps(t.Context(), cfg, onOrigin(t.TempDir(), remote), nil)
 
 	return path, deps
 }
@@ -110,5 +121,26 @@ func TestSettingsSaveOfWhatItReadKeepsTheTokenSourcesAsTheFileHoldsThem(t *testi
 		onDisk.Jira.TokenCommand != "pass show jira" {
 		t.Errorf("Save = %v; the file holds token_env %q, token_command %q (%v); want both as it held them",
 			err, onDisk.Jira.TokenEnv, onDisk.Jira.TokenCommand, readErr)
+	}
+}
+
+func TestSettingsKeepsATypedForgeTokenForTheRemotesHost(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	security := &fakeSecurity{}
+	path, deps := settingsOn(t, `{"jira": {"project": "PROJ"}}`, onMacOS(security), "git@github.com:acme/widgets.git")
+	read, over, _ := deps.Settings.Read()
+	read.Forge.Token = config.Secret(typedForgeToken)
+
+	// Act
+	_, _, err := deps.Settings.Save(t.Context(), read, nil, over)
+
+	// Assert
+	written, readErr := os.ReadFile(path)
+	if err != nil || readErr != nil || strings.Contains(string(written), typedForgeToken) ||
+		security.held() != typedForgeToken || !strings.Contains(security.line(), `"workflow-forge github.com"`) {
+		t.Errorf("Save = %v; the file holds %q (%v), the keychain %q in %q; want the token in the item "+
+			"for github.com alone", err, written, readErr, security.held(), security.line())
 	}
 }

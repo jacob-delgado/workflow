@@ -7,20 +7,26 @@ weight: 30
 
 ## workflow secret set
 
-Keep the Jira token in the keychain
+Keep a credential in the keychain
 
 ### Synopsis
 
-Keep the Jira token for <base_url> in the keychain, replacing any kept for it.
-Without <base_url>, it is the home .workflow.json's jira.base_url; one a
-repository's file sets is given as the argument, so a repository never
-chooses where a token is kept. The token is typed at a hidden prompt, or
-read from standard input where that is no terminal, one trailing line
-break dropped. Nothing is printed on stdout; a note on stderr names the
-item, never the token. --dry-run keeps nothing.
+Keep a credential of <kind> for <address> in the keychain, replacing any kept
+for it. The value is typed at a hidden prompt, or read from standard input
+where that is no terminal, one trailing line break dropped. Nothing is
+printed on stdout; a note on stderr names the item, never the value.
+--dry-run keeps nothing.
+
+The kinds, and the address each is kept for:
+  jira  [<base_url>]  the Jira token; the home .workflow.json's jira.base_url
+  forge [<host>]      the forge token; the base remote's host, or else the
+                      home .workflow.json's forge.host
+A default a repository's file overrides is refused: the address is then
+given as the argument, so a repository never chooses where a credential is
+kept.
 
 ```
-workflow secret set jira [<base_url>] [flags]
+workflow secret set <kind> [<address>] [flags]
 ```
 
 ### Examples
@@ -28,6 +34,7 @@ workflow secret set jira [<base_url>] [flags]
 ```
   workflow secret set jira                                     # typed at a hidden prompt
   pass show jira | workflow secret set jira https://jira.example.com
+  gh auth token | workflow secret set forge github.com
 ```
 
 ### Options

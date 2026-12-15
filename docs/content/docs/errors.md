@@ -136,10 +136,11 @@ refuse to start on among them, or one that changes `jira.token_command`,
 itself; one the validation refuses names each setting it refused in
 `fields`, never with a credential's value; or, where a keychain keeps
 credentials, a Jira token typed with no `jira.base_url` to keep it under,
-which the detail says to set first), a configuration file on disk that no
-longer reads as valid (the configuration in effect stands), a request for an
-issue when no tracker is configured, no `jira.review_status` to move an issue
-to, a change Jira refused, a comment with no text or with no tracker to post it
+or a forge token with no remote and no `forge.host`, which the detail says
+to set first), a configuration file on disk that no longer reads as valid
+(the configuration in effect stands), a request for an issue when no tracker
+is configured, no `jira.review_status` to move an issue to, a change Jira
+refused, a comment with no text or with no tracker to post it
 to, a comment the forge turned down (its own reason, such as a body too long, is
 in the detail), a file git would not stage or unstage, or a branch git would not
 switch to or create (git's own words stay off the wire, since a fetch it
@@ -219,8 +220,10 @@ keychain, then save again.
 Status 422. The service the request needs is not set up, so nothing was asked
 of it: a Jira token that is not configured — where there is a keychain, not
 kept in its item for the Jira address, which `workflow secret set jira`
-keeps — or that its command or variable did not give; no forge token found (`$GITHUB_TOKEN`, a `gh` sign-in, `$GITLAB_TOKEN`
-or `forge.token`); a base remote (upstream in a fork's clone, else origin) or a
+keeps — or that its command or variable did not give; no forge token found
+(where there is a keychain, none kept in its item for the forge's host, which
+`workflow secret set forge` keeps; else `$GITHUB_TOKEN`, a `gh` sign-in,
+`$GITLAB_TOKEN` or `forge.token`); a base remote (upstream in a fork's clone, else origin) or a
 branch's push remote that names no repository on a forge, or a forge workflow
 cannot tell (set `forge.kind` and `forge.host`); no Taskwarrior
 installed, a task program that is not Taskwarrior (go-task, most likely), or

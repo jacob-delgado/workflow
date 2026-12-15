@@ -559,3 +559,15 @@ func TestAKeychainStoreRefusesWithoutAnAccountName(t *testing.T) {
 		})
 	}
 }
+
+func TestAForgeTokensItemIsNamedForItsHost(t *testing.T) {
+	t.Parallel()
+
+	// Act
+	service := keychain.ForgeToken("github.example.com")
+
+	// Assert
+	if service != "workflow-forge github.example.com" {
+		t.Errorf("ForgeToken = %q, want workflow-forge and the host", service)
+	}
+}

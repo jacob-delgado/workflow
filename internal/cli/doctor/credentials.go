@@ -211,7 +211,7 @@ func checkForge(ctx context.Context, run doctorRun, remote string) (credentialLi
 
 	access, err := process.ReachForge(ctx, run.cfg.Forge, repo, base, requests)
 	if err != nil {
-		return noForgeToken(ctx, process.Available, repo, err)
+		return noForgeToken(ctx, run.store, process.Available, repo, err)
 	}
 
 	client := forge.New(run.log.Wrap("forge", access.Doer), base, access.Token).On(repo.Kind)
@@ -224,8 +224,12 @@ func checkForge(ctx context.Context, run doctorRun, remote string) (credentialLi
 // reached, as when gh was stopped before it answered. A lookup cut short says
 // nothing of whether there is a token to find.
 func noForgeToken(
-	ctx context.Context, available func(string) bool, repo forge.Repo, err error,
+	ctx context.Context, store config.CredentialStore, available func(string) bool, repo forge.Repo, err error,
 ) (credentialLine, error) {
+	if errors.Is(err, forge.ErrNoToken) && store != config.CredentialStoreFiles {
+		return credentialMissing("forge", noKeptForgeTokenMessage(available, repo.Kind, repo.Host))
+	}
+
 	if errors.Is(err, forge.ErrNoToken) {
 		return credentialMissing("forge", noForgeTokenMessage(available, repo.Kind, repo.Host))
 	}
@@ -251,6 +255,21 @@ func noForgeTokenMessage(available func(string) bool, kind forge.Kind, host stri
 	default:
 		return "none — " + forge.Sources(kind, host)
 	}
+}
+
+// noKeptForgeTokenMessage explains why no forge token resolved where a
+// keychain keeps credentials: the keychain item for host holds none, and is
+// the one place read. A gh or glab installed is never asked there, which a
+// person signed in with it would otherwise not know.
+func noKeptForgeTokenMessage(available func(string) bool, kind forge.Kind, host string) string {
+	message := "none in the keychain — " + forge.KeychainSource(host)
+
+	program := map[forge.Kind]string{forge.KindGitHub: "gh", forge.KindGitLab: "glab", forge.KindUnknown: ""}[kind]
+	if available(program) {
+		message += "; " + program + " is installed, but where a keychain keeps credentials its login is never asked"
+	}
+
+	return message
 }
 
 // askForge asks the forge who the credential belongs to, and says beside the

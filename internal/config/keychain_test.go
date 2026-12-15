@@ -57,15 +57,18 @@ func TestHeldRecordsEachLayersKeys(t *testing.T) {
 
 	// Arrange
 	files := layeredOver(t, `{"jira": {"base_url": "`+jiraURL+`", "Token": "jira-token-home-1234",
-		"token_env": "JIRA_TOKEN"}, "messaging": {"Refresh_Token": "xoxe-1-home", "access_token": ""}}`,
+		"token_env": "JIRA_TOKEN"}, "messaging": {"Refresh_Token": "xoxe-1-home", "access_token": ""},
+		"forge": {"token": "forge-token-home", "cli": true}}`,
 		`{"jira": {"token_command": "pass show jira", "token": ""},
-		"messaging": {"client_secret": "secret-repo-5678", "access_token": "xoxe.xoxp-repo"}}`)
+		"messaging": {"client_secret": "secret-repo-5678", "access_token": "xoxe.xoxp-repo"}, "forge": {"cli": false}}`)
 
 	// Act
 	cfg, _, err := config.LoadLayersAt(files)
 
 	// Assert
 	want := []config.HeldCredential{
+		{Layer: config.LayerHome, Key: config.KeyForgeCLI},
+		{Layer: config.LayerHome, Key: config.KeyForgeToken},
 		{Layer: config.LayerHome, Key: config.KeyJiraToken},
 		{Layer: config.LayerHome, Key: config.KeyJiraTokenEnv},
 		{Layer: config.LayerHome, Key: config.KeyRefreshToken},

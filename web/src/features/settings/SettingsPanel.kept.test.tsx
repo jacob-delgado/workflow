@@ -56,7 +56,7 @@ test.each([
     group: 'Forge',
     label: 'Token',
     kept: { forge: { ...mockConfig.forge, token: '' } },
-    said: "Not in the file; read from the environment or the forge's CLI, when either has one",
+    said: "Not in the file; your keychain keeps it, where there is one, else the environment or the forge's CLI",
   },
   {
     section: 'Messaging',
@@ -87,7 +87,7 @@ test.each([
   },
 )
 
-test("the forge token in the file is said to give way to the environment's and the CLI's", async () => {
+test("the forge token is said to be the keychain's, or else to give way to the environment's and the CLI's", async () => {
   // Arrange
   readsAs(mockConfig)
   await inSection('Forge and pull requests')
@@ -97,7 +97,7 @@ test("the forge token in the file is said to give way to the environment's and t
 
   // Assert
   expect(description(token)).toContain(
-    "One kept in the file is read only when neither the environment nor the forge's CLI has one.",
+    "One typed is kept in your keychain for the forge's host where there is one; in the file, where there is none, it is read only when neither the environment nor the forge's CLI has one.",
   )
 })
 

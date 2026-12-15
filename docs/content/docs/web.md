@@ -790,8 +790,12 @@ keychain, the token is its item for the Jira address alone, and Settings shows
 no token, variable or command the file holds, which it keeps as the file holds
 them when you save; for Slack's
 client secret and refresh token, that your keychain keeps it, where there is
-one; for the forge token, not in the file, read from the environment or
-the forge's CLI when either has one — both come before a token the file keeps;
+one; for the forge token, that your keychain keeps it, where there is one,
+else that the environment or the forge's CLI gives it when either has one —
+both come before a token the file keeps; a forge token typed is kept in the
+keychain item for the host the repository's remote points at, or with no
+remote for `forge.host`, where there is a keychain, and refused, saving
+nothing, with neither;
 or *Not set*. Once you type one, it says it replaces the stored one when you
 save. Beside each one the file holds — the Jira token, the forge token, Slack's
 client secret and refresh token, the webhook URL and each Jira header —

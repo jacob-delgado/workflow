@@ -184,7 +184,7 @@ refused]({{< relref "/docs/faq#when-the-configuration-file-is-refused" >}}).
 | `messaging.auto_announce` | no | Arm the announcement of a pull request the terminal or `--web` opens, to post once its CI passes. On by default; `false` arms nothing when the terminal or `--web` opens a pull request, as a repository with no CI may want. `w`, Announce when CI passes, `--when-green` and `pr --announce` still wait when asked. |
 | `forge.kind` | on-prem only | `github` or `gitlab`, in lowercase, for a host whose name says neither. Anything else, `GitHub` included, is refused when the file loads. |
 | `forge.host` | with `forge.kind` | The host `forge.kind` and `forge.token` are for, e.g. `git.example.com`. |
-| `forge.token` | **no** | GitHub or GitLab token. Usually leave it empty — see below. |
+| `forge.token` | **no** | GitHub or GitLab token where there is no keychain; where there is one, the keychain item for the forge's host alone gives it, and this is ignored, with a warning. Usually leave it empty — see below. |
 | `forge.cli` | no | Route forge API calls through the forge's own command-line tool — `gh` for GitHub, `glab` for GitLab — instead of over HTTP, so the login that tool already holds carries the request. This is what reaches a forge behind an SSO gateway a bare token cannot. Falls back to HTTP when the tool is not installed. Defaults to `false`. |
 | `ui.mouse` | no | Capture the mouse, so a click focuses a pane or selects a row. Defaults to `true`. |
 | `ui.ascii` | no | Draw borders and glyphs in plain ASCII, in the interface and on the live line a command keeps while it waits. Defaults to `false`. |
@@ -334,13 +334,16 @@ The interface and `workflow --web` scope a view alike, and the web's
 
 Where there is a keychain — macOS always, and Linux where `secret-tool` and a
 Secret Service answer (see [below](#the-operating-systems-keychain)) — the Jira
-token is read from the keychain item kept for `jira.base_url`, and a Slack
-user token's secrets from the item `workflow-slack`, and from nowhere else. A
-`jira.token` in any `.workflow.json`, `jira.token_env` and
-`jira.token_command`, and a `messaging.client_secret`, `refresh_token` or
-`access_token`, are ignored there: never read, never run, never moved and
-never refused. So is a `WORKFLOW_SLACK_API` naming an address off this
-machine. Each command that loads the configuration warns once on stderr
+token is read from the keychain item kept for `jira.base_url`, a Slack user
+token's secrets from the item `workflow-slack`, and the forge token from the
+item kept for the forge's host, and from nowhere else. A `jira.token` in any
+`.workflow.json`, `jira.token_env` and `jira.token_command`; a
+`messaging.client_secret`, `refresh_token` or `access_token`; and a
+`forge.token`, `forge.cli`, `$GITHUB_TOKEN`, `$GH_TOKEN`,
+`$GH_ENTERPRISE_TOKEN`, `$GITHUB_ENTERPRISE_TOKEN`, `$GITLAB_TOKEN`,
+`$GLAB_TOKEN` and `gh`'s login are ignored there: never read, never run,
+never moved and never refused. So is a `WORKFLOW_SLACK_API` naming an
+address off this machine. Each command that loads the configuration warns once on stderr
 of each it ignores, naming the key and the file it is in, never its value,
 `--quiet` or not, for example:
 
@@ -349,8 +352,12 @@ WARN jira.token in ~/.workflow.json is ignored: workflow reads credentials from 
 ```
 
 Keep the Jira token in the keychain with `workflow secret set jira`,
-`workflow config init` or Settings, and the Slack user token with `workflow
-slack login` or Settings, then delete the ignored keys from the file. `workflow doctor` and the terminal
+`workflow config init` or Settings, the Slack user token with `workflow
+slack login` or Settings, and the forge token with `workflow secret set
+forge` or Settings, then delete the ignored keys from the file and unset the
+ignored variables. A `gh` or `glab` login cannot be seen without reading
+their store, so it is never listed; `workflow doctor --online` says when one
+is installed and not asked. `workflow doctor` and the terminal
 interface say nothing of them on stderr. Settings shows none of them; a save
 keeps them as the file holds them, and Remove still takes one out.
 
@@ -437,10 +444,19 @@ pass show jira | workflow secret set jira https://jira.example.com
 workflow secret remove jira                                # take it out again
 ```
 
+`workflow secret set forge` keeps a forge token in the item named for its
+host — `workflow-forge github.com` — for the host the base remote points at,
+or with no remote, the home file's `forge.host`, or the host given:
+
+```sh
+gh auth token | workflow secret set forge                  # the base remote's host
+workflow secret set forge git.example.com                  # typed at a hidden prompt
+```
+
 A repository's file never chooses where a token goes: where one sets the
-`jira.base_url` in effect, give the address as the argument. Where there is no
-keychain, `secret` is refused (exit 4) and the token stays where the file, the
-environment or a program gives it.
+`jira.base_url` or `forge.host` in effect, give the address as the argument.
+Where there is no keychain, `secret` is refused (exit 4) and the token stays
+where the file, the environment or a program gives it.
 
 `workflow config init` keeps the token there for you, asking nothing, for your
 home file (`--global`) or a repository's alike: it saves it in the item for
@@ -726,8 +742,13 @@ message before it is posted, so you see exactly what will go out.
 
 ## The forge token you probably do not need
 
-`forge.token` is consulted **last**, and most people never set it. workflow looks
-for a GitHub or GitLab credential in this order:
+Where there is a keychain, the forge token is the keychain item for the
+forge's host alone, kept with `workflow secret set forge`: none of the
+sources below is read, and `forge.cli` routes nothing through `gh` or `glab`,
+so a forge only they could reach, behind an SSO gateway say, needs a token in
+the keychain. Where there is none, `forge.token` is consulted **last**, and
+most people never set it. workflow looks for a GitHub or GitLab credential in
+this order:
 
 1. `$GITHUB_TOKEN` or `$GH_TOKEN` (`$GITLAB_TOKEN` or `$GLAB_TOKEN` for GitLab)
 2. `gh auth token`, if `gh` is installed and signed in to that host

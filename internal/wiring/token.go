@@ -11,6 +11,7 @@ import (
 
 	"github.com/jacob-delgado/workflow/internal/config"
 	"github.com/jacob-delgado/workflow/internal/credentials"
+	"github.com/jacob-delgado/workflow/internal/forge"
 	"github.com/jacob-delgado/workflow/internal/keychain"
 	"github.com/jacob-delgado/workflow/internal/proc"
 )
@@ -91,7 +92,7 @@ func (e Environment) keychainToken(
 	service := keychain.JiraToken(settings.BaseURL)
 	origin := credentials.Origin{Source: credentials.SourceKeychainItem, Name: string(service)}
 
-	token, err := e.readKept(ctx, service)
+	token, err := e.readKept(ctx, service, "keep one with `workflow secret set jira`")
 	if err != nil {
 		return "", origin, fmt.Errorf("reading the Jira token from %s: %w", origin, err)
 	}
@@ -102,9 +103,9 @@ func (e Environment) keychainToken(
 // readKept is the secret the keychain found here keeps under service. One
 // it holds none of is told apart from a keyring locked since it was found,
 // whose read says nothing either: the keychain is doubted, probed again where
-// that can tell, before the secret is said to be not kept, with how to keep
-// one.
-func (e Environment) readKept(ctx context.Context, service keychain.Service) (string, error) {
+// that can tell, before the secret is said to be not kept, with keepOne, how
+// to keep one.
+func (e Environment) readKept(ctx context.Context, service keychain.Service, keepOne string) (string, error) {
 	item, err := e.keychainItem(ctx, service)
 	if err != nil {
 		return "", err
@@ -125,7 +126,7 @@ func (e Environment) readKept(ctx context.Context, service keychain.Service) (st
 		return "", lockedErr
 	}
 
-	return "", fmt.Errorf("%w; keep one with `workflow secret set jira`", err)
+	return "", fmt.Errorf("%w; %s", err, keepOne)
 }
 
 // Keeper keeps a secret typed into setup or config init in the keychain
@@ -162,11 +163,12 @@ func (e Environment) SecretsKeeper(ctx context.Context) func(ctx context.Context
 
 	return func(ctx context.Context, typed []config.TypedSecret) error {
 		for _, secret := range typed {
-			if secret.Key != config.KeyJiraToken {
+			service, known := itemFor(secret)
+			if !known {
 				return fmt.Errorf("%s: %w", secret.Key, errUnknownCredential)
 			}
 
-			err := e.keep(ctx, keychain.JiraToken(secret.Address), secret.Secret.Reveal())
+			err := e.keep(ctx, service, secret.Secret.Reveal())
 			if err != nil {
 				return err
 			}
@@ -174,6 +176,20 @@ func (e Environment) SecretsKeeper(ctx context.Context) func(ctx context.Context
 
 		return nil
 	}
+}
+
+// itemFor is the keychain item a credential typed is kept in, by its key and
+// address, and false for a key no item is named for.
+func itemFor(typed config.TypedSecret) (keychain.Service, bool) {
+	named, known := map[string]func(address string) keychain.Service{
+		config.KeyJiraToken:  keychain.JiraToken,
+		config.KeyForgeToken: func(host string) keychain.Service { return keychain.ForgeToken(forge.Hostname(host)) },
+	}[typed.Key]
+	if !known {
+		return "", false
+	}
+
+	return named(typed.Address), true
 }
 
 // keychainKeeps reports whether a keychain keeps typed secrets here, by what
