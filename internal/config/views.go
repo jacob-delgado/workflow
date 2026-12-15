@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
+	"regexp"
 	"slices"
 	"strings"
 )
@@ -33,10 +34,27 @@ type Issues struct {
 	Forge bool `json:"forge"`
 }
 
-// validateHeaders refuses two jira.headers that differ only in case: HTTP
-// reads them as one header, and each request would send whichever the map
-// happened to set last.
+// ErrHeaderName reports a jira.headers name that is no HTTP field name.
+var ErrHeaderName = errors.New("a jira.headers name is a token of letters, digits and " +
+	"!#$%&'*+-.^_`|~ alone, as HTTP names a header")
+
+// headerToken matches an HTTP field name, a token (RFC 9110, section 5.1):
+// one or more of the letters, the digits and !#$%&'*+-.^_`|~.
+var headerToken = regexp.MustCompile("^[!#$%&'*+\\-.^_`|~0-9A-Za-z]+$")
+
+// validateHeaders refuses a jira.headers name that is no HTTP token, which
+// net/http would refuse on every request, and which would otherwise reach a
+// keychain item's name and every warning, quoting it with %q so no control
+// character reaches a terminal; and two that differ only in case: HTTP reads
+// them as one header, and each request would send whichever the map happened
+// to set last.
 func (c Config) validateHeaders() error {
+	for _, name := range slices.Sorted(maps.Keys(c.Jira.Headers)) {
+		if !headerToken.MatchString(name) {
+			return refusing("jira.headers", fmt.Errorf("%w: %q", ErrHeaderName, name))
+		}
+	}
+
 	if first, second, same := sameNamed(slices.Collect(maps.Keys(c.Jira.Headers)), http.CanonicalHeaderKey); same {
 		return refusing("jira.headers",
 			fmt.Errorf("%w: jira.headers %q and %q name the same header", ErrSameName, first, second))
