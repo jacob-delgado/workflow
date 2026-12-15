@@ -408,7 +408,17 @@ leaves the forge's issues as the tracker — `jira_url`, `jira_auth_mode`,
 `messaging_target`, `messaging_mode`, `world_readable`, then `missing` and
 `problems`: the required fields still empty and the values filled in wrong, each
 `null` when there are none), or `config_problem` when the file did not load; and
-`credentials` (`checked`, and with `--online` over a file that loaded,
+`credentials` (over a file that loaded, `store`, where credentials are kept —
+`keychain`, the macOS keychain; `secret_service`, a Linux desktop's Secret
+Service; or `files`, the files, the environment and programs, where there is
+no keychain — and `why`, why there is none, or why the Secret Service there
+gives none until it answers, left out where a keychain answers; `ignored`,
+each source of a credential the keychain leaves unread, `where` —
+`home_file`, `repository_file` or `environment` — `file`, the file written
+from your home, left out for the environment, `what`, its key or
+variable, never its value, and `fix`, what to do about it, the sentence the
+prose report prints under it, or `null` when there are none, which are warnings
+that leave the exit status alone; `checked`, and with `--online`,
 `results`: `service`, `status` — `ok`, `missing`, `rejected`, `unreachable` or
 `unchecked` — and `detail`). It exits as the prose report does: a field missing,
 a value filled in wrong or a file other users can reach exits 3. A `rejected`

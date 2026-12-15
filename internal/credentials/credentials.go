@@ -130,21 +130,33 @@ func refuseHomeOnly(cfg config.Config) error {
 	return fmt.Errorf("%s: %w: %w", cfg.Files.Repo, config.ErrInvalid, errors.Join(refused...))
 }
 
-// Sentence is the source in a person's words: what it is, where, and what to
-// do about it, the file written from home, every part of it free of control
-// characters, so a key a file chose reaches no terminal as a sequence.
+// Sentence is the source in a person's words: what it is, where, why it is
+// ignored and what to do about it, as Named names it and Fix says.
 func (s IgnoredSource) Sentence(files config.Files, home string) string {
-	return fmt.Sprintf("%s in %s is ignored: workflow reads credentials from the keychain alone here. "+
-		"Keep it with `workflow secret set jira`, then remove it from there.",
-		sanitize.Line(s.What), sanitize.Line(s.place(files, home)))
+	return s.Named(files, home) + " is ignored: workflow reads credentials from the keychain alone here. " + s.Fix()
 }
 
-// place is where the source is, for a person: its file written from home, or
-// the environment.
-func (s IgnoredSource) place(files config.Files, home string) string {
-	return map[Where]string{
+// Fix is what to do about the source, a sentence of its own: keep the
+// credential with the command that keeps it, then take it out of where it
+// is. Every surface that lists the source gives it beside it.
+func (s IgnoredSource) Fix() string {
+	return "Keep it with `workflow secret set jira`, then remove it from there."
+}
+
+// Named is the source in a few words: what it is, in its Place, free of
+// control characters, so a key a file chose reaches no terminal as a
+// sequence.
+func (s IgnoredSource) Named(files config.Files, home string) string {
+	return sanitize.Line(s.What) + " in " + s.Place(files, home)
+}
+
+// Place is where the source is, for a person: its file written from home, or
+// the environment, free of control characters, so a directory's name
+// reaches no terminal as a sequence.
+func (s IgnoredSource) Place(files config.Files, home string) string {
+	return sanitize.Line(map[Where]string{
 		WhereHomeFile:       workdirs.Shown(files.Home, home),
 		WhereRepositoryFile: workdirs.Shown(files.Repo, home),
 		WhereEnvironment:    "the environment",
-	}[s.Where]
+	}[s.Where])
 }

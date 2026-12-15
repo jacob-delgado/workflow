@@ -185,6 +185,14 @@ func sourcesValued(t *testing.T, token, variable, command string) string {
 	return string(encoded)
 }
 
+// Ana's home, the file in it, and a repository's file outside it, where the
+// tests name a source.
+const (
+	anasHome = "/home/ana"
+	anasFile = anasHome + "/.workflow.json"
+	apiFile  = "/src/api/.workflow.json"
+)
+
 func TestIgnoredIsTheSameWhateverTheSecretValues(t *testing.T) {
 	t.Parallel()
 
@@ -197,7 +205,7 @@ func TestIgnoredIsTheSameWhateverTheSecretValues(t *testing.T) {
 	_, secondIgnored, _ := credentials.Apply(other, config.CredentialStoreSecretService)
 
 	// Assert
-	files := config.Files{Home: "/home/ana/.workflow.json", Repo: "/src/api/.workflow.json"}
+	files := config.Files{Home: anasFile, Repo: apiFile}
 	if !reflect.DeepEqual(firstIgnored, secondIgnored) || len(firstIgnored) == 0 ||
 		sentences(firstIgnored, files) != sentences(secondIgnored, files) {
 		t.Errorf("ignored %+v and %+v; want the same list and the same words whatever the values",
@@ -210,7 +218,7 @@ func sentences(ignored credentials.Ignored, files config.Files) string {
 	lines := make([]string, 0, len(ignored))
 
 	for _, source := range ignored {
-		lines = append(lines, source.Sentence(files, "/home/ana"))
+		lines = append(lines, source.Sentence(files, anasHome))
 	}
 
 	return strings.Join(lines, "\n")
@@ -257,7 +265,7 @@ func TestASentenceCarriesNoControlByte(t *testing.T) {
 	files := config.Files{Repo: "/src/\x1b[2Japi/.workflow.json"}
 
 	// Act
-	said := source.Sentence(files, "/home/ana")
+	said := source.Sentence(files, anasHome)
 
 	// Assert
 	if strings.ContainsFunc(said, unicode.IsControl) {
@@ -268,7 +276,7 @@ func TestASentenceCarriesNoControlByte(t *testing.T) {
 func TestASentenceSaysWhereTheSourceIs(t *testing.T) {
 	t.Parallel()
 
-	files := config.Files{Home: "/home/ana/.workflow.json", Repo: "/src/api/.workflow.json"}
+	files := config.Files{Home: anasFile, Repo: apiFile}
 	cases := map[credentials.Where]string{
 		credentials.WhereHomeFile:       "jira.token in ~/.workflow.json is ignored",
 		credentials.WhereRepositoryFile: "jira.token in /src/api/.workflow.json is ignored",
@@ -283,13 +291,57 @@ func TestASentenceSaysWhereTheSourceIs(t *testing.T) {
 			source := credentials.IgnoredSource{Where: where, What: config.KeyJiraToken}
 
 			// Act
-			said := source.Sentence(files, "/home/ana")
+			said := source.Sentence(files, anasHome)
 
 			// Assert
 			if !strings.HasPrefix(said, want) || !strings.Contains(said, "keychain alone") {
 				t.Errorf("Sentence = %q, want it to begin %q and say the keychain alone is read", said, want)
 			}
 		})
+	}
+}
+
+func TestANameSaysWhatAndWhere(t *testing.T) {
+	t.Parallel()
+
+	files := config.Files{Home: anasFile, Repo: apiFile}
+	cases := map[credentials.Where]string{
+		credentials.WhereHomeFile:       "jira.token in ~/.workflow.json",
+		credentials.WhereRepositoryFile: "jira.token in /src/api/.workflow.json",
+		credentials.WhereEnvironment:    "jira.token in the environment",
+	}
+
+	for where, want := range cases {
+		t.Run(want, func(t *testing.T) {
+			t.Parallel()
+
+			// Arrange
+			source := credentials.IgnoredSource{Where: where, What: config.KeyJiraToken}
+
+			// Act
+			named := source.Named(files, anasHome)
+
+			// Assert
+			if named != want {
+				t.Errorf("Named = %q, want %q", named, want)
+			}
+		})
+	}
+}
+
+func TestAPlaceCarriesNoControlByte(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	source := credentials.IgnoredSource{Where: credentials.WhereRepositoryFile, What: config.KeyJiraToken}
+	files := config.Files{Repo: anasHome + "/\x1b]52;c;eA==\x07api/.workflow.json"}
+
+	// Act
+	place := source.Place(files, anasHome)
+
+	// Assert
+	if want := "~/api/.workflow.json"; place != want {
+		t.Errorf("Place = %q, want %q", place, want)
 	}
 }
 

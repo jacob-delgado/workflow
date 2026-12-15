@@ -350,6 +350,24 @@ config init` or Settings, then delete the ignored keys from the file. `workflow 
 interface say nothing of them on stderr. Settings shows none of them; a save
 keeps them as the file holds them, and Remove still takes one out.
 
+`workflow doctor` says where credentials are kept on its `Credentials` row —
+the macOS keychain, the Secret Service, or the files, the environment and
+programs, and why there is no keychain — and lists each ignored source on
+its `Ignored` rows, by key and file, never by value, with what to do about
+it under it. They are warnings: they
+leave doctor's verdict and exit status as they were. A Secret Service that is
+there but did not answer — a locked keyring, or an unlock prompt nobody
+answered — gives no credential until it does, and doctor says so and why:
+unlock the keyring and run it again.
+
+```text
+Credentials:   the macOS keychain (/usr/bin/security) alone
+Ignored:       jira.token in ~/.workflow.json
+                 Keep it with `workflow secret set jira`, then remove it from there.
+               jira.token_env in ~/src/api/.workflow.json
+                 Keep it with `workflow secret set jira`, then remove it from there.
+```
+
 Where there is no keychain — a server, a container, WSL, SSH without a D-Bus
 session — nothing is ignored: the token comes from the file, a program or an
 environment variable, as below.

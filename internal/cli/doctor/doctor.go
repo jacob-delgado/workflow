@@ -21,8 +21,10 @@ import (
 	"github.com/jacob-delgado/workflow/internal/cli/cmdkit"
 	"github.com/jacob-delgado/workflow/internal/cli/console"
 	"github.com/jacob-delgado/workflow/internal/config"
+	"github.com/jacob-delgado/workflow/internal/credentials"
 	"github.com/jacob-delgado/workflow/internal/forge"
 	"github.com/jacob-delgado/workflow/internal/gitrepo"
+	"github.com/jacob-delgado/workflow/internal/keychain"
 	"github.com/jacob-delgado/workflow/internal/proc"
 	"github.com/jacob-delgado/workflow/internal/wiring"
 )
@@ -75,8 +77,9 @@ func NewCmd(prompt cmdkit.Prompt) *cobra.Command {
 		Short: "Report the repository, tooling, and configuration in effect",
 		Long: "Report the git repository this session is in, which external\n" +
 			"programs are installed, where the store keeps its files — or why it\n" +
-			"keeps none — which " + config.FileName + " is in effect, and which\n" +
-			"required fields are still empty.\n\n" +
+			"keeps none — which " + config.FileName + " is in effect, which\n" +
+			"required fields are still empty, and where credentials are kept,\n" +
+			"with each source a keychain leaves ignored.\n\n" +
 			"Makes no network calls by default, so it is safe to run anywhere and\n" +
 			"tells you only that a credential is present. Add --online to ask Jira,\n" +
 			"your forge and Slack whether each credential works; a webhook is left\n" +
@@ -109,7 +112,7 @@ func runDoctorCommand(cmd *cobra.Command, prompt cmdkit.Prompt, online, asJSON b
 
 	run := doctorRun{online: online, dryRun: cmdkit.DryRunRequested(cmd), log: requestLog, env: cmdkit.EnvironmentOf(cmd)}
 	run.dir, run.dirErr = cmdkit.WorkingDir(cmd)
-	run.cfg, run.store, run.loadErr = run.configuration(cmd.Context())
+	run.loadErr = run.load(cmd.Context())
 
 	report := func(out cmdkit.Output, live console.Wait) error {
 		run.live = live
@@ -138,9 +141,12 @@ type doctorRun struct {
 	cfg     config.Config
 	loadErr error
 	// store is where credentials are kept here, which the configuration is
-	// read as.
-	store  config.CredentialStore
-	online bool
+	// read as, by what was found of the keychain; ignored is every source of
+	// a credential the files name that the keychain leaves unread.
+	store    config.CredentialStore
+	keychain keychain.Finding
+	ignored  credentials.Ignored
+	online   bool
 	// dryRun holds back a refresh of the Slack user token, which writes.
 	dryRun bool
 	log    *wiring.RequestLog
@@ -151,18 +157,20 @@ type doctorRun struct {
 	env cmdkit.Environment
 }
 
-// configuration loads the configuration that applies in the directory run was
-// run from, as it is read where credentials are kept here, found under ctx,
-// or passes on why that directory cannot be named. Doctor says nothing on
-// stderr of the sources a keychain ignores.
-func (run doctorRun) configuration(ctx context.Context) (config.Config, config.CredentialStore, error) {
+// load reads the configuration that applies in the directory run was run
+// from into run, as it is read where credentials are kept here, found under
+// ctx, with the keychain found and the sources it leaves unread, or passes on
+// why that directory cannot be named. Doctor says nothing on stderr of the
+// sources a keychain ignores: its report lists them.
+func (run *doctorRun) load(ctx context.Context) error {
 	if run.dirErr != nil {
-		return config.Config{}, config.CredentialStoreUnknown, run.dirErr
+		return run.dirErr
 	}
 
 	loaded, err := cmdkit.LoadCredentialed(ctx, run.env.Process, run.dir)
+	run.cfg, run.store, run.keychain, run.ignored = loaded.Shown, loaded.Store(), loaded.Keychain, loaded.Ignored
 
-	return loaded.Shown, loaded.Store, err
+	return err
 }
 
 // runDoctor writes the report. Every section runs even when an earlier one found
@@ -334,6 +342,7 @@ func reportConfiguration(out io.Writer, run doctorRun, remote string) error {
 	// The target, never the credential: a webhook URL is itself the secret, and
 	// this output is what the bug report template invites people to paste.
 	field(out, cfg.Messaging.Service(), fmt.Sprintf("%s (%s)", cfg.Messaging.Target(), cfg.Messaging.Mode()))
+	reportKept(out, run)
 
 	review := reviewConfiguration(cfg, run.store)
 	reportSharedMode(out, review.sharedPath, review)

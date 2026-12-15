@@ -23,12 +23,18 @@ import (
 const notChecked = "Credentials were not checked. Add --online to ask Jira, your forge and Slack; " +
 	"a webhook is left unchecked.\n"
 
+// keptInFiles is the report's Credentials row on a system workflow reaches
+// no keychain on, as every test's is that names none.
+const keptInFiles = "Credentials:   files, the environment and programs, " +
+	"since workflow reaches no keychain on this system\n"
+
 // webhookJira is the configuration section of completeConfig.
 func webhookJira(path string) string {
 	return "Configuration: " + path + "\n" +
 		"Tracker:       Jira at https://jira.example.com\n" +
 		"Jira:          https://jira.example.com (bearer token)\n" +
-		"Slack:         the channel its webhook is bound to (incoming webhook)\n"
+		"Slack:         the channel its webhook is bound to (incoming webhook)\n" +
+		keptInFiles
 }
 
 // reportHead is every section the report gives before the configuration's,
@@ -86,7 +92,8 @@ func TestDoctorReportsWhatIsMissingAndWrongWordForWord(t *testing.T) {
 	got, want := reportIn(t, dir, "Configuration: "+path+"\n"+
 		"Tracker:       Jira at https://jira.example.com\n"+
 		"Jira:          https://jira.example.com (bearer token)\n"+
-		"Slack:         (not set) (none)\n\n"+
+		"Slack:         (not set) (none)\n"+
+		keptInFiles+"\n"+
 		"Missing:\n"+
 		"  - messaging.client_id (workflow slack login) or messaging.webhook_url\n\n"+
 		"Problems:\n"+
