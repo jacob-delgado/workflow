@@ -1102,8 +1102,9 @@ where the token goes: with a keychain there (macOS, or Linux with a Secret
 Service) it goes to the keychain item for Jira's address, and the file holds
 none; with none, it goes in the file, which only you can read. The last look
 says which. Last comes
-a Slack incoming webhook, masked too, saved unchecked, or left blank to post
-with your Slack user token after `workflow slack login`. A blank address or
+a Slack incoming webhook, masked too, saved unchecked — with a keychain there,
+to its item `workflow-webhook slack`, the file naming it (`messaging.webhook`) —
+or left blank to post with your Slack user token after `workflow slack login`. A blank address or
 webhook skips that question, and `esc` goes back one, as `shift+tab` does on
 the last look.
 

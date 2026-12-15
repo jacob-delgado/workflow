@@ -91,6 +91,15 @@ func ForgeToken(host string) Service {
 	return Service(forgeItemPrefix + host)
 }
 
+// webhookItemPrefix begins the name of every item a webhook's URL is kept
+// in; the name messaging.webhook gives completes it.
+const webhookItemPrefix = "workflow-webhook "
+
+// Webhook is the item the URL of the incoming webhook named name is kept in.
+func Webhook(name string) Service {
+	return Service(webhookItemPrefix + name)
+}
+
 // JiraToken is the item the token for the Jira at base is kept in: one item
 // for each address, so a token is only ever read back for the address it was
 // kept for. An address and the same one with trailing slashes, which a

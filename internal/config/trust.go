@@ -263,9 +263,7 @@ func fileSecretFields(cfg Config) []secretField {
 		})
 	}
 
-	return append([]secretField{
-		{path: "messaging.webhook_url", value: func(cfg Config) Secret { return cfg.Messaging.WebhookURL }},
-	}, headers...)
+	return append([]secretField{}, headers...)
 }
 
 // refuseUnheld refuses incoming, edit's read with the editor's changes, when

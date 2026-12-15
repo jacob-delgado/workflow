@@ -222,6 +222,35 @@ func InKeychain(settings config.Jira) config.Jira {
 	return settings
 }
 
+// keptWebhookName is the name a setup keeps the webhook answered under: the
+// service it posts to, which a setup's webhook is Slack's.
+const keptWebhookName = string(config.KindSlack)
+
+// WebhookInKeychain is messaging as the file a setup writes holds it where
+// the keychain keeps the webhook answered (KeepWebhookFor): named, with no
+// URL.
+func WebhookInKeychain(messaging config.Messaging) config.Messaging {
+	messaging.Webhook, messaging.WebhookURL = keptWebhookName, ""
+
+	return messaging
+}
+
+// KeepWebhookFor keeps the webhook answered in the keychain item for the
+// name WebhookInKeychain gives it, through store, under ctx, for the file a
+// setup just wrote, which names it. When the keychain does not keep it, undo
+// takes the write back, as KeepFor's does.
+func KeepWebhookFor(
+	ctx context.Context, store func(ctx context.Context, service keychain.Service, secret string) error, undo Undo,
+	webhook config.Secret,
+) error {
+	err := store(ctx, keychain.Webhook(keptWebhookName), webhook.Reveal())
+	if err != nil {
+		return errors.Join(fmt.Errorf("storing the webhook in the keychain: %w", err), undo())
+	}
+
+	return nil
+}
+
 // Undo takes back the write a setup made: a file it created goes, and a file
 // it replaced holds again what it held, at the owner-only mode every save
 // writes, unless the files changed since.

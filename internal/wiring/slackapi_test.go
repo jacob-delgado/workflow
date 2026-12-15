@@ -315,3 +315,107 @@ func TestARefreshUnderTheKeychainSpendsTheItemsPairAndLeavesTheFileAsItWas(t *te
 		t.Errorf("the file = %q (%v), want it byte for byte as it was:\n%s", after, readErr, before)
 	}
 }
+
+// teamWebhook is the name a keychain keeps the tests' webhook under.
+const teamWebhook = "team"
+
+// connectionsTo is an https server whose certificate no system trusts, so a
+// post's handshake fails and nothing is sent, and how many connections it
+// was opened: that one arrives shows the address was taken.
+func connectionsTo(t *testing.T) (string, *atomic.Int32) {
+	t.Helper()
+
+	var connections atomic.Int32
+
+	server := httptest.NewUnstartedServer(http.NotFoundHandler())
+	server.Config.ConnState = func(_ net.Conn, state http.ConnState) {
+		if state == http.StateNew {
+			connections.Add(1)
+		}
+	}
+	server.StartTLS()
+	t.Cleanup(server.Close)
+
+	return server.URL, &connections
+}
+
+func TestAPostUnderTheKeychainGoesToTheWebhookItNames(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	kept, toKept := connectionsTo(t)
+	inFile, toFile := connectionsTo(t)
+	_, system := macOSHolding(map[string]string{"workflow-webhook team": kept})
+	env := namingSlackAPI("", system)
+	env.StateDir, env.LookPath = stateDirAt(t.TempDir()), proc.LookPath
+	cfg := config.Config{Messaging: config.Messaging{Webhook: teamWebhook, WebhookURL: config.Secret(inFile)}}
+	deps, _ := env.Deps(t.Context(), cfg, onOrigin(t.TempDir(), ""), nil)
+
+	// Act
+	err := deps.Messaging.Post(t.Context(), "", "hi")
+
+	// Assert
+	if err == nil || toKept.Load() == 0 || toFile.Load() != 0 {
+		t.Errorf("Post = %v, the kept webhook was opened %d times, the file's %d; want the kept one alone",
+			err, toKept.Load(), toFile.Load())
+	}
+}
+
+func TestAPostUnderTheKeychainWithNoWebhookNamedSaysHowToKeepOne(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	inFile, toFile := connectionsTo(t)
+	_, system := macOSHolding(map[string]string{})
+	env := namingSlackAPI("", system)
+	env.StateDir, env.LookPath = stateDirAt(t.TempDir()), proc.LookPath
+	cfg := config.Config{Messaging: config.Messaging{Kind: config.KindTeams, WebhookURL: config.Secret(inFile)}}
+	deps, _ := env.Deps(t.Context(), cfg, onOrigin(t.TempDir(), ""), nil)
+
+	// Act
+	err := deps.Messaging.Post(t.Context(), "", "hi")
+
+	// Assert
+	if !errors.Is(err, messaging.ErrNoCredential) || !strings.Contains(err.Error(), "workflow secret set webhook") ||
+		toFile.Load() != 0 {
+		t.Errorf("Post = %v, the file's webhook opened %d times; want no credential, saying how to keep one",
+			err, toFile.Load())
+	}
+}
+
+func TestAPostUnderTheKeychainWhoseWebhookIsNotKeptSaysHowToKeepIt(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	_, system := macOSHolding(map[string]string{})
+	env := namingSlackAPI("", system)
+	env.StateDir, env.LookPath = stateDirAt(t.TempDir()), proc.LookPath
+	cfg := config.Config{Messaging: config.Messaging{Webhook: teamWebhook}}
+	deps, _ := env.Deps(t.Context(), cfg, onOrigin(t.TempDir(), ""), nil)
+
+	// Act
+	err := deps.Messaging.Post(t.Context(), "", "hi")
+
+	// Assert
+	if !errors.Is(err, messaging.ErrNoCredential) || !strings.Contains(err.Error(), "workflow secret set webhook team") {
+		t.Errorf("Post = %v, want no credential, saying how to keep the one named", err)
+	}
+}
+
+func TestAPostUnderAKeychainThatCannotBeReadSaysSo(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	env := namingSlackAPI("", onMacOSRunning(refusingEveryStore))
+	env.StateDir, env.LookPath = stateDirAt(t.TempDir()), proc.LookPath
+	cfg := config.Config{Messaging: config.Messaging{Webhook: teamWebhook}}
+	deps, _ := env.Deps(t.Context(), cfg, onOrigin(t.TempDir(), ""), nil)
+
+	// Act
+	err := deps.Messaging.Post(t.Context(), "", "hi")
+
+	// Assert
+	if errors.Is(err, messaging.ErrNoCredential) || !strings.Contains(err.Error(), "reading the webhook team") {
+		t.Errorf("Post = %v, want the keychain's failure to read, no missing credential", err)
+	}
+}

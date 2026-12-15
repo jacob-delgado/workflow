@@ -105,7 +105,9 @@ MESSAGING — SLACK, TEAMS, DISCORD OR A PLAIN WEBHOOK
   Secret Service), or in ` + config.FileName + ` where there is none.
 
   Teams, Discord or a plain webhook: create an incoming webhook in the service,
-  set messaging.kind, and put the URL in messaging.webhook_url.
+  set messaging.kind, and put the URL in messaging.webhook_url; where there is
+  a keychain, keep it there with "workflow secret set webhook <name>" and set
+  messaging.webhook to the name instead.
 
 SECURITY
 

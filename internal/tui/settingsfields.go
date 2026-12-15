@@ -185,7 +185,12 @@ func messagingSettings() []setting {
 		},
 		{
 			section: section, label: "Webhook URL", path: "messaging.webhook_url", kind: settingSecret,
-			hint: "A credential; leave empty to keep it. For Slack, set this or the user token, not both.",
+			hint: "A credential; leave empty to keep it. For Slack, set this or the user token, not both. " +
+				"Where there is a keychain, one typed is kept there under the webhook's name.",
+		},
+		{
+			section: section, label: "Webhook name", path: "messaging.webhook",
+			hint: "The webhook your keychain keeps, where there is one: `workflow secret set webhook <name>` keeps it.",
 		},
 		{
 			section: section, label: "Channel", path: "messaging.channel",

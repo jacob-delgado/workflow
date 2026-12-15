@@ -68,6 +68,7 @@ const kindsHelp = "The kinds, and the address each is kept for:\n" +
 	"  jira  [<base_url>]  the Jira token; the home " + config.FileName + "'s jira.base_url\n" +
 	"  forge [<host>]      the forge token; the base remote's host, or else the\n" +
 	"                      home " + config.FileName + "'s forge.host\n" +
+	"  webhook [<name>]    a webhook's URL; the home " + config.FileName + "'s messaging.webhook\n" +
 	"A default a repository's file overrides is refused: the address is then\n" +
 	"given as the argument, so a repository never chooses where a credential is\n" +
 	"kept."
@@ -86,6 +87,7 @@ func newSetCmd(prompt cmdkit.Prompt) *cobra.Command {
 			`workflow secret set jira                                     # typed at a hidden prompt`,
 			`pass show jira | workflow secret set jira https://jira.example.com`,
 			`gh auth token | workflow secret set forge github.com`,
+			`workflow secret set webhook releases                         # then set messaging.webhook`,
 		),
 		ValidArgs: words(),
 		Args:      cobra.MatchAll(cobra.RangeArgs(1, mostArguments), knownKind),

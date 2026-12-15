@@ -21,6 +21,7 @@ The kinds, and the address each is kept for:
   jira  [<base_url>]  the Jira token; the home .workflow.json's jira.base_url
   forge [<host>]      the forge token; the base remote's host, or else the
                       home .workflow.json's forge.host
+  webhook [<name>]    a webhook's URL; the home .workflow.json's messaging.webhook
 A default a repository's file overrides is refused: the address is then
 given as the argument, so a repository never chooses where a credential is
 kept.
@@ -35,6 +36,7 @@ workflow secret set <kind> [<address>] [flags]
   workflow secret set jira                                     # typed at a hidden prompt
   pass show jira | workflow secret set jira https://jira.example.com
   gh auth token | workflow secret set forge github.com
+  workflow secret set webhook releases                         # then set messaging.webhook
 ```
 
 ### Options

@@ -20,8 +20,9 @@ import (
 
 // The kinds of credential `secret` keeps, by the word that names each.
 const (
-	kindJira  = "jira"
-	kindForge = "forge"
+	kindJira    = "jira"
+	kindForge   = "forge"
+	kindWebhook = "webhook"
 )
 
 // hostName matches a host as the forge names one (forge.Hostname): letters,
@@ -53,12 +54,28 @@ func kinds() map[string]kind {
 			word: kindForge, noun: "forge token", argument: "<host>", given: forgeHost, fallback: remoteHost,
 			service: keychain.ForgeToken,
 		},
+		kindWebhook: {
+			word: kindWebhook, noun: "webhook URL", argument: "<name>", given: webhookName,
+			fallback: func(cmd *cobra.Command) (string, string, error) { return homeAddress(cmd, webhookSetting()) },
+			service:  keychain.Webhook,
+		},
 	}
 }
 
 // words are the words that name each kind, in order.
 func words() []string {
-	return []string{kindJira, kindForge}
+	return []string{kindJira, kindForge, kindWebhook}
+}
+
+// webhookName is a webhook's name given; one no keychain item can be named
+// by is a usage error.
+func webhookName(given string) (string, error) {
+	err := config.CheckWebhookName(given)
+	if err != nil {
+		return "", fmt.Errorf("%w: %w", cmdkit.ErrUsage, err)
+	}
+
+	return given, nil
 }
 
 // jiraAddress is a Jira address given, without a trailing slash; one that
@@ -123,6 +140,14 @@ func forgeHostSetting() homeSetting {
 	return homeSetting{
 		kind: kindForge, key: "forge.host",
 		value: func(cfg config.Config) string { return forge.Hostname(cfg.Forge.Host) },
+	}
+}
+
+// webhookSetting is messaging.webhook, the name a webhook is kept under.
+func webhookSetting() homeSetting {
+	return homeSetting{
+		kind: kindWebhook, key: "messaging.webhook",
+		value: func(cfg config.Config) string { return cfg.Messaging.Webhook },
 	}
 }
 

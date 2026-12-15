@@ -1186,6 +1186,7 @@ export const zMessagingConfig = z.object({
     access_token: z.string().optional(),
     expires_at: z.string().optional(),
     webhook_url: z.string().nullable(),
+    webhook: z.string().optional(),
     channel: z.string().optional(),
     channels: z.array(z.string()).nullish(),
     announcement: z.string().optional(),

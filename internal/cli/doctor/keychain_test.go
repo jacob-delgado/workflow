@@ -240,7 +240,7 @@ func ignoringPlace(t *testing.T) clitest.Place {
 
 	home := t.TempDir()
 	clitest.WriteFile(t, home, `{"jira": {"base_url": "https://jira.example.com", "token": "`+jiraSecret+`"}, `+
-		clitest.SlackWebhook+`}`)
+		`"messaging": {"webhook": "team", "webhook_url": "https://hooks.slack.example/services/`+jiraSecret+`"}}`)
 
 	repo := filepath.Join(home, "repo\x1b]52;c;eA==\a")
 
@@ -314,6 +314,7 @@ func TestDoctorListsEachIgnoredSourceAndNoValue(t *testing.T) {
 	shown := repositoryFileShown
 	want := []string{
 		"jira.token in ~/.workflow.json",
+		"messaging.webhook_url in ~/.workflow.json",
 		"jira.token in " + shown,
 		"jira.token_env in " + shown,
 	}
@@ -341,6 +342,8 @@ func TestDoctorSaysWhatToDoUnderEachIgnoredSource(t *testing.T) {
 	shown := repositoryFileShown
 	want := []string{
 		"jira.token in ~/.workflow.json", fix,
+		"messaging.webhook_url in ~/.workflow.json",
+		"  Keep it with `workflow secret set webhook`, then remove it from there.",
 		"jira.token in " + shown, fix,
 		"jira.token_env in " + shown, fix,
 	}
@@ -411,6 +414,8 @@ func TestDoctorJSONCarriesTheIgnoredSources(t *testing.T) {
 	fix := ": Keep it with `workflow secret set jira`, then remove it from there."
 	wanted := []string{
 		"home_file ~/.workflow.json jira.token" + fix,
+		"home_file ~/.workflow.json messaging.webhook_url: Keep it with `workflow secret set webhook`, then remove it " +
+			"from there.",
 		"repository_file " + shown + " jira.token" + fix,
 		"repository_file " + shown + " jira.token_env" + fix,
 	}

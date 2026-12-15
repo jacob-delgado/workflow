@@ -51,8 +51,8 @@ type Ignored []IgnoredSource
 // the sources it ignores there. Where store is a keychain, every credential,
 // and every source of one, the files name is taken out of the configuration
 // (Shown) and listed by where it is: the Jira token, jira.token_env and
-// jira.token_command, the Slack user token's secrets, and the forge token;
-// the keychain alone gives each. forge.cli is listed and left in. Where it is the files, cfg
+// jira.token_command, the Slack user token's secrets, the forge token and a
+// webhook's URL; the keychain alone gives each. forge.cli is listed and left in. Where it is the files, cfg
 // is as it was, and a repository's file naming jira.token_env or
 // jira.token_command, which only the home file may, is refused, naming each.
 // A store not looked for is refused with ErrUnknownStore. A map keyed by
@@ -97,13 +97,13 @@ func Shown(cfg config.Config, store config.CredentialStore) config.Config {
 }
 
 // withoutSources is cfg without a credential, or a source of one, a
-// keychain ignores: the Jira token's, the Slack user token's and the forge
-// token. forge.cli stays as the file sets it, a setting Settings turns off,
+// keychain ignores: the Jira token's, the Slack user token's, the forge
+// token and a webhook's URL. forge.cli stays as the file sets it, a setting Settings turns off,
 // which the wiring never routes through where a keychain keeps the token.
 func withoutSources(cfg config.Config) config.Config {
 	cfg.Jira.Token, cfg.Jira.TokenEnv, cfg.Jira.TokenCommand = "", "", ""
 	cfg.Messaging.ClientSecret, cfg.Messaging.RefreshToken, cfg.Messaging.AccessToken = "", "", ""
-	cfg.Forge.Token = ""
+	cfg.Forge.Token, cfg.Messaging.WebhookURL = "", ""
 
 	return cfg
 }
@@ -214,6 +214,7 @@ func (s IgnoredSource) reason() string {
 // keychain: the first whose keys' prefix what starts with.
 func keptWith(what string) string {
 	commands := []struct{ prefix, command string }{
+		{prefix: config.KeyWebhookURL, command: "workflow secret set webhook"},
 		{prefix: "messaging.", command: "workflow slack login"},
 		{prefix: "jira.", command: "workflow secret set jira"},
 		{prefix: "forge.", command: "workflow secret set forge"},

@@ -657,7 +657,9 @@ webhook]({{< relref "/docs/configuration#slack-a-user-token-or-a-webhook" >}}).
 ### How do I post to Teams, Discord or another chat service?
 
 Create an incoming webhook in that service. Then set `messaging.kind` to
-`teams`, `discord` or `webhook`, and put the URL in `messaging.webhook_url`. The
+`teams`, `discord` or `webhook`, and put the URL in `messaging.webhook_url`, or,
+where there is a keychain, keep it there with `workflow secret set webhook
+<name>` and set `messaging.webhook` to the name. The
 webhook carries its own destination, so `messaging.channel` doesn't apply.
 Asking for another channel with `--channel` is refused with `it takes effect
 only with a Slack user token; a webhook posts to the channel it is bound to`
@@ -708,9 +710,10 @@ manifest]({{< relref "/docs/configuration#creating-the-app-from-a-manifest" >}})
 ### `workflow slack login` refuses because of a webhook or `messaging.kind`. What do I do?
 
 A user token can't sit alongside a webhook, and only Slack has user tokens. If
-you see `slack posts through messaging.webhook_url here; remove it first, since
-Slack posts with a user token or a webhook, not both`, delete
-`messaging.webhook_url` from the file and run the login again. If you see
+you see `slack posts through a webhook here, messaging.webhook_url or
+messaging.webhook; remove it first, since Slack posts with a user token or a
+webhook, not both`, delete `messaging.webhook_url` and `messaging.webhook`
+from the file and run the login again. If you see
 `messaging.kind is not slack; a user token is Slack's alone`, set
 `messaging.kind` to `slack` (or leave it empty, which means Slack). If you see
 `` no .workflow.json to log in with; run `workflow config init` first ``, create

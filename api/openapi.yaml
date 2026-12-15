@@ -1161,13 +1161,14 @@ paths:
         file it is; one the keychain will not keep, or one typed with no
         jira.base_url to keep it under, is refused with 422, as a new
         forge.token is for the host the repository's remote points at, or
-        forge.host with no remote, its item's address; a new Slack
+        forge.host with no remote, and a new messaging.webhook_url for
+        messaging.webhook, its item's address; a new Slack
         client secret or refresh token is spent on a refresh there, a field
         left empty taking the keychain's own, never the file's, and the pair
         kept in the keychain. A read there shows no jira.token,
         jira.token_env, jira.token_command, messaging.client_secret,
-        messaging.refresh_token, messaging.access_token or forge.token the
-        files hold, which the keychain leaves unread; a save keeps them as the
+        messaging.refresh_token, messaging.access_token, messaging.webhook_url
+        or forge.token the files hold, which the keychain leaves unread; a save keeps them as the
         file holds them. A Jira header left out of jira.headers is removed. The body is validated the same way a file read is,
         and its ui.keys map is checked as the terminal interface checks one
         before it starts; a body that fails either is rejected with 422. What
@@ -5608,7 +5609,11 @@ components:
             one and in the file where there is none. Never echoed back.
         webhook_url:
           type: string
-          description: A Slack incoming webhook, saved unchecked; empty posts with the Slack user token.
+          description: >-
+            A Slack incoming webhook, saved unchecked; empty posts with the
+            Slack user token. Where there is a keychain it is kept in the
+            keychain item workflow-webhook slack, and the file names it,
+            messaging.webhook "slack", rather than holding it.
         keep_unchecked:
           type: boolean
           description: >-
@@ -5745,8 +5750,19 @@ components:
           type: string
           nullable: true
           description: >-
-            A credential: masked on read, or empty when none is stored; on
-            write, empty or masked keeps the stored value and null removes it.
+            A credential, where there is no keychain: masked on read, or empty
+            when none is stored; on write, empty or masked keeps the stored
+            value and null removes it. Where there is a keychain, the URL is
+            the keychain item webhook names alone: one a file holds is
+            ignored, read as empty, and one typed is kept in that item,
+            refused with 422 where webhook is empty.
+        webhook:
+          type: string
+          description: >-
+            The name of the incoming webhook a keychain keeps, in its item
+            workflow-webhook <name>, where there is one. Not a secret: at most
+            64 characters, each one printable; refused beside a Slack
+            user token, as webhook_url is.
         channel: {type: string}
         channels:
           type: array

@@ -6,7 +6,10 @@ package config
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 )
 
 // ErrInvalidMessaging reports a messaging block naming a service this build does
@@ -71,8 +74,11 @@ func (k MessagingKind) Known() bool {
 
 // validateMessaging refuses a kind this build does not post to, rather than let
 // it post as Slack; a Slack block that sets up both of its transports, which
-// is a choice left unmade; a user token on a kind that has none; and an
-// expiry that is no time.
+// is a choice left unmade; a user token on a kind that has none; a webhook
+// name no keychain item can carry; and an expiry that is no time. The two
+// transports count every key the file sets, a Slack secret or webhook_url a
+// keychain ignores among them, so a file reads alike on every machine: one
+// that loads beside a keychain never refuses on a server without one.
 func (c Config) validateMessaging() error {
 	messaging := c.Messaging
 
@@ -83,15 +89,29 @@ func (c Config) validateMessaging() error {
 	case messaging.hasUserToken() && messaging.Kind.webhookOnly():
 		return refusing("messaging.kind", fmt.Errorf("%w: client_id and the user token belong to Slack alone, not %s",
 			ErrInvalidMessaging, messaging.Kind.Service()))
-	case messaging.hasUserToken() && messaging.WebhookURL != "":
-		return refusing("messaging.webhook_url", fmt.Errorf(
-			"%w: Slack posts with a user token or a webhook_url, not both; remove one", ErrInvalidMessaging))
+	case messaging.hasUserToken() && messaging.hasWebhook():
+		field := webhookFieldOf(messaging)
+
+		return refusing(field, fmt.Errorf("%w: Slack posts with a user token or a %s, not both; remove one",
+			ErrInvalidMessaging, map[string]string{KeyWebhookURL: "webhook_url", KeyWebhook: KeyWebhook}[field]))
+	case CheckWebhookName(messaging.Webhook) != nil:
+		return refusing(KeyWebhook, fmt.Errorf("%w: %w", ErrInvalidMessaging, ErrInvalidWebhookName))
 	case messaging.ExpiresAt != "" && !isTimestamp(messaging.ExpiresAt):
 		return refusing("messaging.expires_at",
 			fmt.Errorf("%w: expires_at is not an RFC 3339 time: %q", ErrInvalidMessaging, messaging.ExpiresAt))
 	default:
 		return nil
 	}
+}
+
+// webhookFieldOf is the key that sets messaging's webhook up: its URL where
+// the file holds one, or else its name.
+func webhookFieldOf(messaging Messaging) string {
+	if messaging.WebhookURL != "" {
+		return KeyWebhookURL
+	}
+
+	return KeyWebhook
 }
 
 // isTimestamp reports a value written as an RFC 3339 time.
@@ -160,4 +180,33 @@ func (m MessagingMode) String() string {
 	default:
 		return "unknown"
 	}
+}
+
+// maxWebhookName is the longest name a kept webhook is named by.
+const maxWebhookName = 64
+
+// ErrInvalidWebhookName reports a messaging.webhook that names no webhook a
+// keychain can keep: longer than 64 characters, not UTF-8, or holding a
+// character that does not print, which would reach an item's name and every
+// warning.
+var ErrInvalidWebhookName = errors.New("messaging.webhook is a name of at most 64 characters, " +
+	"every one printable")
+
+// CheckWebhookName reports whether name can name a kept webhook; empty names
+// none, which is no fault.
+func CheckWebhookName(name string) error {
+	if utf8.RuneCountInString(name) > maxWebhookName || !utf8.ValidString(name) ||
+		strings.ContainsFunc(name, unprintable) {
+		return ErrInvalidWebhookName
+	}
+
+	return nil
+}
+
+// unprintable reports a rune a name may not hold: a control character, or a
+// format character such as a right-to-left override or a zero-width space,
+// which would read differently in the keychain item's name and in advice
+// than it is.
+func unprintable(r rune) bool {
+	return !unicode.IsPrint(r)
 }

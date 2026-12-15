@@ -18,6 +18,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/jacob-delgado/workflow/internal/cli"
 	"github.com/jacob-delgado/workflow/internal/cli/clitest"
 	"github.com/jacob-delgado/workflow/internal/cli/cmdkit"
 	"github.com/jacob-delgado/workflow/internal/config"
@@ -112,6 +113,27 @@ func TestSlackLoginRefusesASlackPostingThroughAWebhook(t *testing.T) {
 	// Assert
 	if err == nil || !strings.Contains(err.Error(), "webhook_url") {
 		t.Errorf("slack login = %v, want the webhook named as what to remove first", err)
+	}
+
+	unchanged(t, path, contents)
+}
+
+func TestSlackLoginRefusesASlackPostingThroughAKeptWebhook(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	dir := t.TempDir()
+	contents := `{"messaging": {"kind": "slack", "webhook": "slack", "channel": "#dev"}}`
+	path := clitest.WriteFile(t, dir, contents)
+
+	// Act
+	_, err := clitest.RunStreams(t, dir, clitest.UnusedPrompt(t), "slack", "login")
+
+	// Assert
+	keyed := err != nil && strings.Contains(strings.ReplaceAll(err.Error(), "webhook_url", ""), "messaging.webhook")
+	if !keyed || cli.ExitStatus(err) != 3 {
+		t.Errorf("slack login = %v (exit %d), want a configuration error naming messaging.webhook as what to "+
+			"remove first", err, cli.ExitStatus(err))
 	}
 
 	unchanged(t, path, contents)

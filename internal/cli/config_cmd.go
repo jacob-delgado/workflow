@@ -380,25 +380,41 @@ func writeGuided(cmd *cobra.Command, path string, opts initOptions, guided guide
 			keychain.JiraToken(guided.cfg.Jira.BaseURL)))
 	}
 
+	if guided.asked.webhookKept {
+		err = setup.KeepWebhookFor(cmd.Context(), guided.store, undo, guided.asked.answers.Webhook)
+		if err != nil {
+			return err
+		}
+
+		notes.Note(fmt.Sprintf("Stored the webhook in the keychain as %q; the file names it.",
+			keychain.Webhook(guided.cfg.Messaging.Webhook)))
+	}
+
 	notes.Note(fmt.Sprintf("\nWrote %s (mode %#o). Run `workflow doctor` to check it again.", path, config.FileMode))
 	warnIfNotIgnored(cmd.Context(), notes, path)
 
 	return nil
 }
 
-// guidedAsked is what the guided setup's questions answered: the answers, and
-// whether the keychain is to keep the Jira token once the file is written.
+// guidedAsked is what the guided setup's questions answered: the answers,
+// and whether the keychain is to keep the Jira token and the webhook once the
+// file is written.
 type guidedAsked struct {
-	answers  setup.Answers
-	keychain bool
+	answers     setup.Answers
+	keychain    bool
+	webhookKept bool
 }
 
 // over is cfg with the answers in place of its own, without the Jira token
-// where the keychain is to keep it.
+// or the webhook's URL where the keychain is to keep them.
 func (a guidedAsked) over(cfg config.Config) config.Config {
 	cfg = a.answers.Over(cfg)
 	if a.keychain {
 		cfg.Jira = setup.InKeychain(cfg.Jira)
+	}
+
+	if a.webhookKept {
+		cfg.Messaging = setup.WebhookInKeychain(cfg.Messaging)
 	}
 
 	return cfg
@@ -416,7 +432,10 @@ func askAnswers(ctx context.Context, out io.Writer, asking guidedAsking, doer ji
 		return guidedAsked{}, err
 	}
 
-	return guidedAsked{answers: setup.Answers{Jira: asked, Webhook: webhook}, keychain: keychain}, nil
+	return guidedAsked{
+		answers: setup.Answers{Jira: asked, Webhook: webhook}, keychain: keychain,
+		webhookKept: asking.keep != nil && webhook != "",
+	}, nil
 }
 
 // collectJira asks for the Jira address and token, checks them over doer, and

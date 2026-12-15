@@ -184,6 +184,7 @@ func itemFor(typed config.TypedSecret) (keychain.Service, bool) {
 	named, known := map[string]func(address string) keychain.Service{
 		config.KeyJiraToken:  keychain.JiraToken,
 		config.KeyForgeToken: func(host string) keychain.Service { return keychain.ForgeToken(forge.Hostname(host)) },
+		config.KeyWebhookURL: keychain.Webhook,
 	}[typed.Key]
 	if !known {
 		return "", false
