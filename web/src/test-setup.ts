@@ -59,7 +59,7 @@ afterEach(() => {
   cleanup()
   resetStores()
   localStorage.removeItem(themeStorageKey)
-  localStorage.removeItem(sessionStorageKey)
+  sessionStorage.removeItem(sessionStorageKey)
   FakeEventSource.reset()
   resetMatchMedia()
   vi.unstubAllEnvs()

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { openSection, pinTheme } from '../support/cockpit.ts'
-import { heardRefusals, openServed, printedAddress } from './served.ts'
+import { heardRefusals, openLive, openServed, printedAddress } from './served.ts'
 
 // The served page runs under the server's content policy, which runs no
 // script written into the page or built from a string: the theme is resolved
@@ -50,6 +50,36 @@ test('a page opened without the session says to open the address the server prin
   await expect(page.getByRole('alert')).toContainText(
     'Open the address workflow --web printed as it started',
   )
+})
+
+// The session lives in the tab that opened the printed address: a tab opened
+// beside it holds none.
+test('another tab opened at the bare address needs the printed address', async ({ page }) => {
+  // Arrange
+  await openLive(page)
+
+  // Act
+  const beside = await page.context().newPage()
+  await beside.goto('/')
+
+  // Assert
+  await expect(beside.getByRole('alert')).toContainText(
+    'Open the address workflow --web printed as it started',
+  )
+})
+
+// A reload is the same tab, at an address the session was taken out of: the
+// tab still holds it.
+test('a reload keeps the session', async ({ page }) => {
+  // Arrange
+  await openLive(page)
+
+  // Act
+  await page.reload()
+
+  // Assert
+  await expect(page.getByRole('status').filter({ hasText: /^Live$/ })).toBeVisible()
+  await expect(page.getByRole('alert')).toHaveCount(0)
 })
 
 // The palette and the sheet are Base UI's dialogs, and the page sets them in
