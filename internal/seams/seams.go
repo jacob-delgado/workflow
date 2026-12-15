@@ -25,6 +25,7 @@ import (
 
 	"github.com/jacob-delgado/workflow/internal/codeowners"
 	"github.com/jacob-delgado/workflow/internal/config"
+	"github.com/jacob-delgado/workflow/internal/credentials"
 	"github.com/jacob-delgado/workflow/internal/forge"
 	"github.com/jacob-delgado/workflow/internal/gitrepo"
 	"github.com/jacob-delgado/workflow/internal/hooks"
@@ -343,6 +344,11 @@ type Settings struct {
 	RemoveLocalData func(scope store.CleanScope) error
 	// Setup sets up a first configuration file where none applies.
 	Setup Setup
+	// Ignored is every source of a credential the configuration files name
+	// that a keychain leaves unread here, as they were read when the
+	// directory was wired, by key and file, never value; none where there
+	// is no keychain. A switch, a setup or a save reads them again.
+	Ignored credentials.Ignored
 }
 
 // Setup is what a surface asks to set up a first configuration file where

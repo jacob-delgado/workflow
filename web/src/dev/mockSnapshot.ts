@@ -237,4 +237,6 @@ export const mockSnapshot: Snapshot = {
   // The tasks linked to the checked-out issue and another, one of them started,
   // so the header, the Issues rows and the issue's Tasks card each show one.
   tasks: mockTasksSummary,
+  // A Mac whose keychain keeps the credentials, with nothing left outside it.
+  credentials: { store: 'keychain', ignored: [] },
 }

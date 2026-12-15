@@ -50,9 +50,6 @@ type Connection struct {
 	// Process is what the wiring read of the process: the home, variables,
 	// store and programs the command runs with.
 	Process wiring.Environment
-	// Ignored are the sources of a credential the files name that the
-	// keychain here leaves unread: none where there is no keychain.
-	Ignored credentials.Ignored
 }
 
 // Connect wires a command to its working directory, recording each request in
@@ -95,7 +92,7 @@ func ConnectLeniently(cmd *cobra.Command) (Connection, error) {
 	// on the screen; stderr is behind the one and beside the point of the
 	// other.
 	if cmd.HasParent() {
-		WarnIgnored(cmd, conn.Config.Layers(), conn.Ignored)
+		WarnIgnored(cmd, conn.Config.Layers(), conn.Deps.Settings.Ignored)
 	}
 
 	return conn, nil
@@ -114,13 +111,15 @@ func ConnectAt(ctx context.Context, cmd *cobra.Command, dir string, requestLog *
 	where := process.Locate(ctx, dir)
 	deps, controls := process.Deps(ctx, cfg, where, requestLog)
 
+	deps.Settings.Ignored = loaded.Ignored
+
 	if DryRunRequested(cmd) {
 		deps.Store = process.ReadOnlyStore(cfg, where)
 	}
 
 	return Connection{
 		Config: cfg, LoadErr: loadErr, Where: where, Deps: deps, Controls: controls,
-		RequestLog: requestLog, CloseLog: func() {}, Process: process, Ignored: loaded.Ignored,
+		RequestLog: requestLog, CloseLog: func() {}, Process: process,
 	}
 }
 

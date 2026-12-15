@@ -23,6 +23,7 @@ import (
 
 	"github.com/jacob-delgado/workflow/internal/api"
 	"github.com/jacob-delgado/workflow/internal/config"
+	"github.com/jacob-delgado/workflow/internal/credentials"
 	"github.com/jacob-delgado/workflow/internal/forge"
 	"github.com/jacob-delgado/workflow/internal/jira"
 	"github.com/jacob-delgado/workflow/internal/seams"
@@ -190,6 +191,13 @@ type server struct {
 	// of that read names the configuration it served, not merely no file.
 	seen config.Revision
 	gone bool
+
+	// ignored is every source of a credential a keychain leaves unread in
+	// the configuration in effect, under mu with cfg: the wiring's list,
+	// which the command line warned of, until a hand edit taken up lists
+	// the file's again. A save leaves it standing, since it reopens the
+	// server, which the wiring lists afresh.
+	ignored credentials.Ignored
 
 	// indexWrites queues the page's index writes (a stage, a commit, a new
 	// branch, a checkout): git lets one process write the index at a time,

@@ -512,6 +512,20 @@ export const zHealth = z.object({
 });
 
 /**
+ * A source of a credential a keychain leaves unread: where it is, the file written from your home where it is one, what it is, a key of that file or a variable, never its value, and what to do about it.
+ */
+export const zIgnoredCredential = z.object({
+    where: z.enum([
+        'home_file',
+        'repository_file',
+        'environment'
+    ]),
+    file: z.string().optional(),
+    what: z.string(),
+    fix: z.string()
+});
+
+/**
  * One stage of the loop for an issue's work: the checked-out branch's (Snapshot.stages), another branch's as the server knows it without checking it out (TaskBranch.stages), or an issue's not yet branched for (Snapshot.unstarted_stages).
  */
 export const zStage = z.object({
@@ -1080,6 +1094,23 @@ export const zMessagingDestination = z.object({
 });
 
 /**
+ * Where workflow keeps credentials here: keychain is the macOS keychain, secret_service a Linux desktop's Secret Service, which a source the files, the environment or a program would give is ignored beside; files is the configuration files, the environment and programs, where there is no keychain.
+ */
+export const zCredentialStore = z.enum([
+    'keychain',
+    'secret_service',
+    'files'
+]);
+
+/**
+ * Where workflow keeps credentials here, and each source of one the configuration files name that a keychain leaves ignored in the configuration in effect: a switch, a setup, a save in Settings, or an edit of the file the server takes up, reads it again.
+ */
+export const zCredentials = z.object({
+    store: zCredentialStore.optional(),
+    ignored: z.array(zIgnoredCredential)
+});
+
+/**
  * The full read state carried by one event-stream message: everything the cockpit shows, together.
  */
 export const zSnapshot = z.object({
@@ -1100,17 +1131,9 @@ export const zSnapshot = z.object({
     subject_limit: z.int().gte(1),
     suggested_scope: z.string(),
     tasks: zTasksSummary,
+    credentials: zCredentials,
     problems: zPanelProblems.optional()
 });
-
-/**
- * Where workflow keeps credentials here: keychain is the macOS keychain, secret_service a Linux desktop's Secret Service, which a source the files, the environment or a program would give is ignored beside; files is the configuration files, the environment and programs, where there is no keychain.
- */
-export const zCredentialStore = z.enum([
-    'keychain',
-    'secret_service',
-    'files'
-]);
 
 /**
  * repository is the repository's root, or the working directory outside a repository; home is the home directory.

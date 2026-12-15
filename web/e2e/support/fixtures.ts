@@ -70,6 +70,7 @@ const emptySnapshot = {
   suggested_scope: '',
   hooks_unmanaged: 0,
   tasks: { available: true, reason: '', linked: [] },
+  credentials: { store: 'files', ignored: [] },
 } satisfies Snapshot
 
 // snapshotWith is the empty frame with the parts given in place of its own.

@@ -997,7 +997,44 @@ export type Snapshot = {
      */
     suggested_scope: string;
     tasks: TasksSummary;
+    credentials: Credentials;
     problems?: PanelProblems;
+};
+
+/**
+ * Where workflow keeps credentials here, and each source of one the configuration files name that a keychain leaves ignored in the configuration in effect: a switch, a setup, a save in Settings, or an edit of the file the server takes up, reads it again.
+ */
+export type Credentials = {
+    /**
+     * Where credentials are kept; absent where no one has looked for a keychain, as for a session cut short before it could.
+     */
+    store?: CredentialStore;
+    /**
+     * Each source a keychain leaves unread, never read, run or moved, by where it is, then what it is, each once; empty where there is no keychain, or nothing for one to ignore.
+     */
+    ignored: Array<IgnoredCredential>;
+};
+
+/**
+ * A source of a credential a keychain leaves unread: where it is, the file written from your home where it is one, what it is, a key of that file or a variable, never its value, and what to do about it.
+ */
+export type IgnoredCredential = {
+    /**
+     * home_file is the home directory's .workflow.json, repository_file the repository's, environment the environment workflow runs in.
+     */
+    where: 'home_file' | 'repository_file' | 'environment';
+    /**
+     * The file the source is in, written from your home with ~ where it is under it, such as ~/.workflow.json; absent for the environment.
+     */
+    file?: string;
+    /**
+     * The key the file sets, or the variable, never its value.
+     */
+    what: string;
+    /**
+     * What to do about the source, in a sentence of its own: keep the credential with the command that keeps its kind, then take it out of where it is. A command it names is between backticks. The same sentence closes the warning a command prints, and doctor prints it under the source.
+     */
+    fix: string;
 };
 
 /**

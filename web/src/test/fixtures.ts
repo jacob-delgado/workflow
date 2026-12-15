@@ -98,6 +98,7 @@ export function makeSnapshot(overrides: Partial<Snapshot> = {}): Snapshot {
     suggested_scope: '',
     hooks_unmanaged: 0,
     tasks: { available: true, reason: '', linked: [] },
+    credentials: { store: 'files', ignored: [] },
     ...overrides,
   }
 }

@@ -52,6 +52,17 @@ write is held back in the browser before it is sent, saying *Held back by
 nothing changes even if a request gets past the page. Unlike the terminal, the
 web does not narrate what a held-back write would have done.
 
+**Ignored credentials.** Where a keychain keeps credentials (see
+[Where credentials live]({{< relref "/docs/configuration#where-credentials-live" >}})),
+a banner under the header lists each source of one the files or the
+environment name that it ignores, by key and file, never by value — for
+example *jira.token in ~/.workflow.json* — and what to do about each, as
+the warning on stderr and `workflow doctor` say it: for the Jira token, keep
+it with `workflow secret set jira`, then remove it from there. It follows the
+configuration in effect, so it changes with a switch, a setup, a save in
+Settings or an edit of the file, which the next frame takes up, and it is
+not drawn while nothing is ignored.
+
 ## The page
 
 The header holds the version, where the server works, the theme and the
