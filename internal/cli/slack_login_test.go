@@ -21,8 +21,8 @@ import (
 	"github.com/jacob-delgado/workflow/internal/cli/clitest"
 	"github.com/jacob-delgado/workflow/internal/cli/cmdkit"
 	"github.com/jacob-delgado/workflow/internal/config"
+	"github.com/jacob-delgado/workflow/internal/credentials"
 	"github.com/jacob-delgado/workflow/internal/slackauth"
-	"github.com/jacob-delgado/workflow/internal/wiring"
 )
 
 // slackUserTokenFile is a configuration set up to post to Slack with a user
@@ -162,8 +162,8 @@ func TestSlackLoginKeepsWhatSlackGivesBackAndSaysWhoseItIs(t *testing.T) {
 	clitest.FakeSlack(t, map[string]clitest.SlackAnswer{slackRefresh: {Status: http.StatusOK, Body: slackRenewed}})
 
 	dir := t.TempDir()
-	// The file already keeps the app's secret, so the token is kept there on
-	// every system, never in the keychain of the machine the test runs on.
+	// The test's world has no keychain, so the file keeps the token, never
+	// the keychain of the machine the test runs on.
 	path := clitest.WriteFile(t, dir, `{"messaging": {"kind": "slack", "client_id": "`+clitest.SlackClientID+`",`+
 		` "client_secret": "client-secret-old", "channel": "#dev"}}`)
 
@@ -315,7 +315,7 @@ func slackRefreshing(t *testing.T, changed func()) {
 		_, _ = writer.Write([]byte(answer))
 	}))
 	t.Cleanup(server.Close)
-	clitest.SetVariable(t, wiring.SlackAPIVariable, server.URL)
+	clitest.SetVariable(t, credentials.SlackAPIVariable, server.URL)
 }
 
 // loginTyped is a prompt typing a login for the app clitest.SlackClientID.

@@ -13,9 +13,10 @@ Set up the Slack user token workflow posts with
 
 Ask for your Slack app's client ID, its client secret and a refresh token
 (xoxe-1-…), refresh the token once to prove them, and keep what Slack gives
-back: in the keychain where there is one (macOS, or Linux with secret-tool and
-a Secret Service), or in .workflow.json where there is none or when the
-file already holds them. The client ID is written to .workflow.json.
+back: in the keychain alone where there is one (macOS, or Linux with
+secret-tool and a Secret Service), where a secret .workflow.json holds is
+ignored, or in .workflow.json where there is none. The client ID is
+written to .workflow.json.
 
 The app needs token rotation turned on and the chat:write user token scope.
 Tagging people and user groups in an announcement is optional and also needs

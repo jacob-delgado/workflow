@@ -167,25 +167,33 @@ func TestSlackSecretsSentBackMaskedAreKeptAsTheyWere(t *testing.T) {
 	}
 }
 
-func TestSlackSecretsTypedIntoAFileThatKeepsThemStartAFreshToken(t *testing.T) {
+func TestSlackSecretsTypedOverAFileThatKeepsThemArePlacedAlone(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
+	var placed []config.Messaging
+
 	cfg := fileKeepingSlack(t)
-	handler := webtest.ServeWith(t, webserver.Deps{PlaceSlackCredentials: placingNothing(t)}, cfg, webserver.Info{})
+	deps := webserver.Deps{PlaceSlackCredentials: func(_ context.Context, withSecrets config.Config) error {
+		placed = append(placed, withSecrets.Messaging)
+
+		return nil
+	}}
+	handler := webtest.ServeWith(t, deps, cfg, webserver.Info{})
 
 	// Act
 	saved := webtest.PutConfig(t, handler, webtest.Marshal(t, typingRefresh(cfg)))
 
 	// Assert
-	written, _, err := config.LoadLayersAt(config.Files{Home: cfg.Path})
-	if saved.Code != http.StatusOK || err != nil {
-		t.Fatalf("status %d, %v: %s", saved.Code, err, saved.Body.String())
+	if saved.Code != http.StatusOK || len(placed) != 1 || placed[0].RefreshToken != typedRefresh ||
+		placed[0].ClientSecret != "" {
+		t.Fatalf("status %d, placed %+v: %s; want the typed refresh token placed alone, none of the file's",
+			saved.Code, placed, saved.Body.String())
 	}
 
-	held := written.Messaging
-	if held.RefreshToken != typedRefresh || held.AccessToken != "" || held.ExpiresAt != "" {
-		t.Errorf("the file keeps %+v; want the typed refresh token and no access token, so the next post refreshes", held)
+	written, _, err := config.LoadLayersAt(config.Files{Home: cfg.Path})
+	if err != nil || written.Messaging.RefreshToken == typedRefresh {
+		t.Errorf("the file keeps %+v (%v); want the typed refresh token kept out of it", written.Messaging, err)
 	}
 }
 

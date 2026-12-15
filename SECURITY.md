@@ -76,8 +76,9 @@ In scope:
   set what runs a program or reads the environment (`jira.token_command`,
   `jira.token_env`, `taskwarrior.program`) and inherits no home credential for
   an address it moves; only `~/.workflow.json` may. Where there is a keychain,
-  the Jira token is the keychain item for its address alone, and no file,
-  variable or program is read for it. No configuration file is
+  the Jira token is the keychain item for its address alone, and Slack's
+  secrets the item `workflow-slack` alone, sent to Slack or to this machine
+  alone; no file, variable or program is read for them. No configuration file is
   read that another user owns or that others may write. A way around any of
   these is a security bug.
 - Data at rest. The on-disk store (`internal/store`) keeps workflow state

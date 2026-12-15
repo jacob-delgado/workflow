@@ -36,6 +36,10 @@ func ignoringDeps() webserver.Deps {
 }
 
 // shownIgnored is each ignored credential a frame carries, in a line.
+// homeJiraToken is a Jira token the home file holds, as shownIgnored shows
+// it.
+const homeJiraToken = "home_file ~/.workflow.json jira.token"
+
 func shownIgnored(frame api.Credentials) []string {
 	shown := make([]string, 0, len(frame.Ignored))
 	for _, source := range frame.Ignored {
@@ -61,7 +65,7 @@ func TestSnapshotCarriesTheIgnoredCredentials(t *testing.T) {
 
 	// Assert
 	got := webtest.FirstSnapshot(t, recorder.Body.String()).Credentials
-	want := []string{"home_file ~/.workflow.json jira.token", "repository_file ~/src/api/.workflow.json jira.token_env"}
+	want := []string{homeJiraToken, "repository_file ~/src/api/.workflow.json jira.token_env"}
 
 	if got.Store == nil || *got.Store != api.CredentialStoreKeychain || !reflect.DeepEqual(shownIgnored(got), want) {
 		t.Errorf("credentials = %v, %q; want keychain, %q", got.Store, shownIgnored(got), want)
@@ -156,11 +160,46 @@ func TestAHandEditTakenUpListsTheSourcesItNames(t *testing.T) {
 
 	// Assert
 	got := shownIgnored(webtest.FirstSnapshot(t, body).Credentials)
-	if want := []string{"home_file ~/.workflow.json jira.token"}; !reflect.DeepEqual(got, want) {
+	if want := []string{homeJiraToken}; !reflect.DeepEqual(got, want) {
 		t.Errorf("credentials.ignored = %q after the hand edit; want %q", got, want)
 	}
 
 	if strings.Contains(body, handEditedToken) {
 		t.Errorf("the frame carries the token the hand edit wrote:\n%s", body)
+	}
+}
+
+func TestAHandEditTakenUpKeepsTheEnvironmentsSources(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	home := t.TempDir()
+	path := filepath.Join(home, config.FileName)
+	webtest.Rewrite(t, path, `{"jira": {"base_url": "https://jira.example.com"}}`)
+
+	cfg, _, err := config.LoadLayersAt(config.Files{Home: path})
+	if err != nil {
+		t.Fatalf("loading the served file: %v", err)
+	}
+
+	deps := webtest.FilledDeps()
+	deps.Credentials = config.CredentialStoreMacOSKeychain
+	deps.Repositories.Home = home
+	deps.Repositories.Here.Config = config.Files{Home: path}
+	deps.Settings.Ignored = credentials.Ignored{
+		{Where: credentials.WhereEnvironment, What: "$" + credentials.SlackAPIVariable},
+	}
+	handler := webtest.ServeWith(t, deps, cfg, webserver.Info{})
+	webtest.Rewrite(t, path, `{"jira": {"base_url": "https://jira.example.com", "token": "`+handEditedToken+`"}}`)
+
+	// Act
+	body := webtest.StreamOnce(t, handler, "/api/events").Body.String()
+
+	// Assert
+	got := shownIgnored(webtest.FirstSnapshot(t, body).Credentials)
+	if want := []string{
+		homeJiraToken, "environment (no file) $WORKFLOW_SLACK_API",
+	}; !reflect.DeepEqual(got, want) {
+		t.Errorf("credentials.ignored = %q after the hand edit; want %q", got, want)
 	}
 }

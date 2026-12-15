@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/jacob-delgado/workflow/internal/config"
+	"github.com/jacob-delgado/workflow/internal/credentials"
 	"github.com/jacob-delgado/workflow/internal/httpx"
 	"github.com/jacob-delgado/workflow/internal/messaging"
 	"github.com/jacob-delgado/workflow/internal/messaging/directory"
@@ -26,15 +27,10 @@ import (
 // store, so every workflow running on the machine takes turns.
 const slackLockName = "slack-refresh.lock"
 
-// SlackAPIVariable names the environment variable that points every Slack Web
-// API request at another address than messaging.APIBase: a fake under test, or
-// a proxy. It is never a configuration key, since a repository's
-// .workflow.json must not be able to send a Slack token anywhere.
-const SlackAPIVariable = "WORKFLOW_SLACK_API"
-
-// ErrSlackAPIRefused reports a SlackAPIVariable that would send the Slack
-// token in clear text off this machine, or that is no address at all.
-var ErrSlackAPIRefused = errors.New(SlackAPIVariable +
+// ErrSlackAPIRefused reports a credentials.SlackAPIVariable that would send
+// the Slack token in clear text off this machine, or that is no address at
+// all.
+var ErrSlackAPIRefused = errors.New(credentials.SlackAPIVariable +
 	" must be an https:// address, or http:// to this machine (127.0.0.1, ::1 or localhost)")
 
 // liveMessaging is the messaging settings every post reads: those workflow
@@ -61,11 +57,12 @@ func (l *liveMessaging) replace(settings config.Messaging) {
 }
 
 // messagingSetup is what a post is made from: the settings in effect, the
-// configuration files a user token's credentials may be kept in, and the
-// transport and request log.
+// configuration files a user token's credentials may be kept in, where
+// credentials are kept, and the transport and request log.
 type messagingSetup struct {
 	settings      func() config.Messaging
 	files         config.Files
+	store         config.CredentialStore
 	httpTransport httpx.Doer
 	log           *RequestLog
 	env           Environment
@@ -99,7 +96,7 @@ func messagingClient(setup messagingSetup) messaging.Client {
 
 	//nolint:bodyclose // Wrap only relays the response; the client reads and closes its body.
 	do := setup.log.Wrap(service, setup.httpTransport)
-	base, toSlack := setup.env.SlackAPI(do)
+	base, toSlack := setup.env.slackAPIUnder(setup.store, do)
 
 	return messaging.New(toSlack, base, settings).WithToken(
 		setup.env.SlackToken(config.Config{Messaging: settings, Path: setup.files.Target(), Files: setup.files}, do),
@@ -107,12 +104,28 @@ func messagingClient(setup messagingSetup) messaging.Client {
 }
 
 // SlackAPI is where the Slack Web API is asked and the transport to ask it
-// through: messaging.APIBase over transport, or the address SlackAPIVariable
-// names in the environment. An address it refuses comes back with a transport
-// that refuses every request, so nothing is sent — and no token leaves —
-// anywhere.
-func (e Environment) SlackAPI(transport httpx.Doer) (string, httpx.Doer) {
-	base, err := slackAPIBase(e.Getenv(SlackAPIVariable))
+// through, where credentials are kept as the keychain found here under ctx
+// says: messaging.APIBase over transport, or the address
+// credentials.SlackAPIVariable names in the environment, unless that store
+// ignores it. An address it refuses comes back with a transport that refuses
+// every request, so nothing is sent — and no token leaves — anywhere.
+func (e Environment) SlackAPI(ctx context.Context, transport httpx.Doer) (string, httpx.Doer) {
+	// A look cut short leaves the store Unknown, which honors no address off
+	// this machine, as a keychain does not.
+	store, _ := e.CredentialStore(ctx)
+
+	return e.slackAPIUnder(store, transport)
+}
+
+// slackAPIUnder is SlackAPI where store keeps credentials: an address it
+// ignores is no address, and Slack's own is asked.
+func (e Environment) slackAPIUnder(store config.CredentialStore, transport httpx.Doer) (string, httpx.Doer) {
+	address := e.Getenv(credentials.SlackAPIVariable)
+	if credentials.SlackAPIIgnored(store, address) {
+		address = ""
+	}
+
+	base, err := slackAPIBase(address)
 	if err != nil {
 		return messaging.APIBase, func(*http.Request) (*http.Response, error) { return nil, err }
 	}
@@ -120,7 +133,7 @@ func (e Environment) SlackAPI(transport httpx.Doer) (string, httpx.Doer) {
 	return base, transport
 }
 
-// slackAPIBase is value, the address SlackAPIVariable names, or
+// slackAPIBase is value, the address credentials.SlackAPIVariable names, or
 // messaging.APIBase when it is unset or empty.
 func slackAPIBase(value string) (string, error) {
 	if value == "" {
@@ -155,9 +168,9 @@ func (e Environment) SlackStore(ctx context.Context, cfg config.Config) slackaut
 }
 
 // SlackRefresher refreshes the Slack user token of the app clientID names,
-// through do, at the address SlackAPI says.
-func (e Environment) SlackRefresher(clientID string, do httpx.Doer) slackauth.Refresher {
-	base, toSlack := e.SlackAPI(do)
+// through do, at the address SlackAPI says under ctx.
+func (e Environment) SlackRefresher(ctx context.Context, clientID string, do httpx.Doer) slackauth.Refresher {
+	base, toSlack := e.SlackAPI(ctx, do)
 
 	return slackauth.Refresher{Do: toSlack, Base: base, ClientID: clientID, Now: time.Now}
 }
@@ -170,7 +183,7 @@ func (e Environment) SlackRefresher(clientID string, do httpx.Doer) slackauth.Re
 func (e Environment) SlackToken(cfg config.Config, do httpx.Doer) messaging.TokenSource {
 	return func(ctx context.Context, expired config.Secret) (config.Secret, error) {
 		source := slackauth.Source{
-			Store: e.SlackStore(ctx, cfg), Refresher: e.SlackRefresher(cfg.Messaging.ClientID, do),
+			Store: e.SlackStore(ctx, cfg), Refresher: e.SlackRefresher(ctx, cfg.Messaging.ClientID, do),
 			Lock: e.SlackRefreshLock(cfg.Path), Now: time.Now,
 		}
 
@@ -274,7 +287,7 @@ func (e Environment) renewTyped(ctx context.Context, transport httpx.Doer, cfg c
 	// would lose the only pair that still works.
 	renewing := context.WithoutCancel(ctx)
 
-	renewed, err := e.SlackRefresher(cfg.Messaging.ClientID, transport).Refresh(renewing, starting)
+	renewed, err := e.SlackRefresher(ctx, cfg.Messaging.ClientID, transport).Refresh(renewing, starting)
 	if err != nil {
 		return asMessagingError(err)
 	}

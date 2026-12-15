@@ -152,13 +152,13 @@ func (s Store) keepTrying(save func() error) error {
 
 // Choose is where the configuration keeps a user token's credentials, by
 // what finding found of this machine's keychain: in the configuration file
-// where there is no keychain, or where that file already holds them;
-// otherwise in the keychain's item. A keychain that refused, or one not yet
-// looked for, keeps them nowhere: every read and write of the store it gives
-// fails as the keychain's item does, and no credential is read from anywhere
-// else meanwhile.
+// where there is no keychain; otherwise in the keychain's item alone, whatever
+// a file holds, which is never read, refreshed or rewritten there. A keychain
+// that refused, or one not yet looked for, keeps them nowhere: every read and
+// write of the store it gives fails as the keychain's item does, and no
+// credential is read from anywhere else meanwhile.
 func Choose(finding keychain.Finding, cfg config.Config, locks config.SaveLocks) Store {
-	if finding.Stage() == keychain.StageAbsent || cfg.Messaging.HoldsUserTokenSecrets() {
+	if finding.Stage() == keychain.StageAbsent {
 		return FileStore(locks, cfg.Layers())
 	}
 

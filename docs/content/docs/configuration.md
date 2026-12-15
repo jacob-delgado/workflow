@@ -176,7 +176,7 @@ refused]({{< relref "/docs/faq#when-the-configuration-file-is-refused" >}}).
 | `issues.forge` | no | List the issues assigned to you on this repository's own GitHub or GitLab project beside Jira's, at the head of the first issue list. Set it in the repository's file, over your home file's default. With no `jira.base_url` the forge's issues are the whole list whatever it says. Defaults to `false`. See [Where it looks](#where-it-looks-and-what-wins). |
 | `messaging.kind` | no | Service to post to: `slack` (the default when empty), `teams`, `discord`, or a plain `webhook`, spelled in lowercase; any other value is refused when the file loads. It decides the message body and link markup. |
 | `messaging.client_id` | for a Slack user token | Your Slack app's client ID, which its rotating user token is refreshed with. Not a secret; `workflow slack login` writes it. Slack only, and never together with `messaging.webhook_url`. |
-| `messaging.client_secret`, `messaging.refresh_token`, `messaging.access_token`, `messaging.expires_at` | written by workflow | The user token's rotating credentials, when this file keeps them — where there is no keychain, or once they are here — rather than the keychain. workflow rewrites the last three on every refresh. All but `expires_at` are **credentials**. |
+| `messaging.client_secret`, `messaging.refresh_token`, `messaging.access_token`, `messaging.expires_at` | written by workflow | The user token's rotating credentials where there is no keychain; where there is one, the keychain alone keeps them and these are ignored, with a warning. workflow rewrites the last three on every refresh. All but `expires_at` are **credentials**. |
 | `messaging.webhook_url` | for a webhook | Incoming webhook URL. **This is a credential**, not just an address. The only transport for Teams, Discord and a plain webhook; for Slack, set it or a user token, never both. |
 | `messaging.channel` | with a Slack user token | Channel to post in, e.g. `#dev-workflow`. You must be in it. A webhook carries its own. `workflow announce --channel` and `workflow summary --post --channel` post one message elsewhere instead. |
 | `messaging.channels` | no | Further channels a user-token announcement can go to, for a change that concerns another team, e.g. `["#platform"]`. The announcement preview offers them after `messaging.channel`, which is always a choice; you must be in each. A webhook carries its own channel and offers none. |
@@ -334,10 +334,13 @@ The interface and `workflow --web` scope a view alike, and the web's
 
 Where there is a keychain — macOS always, and Linux where `secret-tool` and a
 Secret Service answer (see [below](#the-operating-systems-keychain)) — the Jira
-token is read from the keychain item kept for `jira.base_url`, and from
-nowhere else. A `jira.token` in any `.workflow.json`, `jira.token_env` and
-`jira.token_command` are ignored there: never read, never run, never moved and
-never refused. Each command that loads the configuration warns once on stderr
+token is read from the keychain item kept for `jira.base_url`, and a Slack
+user token's secrets from the item `workflow-slack`, and from nowhere else. A
+`jira.token` in any `.workflow.json`, `jira.token_env` and
+`jira.token_command`, and a `messaging.client_secret`, `refresh_token` or
+`access_token`, are ignored there: never read, never run, never moved and
+never refused. So is a `WORKFLOW_SLACK_API` naming an address off this
+machine. Each command that loads the configuration warns once on stderr
 of each it ignores, naming the key and the file it is in, never its value,
 `--quiet` or not, for example:
 
@@ -345,8 +348,9 @@ of each it ignores, naming the key and the file it is in, never its value,
 WARN jira.token in ~/.workflow.json is ignored: workflow reads credentials from the keychain alone here. Keep it with `workflow secret set jira`, then remove it from there.
 ```
 
-Keep the token in the keychain with `workflow secret set jira`, `workflow
-config init` or Settings, then delete the ignored keys from the file. `workflow doctor` and the terminal
+Keep the Jira token in the keychain with `workflow secret set jira`,
+`workflow config init` or Settings, and the Slack user token with `workflow
+slack login` or Settings, then delete the ignored keys from the file. `workflow doctor` and the terminal
 interface say nothing of them on stderr. Settings shows none of them; a save
 keeps them as the file holds them, and Remove still takes one out.
 
@@ -531,8 +535,11 @@ for you before it runs out, and keeps each new pair.
 Where the token is kept:
 
 - **Where there is a keychain** (macOS, or Linux with `secret-tool` and a
-  Secret Service): in the keychain, under `workflow-slack`, so the file holds
-  no secret. If the file already holds the token's secrets, it stays there.
+  Secret Service): in the keychain, under `workflow-slack`, and nowhere else.
+  A `messaging.client_secret`, `refresh_token` or `access_token` in any
+  `.workflow.json` is ignored there, with a warning: never read, refreshed or
+  rewritten. Log in again to keep the token in the keychain, then delete them
+  from the file.
 - **Where there is none**: in the configuration file, which workflow rewrites
   after every refresh — the file is written readable only by you, as `config
   init` writes it.
@@ -585,8 +592,11 @@ a test runs, or a proxy in front of Slack. It is an environment variable and
 never a `.workflow.json` key, so a repository's file cannot send your token
 anywhere. It takes an `https://` address, or `http://` only to this machine
 (`127.0.0.1`, `::1` or `localhost`); anything else is refused with an error
-naming the variable, and nothing is sent. A webhook carries its own address and
-is not affected.
+naming the variable, and nothing is sent. Where a keychain keeps the token, it
+is honored only for an address on this machine: one anywhere else is ignored,
+with a warning, and Slack itself is asked, so the secrets the keychain keeps
+never leave for an address a shell's environment chose. A webhook carries its
+own address and is not affected.
 
 ##### Creating the app from a manifest
 

@@ -157,7 +157,9 @@ func LoadCredentialed(ctx context.Context, process wiring.Environment, dir strin
 		return Credentialed{Read: config.Default(), Shown: config.Default()}, fmt.Errorf("finding the keychain: %w", err)
 	}
 
-	shown, ignored, err := credentials.Apply(cfg, credentials.StoreOf(found))
+	store := credentials.StoreOf(found)
+	shown, ignored, err := credentials.Apply(cfg, store)
+	ignored = append(ignored, credentials.InEnvironment(store, process.Getenv)...)
 
 	return Credentialed{Read: cfg, Shown: shown, Ignored: ignored, Keychain: found}, err
 }

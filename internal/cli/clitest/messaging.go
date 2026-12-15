@@ -16,9 +16,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jacob-delgado/workflow/internal/credentials"
 	"github.com/jacob-delgado/workflow/internal/messaging"
 	"github.com/jacob-delgado/workflow/internal/store"
-	"github.com/jacob-delgado/workflow/internal/wiring"
 )
 
 // SlackWorkspace is the Slack workspace the fake Slack's token is for, which
@@ -101,7 +101,7 @@ func FakeSlack(t *testing.T, changed map[string]SlackAnswer) *SlackFake {
 	slack := &SlackFake{answers: answers, first: map[string]SlackAnswer{}, granted: TaggingScopes, asked: map[string]int{}}
 	server := httptest.NewServer(http.HandlerFunc(slack.answer))
 	t.Cleanup(server.Close)
-	SetVariable(t, wiring.SlackAPIVariable, server.URL)
+	SetVariable(t, credentials.SlackAPIVariable, server.URL)
 
 	return slack
 }

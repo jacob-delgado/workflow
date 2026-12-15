@@ -16,7 +16,7 @@ import (
 
 	"github.com/jacob-delgado/workflow/internal/cli/clitest"
 	"github.com/jacob-delgado/workflow/internal/config"
-	"github.com/jacob-delgado/workflow/internal/wiring"
+	"github.com/jacob-delgado/workflow/internal/credentials"
 )
 
 func TestDoctorOnlineSaysWhoseAnAcceptedSlackUserTokenIs(t *testing.T) {
@@ -68,7 +68,7 @@ func TestDoctorOnlineNamesWhereASlackTokenIsKeptWhenItCannotBeReadAgain(t *testi
 		_, _ = writer.Write([]byte(`{"ok":true,"team":"Acme","user":"ana","team_id":"` + clitest.SlackWorkspace + `"}`))
 	}))
 	t.Cleanup(server.Close)
-	clitest.SetVariable(t, wiring.SlackAPIVariable, server.URL)
+	clitest.SetVariable(t, credentials.SlackAPIVariable, server.URL)
 
 	// Act
 	output, _ := clitest.Run(t, dir, "doctor", "--online")

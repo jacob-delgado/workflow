@@ -6,7 +6,9 @@ package slackauth_test
 import (
 	"context"
 	"errors"
+	"os"
 	"os/user"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -91,7 +93,12 @@ func TestChooseUnderEachFinding(t *testing.T) {
 		"the Secret Service keeps it": {
 			finding: secretTool, messaging: named, want: "the Secret Service (workflow-slack)",
 		},
-		"a file that already holds it keeps it": {finding: secretTool, messaging: held, want: inTheFile},
+		"a file holding it leaves the keychain keeping it": {
+			finding: secretTool, messaging: held, want: "the Secret Service (workflow-slack)",
+		},
+		"a file holding it leaves the macOS keychain keeping it": {
+			finding: macOS, messaging: held, want: "the macOS keychain (workflow-slack)",
+		},
 		"with no keychain the file keeps it": {
 			finding: func(t *testing.T) keychain.Finding {
 				t.Helper()
@@ -178,5 +185,28 @@ func TestChooseUnderAKeychainThatCannotBeReachedReadsNothing(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestALoginUnderTheKeychainIsRefusedOverAFileThatDoesNotParse(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	home := filepath.Join(t.TempDir(), config.FileName)
+
+	err := os.WriteFile(home, []byte(`{"messaging": `), config.FileMode)
+	if err != nil {
+		t.Fatalf("writing the file: %v", err)
+	}
+
+	cfg := config.Config{Messaging: config.Messaging{ClientID: clientID}, Path: home, Files: config.Files{Home: home}}
+	finding := found(t, macOSRunning((&keychainByService{kept: map[string]string{}}).run))
+
+	// Act
+	err = slackauth.Choose(finding, cfg, config.SaveLocks{}).ProveLogin(t.Context())
+
+	// Assert
+	if !errors.Is(err, config.ErrInvalid) {
+		t.Errorf("ProveLogin = %v, want the file that does not parse refused before the keychain is asked", err)
 	}
 }

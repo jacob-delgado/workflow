@@ -107,21 +107,26 @@ type HeldCredential struct {
 	Key   string
 }
 
-// The keys of the Jira token's sources a file may set: a setting's key, not
-// a credential.
+// The keys of the credentials, and the sources of one, a file may set: a
+// setting's key, not a credential.
 const (
 	KeyJiraToken        = "jira.token"
-	KeyJiraTokenEnv     = "jira.token_env"     //nolint:gosec // a setting's key, not a credential
-	KeyJiraTokenCommand = "jira.token_command" //nolint:gosec // a setting's key, not a credential
+	KeyJiraTokenEnv     = "jira.token_env"          //nolint:gosec // a setting's key, not a credential
+	KeyJiraTokenCommand = "jira.token_command"      //nolint:gosec // a setting's key, not a credential
+	KeyClientSecret     = "messaging.client_secret" //nolint:gosec // a setting's key, not a credential
+	KeyRefreshToken     = "messaging.refresh_token" //nolint:gosec // a setting's key, not a credential
+	KeyAccessToken      = "messaging.access_token"  //nolint:gosec // a setting's key, not a credential
 )
 
-// heldIn is every source of the Jira token the layer decoded as cfg sets.
+// heldIn is every credential, and every source of one, the layer decoded as
+// cfg sets.
 func heldIn(layer Layer, cfg Config) []HeldCredential {
 	var held []HeldCredential
 
 	for key, value := range map[string]string{
 		KeyJiraToken: cfg.Jira.Token.Reveal(), KeyJiraTokenEnv: cfg.Jira.TokenEnv,
-		KeyJiraTokenCommand: cfg.Jira.TokenCommand,
+		KeyJiraTokenCommand: cfg.Jira.TokenCommand, KeyClientSecret: cfg.Messaging.ClientSecret.Reveal(),
+		KeyRefreshToken: cfg.Messaging.RefreshToken.Reveal(), KeyAccessToken: cfg.Messaging.AccessToken.Reveal(),
 	} {
 		if value != "" {
 			held = append(held, HeldCredential{Layer: layer, Key: key})
