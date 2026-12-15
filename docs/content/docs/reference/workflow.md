@@ -40,8 +40,10 @@ JIRA TOKEN (on-premises / Data Center)
   1. Sign in to your Jira instance in a browser.
   2. Open your avatar menu, then Profile, then Personal Access Tokens.
   3. Create a token, give it a name, and copy the value.
-  4. Put it in .workflow.json as jira.token, with your instance's URL
-     as jira.base_url.
+  4. Set your instance's URL as jira.base_url in .workflow.json. Then,
+     where there is a keychain (macOS, or Linux with secret-tool and a Secret
+     Service), keep the token there with "workflow secret set jira"; where
+     there is none, put it in the file as jira.token.
 
   Leave jira.user empty to authenticate with that token as a bearer token,
   which is what Data Center expects. Set jira.user only if your instance needs
@@ -125,6 +127,7 @@ workflow [flags]
 * [workflow pr](../workflow_pr/)	 - Open a pull or merge request for the current branch
 * [workflow repositories](../workflow_repositories/)	 - List where workflow works: this directory, its repository's worktrees and your favorites
 * [workflow reviews](../workflow_reviews/)	 - List the pull or merge requests that are waiting on your review
+* [workflow secret](../workflow_secret/)	 - Keep a credential in the keychain, or remove it
 * [workflow slack](../workflow_slack/)	 - Set up posting to Slack with a rotating user token
 * [workflow status](../workflow_status/)	 - Print the current work's issue, stage and CI on one line
 * [workflow summary](../workflow_summary/)	 - Say what you did over a period — commits, tasks, issues and reviews — and post it

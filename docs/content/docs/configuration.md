@@ -342,11 +342,11 @@ of each it ignores, naming the key and the file it is in, never its value,
 `--quiet` or not, for example:
 
 ```text
-WARN jira.token in ~/.workflow.json is ignored: workflow reads credentials from the keychain alone here. Keep the credential in the keychain through Settings, then remove it from there.
+WARN jira.token in ~/.workflow.json is ignored: workflow reads credentials from the keychain alone here. Keep it with `workflow secret set jira`, then remove it from there.
 ```
 
-Keep the token in the keychain with `workflow config init` or Settings, then
-delete the ignored keys from the file. `workflow doctor` and the terminal
+Keep the token in the keychain with `workflow secret set jira`, `workflow
+config init` or Settings, then delete the ignored keys from the file. `workflow doctor` and the terminal
 interface say nothing of them on stderr. Settings shows none of them; a save
 keeps them as the file holds them, and Remove still takes one out.
 
@@ -403,6 +403,21 @@ or by whoever wrote the repository, reads the item for that address — and
 finds nothing until you keep a token there — never the one for your home
 file's. An address and the same one with trailing slashes name one item.
 
+`workflow secret set jira` keeps a token there for the home file's
+`jira.base_url`, typed at a hidden prompt or piped in on stdin, and never
+given as an argument:
+
+```sh
+workflow secret set jira                                   # the home file's jira.base_url
+pass show jira | workflow secret set jira https://jira.example.com
+workflow secret remove jira                                # take it out again
+```
+
+A repository's file never chooses where a token goes: where one sets the
+`jira.base_url` in effect, give the address as the argument. Where there is no
+keychain, `secret` is refused (exit 4) and the token stays where the file, the
+environment or a program gives it.
+
 `workflow config init` keeps the token there for you, asking nothing, for your
 home file (`--global`) or a repository's alike: it saves it in the item for
 the address you typed, and the file never holds the token. Settings — the
@@ -412,7 +427,7 @@ repository's that points Jira somewhere else, which then reads the token kept
 for its own address. A token the keychain will not keep saves nothing: `config
 init` leaves no file where there was none, and gives the one `--force`
 replaced back holding what it held, readable only by you. To see or remove an
-item, use Keychain Access, or
+item, use `workflow secret remove jira`, Keychain Access, or
 `security find-generic-password -s 'workflow-jira https://jira.example.com'`
 on macOS; on Linux, Seahorse, or `secret-tool lookup application workflow
 service 'workflow-jira https://jira.example.com' account "$USER"`.

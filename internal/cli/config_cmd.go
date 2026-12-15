@@ -239,8 +239,9 @@ func runConfigInit(cmd *cobra.Command, path string, opts initOptions) error {
 	notes := cmdkit.NotesOf(cmd)
 	notes.Note(fmt.Sprintf("Wrote %s (mode %#o).", path, config.FileMode))
 	notes.Note("\nNext: set your Jira address and Slack, keep your Jira token in the keychain\n" +
-		"through Settings where there is one, or add it to the file where there is\n" +
-		"none, then run `workflow doctor`. `workflow --help` explains how to create each token.")
+		"with `workflow secret set jira` where there is one, or add it to the file\n" +
+		"where there is none, then run `workflow doctor`. `workflow --help` explains\n" +
+		"how to create each token.")
 	warnIfNotIgnored(cmd.Context(), notes, path)
 
 	return nil

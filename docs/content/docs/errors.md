@@ -218,8 +218,8 @@ keychain, then save again.
 
 Status 422. The service the request needs is not set up, so nothing was asked
 of it: a Jira token that is not configured — where there is a keychain, not
-kept in its item for the Jira address — or that its command or variable did
-not give; no forge token found (`$GITHUB_TOKEN`, a `gh` sign-in, `$GITLAB_TOKEN`
+kept in its item for the Jira address, which `workflow secret set jira`
+keeps — or that its command or variable did not give; no forge token found (`$GITHUB_TOKEN`, a `gh` sign-in, `$GITLAB_TOKEN`
 or `forge.token`); a base remote (upstream in a fork's clone, else origin) or a
 branch's push remote that names no repository on a forge, or a forge workflow
 cannot tell (set `forge.kind` and `forge.host`); no Taskwarrior

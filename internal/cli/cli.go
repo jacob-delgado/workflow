@@ -24,6 +24,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/cli/doctor"
 	"github.com/jacob-delgado/workflow/internal/cli/issues"
 	"github.com/jacob-delgado/workflow/internal/cli/pr"
+	"github.com/jacob-delgado/workflow/internal/cli/secret"
 	"github.com/jacob-delgado/workflow/internal/cli/status"
 	"github.com/jacob-delgado/workflow/internal/config"
 	"github.com/jacob-delgado/workflow/internal/lifetime"
@@ -61,8 +62,10 @@ JIRA TOKEN (on-premises / Data Center)
   1. Sign in to your Jira instance in a browser.
   2. Open your avatar menu, then Profile, then Personal Access Tokens.
   3. Create a token, give it a name, and copy the value.
-  4. Put it in ` + config.FileName + ` as jira.token, with your instance's URL
-     as jira.base_url.
+  4. Set your instance's URL as jira.base_url in ` + config.FileName + `. Then,
+     where there is a keychain (macOS, or Linux with secret-tool and a Secret
+     Service), keep the token there with "workflow secret set jira"; where
+     there is none, put it in the file as jira.token.
 
   Leave jira.user empty to authenticate with that token as a bearer token,
   which is what Data Center expects. Set jira.user only if your instance needs
@@ -505,6 +508,6 @@ func subcommands(prompt cmdkit.Prompt) []*cobra.Command {
 		newBranchCmd(prompt), pr.NewCmd(prompt), newFinishCmd(prompt), pr.NewAnnounceCmd(prompt),
 		issues.NewCommentCmd(prompt), issues.NewTransitionCmd(prompt), issues.NewAssignCmd(prompt),
 		issues.NewWorklogCmd(prompt),
-		newSlackCmd(prompt), newDBCleanCmd(prompt),
+		newSlackCmd(prompt), secret.NewCmd(prompt), newDBCleanCmd(prompt),
 	}
 }
