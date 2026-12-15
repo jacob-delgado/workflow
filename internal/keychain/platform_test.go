@@ -102,11 +102,16 @@ func TestSystemIsThisMachine(t *testing.T) {
 	}
 }
 
-// mainFile is the one file that may ask for the machine's own keychain, and
-// systemTest the test of System itself, which reads it and reaches nothing.
+// mainFile is the one file of the command that may ask for the machine's own
+// keychain; realKeychainHelper and realKeychainTest the two of the tests that
+// may, each skipping unless WORKFLOW_REAL_KEYCHAIN is 1, which only CI's
+// keychain jobs set; and systemTest the test of System itself, which reads it
+// and reaches nothing.
 const (
-	mainFile   = "cmd/workflow/main.go"
-	systemTest = "internal/keychain/platform_test.go"
+	mainFile           = "cmd/workflow/main.go"
+	realKeychainHelper = "internal/cli/clitest/realkeychain.go"
+	realKeychainTest   = "internal/keychain/real_test.go"
+	systemTest         = "internal/keychain/platform_test.go"
 )
 
 // The import paths of this package, and of the package whose Capture runs a
@@ -117,10 +122,11 @@ const (
 )
 
 // A test that reached keychain.System would run the machine's own security
-// against the developer's keychain, so only the command's main may name it:
-// called or handed on as a value, and inside this package as outside it. A
-// Platform built by hand with proc.Capture as its runner reaches the same
-// keychain, so only System may build one.
+// against the developer's keychain, so only the command's main may name it,
+// and the two files of the tests that opt in to a real keychain, which skip
+// unless asked: called or handed on as a value, inside this package as
+// outside it. A Platform built by hand with proc.Capture as its runner
+// reaches the same keychain, so only System may build one.
 func TestOnlyMainReachesTheSystemKeychain(t *testing.T) {
 	t.Parallel()
 
@@ -137,8 +143,8 @@ func TestOnlyMainReachesTheSystemKeychain(t *testing.T) {
 		t.Fatalf("reading the module's Go files: %v", err)
 	}
 
-	if !slices.Equal(reaching, []string{mainFile}) {
-		t.Errorf("the system's keychain is reached in %q, want %q alone", reaching, mainFile)
+	if want := []string{mainFile, realKeychainHelper, realKeychainTest}; !slices.Equal(reaching, want) {
+		t.Errorf("the system's keychain is reached in %q, want %q alone", reaching, want)
 	}
 }
 

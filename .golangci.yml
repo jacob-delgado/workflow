@@ -415,6 +415,11 @@ linters:
       # the help, and t.Setenv panics in a parallel test, so it runs alone.
       - path: internal/cli/help_terminal_test\.go$
         linters: [paralleltest]
+      # These CLI tests reach the machine's own keychain, where they ask
+      # WORKFLOW_REAL_KEYCHAIN, and every one holds keychain.Slack, one item
+      # for them all, unheld as it starts, so they run alone.
+      - path: internal/cli/realkeychain(_ignored)?_test\.go$
+        linters: [paralleltest]
       # Run asks on this process's own standard input and output, which these
       # tests point at a terminal, as a secret needs, with TERM set there, and
       # t.Setenv panics in a parallel test, so they run alone.

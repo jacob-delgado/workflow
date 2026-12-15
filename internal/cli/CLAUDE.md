@@ -156,7 +156,10 @@ for a client's unreachable service, `cmdkit.ServicesUnreachable` in
   (`clitest/forge.go`, a fake `gh` or `glab` and its pull requests),
   `clitest.JiraServer` (`clitest/jira.go`) and `clitest.FakeSlack`
   (`clitest/messaging.go`) stand in for the forge, Jira and Slack, and
-  `clitest.WorkingJira` is a Jira that accepts the credential. The repositories
+  `clitest.WorkingJira` is a Jira that accepts the credential;
+  `clitest.RealKeychain` is the machine's own keychain, for the opt-in tests
+  CONTRIBUTING.md's *Tests* names, and every other test's keychain is a fake
+  runner it hands `clitest.Place`. The repositories
   they answer for are made with git itself (`clitest.PRRepo`,
   `clitest.GithubRepo` and their kin, `clitest/repo.go`), which
   `.golangci.yml`'s `gittest-only-in-tests` lets clitest alone do outside a test

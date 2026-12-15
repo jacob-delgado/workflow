@@ -155,6 +155,28 @@ configuration too once it commits, fetches or pushes; one whose gits run under
 `env -i` writes that configuration into the home it gives them and traces them
 itself, as `e2e-server.sh` and its test do.
 
+No test reaches the keychain of the machine it runs on unless it opts in.
+Every other test reaches a keychain only through a platform it builds with a
+fake runner, and `TestOnlyMainReachesTheSystemKeychain` fails any file that
+names `keychain.System` but `cmd/workflow/main.go` and the two that opt in:
+`internal/keychain/real_test.go`, and `clitest.RealKeychain`, which
+`internal/cli/realkeychain_test.go` and `realkeychain_ignored_test.go` reach
+it through. Their tests skip unless `WORKFLOW_REAL_KEYCHAIN=1`, which only
+CI's keychain jobs set, each on a keychain it throws away, and their names
+hold `RealKeychain`, for `go test -run RealKeychain`. They refuse to run,
+failing and overwriting nothing, where an item they would touch already holds
+a secret, `workflow-slack` among them, and on macOS where the default keychain
+is not under `$RUNNER_TEMP`; and since `workflow-slack` is one item for every
+package, they run one package at a time (`go test -p 1`). On Linux they run
+under a Secret Service of their own, with `libsecret-tools`, `gnome-keyring`
+and `dbus-daemon` installed:
+
+```sh
+dbus-run-session -- bash -c 'printf %s "$(openssl rand -hex 16)" |
+  HOME="$(mktemp -d)" gnome-keyring-daemon --unlock --components=secrets >/dev/null &&
+  WORKFLOW_REAL_KEYCHAIN=1 go test -p 1 -count=1 -run RealKeychain ./internal/keychain/... ./internal/cli/...'
+```
+
 Two Go coverage floors gate a change, both configured in `Taskfile.yml` and
 both printing the available ratchet when you clear them; condition coverage
 also holds each package `scripts/gobco-floors.txt` names to a floor of its
