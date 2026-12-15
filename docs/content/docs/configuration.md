@@ -359,7 +359,8 @@ leave doctor's verdict and exit status as they were. A Secret Service that is
 there but did not answer — a locked keyring, or an unlock prompt nobody
 answered — gives no credential until it does, and doctor says so and why:
 unlock the keyring and run it again. The `--web` page lists the ignored sources
-in a banner under its header.
+in a banner under its header, and the terminal interface in its footer as it
+opens.
 
 ```text
 Credentials:   the macOS keychain (/usr/bin/security) alone

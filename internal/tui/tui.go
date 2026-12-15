@@ -147,7 +147,7 @@ func New(cfg config.Config, loadErr error, deps Deps) Model {
 		motion: newMotion(marks.turn, marks.inFlight, deps.now(), cfg.UI.ReducedMotion()),
 	}
 	// Init always searches, so a list seeded from the cache is in flight.
-	model = model.searchingFromCache()
+	model = model.searchingFromCache().noticedIgnored()
 
 	// Init loads every pane but the Summary and Repositories, so each starts
 	// fresh; those two are read the first time they are looked at, which

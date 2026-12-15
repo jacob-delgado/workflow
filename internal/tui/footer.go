@@ -4,7 +4,9 @@
 package tui
 
 import (
+	"fmt"
 	"slices"
+	"strings"
 
 	"charm.land/bubbles/v2/help"
 	"charm.land/bubbles/v2/key"
@@ -183,4 +185,26 @@ func (m Model) said(report footerReport) Model {
 		},
 		notice.StageUnrepeated: func() Model { return m.noticedUnrepeated(whole) },
 	}[report.stage]()
+}
+
+// noticedIgnored says, once, which sources of a credential the keychain
+// ignores here, by key and file, as the directory's configuration named them
+// when it was wired: words no pane repeats, so they wait their turn rather
+// than be dropped. It is derived from Deps, with no stage of its own, and a
+// switch wires a new interface whose Deps are the new directory's, so the
+// list of a directory left is never said. With nothing ignored it says
+// nothing.
+func (m Model) noticedIgnored() Model {
+	ignored := m.deps.Settings.Ignored
+	if len(ignored) == 0 {
+		return m
+	}
+
+	named := make([]string, 0, len(ignored))
+	for _, source := range ignored {
+		named = append(named, source.Named(m.deps.Repositories.Here.Config, m.deps.Repositories.Home))
+	}
+
+	return m.noticedUnrepeated(fmt.Sprintf("Ignoring %s outside the keychain (workflow doctor lists them): %s",
+		plural(len(ignored), "credential"), strings.Join(named, "; ")))
 }
