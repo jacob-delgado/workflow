@@ -34,11 +34,14 @@ that page alone; a change the page asked for goes on to its end, unless
 that presents it is answered, so another program or another account on the
 machine cannot drive the server just by reaching the loopback address. The
 address it prints carries the session after `#session=`, in the part a
-browser never sends to a server: the page keeps it in this browser for that
-address, takes it out of the address bar, and presents it on every request.
-A tab opened later at the same address uses the one kept. A page opened
-without it, or after the server was started again, says to open the address
-the running server printed. Treat that address as you would a password while
+browser never sends to a server: the page keeps it in that tab alone, takes
+it out of the address bar, and presents it on every request. A reload of the
+tab keeps it; another tab, or a bookmark opened in a new one, holds
+none and needs the printed address again. A tab the browser duplicates from
+it carries a copy, and a browser that restores its tabs may keep it on disk,
+where it is of no use once the run ends. A page opened without it, or after
+the server was started again, says to open the address the running server
+printed. Treat that address as you would a password while
 the server runs; it is no use once the run ends. With no `.workflow.json` to read, it
 says so on stderr and serves anyway: **Settings** sets a first one up (see
 [Setting up](#setting-up)), as `workflow config init` does at a prompt.

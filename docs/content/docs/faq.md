@@ -1047,10 +1047,10 @@ Start it]({{< relref "/docs/web#start-it" >}}).
 Open the exact address `workflow --web` printed when it started, including the
 `#session=…` part. Each run makes a new session, so a bookmark or tab from an
 earlier run stops working once the server restarts. The page keeps the session
-in this browser for that address and removes it from the address bar, so later
-tabs at the same address work. `localhost` in place of `127.0.0.1`, or another
-port, is a different origin and does not have the stored session. Treat the
-printed address as a password while the server runs. See [The web interface:
+in that tab and removes it from the address bar: a reload keeps it, and so
+does a tab duplicated from it, but another tab, or a bookmark opened in one,
+needs the printed address again.
+Treat the printed address as a password while the server runs. See [The web interface:
 Start it]({{< relref "/docs/web#start-it" >}}).
 
 ### Can I open the web interface from another machine?

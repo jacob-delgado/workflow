@@ -1,8 +1,10 @@
 import { create } from 'zustand'
 
-// The key the session is kept under in this origin's storage, where a tab
-// opened later at the same address finds it. Another port is another origin,
-// so a page served elsewhere on this machine never reads it.
+// The key the session is kept under in this tab's sessionStorage, where the
+// page finds it again on a reload. A tab opened afresh holds none and needs
+// the printed address again, though one duplicated from this tab carries a
+// copy, and a browser that restores its tabs may keep it on disk: a token
+// that is of no use once its run ends.
 export const sessionStorageKey = 'workflow-session'
 
 // What the address `workflow --web` prints carries the session after, in its
@@ -24,10 +26,10 @@ interface SessionState {
 export const useSessionStore = create<SessionState>(() => ({ token: '', refused: false }))
 
 // adoptSession takes the session the page's address carries, when it carries
-// one: it keeps it in this origin's storage, and takes it out of the address
-// bar, so it is not left on screen or in a link copied from there. It answers
-// the session the page presents from now on: the one adopted, else the one
-// kept from before, else '' for none.
+// one: it keeps it in this tab's sessionStorage, and takes it out of the
+// address bar, so it is not left on screen or in a link copied from there. It
+// answers the session the page presents from now on: the one adopted, else
+// the one this tab kept before a reload, else '' for none.
 export function adoptSession(): string {
   const { hash, pathname, search } = window.location
   if (!hash.startsWith(fragmentPrefix)) {
@@ -41,21 +43,21 @@ export function adoptSession(): string {
   return carried
 }
 
-// kept is the session this origin's storage holds, or '' when it holds none
-// or cannot be read.
+// kept is the session this tab's sessionStorage holds, or '' when it holds
+// none or cannot be read.
 function kept(): string {
   try {
-    return localStorage.getItem(sessionStorageKey) ?? ''
+    return sessionStorage.getItem(sessionStorageKey) ?? ''
   } catch {
     return ''
   }
 }
 
-// keep stores session for a tab opened later; storage that is blocked keeps
+// keep stores session for this tab's reloads; storage that is blocked keeps
 // it for this page alone.
 function keep(session: string): void {
   try {
-    localStorage.setItem(sessionStorageKey, session)
+    sessionStorage.setItem(sessionStorageKey, session)
   } catch {
     // Blocked storage: this page still presents what it adopted.
   }

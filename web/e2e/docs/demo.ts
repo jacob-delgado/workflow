@@ -133,12 +133,13 @@ async function launch(
   return { child, gone: closed(child), home }
 }
 
-// pinSession keeps the demo's session where the page reads it, before the
-// page loads, so every goto('/') the specs make presents it.
+// pinSession keeps the demo's session where the page reads it, the tab's
+// sessionStorage, before the page loads, so every goto('/') the specs make
+// presents it.
 async function pinSession(page: Page, session: string): Promise<void> {
   await page.addInitScript(
     ({ key, value }) => {
-      window.localStorage.setItem(key, value)
+      window.sessionStorage.setItem(key, value)
     },
     { key: sessionStorageKey, value: session },
   )
