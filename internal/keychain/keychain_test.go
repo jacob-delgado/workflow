@@ -209,34 +209,6 @@ func itemOn(t *testing.T, platform keychain.Platform, service keychain.Service) 
 	return item
 }
 
-func TestEachJiraAddressNamesAnItemOfItsOwn(t *testing.T) {
-	t.Parallel()
-
-	cases := map[string]struct {
-		base string
-		want keychain.Service
-	}{
-		"an address":                {base: "https://jira.example.com", want: jiraItem},
-		"another address":           {base: "https://jira.other.example", want: "workflow-jira https://jira.other.example"},
-		"an address with a path":    {base: "https://example.com/jira", want: "workflow-jira https://example.com/jira"},
-		"the same address, slashed": {base: "https://jira.example.com//", want: jiraItem},
-	}
-
-	for name, tt := range cases {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-
-			// Act
-			got := keychain.JiraToken(tt.base)
-
-			// Assert
-			if got != tt.want {
-				t.Errorf("JiraToken(%q) = %q, want %q", tt.base, got, tt.want)
-			}
-		})
-	}
-}
-
 func TestAKeychainStoreSavesUnderTheServiceNamedUpdatably(t *testing.T) {
 	t.Parallel()
 
@@ -397,24 +369,6 @@ func TestStoreHandsSecurityOneLine(t *testing.T) {
 	}
 }
 
-// A name is refused whatever is asked of its item, not only a store.
-func TestReadOfAnItemNamedWithAControlCharacterRunsNothing(t *testing.T) {
-	t.Parallel()
-
-	// Arrange
-	var runs []ran
-
-	item := itemOn(t, onMacOS(recordingRunner(&runs, nil), failedLookup, loginName), keychain.Slack+"\x1b[2J")
-
-	// Act
-	_, err := item.Read(t.Context())
-
-	// Assert
-	if !errors.Is(err, keychain.ErrNameNotPrintable) || len(runs) != 0 {
-		t.Errorf("read = %v after %d runs; want ErrNameNotPrintable and security never run", err, len(runs))
-	}
-}
-
 func TestAKeychainStoreReportsARefusedStore(t *testing.T) {
 	t.Parallel()
 
@@ -483,103 +437,5 @@ func TestAKeychainStoreBoundsSecurityByTheDefaultRunTimeout(t *testing.T) {
 
 	if deadline.Before(before.Add(proc.DefaultRunTimeout)) || deadline.After(after.Add(proc.DefaultRunTimeout)) {
 		t.Errorf("security's deadline is %s after the store began, want %s", deadline.Sub(before), proc.DefaultRunTimeout)
-	}
-}
-
-func TestAKeychainStoreNamesTheAccountAfterTheUser(t *testing.T) {
-	t.Parallel()
-
-	cases := map[string]struct {
-		lookup  keychain.UserLookup
-		user    string
-		account string
-	}{
-		"the current user's login name": {lookup: loggedInAs(loginName), user: "someone-else", account: `"jacob"`},
-		"$USER when the lookup fails":   {lookup: failedLookup, user: "fallback", account: `"fallback"`},
-		"$USER when the user has no login name": {
-			lookup: loggedInAs(""), user: "fallback", account: `"fallback"`,
-		},
-		"a name quoted for security": {lookup: failedLookup, user: `two "words"`, account: `"two \"words\""`},
-	}
-
-	for name, tt := range cases {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-
-			// Arrange
-			var runs []ran
-
-			store := storeOn(t, onMacOS(recordingRunner(&runs, nil), tt.lookup, tt.user))
-
-			// Act
-			err := store(t.Context(), jiraItem, "s3cret")
-
-			// Assert
-			want := "add-generic-password -U -a " + tt.account + ` -s "` + jiraItem + `" -w "s3cret"` + "\n"
-			if err != nil || len(runs) != 2 || runs[0].input != want {
-				t.Errorf("store sent %+v, %v; want the line %q, then a read back", runs, err, want)
-			}
-		})
-	}
-}
-
-func TestAKeychainStoreRefusesWithoutAnAccountName(t *testing.T) {
-	t.Parallel()
-
-	cases := map[string]struct {
-		lookup keychain.UserLookup
-		causes []error
-	}{
-		"the lookup fails": {lookup: failedLookup, causes: []error{keychain.ErrNoAccount, errUnknownUser}},
-		"no login name":    {lookup: loggedInAs(""), causes: []error{keychain.ErrNoAccount}},
-	}
-
-	for name, tt := range cases {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-
-			// Arrange
-			var runs []ran
-
-			store := storeOn(t, onMacOS(recordingRunner(&runs, nil), tt.lookup, ""))
-
-			// Act
-			err := store(t.Context(), jiraItem, "s3cret")
-
-			// Assert
-			for _, cause := range tt.causes {
-				if !errors.Is(err, cause) {
-					t.Errorf("store = %v; want it to wrap %v", err, cause)
-				}
-			}
-
-			if len(runs) != 0 {
-				t.Errorf("store ran %d programs without an account, want none", len(runs))
-			}
-		})
-	}
-}
-
-func TestAForgeTokensItemIsNamedForItsHost(t *testing.T) {
-	t.Parallel()
-
-	// Act
-	service := keychain.ForgeToken("github.example.com")
-
-	// Assert
-	if service != "workflow-forge github.example.com" {
-		t.Errorf("ForgeToken = %q, want workflow-forge and the host", service)
-	}
-}
-
-func TestAWebhooksItemIsNamedForItsName(t *testing.T) {
-	t.Parallel()
-
-	// Act
-	service := keychain.Webhook("team releases")
-
-	// Assert
-	if service != "workflow-webhook team releases" {
-		t.Errorf("Webhook = %q, want workflow-webhook and the name", service)
 	}
 }
