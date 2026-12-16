@@ -89,15 +89,19 @@ func TestRemoveLocalDataWithNoStoreDirectoryIsAnError(t *testing.T) {
 
 func TestLocalDataThatCannotBeReadIsAnError(t *testing.T) {
 	// Arrange
-	// The state directory is a plain file, so nothing can be looked up under it.
+	// The state directory is a plain file, so nothing can be looked up under
+	// it: $XDG_STATE_HOME, which Linux reads, and ~/Library, under which
+	// macOS keeps the store whatever $XDG_STATE_HOME says.
 	notADir := filepath.Join(t.TempDir(), "state")
+	home := t.TempDir()
 
-	err := os.WriteFile(notADir, nil, 0o600)
+	err := errors.Join(os.WriteFile(notADir, nil, 0o600), os.WriteFile(filepath.Join(home, "Library"), nil, 0o600))
 	if err != nil {
-		t.Fatalf("writing the file: %v", err)
+		t.Fatalf("writing the files: %v", err)
 	}
 
 	t.Setenv("XDG_STATE_HOME", notADir)
+	t.Setenv("HOME", home)
 	deps := wired(t, config.Default(), onOrigin(t.TempDir(), ""), nil)
 
 	// Act

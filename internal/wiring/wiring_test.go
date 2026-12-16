@@ -147,7 +147,12 @@ func TestLocateOutsideARepositoryIsTheDirectoryItself(t *testing.T) {
 	// Arrange
 	keepGitUntranslated(t)
 
-	outside := t.TempDir()
+	// macOS's temporary directory is under /var, a link to /private/var,
+	// which Locate answers with.
+	outside, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatalf("resolving the temporary directory: %v", err)
+	}
 
 	// Act
 	where := processEnvironment().Locate(t.Context(), outside)
