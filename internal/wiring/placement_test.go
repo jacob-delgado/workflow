@@ -229,7 +229,7 @@ func placing(t *testing.T) wiring.Environment {
 
 // testUser is the user running the tests, as the keychain looks them up.
 func testUser() (*user.User, error) {
-	return &user.User{Username: keychainAccount}, nil
+	return &user.User{Username: keychainAccount, HomeDir: "/Users/" + keychainAccount}, nil
 }
 
 // noVariables is an environment that sets no variable.

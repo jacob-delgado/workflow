@@ -132,10 +132,11 @@ func onMacOS(run keychain.Runner, lookup keychain.UserLookup, user string) keych
 	return keychain.Platform{GOOS: macOS, Run: run, CurrentUser: lookup, Getenv: userIs(user)}
 }
 
-// loggedInAs is a user lookup that finds a user whose login name is name.
+// loggedInAs is a user lookup that finds a user whose login name is name,
+// at home in accountHomeDir.
 func loggedInAs(name string) keychain.UserLookup {
 	return func() (*user.User, error) {
-		return &user.User{Username: name}, nil
+		return &user.User{Username: name, HomeDir: accountHomeDir}, nil
 	}
 }
 

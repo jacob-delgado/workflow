@@ -114,7 +114,7 @@ func TestSetupKeepsTheTokenUnderTheContextItsWriteIsAskedUnder(t *testing.T) {
 
 		return nil, context.Cause(ctx)
 	}
-	fred := func() (*user.User, error) { return &user.User{Username: "fred"}, nil }
+	fred := func() (*user.User, error) { return &user.User{Username: "fred", HomeDir: "/Users/fred"}, nil }
 	where := setup.Where{WorkDir: t.TempDir(), HomeDir: t.TempDir()}
 	platform := keychain.Platform{GOOS: macOS, Run: security, CurrentUser: fred, Getenv: os.Getenv}
 	keep := keeping(processEnvironment(), keychain.Remembered(platform)).Keeper(t.Context())

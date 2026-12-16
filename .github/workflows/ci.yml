@@ -551,9 +551,12 @@ jobs:
         run: go test -count=1 ./internal/keychain/... ./internal/credentials/... ./internal/wiring/... ./internal/setup/...
       - run: go build -o bin/workflow ./cmd/workflow
       - run: scripts/keychain-canary.sh keychain bin/workflow
+      # The dump is kept first, so a dump that fails fails the step rather
+      # than read as an empty keychain.
       - name: Prove nothing left an item in the keychain
         run: |
-          if security dump-keychain "${KEYCHAIN}" | grep -qF '"svce"<blob>="workflow-'; then
+          dump="$(security dump-keychain "${KEYCHAIN}")"
+          if grep -qF '"svce"<blob>="workflow-' <<<"${dump}"; then
             echo "::error::an item named workflow-… is left in the throwaway keychain"
             exit 1
           fi
@@ -609,7 +612,8 @@ jobs:
             openssl rand -hex 16 | tr -d "\n" | gnome-keyring-daemon --unlock --components=secrets >/dev/null
             go test -p 1 -count=1 -run RealKeychain ./internal/keychain/... ./internal/cli/...
             scripts/keychain-canary.sh keychain bin/workflow
-            if secret-tool search --all application workflow 2>/dev/null | grep -q .; then
+            left="$(secret-tool search --all application workflow)"
+            if [ -n "${left}" ]; then
               echo "::error::an item of workflow is left in GNOME Keyring"
               exit 1
             fi

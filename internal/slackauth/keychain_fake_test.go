@@ -25,8 +25,10 @@ const macOS = "darwin"
 func macOSRunning(run keychain.Runner) keychain.Platform {
 	return keychain.Platform{
 		GOOS: macOS, Run: run,
-		CurrentUser: func() (*user.User, error) { return &user.User{Username: keychainUser}, nil },
-		Getenv:      func(string) string { return "" },
+		CurrentUser: func() (*user.User, error) {
+			return &user.User{Username: keychainUser, HomeDir: "/Users/" + keychainUser}, nil
+		},
+		Getenv: func(string) string { return "" },
 	}
 }
 

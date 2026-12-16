@@ -453,7 +453,10 @@ on Linux where `/usr/bin/secret-tool` is installed and a Secret Service
 (GNOME Keyring, KeePassXC) answers on your D-Bus session: it finds out once
 per run by keeping, reading back and clearing an item of its own,
 `workflow-probe`. On macOS it keeps a Jira token with the built-in
-`security`, run as `/usr/bin/security` and never looked up on your `PATH`; on
+`security`, run as `/usr/bin/security` and never looked up on your `PATH`,
+in your account's own default keychain: it runs `security` with `HOME` set to
+the home directory macOS's user database gives your account, whatever `HOME`
+says, and where that lookup fails it keeps and reads nothing; on
 Linux with `/usr/bin/secret-tool`, likewise never looked up, its secret
 handed on its input and never as an argument. It links nothing, and keeps
 the token in an item

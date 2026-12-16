@@ -133,8 +133,10 @@ func wordAfter(words []string, flag string) string {
 func onMacOS(security *securityAt) keychain.Platform {
 	return keychain.Platform{
 		GOOS: "darwin", Run: security.run,
-		CurrentUser: func() (*user.User, error) { return &user.User{Username: loginName}, nil },
-		Getenv:      func(string) string { return "" },
+		CurrentUser: func() (*user.User, error) {
+			return &user.User{Username: loginName, HomeDir: "/Users/" + loginName}, nil
+		},
+		Getenv: func(string) string { return "" },
 	}
 }
 

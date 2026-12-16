@@ -236,7 +236,7 @@ func wordAfter(words []string, flag string) string {
 
 // fred answers as the user the keychain keeps every item for.
 func fred() (*user.User, error) {
-	return &user.User{Username: "fred"}, nil
+	return &user.User{Username: "fred", HomeDir: "/Users/fred"}, nil
 }
 
 // onMacOS is macOS reaching its keychain, kept, through security.

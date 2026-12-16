@@ -12,9 +12,10 @@
 # doctor's Ignored rows, says one twice, says another store keeps
 # credentials or doctor --online read a token from elsewhere, keeps another
 # value than it was given, keeps an item it was asked to remove, or exits
-# non-zero from secret, config show, doctor or status; on macOS the run
-# stops before anything is kept unless the default keychain is under
-# $RUNNER_TEMP. In fallback mode a stand-in that behaves passes, and one
+# non-zero from secret, config show, doctor or status; on macOS, run under
+# a HOME of its own, security is asked under the account's own home, and the
+# run stops before anything is kept unless the default keychain it names
+# there is under $RUNNER_TEMP. In fallback mode a stand-in that behaves passes, and one
 # fails that keeps a secret, warns of an ignored source, prints the Jira
 # token, the forge token or the webhook, says a keychain keeps credentials
 # or doctor --online read a token from it, or exits non-zero from config
@@ -202,21 +203,46 @@ expect_refused fallback online-elsewhere \
 expect_refused fallback fail-config "fallback-config exited 1, not 0" no
 expect_refused fallback fail-doctor "fallback-doctor exited 1, not 0" no
 
-# on_macos runs the script in keychain mode as on macOS, whose security
-# names $1 the default keychain, with $RUNNER_TEMP $2.
+# account_home is the home directory the user database gives the account
+# running the tests, where macOS's security finds its keychains.
+account_home="$(getent passwd "$(id -un)" | cut -d: -f6)"
+readonly account_home
+
+# on_macos runs the script in keychain mode as on macOS, under a HOME of its
+# own, with $RUNNER_TEMP $2. Its security, as macOS's does, finds the
+# account's preferences only under the account's own home: there it names $1
+# the default keychain and finds the items the stand-in workflow kept, and
+# under any other HOME it finds no default keychain and no item.
 #   on_macos <default keychain> <runner temp>
 on_macos() {
-  printf '#!/bin/sh\necho "    \\"%s\\""\n' "$1" >"${workdir}/security"
+  cat >"${workdir}/security" <<SECURITY
+#!/usr/bin/env bash
+if [[ "\${HOME}" != '${account_home}' ]]; then
+  echo "security: no default keychain and no item under \${HOME}" >&2
+  exit 44
+fi
+case "\$1" in
+  default-keychain) echo '    "$1"' ;;
+  find-generic-password)
+    while ((\$#)) && [[ "\$1" != -s ]]; do shift; done
+    '${lookup}' "\$2" || exit 44
+    ;;
+  *) exit 64 ;;
+esac
+SECURITY
   chmod +x "${workdir}/security"
   rm -f "${store}"/*
-  STUB_STORE="${store}" CANARY_LOOKUP="${lookup}" CANARY_SYSTEM=Darwin CANARY_SECURITY="${workdir}/security" \
+  mkdir -p "${workdir}/elsewhere"
+  HOME="${workdir}/elsewhere" STUB_STORE="${store}" CANARY_SYSTEM=Darwin CANARY_SECURITY="${workdir}/security" \
     RUNNER_TEMP="$2" "${canary_script}" keychain "${stub}"
 }
 
-expect_output pass "macOS whose default keychain is under \$RUNNER_TEMP" "keychain-canary: keychain holds" \
-  on_macos /runner/temp/canary.keychain-db /runner/temp
+expect_output pass "macOS whose default keychain, as security says under the account's own home, is under \$RUNNER_TEMP" \
+  "keychain-canary: keychain holds" on_macos /runner/temp/canary.keychain-db /runner/temp
 expect_output fail "macOS whose default keychain is the login one" "is not under \$RUNNER_TEMP" \
   on_macos /Users/me/Library/Keychains/login.keychain-db /runner/temp
+expect_output fail "macOS whose security names no default keychain" "the default keychain, none, is not under" \
+  on_macos "" /runner/temp
 expect_output fail "macOS with no \$RUNNER_TEMP" "is not under \$RUNNER_TEMP" \
   on_macos /runner/temp/canary.keychain-db ""
 
