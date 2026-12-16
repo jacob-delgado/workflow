@@ -108,7 +108,7 @@ func macOS(t *testing.T) keychain.Platform {
 
 			return nil, nil
 		},
-		CurrentUser: func() (*user.User, error) { return &user.User{Username: "fred"}, nil },
+		CurrentUser: func() (*user.User, error) { return &user.User{Username: "fred", HomeDir: "/Users/fred"}, nil },
 		Getenv:      func(string) string { return "" },
 	}
 }

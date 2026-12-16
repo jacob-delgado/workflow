@@ -4,7 +4,10 @@
 package keychain_test
 
 // Whose an item is: the account each is kept for, the login name of the
-// user, and a store refused where no name can be found.
+// user, and a store refused where no name can be found. On macOS a lookup
+// that fails refuses a store anyway, for want of the account's home
+// (home_test.go), so $USER standing in for a lookup that fails is proved on
+// the Secret Service, which needs none.
 
 import (
 	"errors"
@@ -22,11 +25,10 @@ func TestAKeychainStoreNamesTheAccountAfterTheUser(t *testing.T) {
 		account string
 	}{
 		"the current user's login name": {lookup: loggedInAs(loginName), user: "someone-else", account: `"jacob"`},
-		"$USER when the lookup fails":   {lookup: failedLookup, user: "fallback", account: `"fallback"`},
 		"$USER when the user has no login name": {
 			lookup: loggedInAs(""), user: "fallback", account: `"fallback"`,
 		},
-		"a name quoted for security": {lookup: failedLookup, user: `two "words"`, account: `"two \"words\""`},
+		"a name quoted for security": {lookup: loggedInAs(""), user: `two "words"`, account: `"two \"words\""`},
 	}
 
 	for name, tt := range cases {
@@ -84,5 +86,31 @@ func TestAKeychainStoreRefusesWithoutAnAccountName(t *testing.T) {
 				t.Errorf("store ran %d programs without an account, want none", len(runs))
 			}
 		})
+	}
+}
+
+func TestASecretServiceStoreNamesTheAccountAfterUserWhenTheLookupFails(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	service := newSecretService()
+	platform := onLinux(service.run)
+	platform.CurrentUser, platform.Getenv = failedLookup, userIs("fallback")
+	store := storeOn(t, platform)
+
+	// Act
+	err := store(t.Context(), jiraItem, "s3cret")
+
+	// Assert
+	var accounts []string
+
+	for _, run := range service.ran() {
+		if run.program.Args[0] == storeStep && wordAfter(run.program.Args, "service") == jiraItem {
+			accounts = append(accounts, wordAfter(run.program.Args, "account"))
+		}
+	}
+
+	if err != nil || len(accounts) != 1 || accounts[0] != "fallback" {
+		t.Errorf("store = %v, keeping the item for the accounts %q; want it kept for $USER, fallback", err, accounts)
 	}
 }

@@ -26,7 +26,8 @@ const RealKeychainVariable = "WORKFLOW_REAL_KEYCHAIN"
 // touches already holds a secret — keychain.Slack and keychain.SlackProbe,
 // which a Slack login keeps, and each of touched — and on macOS where the
 // default keychain is not under $RUNNER_TEMP, the throwaway one CI's job
-// makes, so it never runs against a person's own. Every item it touches is
+// makes, as security says under the account's own home, so it never runs
+// against a person's own. Every item it touches is
 // deleted when the test ends.
 func RealKeychain(t *testing.T, touched ...keychain.Service) keychain.Platform {
 	t.Helper()
@@ -93,14 +94,28 @@ func deleteItems(t *testing.T, items []keychain.Item) {
 	}
 }
 
-// requireThrowawayKeychain fails the test unless macOS's default keychain,
-// as security says under this process's own environment, is under
-// $RUNNER_TEMP.
+// requireThrowawayKeychain fails the test unless macOS's default keychain is
+// under $RUNNER_TEMP, as security says under the account's own home, the
+// one the user database gives: the home workflow runs security under, so
+// the keychain checked is the one workflow uses, whatever HOME the test
+// binary and each world set.
 func requireThrowawayKeychain(t *testing.T, platform keychain.Platform) {
 	t.Helper()
 
+	current, err := platform.CurrentUser()
+	if err != nil {
+		t.Fatalf("looking up the account whose home holds its keychain: %v", err)
+	}
+
+	if current.HomeDir == "" {
+		t.Fatalf("the user database names no home for %s, where its keychain would be", current.Username)
+	}
+
 	temp := os.Getenv("RUNNER_TEMP")
-	security := proc.Command{Name: "security", Path: "/usr/bin/security", Args: []string{"default-keychain"}}
+	security := proc.Command{
+		Name: "security", Path: "/usr/bin/security", Args: []string{"default-keychain"},
+		Env: []string{"HOME=" + current.HomeDir},
+	}
 
 	printed, err := platform.Run(t.Context(), security, nil)
 	if err != nil {

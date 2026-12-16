@@ -16,9 +16,12 @@
 # and no failure ever prints one: it names the file, the output or the
 # credential instead.
 #
-# keychain: a keychain must answer. On macOS (uname -s is Darwin) the default
-# keychain, as security says under this script's own environment, must be
-# under $RUNNER_TEMP, the throwaway one the job made, or nothing runs. The
+# keychain: a keychain must answer. On macOS (uname -s is Darwin) every run
+# of security is under the account's own home, as the user database gives it,
+# whatever HOME this script was started with, since security finds the
+# account's keychains through preferences there and workflow runs it under
+# that home too; the default keychain, as security says there, must be under
+# $RUNNER_TEMP, the throwaway one the job made, or nothing runs. The
 # Jira token, a jira.headers value, the forge token and a webhook are kept
 # with `workflow secret set`, piped in, and each is read back through the
 # platform's own tool. Then, in two rounds, one whose messaging is a webhook
@@ -49,10 +52,11 @@
 # anything printed.
 #
 # Its seams are its environment, for keychain-canary_test.sh: CANARY_SYSTEM
-# stands for `uname -s`, CANARY_SECURITY for /usr/bin/security when asking for
-# the default keychain, and CANARY_LOOKUP names a program that prints what the
-# item named by its one argument keeps, in place of security
-# find-generic-password or secret-tool lookup for $USER.
+# stands for `uname -s`, CANARY_SECURITY for /usr/bin/security, and
+# CANARY_LOOKUP names a program that prints what the item named by its one
+# argument keeps, in place of security find-generic-password or secret-tool
+# lookup for the account. The account is the user's login name, as the user
+# database gives it, or $USER where it cannot say, as workflow names it.
 #
 # Exits 0 when every check holds, 1 when one does not, and 2 on a usage error.
 set -euo pipefail
@@ -60,7 +64,7 @@ set -euo pipefail
 readonly jira_url="http://127.0.0.1:9" forge_host="127.0.0.1:9" header="X-Gateway" webhook="canary"
 readonly forge_variables=(GITHUB_TOKEN GH_TOKEN GH_ENTERPRISE_TOKEN GITHUB_ENTERPRISE_TOKEN GITLAB_TOKEN GLAB_TOKEN)
 system="${CANARY_SYSTEM:-$(uname -s)}"
-account="${USER:-$(id -un)}"
+account="$(id -un 2>/dev/null || printf '%s' "${USER:-}")"
 readonly system account
 failed=0
 # What the keychain keeps, item by item: the credential's name, its canary,
@@ -92,6 +96,22 @@ mode="$1"
 }
 workflow="$(cd "$(dirname "$2")" && pwd -P)/$(basename "$2")"
 readonly mode workflow
+
+# On macOS in keychain mode, the account's own home, as the user database
+# gives it through bash's tilde expansion, which every run of security is
+# under; the run stops where the database names none.
+account_home=""
+if [[ "${system}" == Darwin && "${mode}" == keychain ]]; then
+  if [[ "${account}" =~ ^[A-Za-z0-9._][A-Za-z0-9._-]*$ ]]; then
+    # The name is a plain login name, so eval expands nothing but the tilde.
+    eval "account_home=~${account}"
+  fi
+  if [[ -z "${account_home}" || "${account_home}" == "~"* ]]; then
+    echo "keychain-canary: the user database names no home for the account ${account:-(none)}" >&2
+    exit 1
+  fi
+fi
+readonly account_home security="${CANARY_SECURITY:-/usr/bin/security}"
 
 work="$(mktemp -d)"
 trap 'rm -rf "${work}"' EXIT
@@ -172,20 +192,21 @@ lookup() {
   if [[ -n "${CANARY_LOOKUP:-}" ]]; then
     "${CANARY_LOOKUP}" "$1" 2>/dev/null || true
   elif [[ "${system}" == Darwin ]]; then
-    /usr/bin/security find-generic-password -a "${account}" -s "$1" -w 2>/dev/null || true
+    HOME="${account_home}" "${security}" find-generic-password -a "${account}" -s "$1" -w 2>/dev/null || true
   else
     /usr/bin/secret-tool lookup application workflow service "$1" account "${account}" 2>/dev/null || true
   fi
 }
 
 # require_throwaway_keychain stops the run, before anything is kept, unless
-# macOS's default keychain is under $RUNNER_TEMP.
+# macOS's default keychain, as security says under the account's own home, is
+# under $RUNNER_TEMP.
 require_throwaway_keychain() {
   [[ "${system}" == Darwin ]] || return 0
   local default
-  default="$("${CANARY_SECURITY:-/usr/bin/security}" default-keychain | tr -d ' "')"
+  default="$(HOME="${account_home}" "${security}" default-keychain | tr -d ' "')" || default=""
   if [[ -z "${RUNNER_TEMP:-}" || "${default}" != "${RUNNER_TEMP%/}"/* ]]; then
-    echo "keychain-canary: the default keychain, ${default}, is not under \$RUNNER_TEMP: this runs only on" \
+    echo "keychain-canary: the default keychain, ${default:-none}, is not under \$RUNNER_TEMP: this runs only on" \
       "the throwaway keychain a CI job makes" >&2
     exit 1
   fi

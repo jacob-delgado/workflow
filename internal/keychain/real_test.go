@@ -24,7 +24,9 @@ import (
 
 // realKeychain is this machine's keychain platform, skipping the test unless
 // WORKFLOW_REAL_KEYCHAIN is 1, and failing it on macOS unless the default
-// keychain is under $RUNNER_TEMP, the throwaway one CI's job makes.
+// keychain is under $RUNNER_TEMP, the throwaway one CI's job makes, as
+// security says under the account's own home: the one the user database
+// gives, which workflow runs security under whatever HOME says.
 func realKeychain(t *testing.T) keychain.Platform {
 	t.Helper()
 
@@ -37,7 +39,19 @@ func realKeychain(t *testing.T) keychain.Platform {
 		return platform
 	}
 
-	security := proc.Command{Name: "security", Path: usrBinSecurity, Args: []string{"default-keychain"}}
+	current, err := platform.CurrentUser()
+	if err != nil {
+		t.Fatalf("looking up the account whose home holds its keychain: %v", err)
+	}
+
+	if current.HomeDir == "" {
+		t.Fatalf("the user database names no home for %s, where its keychain would be", current.Username)
+	}
+
+	security := proc.Command{
+		Name: "security", Path: usrBinSecurity, Args: []string{"default-keychain"},
+		Env: []string{"HOME=" + current.HomeDir},
+	}
 
 	printed, err := platform.Run(t.Context(), security, nil)
 	path, temp := strings.Trim(strings.TrimSpace(string(printed)), `"`), os.Getenv("RUNNER_TEMP")

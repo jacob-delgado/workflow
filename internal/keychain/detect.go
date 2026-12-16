@@ -158,7 +158,7 @@ func (o Outcome) Unusable() UnusableReason {
 // exhaustive names a backend added later until its program is placed here.
 func (o Outcome) item(service Service) Item {
 	program := map[Backend]backend{
-		BackendSecurity:   security{run: o.platform.Run},
+		BackendSecurity:   security{run: o.platform.Run, currentUser: o.platform.CurrentUser},
 		BackendSecretTool: secretTool{run: o.platform.Run},
 	}[o.backend]
 

@@ -33,9 +33,10 @@ type UserLookup func() (*user.User, error)
 
 // Platform is what reaching a keychain reads of the machine: the system it
 // is, how its keychain's program is run, whether a file is there, and how the
-// account a secret is kept under is found: the current user, or the
-// environment variables it reads the user's name from where the system cannot
-// say. It is handed in, so a test chooses the system and the runner, and the
+// account a secret is kept under is found: the current user, whose home
+// directory is also where macOS's security finds the account's keychain, or
+// the environment variables it reads the user's name from where the system
+// cannot say. It is handed in, so a test chooses the system and the runner, and the
 // zero Platform, the one every test's world gets unless it sets one, reaches
 // no keychain at all. System is this machine's.
 type Platform struct {
