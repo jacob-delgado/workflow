@@ -1,5 +1,91 @@
 # Changelog
 
+## [0.16.0](https://github.com/jacob-delgado/workflow/compare/v0.15.1...v0.16.0) (2026-12-16)
+
+
+### ⚠ BREAKING CHANGES
+
+* **doctor:** workflow doctor prints a Git helper row for each credential helper git asks for an https base remote's password on macOS and Linux, and doctor --json's repository object gains credential_helpers. A helper that keeps passwords outside the keychain is a warning: set credential.helper to osxkeychain (macOS) or libsecret (Linux) and remove the others. The exit status is unchanged.
+* **web:** The --web page keeps its session in the tab that opened the printed address, not in the browser's localStorage. A reload keeps it, but another tab or a bookmark now shows "Open the address workflow --web printed as it started": open the printed
+* **credentials:** Where a keychain is available, a jira.headers value is read from the keychain item workflow-jira-header <base_url> <Name> alone; the file keeps the header's name with an empty value, and a value written there is ignored with a warning. Keep each with `workflow secret set jira-header <Name>`, then empty its value in the file.
+* **credentials:** Where a keychain is available, a webhook URL is read from the keychain item workflow-webhook <messaging.webhook> alone; messaging.webhook_url is ignored there, with a warning. The new key messaging.webhook names the kept webhook. Run `workflow secret set webhook <name>`, set messaging.webhook to that name, then remove messaging.webhook_url from the file. The --web API's MessagingConfig gains webhook.
+* **credentials:** Where a keychain is available, the forge token is read from the keychain item workflow-forge <host> alone: GITHUB_TOKEN, GH_TOKEN, GH_ENTERPRISE_TOKEN, GITHUB_ENTERPRISE_TOKEN, GITLAB_TOKEN, GLAB_TOKEN, `gh auth token`, forge.token and forge.cli are ignored, each warned of. Keep a token with `workflow secret set forge [<host>]`, then remove forge.token from the file and unset the variables. A forge only gh or glab could reach (forge.cli) needs a token in the keychain now. The secret command's usage is `secret set|remove <kind> [<address>]`.
+* **credentials:** Where a keychain is available, Slack's client secret, refresh token and access token come from the keychain item workflow-slack alone; any in a .workflow.json are ignored, with a warning, and never refreshed or rewritten, and WORKFLOW_SLACK_API is honored only for an address on this machine. Run `workflow slack login` to keep the token in the keychain, then remove the secrets from the file.
+* **tui:** The terminal interface's footer now says, as it opens and after a switch, which credentials outside the keychain it ignores. Nothing a script reads changes; to clear the notice, keep each credential with workflow secret set, then remove it from where the notice says it is.
+* **web:** Every --web Snapshot now carries a required credentials object, {store, ignored: [{where, file, what, fix}]}, and the page draws a banner under its header naming each source of a credential a keychain ignores and what to do about it. A client that reads the event stream accepts the new field; to clear the banner, do what it says under each source.
+* **doctor:** workflow doctor prints a Credentials row saying where credentials are kept, and an Ignored row for each source a keychain leaves unread; doctor --json's credentials object gains store, why and ignored, each with a fix. Neither changes doctor's exit status. A script that reads the report keeps working; to clear an Ignored row, do what is printed under it: keep the credential with the command it names, then remove it from where the row says it is.
+* **cli:** The Jira token is kept in the keychain with workflow secret set jira [<base_url>], typed at a hidden prompt or piped in (pass show jira | workflow secret set jira), never given as an argument; workflow secret remove jira takes it out. Each warning of an ignored jira.token, jira.token_env or jira.token_command now says to keep the token so, then remove the source from its file. Where there is no keychain the command exits 4 and the files are read as before.
+* **credentials:** Where a keychain is available (macOS always; Linux with secret-tool and a Secret Service), workflow reads the Jira token from the keychain item for jira.base_url alone. jira.token in any .workflow.json, jira.token_env and jira.token_command are ignored there, and each run warns naming where they are; a repository file's jira.token_env or jira.token_command is ignored there too (without a keychain it is still refused). jira.keychain is removed: delete it from your file. Keep the token with config init or Settings, then remove it from the file. A gateway token jira.token_command fetched each run cannot be used there: keep one the gateway issues for longer. Without a keychain nothing changes but jira.keychain's removal. The --web API's JiraConfig.keychain, SetupPlace.keychain and SetupRequest.keychain are removed; SetupOffer gains credential_store.
+
+### Features
+
+* **cli:** keep a credential in the keychain with workflow secret ([2c4a328](https://github.com/jacob-delgado/workflow/commit/2c4a3289578235887319b6def1d2a45b9667ab94))
+* **credentials:** keep Jira's header values in the keychain alone ([be3437b](https://github.com/jacob-delgado/workflow/commit/be3437bea3129027c17f7f105ef3c6164b600a18))
+* **credentials:** keep Slack's secrets in the keychain alone ([31eae8d](https://github.com/jacob-delgado/workflow/commit/31eae8dd5e064966446324cc2050564e54f772ef))
+* **credentials:** keep the forge token in the keychain alone ([c7c0075](https://github.com/jacob-delgado/workflow/commit/c7c0075c9dcd5fa793a014cbae38440215009e4c))
+* **credentials:** keep the Jira token in the keychain alone ([83d4681](https://github.com/jacob-delgado/workflow/commit/83d4681804999ffc6815d0adabc96a86b11eb21a))
+* **credentials:** keep webhooks in the keychain alone, by name ([d979cc1](https://github.com/jacob-delgado/workflow/commit/d979cc144c27abc9474af884a43ad0cf4475053c))
+* **doctor:** say where credentials live and which are ignored ([d9bf39f](https://github.com/jacob-delgado/workflow/commit/d9bf39f787caff46050ce1002ba558576edb798c))
+* **doctor:** warn of a git credential helper outside the keychain ([afd8bc3](https://github.com/jacob-delgado/workflow/commit/afd8bc3599a7fb659d7b8e3ed36deda9ea2cd500))
+* **keychain:** find a keychain, the Secret Service on Linux ([44ac1bf](https://github.com/jacob-delgado/workflow/commit/44ac1bfa6eaa22899094d4c1c7664c753a7f607a))
+* **tui:** notice ignored credentials in the footer ([02ae2f2](https://github.com/jacob-delgado/workflow/commit/02ae2f2effd0eab8c68a6c9e08beeddf3ed0ec86))
+* **web:** warn of ignored credentials in a banner ([a9cc08d](https://github.com/jacob-delgado/workflow/commit/a9cc08d8e6389c7a30cb90afa59e4dc761ca54a2))
+
+
+### Bug Fixes
+
+* **config:** refuse a jira.headers name that is no HTTP token ([4ef367a](https://github.com/jacob-delgado/workflow/commit/4ef367abaca014b47c0d9eb10e1ef9aeb0e323a1))
+* **config:** take a moved section's credentials out whatever their case ([47f0149](https://github.com/jacob-delgado/workflow/commit/47f0149d3d6c22118f8d5f578156a9985239c1c1))
+* **console:** keep a watched wait's outcome when stderr fails as it ends ([116d96a](https://github.com/jacob-delgado/workflow/commit/116d96a455d7c64cd38cf5b1b08ca0650c9399d8))
+* **keychain:** reach the account's own keychain whatever HOME says ([5f1be52](https://github.com/jacob-delgado/workflow/commit/5f1be52010b0bb1ec1ef233db013dedbb903dc17))
+* **keychain:** refuse a control character in an item's name or account ([106a83b](https://github.com/jacob-delgado/workflow/commit/106a83b75c56af92c5e93b3b63a00cbe87fabbd2))
+* **keychain:** run security from /usr/bin, never from PATH ([a30a710](https://github.com/jacob-delgado/workflow/commit/a30a710222428455aaf9b87f6d0dcb2fdbad24d0))
+* **scripts:** give the gate user its tools and certs past a 0700 /root ([6b7027e](https://github.com/jacob-delgado/workflow/commit/6b7027e57a0eece75f357f19d018c8d166e04d15))
+* **tui:** say where the interface went though its terminal hung up ([6f0941a](https://github.com/jacob-delgado/workflow/commit/6f0941a18697c3ded840ec72d71037234c4c9814))
+* **web:** build and preview the e2e mockup in a mode of its own ([4ec4ba9](https://github.com/jacob-delgado/workflow/commit/4ec4ba991bcb9919a8daaf1beaa774806626c26b))
+* **web:** keep the --web session in the tab's sessionStorage ([8ab8473](https://github.com/jacob-delgado/workflow/commit/8ab84738da83833eb665b8edb7b3d7c7dd9a241b))
+
+
+### Refactors
+
+* **config:** give what is required and a save's handoff files ([02d4ea5](https://github.com/jacob-delgado/workflow/commit/02d4ea5389be7aee5b355ed643976f34ec097fc6))
+* **keychain:** name an item's service with a type of its own ([69c288c](https://github.com/jacob-delgado/workflow/commit/69c288c06ef20d5df709da6d8e4f8c4210f6ec09))
+* **keychain:** reach the keychain through a backend ([fc4bf4c](https://github.com/jacob-delgado/workflow/commit/fc4bf4caf2d729a2b18e4ac79aaf6d52dbc4c396))
+* **scripts:** read the gate's handed run through one fixture ([b74ba82](https://github.com/jacob-delgado/workflow/commit/b74ba82a4eaa7e6ec8a0cd8094798e1cd56d0be0))
+* **slackauth:** keep the keychain's store in a file of its own ([7528159](https://github.com/jacob-delgado/workflow/commit/7528159f40e4464a5698f584fbc53c286bd21385))
+
+
+### Build & Packaging
+
+* Bump minimatch from 11.0.5 to 11.0.9 in /web ([c18080a](https://github.com/jacob-delgado/workflow/commit/c18080a75015a30c5d2b5292c1cea5598dde8abd))
+* Bump the go group across 1 directory with 3 updates ([8d702a2](https://github.com/jacob-delgado/workflow/commit/8d702a2655cc5b98bb8dc3564fe429c6276afe05))
+* Bump the go group with 5 updates ([3af0a09](https://github.com/jacob-delgado/workflow/commit/3af0a09d76fd83e17a36b7c4fd1b21b8b43d6576))
+* Bump the web group across 1 directory with 13 updates ([926b5c6](https://github.com/jacob-delgado/workflow/commit/926b5c6579ec7fc7843f23377ebe88201322a34a))
+* Bump the web group across 1 directory with 8 updates ([b32a9a3](https://github.com/jacob-delgado/workflow/commit/b32a9a398011f5447d5991eb8c2126f414931147))
+* Bump the web group in /web with 14 updates ([b2d4a9a](https://github.com/jacob-delgado/workflow/commit/b2d4a9a1dae498cec20736631f9222a55dfa3c04))
+* **container:** run the build image as a user, with no health check ([9ebe50f](https://github.com/jacob-delgado/workflow/commit/9ebe50f0c55c1ca91647f6c83e3517d87f332b4e))
+* **deps:** lift tar, cross-spawn and minimatch past their advisories ([8614afe](https://github.com/jacob-delgado/workflow/commit/8614afee546bd102eba30aa3ff63da9fcb85df9c))
+* **deps:** move Go to 1.27.5 ([410356d](https://github.com/jacob-delgado/workflow/commit/410356d393f41c1ac60cd81c6f8c2fbba5f9d466))
+* **web:** drop the peer rule for goober, which nothing installs now ([d26b73a](https://github.com/jacob-delgado/workflow/commit/d26b73af2bda6caaf4d2bb9178689780e4207069))
+* **web:** rebuild the embedded bundle for the web group bump ([4391273](https://github.com/jacob-delgado/workflow/commit/4391273c3278f7ec7d696472e132bbb5ef61a92d))
+
+
+### CI
+
+* Bump the actions group with 2 updates ([bae364f](https://github.com/jacob-delgado/workflow/commit/bae364f6bec5604f2917231b1333f4791676b7fd))
+* Bump the actions group with 7 updates ([6c6bb34](https://github.com/jacob-delgado/workflow/commit/6c6bb342d9a847b357d04721704a2a2c8301b8a4))
+* prove credentials on macOS and in GNOME Keyring ([2133449](https://github.com/jacob-delgado/workflow/commit/21334498fb0928bf8935624acb0e3446aa9f2689))
+
+
+### Tests
+
+* **forge:** reach for a forge that is not there at a port none can hold ([9e55a91](https://github.com/jacob-delgado/workflow/commit/9e55a912932af2a9faeda8fa8f09423d83b4fdf8))
+* **keychain:** give item names and accounts test files of their own ([82c785b](https://github.com/jacob-delgado/workflow/commit/82c785bac32e90ba8cf32df5a49fcd45a724d971))
+* **keychain:** prove the real keychains under WORKFLOW_REAL_KEYCHAIN ([9f4961e](https://github.com/jacob-delgado/workflow/commit/9f4961e2980adfb77f397f8e4c862ada2e0aed17))
+* **scripts:** add the keychain canary and its sibling test ([cc6a7e9](https://github.com/jacob-delgado/workflow/commit/cc6a7e91aea42eaebcf7417f97bebc4e2c93cc28))
+* **wiring:** hold two tests to macOS's own paths ([b271ed8](https://github.com/jacob-delgado/workflow/commit/b271ed88ebc5cb6866151b9b939732bd2dfddf8a))
+* **wiring:** read and delete no item as security does ([04fa461](https://github.com/jacob-delgado/workflow/commit/04fa4619c5582f0c1f63cbef2988c5e239cbfb8a))
+
 ## [0.15.1](https://github.com/jacob-delgado/workflow/compare/v0.15.0...v0.15.1) (2026-11-30)
 
 
