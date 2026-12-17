@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.16.1](https://github.com/jacob-delgado/workflow/compare/v0.16.0...v0.16.1) (2026-12-17)
+
+
+### CI
+
+* Bump the actions group with 2 updates ([f310ce4](https://github.com/jacob-delgado/workflow/commit/f310ce49154433e8d47d0da55abf1119c6d142b1))
+
 ## [0.16.0](https://github.com/jacob-delgado/workflow/compare/v0.15.1...v0.16.0) (2026-12-16)
 
 
