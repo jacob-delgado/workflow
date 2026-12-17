@@ -70,7 +70,7 @@ the version instead:
 <!-- x-release-please-start-version -->
 
 ```sh
-go install github.com/jacob-delgado/workflow/cmd/workflow@v0.15.1
+go install github.com/jacob-delgado/workflow/cmd/workflow@v0.16.0
 ```
 
 <!-- x-release-please-end -->
