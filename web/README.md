@@ -149,10 +149,32 @@ image's headless shell, the kind of binary CI runs.
   GHSA-w3gc-668g-rf8f). It is keyed by that exact descriptor, as js-yaml's
   is, so eslint's own `^7.0.6` resolves as it would, and it matches nothing
   once no package asks for 7.0.6: remove it then.
-- **`typescript ~6.0.3`** stays on 6.0: typescript-eslint accepts only
-  `<6.1.0`. TypeScript 7 waits on typescript-eslint and on
-  `@hey-api/openapi-ts`, which builds the client with the compiler API that
-  7's `typescript` package no longer exports.
+- **Two TypeScripts, side by side.** `@typescript/native` is
+  `npm:typescript@7.1.2`, the native compiler, and the one direct dependency
+  with a `tsc` binary: `tsc -b`, in `lint` and `build`, type-checks with 7.1.
+  `typescript` is `npm:@typescript/typescript6@6.0.2`, the bridge Microsoft
+  publishes for the move, which re-exports TypeScript 6's compiler API from
+  the 6.x it depends on and names its own binary `tsc6`. That 6.x, 6.0.3,
+  ships a `tsc` and a `tsserver` too, but yarn links a direct dependency's
+  binary over a transitive one's, so `.bin/tsc` is 7.1's; `.bin/tsserver` is
+  6.0.3's, which no script runs. The `resolutions` entry
+  `@typescript/old@npm:typescript@^6 npm:typescript@~6.0.3` holds that 6.x
+  on 6.0, as `~6.0.3` did when it was `typescript` itself: the bridge asks
+  for any 6, and a 6.1 falls outside typescript-eslint's range. Dependabot
+  raises neither TypeScript, since its version updates skip a dependency
+  given as an `npm:` alias, so both move by hand. Everything that loads the
+  classic API by the name
+  `typescript` gets 6: typescript-eslint, whose parser accepts only
+  `<6.1.0` and aborts on 7, eslint-plugin-react-x, dependency-cruiser and
+  `@hey-api/openapi-ts`, which builds the client with the compiler API 7's
+  package no longer exports. Lint-time type information therefore still
+  comes from TypeScript 6; typescript-eslint's `EXPERIMENTAL_backend` stays
+  off, an experiment to measure rather than gate on. The bridge goes once
+  typescript-eslint takes a `typescript` past `<6.1.0` and openapi-ts no
+  longer needs the classic API. Yarn's `compat/typescript` patch, which it
+  tries on any dependency named `typescript`, cannot apply to the bridge and
+  is not needed: it adds Plug'n'Play resolution alone, and `.yarnrc.yml`
+  links `node_modules`, so `.yarnrc.yml` drops that one warning.
 - **`@hey-api/openapi-ts ^0.99.0`** is pre-1.0, so the caret admits only
   0.99.x patches. A minor changes the generated client: land it in one commit
   with the `corepack yarn gen` output, or `task web:gen:check` fails.

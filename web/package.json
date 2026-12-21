@@ -53,6 +53,7 @@
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "@typescript/native": "npm:typescript@7.1.2",
     "@vitejs/plugin-react": "^6.3.1",
     "@vitest/coverage-v8": "^5.1.2",
     "@vitest/eslint-plugin": "^1.6.28",
@@ -69,13 +70,14 @@
     "knip": "^6.53.0",
     "prettier": "^3.10.2",
     "tailwindcss": "^4.3.5",
-    "typescript": "~6.0.3",
+    "typescript": "npm:@typescript/typescript6@6.0.2",
     "typescript-eslint": "^8.76.0",
     "vite": "^8.4.1",
     "vitest": "^5.1.2"
   },
   "resolutions": {
     "js-yaml@npm:4.2.0": "^4.3.2",
-    "cross-spawn@npm:7.0.6": "^7.1.1"
+    "cross-spawn@npm:7.0.6": "^7.1.1",
+    "@typescript/old@npm:typescript@^6": "npm:typescript@~6.0.3"
   }
 }
