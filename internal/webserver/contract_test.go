@@ -7,9 +7,13 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"testing"
 	"time"
 
+	"github.com/getkin/kin-openapi/openapi3"
+
+	apispec "github.com/jacob-delgado/workflow/api"
 	"github.com/jacob-delgado/workflow/internal/api"
 	"github.com/jacob-delgado/workflow/internal/config"
 	"github.com/jacob-delgado/workflow/internal/forge"
@@ -60,6 +64,68 @@ func TestTheContractRefusesWhatTheServerCannotUse(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestEveryOptionalNullablePropertyIsMarkedToBeLeftOut(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	doc, err := openapi3.NewLoader().LoadFromData(apispec.Spec)
+	if err != nil {
+		t.Fatalf("load the contract: %v", err)
+	}
+
+	// Act
+	var unmarked []string
+
+	seen := map[*openapi3.Schema]bool{}
+	for name, schema := range doc.Components.Schemas {
+		collectUnmarked(&unmarked, name, schema.Value, seen)
+	}
+
+	// Assert
+	if len(unmarked) > 0 {
+		slices.Sort(unmarked)
+		t.Errorf("optional nullable properties without x-omitempty: true, which oapi-codegen writes as null "+
+			"where they hold nothing: %q", unmarked)
+	}
+}
+
+// collectUnmarked adds to unmarked the path of every property under schema,
+// inline schemas included, that unmarkedNullable names. A $ref'd schema is
+// walked as a component of its own.
+func collectUnmarked(unmarked *[]string, path string, schema *openapi3.Schema, seen map[*openapi3.Schema]bool) {
+	if schema == nil || seen[schema] {
+		return
+	}
+
+	seen[schema] = true
+
+	for name, property := range schema.Properties {
+		if property.Ref != "" {
+			continue
+		}
+
+		if unmarkedNullable(schema, name) {
+			*unmarked = append(*unmarked, path+"."+name)
+		}
+
+		collectUnmarked(unmarked, path+"."+name, property.Value, seen)
+	}
+
+	for _, inner := range []*openapi3.SchemaRef{schema.Items, schema.AdditionalProperties.Schema} {
+		if inner != nil && inner.Ref == "" {
+			collectUnmarked(unmarked, path+"[]", inner.Value, seen)
+		}
+	}
+}
+
+// unmarkedNullable reports that schema's property name is nullable and not
+// required, so the server may leave it out, but lacks x-omitempty: true.
+func unmarkedNullable(schema *openapi3.Schema, name string) bool {
+	property := schema.Properties[name].Value
+
+	return property.Nullable && !slices.Contains(schema.Required, name) && property.Extensions["x-omitempty"] != true
 }
 
 // fieldsOf is the fields of the JSON object at path in the recorder's body,

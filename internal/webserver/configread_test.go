@@ -4,6 +4,7 @@
 package webserver_test
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 	"os"
@@ -56,6 +57,42 @@ func TestAnEditReadFromDiskReachesTheViews(t *testing.T) {
 	// Assert
 	if len(views.Views) != 1 || views.Views[0].Name != sprintView {
 		t.Errorf("views = %+v, want the Sprint view the edit added", views.Views)
+	}
+}
+
+func TestGetConfigLeavesOutTheListsAndMapsAFileDoesNotSet(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	handler, _ := servedFile(t, fileAtStart, webserver.Info{})
+	leftOut := []string{
+		"jira.headers", "jira.views", "messaging.channels", "ui.keys", "branch.prefixes", "commit.types",
+	}
+
+	// Act
+	recorder := webtest.Get(t, handler, "/api/config")
+
+	// Assert
+	var sections map[string]json.RawMessage
+
+	err := json.Unmarshal(recorder.Body.Bytes(), &sections)
+	if err != nil {
+		t.Fatalf("decoding %s: %v", recorder.Body.String(), err)
+	}
+
+	for _, path := range leftOut {
+		section, field, _ := strings.Cut(path, ".")
+
+		var fields map[string]json.RawMessage
+
+		err := json.Unmarshal(sections[section], &fields)
+		if err != nil {
+			t.Fatalf("decoding %s from %s: %v", section, recorder.Body.String(), err)
+		}
+
+		if value, sent := fields[field]; sent {
+			t.Errorf("%s went out as %s, want it absent", path, value)
+		}
 	}
 }
 
