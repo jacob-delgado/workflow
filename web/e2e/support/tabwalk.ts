@@ -188,19 +188,23 @@ export async function walkTabOrder(page: Page, { within }: Walk = {}): Promise<T
 }
 
 // pressTab presses Tab and waits for focus to come to rest, then, if the press
-// took focus out of the document without the page seeing it go, brings focus
-// back in at the top of its order.
+// took focus out of the document while the page still reads as focused, brings
+// focus back in at the top of its order.
 //
 // A press on the document's last stop takes focus out of it, to the browser's
-// own controls. Chromium then has focus on the page itself, and the next press
-// brings it back in at the top; WebKit's order comes round too. Playwright's
-// Firefox keeps the last stop focused instead, since its patch skips the blur
-// as focus leaves a page so that every page reads as focused, and each press
-// after leaves from that stop again: the order would never come round.
+// own controls. In Chromium the stop and the window blur, the page no longer
+// reads as focused, and the next press brings focus back in at the top;
+// WebKit's order comes round too. Playwright's Firefox (162, in Playwright
+// 1.66) blurs the stop, the document and the window, yet its patch keeps every
+// page reading as focused, and the press after comes back in where the
+// document's selection sits rather than at the top: on the text field that
+// last had focus, or at the stop after selected text. Now and then the press
+// that leaves comes straight back to the stop it left. The order would never
+// come round, or would close early, short of the stops above the selection.
 async function pressTab(page: Page): Promise<void> {
-  const leftUnseen = await page.evaluateHandle(watchForLeaving)
+  const leftStillFocused = await page.evaluateHandle(watchForLeaving)
   await pressTabToRest(page)
-  if (await leftUnseen.evaluate((left) => left())) {
+  if (await leftStillFocused.evaluate((left) => left())) {
     const putBack = await page.evaluateHandle(focusTop)
     await pressTabToRest(page)
     await putBack.evaluate((restore) => {
@@ -234,31 +238,26 @@ async function pressTabToRest(page: Page): Promise<void> {
 }
 
 // watchForLeaving watches the press about to be made, and gives back a check
-// of whether it took focus out of the document unseen: the page left the key
-// to the browser, yet focus came to nothing in the page and stayed where it
-// was. A control that keeps Tab to itself prevents the key, so its lap still
-// never closes. In Playwright's Firefox a trap that puts focus back on the
-// document's last stop after the key does so with no focus event, since focus
-// never left the stop, so the press reads as leaving and only Chromium's run
-// catches that trap.
+// of whether it took focus out of the document while the page still reads as
+// focused: the window blurred, the document still has focus, and focus rests
+// on nothing in the page or back on the stop it left. A control that keeps Tab
+// to itself never blurs the window, so its lap still never closes. In
+// Playwright's Firefox a trap that puts focus back on the document's last stop
+// as it blurs reads as leaving too, so only Chromium's run, whose page then
+// reads as unfocused, catches that trap.
 function watchForLeaving(): () => boolean {
   const from = document.activeElement
-  let arrived = false
-  let press: KeyboardEvent | undefined
-  const onFocus = () => {
-    arrived = true
+  let windowBlurred = false
+  const onBlur = (event: FocusEvent) => {
+    windowBlurred ||= event.target === window
   }
-  const onKey = (event: KeyboardEvent) => {
-    press ??= event
-  }
-  window.addEventListener('focusin', onFocus, true)
-  window.addEventListener('keydown', onKey, true)
+  window.addEventListener('blur', onBlur, true)
 
   return () => {
-    window.removeEventListener('focusin', onFocus, true)
-    window.removeEventListener('keydown', onKey, true)
+    window.removeEventListener('blur', onBlur, true)
+    const rest = document.activeElement
 
-    return press?.defaultPrevented === false && !arrived && document.activeElement === from
+    return windowBlurred && document.hasFocus() && (rest === document.body || rest === from)
   }
 }
 
