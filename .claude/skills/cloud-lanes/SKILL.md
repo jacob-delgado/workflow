@@ -60,15 +60,15 @@ lane rules in brief for other agents: a change to one of them changes
 ### Browsers
 
 - **Chromium alone, and not the build Playwright pins.** `/opt/pw-browsers`
-  holds Chromium revision 1194 (Chromium 141), both the full browser and its
+  holds Chromium revision 1243 (Chromium 158), both the full browser and its
   headless shell; Playwright 1.64 wants revision 1248, and Playwright's
   download host is refused, so `playwright install` cannot help: never run
   it. Both Playwright configs launch the browser
   `PLAYWRIGHT_CHROMIUM_EXECUTABLE` names, and the SessionStart hook sets it to
   the image's headless shell, the kind of binary CI runs
-  (`/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell`
+  (`/opt/pw-browsers/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell`
   here), so `task e2e` runs on the image's Chromium. A spec that passes here
-  on 141 can still fail in CI on the pinned build: CI's run is the verdict.
+  on 158 can still fail in CI on the pinned build: CI's run is the verdict.
 - **Other engines.** Only Chromium runs in this container. A verdict on
   Firefox or WebKit comes from CI, whose E2E jobs run every spec on all
   three engines: read a failed shard's uploaded report and test results,
