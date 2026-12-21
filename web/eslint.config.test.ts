@@ -50,14 +50,19 @@ test.each([
     code: '/* eslint-disable -- every rule, for no rule in particular */\nconsole.log("hi")\n',
   },
   {
-    rule: 'react/jsx-key',
+    rule: 'react-x/no-missing-key',
     says: '',
     code: 'export function Names({ names }: { names: string[] }) {\n  return <ul>{names.map((name) => <li>{name}</li>)}</ul>\n}\n',
   },
   {
-    rule: 'react/no-array-index-key',
+    rule: 'react-x/no-array-index-key',
     says: '',
     code: 'export function Names({ names }: { names: string[] }) {\n  return <ul>{names.map((name, at) => <li key={at}>{name}</li>)}</ul>\n}\n',
+  },
+  {
+    rule: restricted,
+    says: 'a key of its own',
+    code: 'export function Names({ names, shown }: { names: string[]; shown: object }) {\n  return <ul>{names.map((name) => <li {...shown}>{name}</li>)}</ul>\n}\n',
   },
   {
     rule: restricted,

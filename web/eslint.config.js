@@ -4,8 +4,8 @@ import { defineConfig } from 'eslint/config'
 import jsonc from 'eslint-plugin-jsonc'
 import jsxA11y from 'eslint-plugin-jsx-a11y'
 import playwright from 'eslint-plugin-playwright'
-import react from 'eslint-plugin-react'
 import reactHooks from 'eslint-plugin-react-hooks'
+import reactX from 'eslint-plugin-react-x'
 import testingLibrary from 'eslint-plugin-testing-library'
 import vitest from '@vitest/eslint-plugin'
 import globals from 'globals'
@@ -109,6 +109,32 @@ const noTestImplDetails = [
   },
 ]
 
+// A list item names its key itself (all source + tests). react-x's
+// no-missing-key passes any item with a spread, as if the spread brought the
+// key, where eslint-plugin-react's jsx-key, which it replaced, failed one
+// without a key of its own: so an item with a spread and no key fails here,
+// wherever no-missing-key looks for items — a map, flatMap or Array.from
+// callback's expression body or a return in its block body, an array's
+// element, and either arm of a conditional or logical one there. A selector
+// cannot tell which function a return belongs to, so a return in a function
+// nested in the callback's block counts too, and its element takes a key it
+// could do without: ruling those out would also rule out a list callback
+// nested there, whose items this is for.
+const keyedItem =
+  'Give a list item with a spread a key of its own, key={…}: no-missing-key takes the spread for its key, though it brings none.'
+const spreadWithoutKey =
+  "JSXElement > JSXOpeningElement:has(> JSXSpreadAttribute):not(:has(> JSXAttribute[name.name='key']))"
+const listCallback =
+  ":matches(CallExpression[callee.property.name=/^(map|flatMap)$/] > :function:first-child, CallExpression[callee.object.name='Array'][callee.property.name='from'] > :function:nth-child(2))"
+const listItem = `:matches(${listCallback}, ${listCallback} > BlockStatement ReturnStatement, ArrayExpression)`
+const keylessListItem = [
+  { selector: `${listItem} > ${spreadWithoutKey}`, message: keyedItem },
+  {
+    selector: `${listItem} > :matches(ConditionalExpression, LogicalExpression) > ${spreadWithoutKey}`,
+    message: keyedItem,
+  },
+]
+
 // Playwright's recommended rules for the e2e specs, each one it would only warn
 // on raised to an error: a warning passes yarn lint, so it would be noise.
 const playwrightRules = Object.fromEntries(
@@ -157,7 +183,7 @@ export default defineConfig(
       // e2e is the belt to this suspenders.
       jsxA11y.flatConfigs.strict,
     ],
-    plugins: { react },
+    plugins: { 'react-x': reactX },
     languageOptions: {
       globals: globals.browser,
       parserOptions: {
@@ -165,7 +191,6 @@ export default defineConfig(
         tsconfigRootDir: import.meta.dirname,
       },
     },
-    settings: { react: { version: 'detect' } },
     rules: {
       '@typescript-eslint/no-explicit-any': 'error',
       // A switch over a union names every member, as Go's exhaustive asks: a
@@ -175,8 +200,8 @@ export default defineConfig(
       // A list item carries a key, and one that names the item, not its place:
       // a key by index hands one row's state to the next when a row comes or
       // goes.
-      'react/jsx-key': 'error',
-      'react/no-array-index-key': 'error',
+      'react-x/no-missing-key': 'error',
+      'react-x/no-array-index-key': 'error',
       complexity: ['error', 10],
       // Code-smell caps (web/CLAUDE.md, "Lint caps and bans"): long parameter
       // list, deep nesting, callback pyramids, nested ternaries, and parameter
@@ -200,6 +225,7 @@ export default defineConfig(
         ...noAllCaps,
         ...heldNotDisabled,
         ...linkThroughNewTabLink,
+        ...keylessListItem,
       ],
       // A label wrapping one of web/src/lib's fields labels the control it
       // draws, as one wrapping the native element does.
@@ -220,6 +246,7 @@ export default defineConfig(
         ...noOpacityDimming,
         ...noAllCaps,
         ...heldNotDisabled,
+        ...keylessListItem,
       ],
     },
   },
@@ -242,6 +269,7 @@ export default defineConfig(
         ...noReactEscapeBypass,
         ...noOpacityDimming,
         ...noAllCaps,
+        ...keylessListItem,
         ...noTestImplDetails,
       ],
     },

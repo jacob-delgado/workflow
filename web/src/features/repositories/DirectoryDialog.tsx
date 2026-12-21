@@ -419,7 +419,7 @@ function Kind({ children }: { children: string }) {
 function Lettered({ name, bold }: { name: string; bold: number[] }) {
   return Array.from(name).map((letter, place) =>
     bold.includes(place) ? (
-      // eslint-disable-next-line react/no-array-index-key -- a letter's place is what tells it apart, and the name does not change under it
+      // eslint-disable-next-line react-x/no-array-index-key -- a letter's place is what tells it apart, and the name does not change under it
       <b key={place} className="font-bold text-foreground">
         {letter}
       </b>
