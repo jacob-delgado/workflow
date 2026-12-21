@@ -76,6 +76,38 @@ test('a walk that starts partway round comes back in at the top of the page', as
   expect({ reached, missed }).toEqual({ reached: ['Top', 'Middle', 'Last'], missed: [] })
 })
 
+test('a lap that leaves the page from a text field comes back in at the top', async ({ page }) => {
+  // Arrange
+  await page.setContent(`
+    <button>Top</button>
+    <label>Last <input></label>
+  `)
+
+  // Act
+  const { reached, missed } = await walkTabOrder(page)
+
+  // Assert
+  expect({ reached, missed }).toEqual({ reached: ['Top', 'Last'], missed: [] })
+})
+
+test('a lap that leaves the page with the caret in a field partway down comes back in at the top', async ({
+  page,
+}) => {
+  // Arrange
+  await page.setContent(`
+    <button>Top</button>
+    <label>Middle <input></label>
+    <button>Last</button>
+  `)
+  await page.getByRole('textbox', { name: 'Middle' }).fill('words')
+
+  // Act
+  const { reached, missed } = await walkTabOrder(page)
+
+  // Assert
+  expect({ reached, missed }).toEqual({ reached: ['Top', 'Middle', 'Last'], missed: [] })
+})
+
 test('a lap past a control that keeps Tab to itself never closes', async ({ page }) => {
   // Arrange
   await page.setContent(`
