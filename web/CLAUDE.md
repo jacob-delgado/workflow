@@ -46,7 +46,7 @@ round of its own.
 
 ## Accessibility is enforced, not aspirational
 
-`eslint-plugin-jsx-a11y` runs at **strict** in the web lint
+`eslint-plugin-jsx-a11y-x` runs at **strict** in the web lint
 (`eslint.config.js`, in `corepack yarn lint` and `task check`), and a runtime
 **axe** scan (`e2e/a11y.spec.ts`, in `task e2e`) fails on any WCAG 2.1 A/AA
 violation, across every section **and both themes**, because a light theme is

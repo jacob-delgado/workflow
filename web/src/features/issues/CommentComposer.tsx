@@ -361,7 +361,7 @@ function PreviewPanel({ ids, text }: { ids: Ids; text: string }) {
       aria-labelledby={ids.previewTab}
       // A panel with nothing to tab to is reached by Tab itself, as the tabs
       // pattern asks, so a keyboard reader can scroll a long preview.
-      // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the tabs pattern makes a panel with no focusable content a tab stop (WAI-ARIA APG)
+      // eslint-disable-next-line jsx-a11y-x/no-noninteractive-tabindex -- the tabs pattern makes a panel with no focusable content a tab stop (WAI-ARIA APG)
       tabIndex={0}
       className="min-h-24 px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
     >
