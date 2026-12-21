@@ -5,7 +5,7 @@
 # CI run instead of one per dependency. Majors are deliberately left out of the
 # groups: a breaking bump should arrive as its own pull request, with its own CI
 # evidence, and be reviewable on its own merits. One web package also arrives
-# alone, and one web major is held back, for the reasons its npm entry gives.
+# alone, for the reason its npm entry gives.
 #
 # COOLDOWN APPLIES ONLY TO SCHEDULED VERSION UPDATES. Dependabot *security*
 # updates — the ones raised from a published advisory against something already
@@ -48,16 +48,11 @@ updates:
         # bump must land with `corepack yarn gen` output or gen:check fails.
         # It arrives as its own pull request so it cannot hold up the group.
         exclude-patterns: ["@hey-api/openapi-ts"]
+    # Neither TypeScript arrives here: typescript (6, for the lint) and
+    # @typescript/native (7, for tsc -b) are both npm: aliases, which
+    # Dependabot's version updates skip, so each moves by hand, as
+    # web/README.md says.
     ignore:
-      # TypeScript stays on 6 while typescript-eslint, which parses every
-      # TypeScript file the web lint reads, declares TypeScript below 6.1; a
-      # change of compiler is taken on purpose, with its own changes beside
-      # it, rather than as a pull request of Dependabot's (#138 was one).
-      # This lifts once typescript-eslint takes 7 and @hey-api/openapi-ts
-      # builds the client without the compiler API 7 no longer exports, as
-      # web/README.md says.
-      - dependency-name: "typescript"
-        versions: ["7.x"]
       # Playwright 1.65's Firefox crashes the page during the axe scan and
       # breaks the keyboard walk's Tab order, so CI's Firefox e2e fails on it
       # (#398). The next release is tried as it comes.
