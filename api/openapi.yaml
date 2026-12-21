@@ -10,6 +10,12 @@
 # `tagliatelle` linter). Enum values are snake_case too. The server binds to
 # 127.0.0.1 only, and answers only a request that presents the session the run
 # made as it started (the session security scheme).
+#
+# An optional nullable property, which the server leaves out when it holds
+# nothing, carries `x-omitempty: true`: without it oapi-codegen, from 2.9.0,
+# writes it as null, where its description and the web client's frames golden
+# say it is absent. TestEveryOptionalNullablePropertyIsMarkedToBeLeftOut
+# (internal/webserver/contract_test.go) holds every schema to it.
 openapi: 3.0.3
 info:
   title: workflow web API
@@ -4744,6 +4750,7 @@ components:
         pull:
           description: The branch's pull request; absent when none is found.
           nullable: true
+          x-omitempty: true
           allOf: [{$ref: "#/components/schemas/PullRequest"}]
         ci:
           description: >-
@@ -4751,6 +4758,7 @@ components:
             is not open, or its CI cannot be read — unless the event stream
             holds the CI last read for the same pull request at the same head.
           nullable: true
+          x-omitempty: true
           allOf: [{$ref: "#/components/schemas/CI"}]
         ci_error:
           description: >-
@@ -4758,12 +4766,14 @@ components:
             was, or was not asked about. The detail is curated, never a host
             or a credential.
           nullable: true
+          x-omitempty: true
           allOf: [{$ref: "#/components/schemas/Problem"}]
         issue:
           description: >-
             The issue the branch and its pull request are for; absent when none
             is named.
           nullable: true
+          x-omitempty: true
           allOf: [{$ref: "#/components/schemas/LinkedIssue"}]
         finish_refusal:
           type: string
@@ -5682,6 +5692,7 @@ components:
           type: object
           additionalProperties: {type: string}
           nullable: true
+          x-omitempty: true
           description: >-
             Extra request headers; values masked on read. On write, a value
             empty or masked keeps the stored one, and a header left out is
@@ -5695,6 +5706,7 @@ components:
           type: array
           items: {$ref: "#/components/schemas/JiraView"}
           nullable: true
+          x-omitempty: true
         project: {type: string}
         markdown_comments:
           type: boolean
@@ -5773,6 +5785,7 @@ components:
           type: array
           items: {type: string}
           nullable: true
+          x-omitempty: true
         announcement: {type: string}
         auto_announce:
           type: boolean
@@ -5844,6 +5857,7 @@ components:
           type: object
           additionalProperties: {type: string}
           nullable: true
+          x-omitempty: true
           description: Map from a key action to the key that triggers it; see the configuration docs for the actions.
         web_shortcuts:
           type: boolean
@@ -5926,6 +5940,7 @@ components:
           type: object
           additionalProperties: {type: string}
           nullable: true
+          x-omitempty: true
         default_prefix: {type: string}
         slug_limit:
           type: integer
@@ -5992,6 +6007,7 @@ components:
             empty keeps the built-in Conventional Commit types.
           items: {type: string}
           nullable: true
+          x-omitempty: true
         subject_limit:
           type: integer
           description: The longest a subject may be, in characters; zero keeps 72.
