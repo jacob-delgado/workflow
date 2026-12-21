@@ -14,3 +14,14 @@
 # Only the maintainer waives a version; a waiver dated on no real day fails the
 # gate. Remove a line once its version is a week old; it has done its job. The
 # gate warns of a waiver still listed a week after the day it names.
+typescript-eslint 8.76.0 waived-2026-12-21
+@typescript-eslint/eslint-plugin 8.76.0 waived-2026-12-21
+@typescript-eslint/parser 8.76.0 waived-2026-12-21
+@typescript-eslint/project-service 8.76.0 waived-2026-12-21
+@typescript-eslint/scope-manager 8.76.0 waived-2026-12-21
+@typescript-eslint/tsconfig-utils 8.76.0 waived-2026-12-21
+@typescript-eslint/type-utils 8.76.0 waived-2026-12-21
+@typescript-eslint/types 8.76.0 waived-2026-12-21
+@typescript-eslint/typescript-estree 8.76.0 waived-2026-12-21
+@typescript-eslint/utils 8.76.0 waived-2026-12-21
+@typescript-eslint/visitor-keys 8.76.0 waived-2026-12-21
