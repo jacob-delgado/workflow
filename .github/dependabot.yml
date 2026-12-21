@@ -48,10 +48,10 @@ updates:
         # bump must land with `corepack yarn gen` output or gen:check fails.
         # It arrives as its own pull request so it cannot hold up the group.
         exclude-patterns: ["@hey-api/openapi-ts"]
-    # ESLint stays on 9: eslint-plugin-jsx-a11y and eslint-plugin-react declare
-    # ESLint 9 at most, and run under 10 only outside their peer range. This
-    # lifts once both declare ESLint 10. @eslint/js moves with it, since each
-    # of its majors asks for the ESLint of the same major.
+    # ESLint stays on 9: eslint-plugin-jsx-a11y declares ESLint 9 at most, and
+    # runs under 10 only outside its peer range. This lifts once the web lint
+    # runs an accessibility plugin that declares ESLint 10. @eslint/js moves
+    # with it, since each of its majors asks for the ESLint of the same major.
     ignore:
       - dependency-name: "eslint"
         update-types: ["version-update:semver-major"]
