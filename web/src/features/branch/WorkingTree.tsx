@@ -318,7 +318,7 @@ function DiffText({ diff }: { diff: FileDiff }) {
       ref={region}
       role="region"
       aria-label={`Diff of ${diff.path}`}
-      // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a diff that scrolls must be reachable by Tab to be scrolled by keys (WCAG 2.1.1)
+      // eslint-disable-next-line jsx-a11y-x/no-noninteractive-tabindex -- a diff that scrolls must be reachable by Tab to be scrolled by keys (WCAG 2.1.1)
       tabIndex={0}
       className="max-h-80 overflow-auto rounded-md border border-border p-3 text-xs [overflow-wrap:anywhere] whitespace-pre-wrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
     >

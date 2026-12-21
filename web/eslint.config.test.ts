@@ -30,12 +30,12 @@ const restricted = 'no-restricted-syntax'
 
 test.each([
   {
-    rule: 'jsx-a11y/alt-text',
+    rule: 'jsx-a11y-x/alt-text',
     says: '',
     code: 'export function Picture() {\n  return <img src="/logo.png" />\n}\n',
   },
   {
-    rule: 'jsx-a11y/no-autofocus',
+    rule: 'jsx-a11y-x/no-autofocus',
     says: '',
     code: 'export function Search() {\n  return <input aria-label="Search" autoFocus />\n}\n',
   },

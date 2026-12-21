@@ -2,7 +2,7 @@ import comments from '@eslint-community/eslint-plugin-eslint-comments'
 import js from '@eslint/js'
 import { defineConfig } from 'eslint/config'
 import jsonc from 'eslint-plugin-jsonc'
-import jsxA11y from 'eslint-plugin-jsx-a11y'
+import jsxA11y from 'eslint-plugin-jsx-a11y-x'
 import playwright from 'eslint-plugin-playwright'
 import reactHooks from 'eslint-plugin-react-hooks'
 import reactX from 'eslint-plugin-react-x'
@@ -181,7 +181,7 @@ export default defineConfig(
       reactHooks.configs.flat['recommended-latest'],
       // Static accessibility lint (part of `yarn lint`); the runtime axe scan in
       // e2e is the belt to this suspenders.
-      jsxA11y.flatConfigs.strict,
+      jsxA11y.configs.strict,
     ],
     plugins: { 'react-x': reactX },
     languageOptions: {
@@ -229,7 +229,7 @@ export default defineConfig(
       ],
       // A label wrapping one of web/src/lib's fields labels the control it
       // draws, as one wrapping the native element does.
-      'jsx-a11y/label-has-associated-control': [
+      'jsx-a11y-x/label-has-associated-control': [
         'error',
         { controlComponents: ['Input', 'Select', 'TextArea'], depth: 3 },
       ],
