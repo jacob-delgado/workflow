@@ -1,5 +1,6 @@
 import comments from '@eslint-community/eslint-plugin-eslint-comments'
 import js from '@eslint/js'
+import { defineConfig } from 'eslint/config'
 import jsonc from 'eslint-plugin-jsonc'
 import jsxA11y from 'eslint-plugin-jsx-a11y'
 import playwright from 'eslint-plugin-playwright'
@@ -117,7 +118,7 @@ const playwrightRules = Object.fromEntries(
   ]),
 )
 
-export default tseslint.config(
+export default defineConfig(
   { ignores: ['dist', 'coverage', 'playwright-report', 'test-results', 'src/api/generated'] },
   // A disable directive that no longer suppresses anything is a stale claim
   // about the code — fail on it rather than warn, so the annotated escapes from

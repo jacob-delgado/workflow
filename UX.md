@@ -359,7 +359,7 @@ Review rule by CI's share of checks; the fill is a transform under
 through one `StateMark` (`web/src/lib/StateMark.tsx`), hidden from
 assistive tech beside its words. Type, space and corners each have one
 scale (`web/src/index.css`), headings are set in sentence case — the
-web lint refuses an `uppercase` class (`web/eslint.config.js:41`) — and
+web lint refuses an `uppercase` class (`web/eslint.config.js:42`) — and
 the face is Recursive, latin alone, one 72 kB file: proportional, `MONO` 0, for
 prose, and `MONO` 1, every letter one width, for code alone. The dialogs —
 the command palette and the `?` sheet — are Base UI's Dialog and
