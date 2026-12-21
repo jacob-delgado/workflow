@@ -214,7 +214,9 @@ func prepare(root *cobra.Command, run invocation) *cmdkit.CheckedOutput {
 	// cobra adds its help and completion commands only as the tree runs, after
 	// any walk could meet them. Adding them here lets cmdkit.MarkMisuse reach
 	// them too, and only once the streams are set: a completion script keeps
-	// the stdout its command was added under.
+	// the stdout its command was added under. It also keeps fang's nushell
+	// completion out, which fang adds only to a tree with no completion command
+	// yet, where neither MarkMisuse nor the command reference would meet it.
 	root.InitDefaultHelpCmd()
 	root.InitDefaultCompletionCmd()
 	cmdkit.MarkMisuse(root)
