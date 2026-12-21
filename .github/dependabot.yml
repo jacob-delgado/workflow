@@ -5,7 +5,7 @@
 # CI run instead of one per dependency. Majors are deliberately left out of the
 # groups: a breaking bump should arrive as its own pull request, with its own CI
 # evidence, and be reviewable on its own merits. One web package also arrives
-# alone, and two web majors are held back, for the reasons its npm entry gives.
+# alone, and one web major is held back, for the reasons its npm entry gives.
 #
 # COOLDOWN APPLIES ONLY TO SCHEDULED VERSION UPDATES. Dependabot *security*
 # updates — the ones raised from a published advisory against something already
@@ -48,15 +48,7 @@ updates:
         # bump must land with `corepack yarn gen` output or gen:check fails.
         # It arrives as its own pull request so it cannot hold up the group.
         exclude-patterns: ["@hey-api/openapi-ts"]
-    # ESLint stays on 9 until the web lint is moved to 10 by hand, with the
-    # changes ESLint 10's defaults ask of the code; no plugin the lint runs
-    # declares ESLint 9 at most any longer. @eslint/js moves with it, since
-    # each of its majors asks for the ESLint of the same major.
     ignore:
-      - dependency-name: "eslint"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "@eslint/js"
-        update-types: ["version-update:semver-major"]
       # TypeScript stays on 6 while typescript-eslint, which parses every
       # TypeScript file the web lint reads, declares TypeScript below 6.1; a
       # change of compiler is taken on purpose, with its own changes beside
