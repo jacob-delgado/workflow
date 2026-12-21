@@ -52,12 +52,6 @@ updates:
     # @typescript/native (7, for tsc -b) are both npm: aliases, which
     # Dependabot's version updates skip, so each moves by hand, as
     # web/README.md says.
-    ignore:
-      # Playwright 1.65's Firefox crashes the page during the axe scan and
-      # breaks the keyboard walk's Tab order, so CI's Firefox e2e fails on it
-      # (#398). The next release is tried as it comes.
-      - dependency-name: "@playwright/test"
-        versions: ["1.65.x"]
 
   # The actions used by CI, all of which are SHA-pinned with a version comment;
   # Dependabot updates both together. Every action waits the full seven days,
