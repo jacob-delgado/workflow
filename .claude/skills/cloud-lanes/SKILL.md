@@ -61,7 +61,7 @@ lane rules in brief for other agents: a change to one of them changes
 
 - **Chromium alone, and not the build Playwright pins.** `/opt/pw-browsers`
   holds Chromium revision 1243 (Chromium 158), both the full browser and its
-  headless shell; Playwright 1.64 wants revision 1248, and Playwright's
+  headless shell; Playwright 1.66 wants revision 1259, and Playwright's
   download host is refused, so `playwright install` cannot help: never run
   it. Both Playwright configs launch the browser
   `PLAYWRIGHT_CHROMIUM_EXECUTABLE` names, and the SessionStart hook sets it to
