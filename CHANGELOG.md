@@ -1,5 +1,46 @@
 # Changelog
 
+## [0.16.1](https://github.com/jacob-delgado/workflow/compare/v0.16.0...v0.16.1) (2026-12-23)
+
+
+### Documentation
+
+* **cli:** say why the completion command comes before fang's ([ca03b2d](https://github.com/jacob-delgado/workflow/commit/ca03b2da63a4d8f4a4a719e9a53c5b9f4820be9b))
+* **skills:** name the Chromium Playwright 1.66 wants ([c3819fe](https://github.com/jacob-delgado/workflow/commit/c3819fef763d30592403e48a48dcd01ef0385148))
+* **skills:** name the Chromium the image now holds ([c3bf4ab](https://github.com/jacob-delgado/workflow/commit/c3bf4ab1c168e6a6a2119944e746086c2c1def9c))
+
+
+### Build & Packaging
+
+* Bump github.com/charmbracelet/x/ansi ([70a1355](https://github.com/jacob-delgado/workflow/commit/70a1355472f34d941c3cd35e3e477a0f15b07310))
+* Bump the go group across 1 directory with 8 updates ([7f0da7d](https://github.com/jacob-delgado/workflow/commit/7f0da7d4b4fc2c708519d4ac30a20d4c161ed971))
+* Bump the web group across 1 directory with 11 updates ([12e0f1b](https://github.com/jacob-delgado/workflow/commit/12e0f1b4ce3999e18b969fb0808ff6aa816e5b73))
+* Bump the web group across 1 directory with 2 updates ([11f4cf8](https://github.com/jacob-delgado/workflow/commit/11f4cf8f5666e734287345478df5a32a2036aff7))
+* Bump the web group across 1 directory with 2 updates ([2703a42](https://github.com/jacob-delgado/workflow/commit/2703a422cbe48741b0201ed5808e06f9cf18dbab))
+* regenerate the API code with oapi-codegen 2.9.0 ([0071ccb](https://github.com/jacob-delgado/workflow/commit/0071ccba8b2c6dcdc6452185686b749d17bc7ca9))
+* **web:** lint accessibility with eslint-plugin-jsx-a11y-x ([dd5a72b](https://github.com/jacob-delgado/workflow/commit/dd5a72b871698556fef862d18ffd3ec3db77176f))
+* **web:** lint React keys with eslint-plugin-react-x ([ea2ed4b](https://github.com/jacob-delgado/workflow/commit/ea2ed4b6e9c6edac860f9994c40d031a4d12ae83))
+* **web:** move the lint to ESLint 10 ([59dfb01](https://github.com/jacob-delgado/workflow/commit/59dfb01c1fc25a6e32b6540b2b5a8d7f671ae862))
+* **web:** rebuild the embedded bundle for the vite 8.4.4 bump ([d9c2876](https://github.com/jacob-delgado/workflow/commit/d9c28762872ad2e114f5b63e9fbf063b81e4d901))
+* **web:** rebuild the embedded bundle for the web group bump ([dfa59b8](https://github.com/jacob-delgado/workflow/commit/dfa59b81876534ba631c262ef8b8ef801971d868))
+* **web:** take typescript-eslint 8.76.0 and its defineConfig ([3e156f9](https://github.com/jacob-delgado/workflow/commit/3e156f97c12936ff4e7c5e21f1a016238d59b629))
+* **web:** type-check with TypeScript 7.1 beside TypeScript 6 ([74ab0aa](https://github.com/jacob-delgado/workflow/commit/74ab0aa52ea03d7aba7f8df14258d859ad975d76))
+
+
+### CI
+
+* Bump the actions group with 2 updates ([c9275ff](https://github.com/jacob-delgado/workflow/commit/c9275fffbab40f18455b016507a91ce10890714e))
+* Bump the actions group with 2 updates ([f310ce4](https://github.com/jacob-delgado/workflow/commit/f310ce49154433e8d47d0da55abf1119c6d142b1))
+* Bump the actions group with 5 updates ([0fcf5d0](https://github.com/jacob-delgado/workflow/commit/0fcf5d00c3861e16f6e4c78b5072c058518988cf))
+* Bump the actions group with 7 updates ([fb7b808](https://github.com/jacob-delgado/workflow/commit/fb7b808b7e038e52e606cffe8d44ddc8c70fc3ac))
+* drop Dependabot's hold on Playwright 1.65 ([ed10b3a](https://github.com/jacob-delgado/workflow/commit/ed10b3a557ad151c4a5139f3d1893a9de932cd45))
+* run the end-to-end jobs in Playwright 1.66.0's image ([3d3d0d7](https://github.com/jacob-delgado/workflow/commit/3d3d0d77027a1bb012232a8c712461f04eb59970))
+
+
+### Tests
+
+* **web:** bring the Tab walk back in at the top in Firefox 162 ([3fbd1da](https://github.com/jacob-delgado/workflow/commit/3fbd1da50fae487eef0b4a1e19052a0a3bc77603))
+
 ## [0.16.0](https://github.com/jacob-delgado/workflow/compare/v0.15.1...v0.16.0) (2026-12-16)
 
 
