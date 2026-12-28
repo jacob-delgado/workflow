@@ -40,26 +40,29 @@ func heldRefreshLock(t *testing.T, where clitest.Place) {
 	t.Cleanup(unlock)
 }
 
-func TestSlackLoginWaitsForARefreshAnotherWorkflowIsMaking(t *testing.T) {
+func TestSlackLoginWaitsForARefreshAnotherWorkflowIsMakingBeforeItExchanges(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	clitest.FakeSlack(t, map[string]clitest.SlackAnswer{slackRefresh: {Status: http.StatusOK, Body: slackRenewed}})
+	clitest.FakeSlack(t, map[string]clitest.SlackAnswer{slackRefresh: {Status: http.StatusOK, Body: slackInstalled}})
+	person := browserOpening(t, 0, approving(theCode))
 
 	where := clitest.Place{Dir: t.TempDir(), Home: t.TempDir()}
 	// The test's world has no keychain, so the file keeps the token, never
 	// the keychain of the machine the test runs on.
 	contents := `{"messaging": {"kind": "slack", "client_id": "` + clitest.SlackClientID + `",` +
-		` "client_secret": "client-secret-old", "channel": "#dev"}}`
+		` "channel": "#dev"}}`
 	path := clitest.WriteFile(t, where.Dir, contents)
 	heldRefreshLock(t, where)
 
-	ctx, cancel := context.WithTimeout(t.Context(), 300*time.Millisecond)
+	// Long enough for the browser to come back, and short of the lock's own
+	// ten seconds.
+	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
 	defer cancel()
 
-	root := cli.NewRootCmdOver(clitest.Scripted([]string{clitest.SlackClientID}, typedLogin()), nil, nil,
+	root := cli.NewRootCmdOver(clitest.Scripted([]string{clitest.SlackClientID}, nil), nil, nil,
 		clitest.EnvironmentFor(t, where))
-	root.SetArgs([]string{"slack", "login"})
+	root.SetArgs(slackLoginArgs())
 	root.SetOut(io.Discard)
 	root.SetErr(io.Discard)
 
@@ -67,6 +70,8 @@ func TestSlackLoginWaitsForARefreshAnotherWorkflowIsMaking(t *testing.T) {
 	err := root.ExecuteContext(ctx)
 
 	// Assert
+	awaitBrowsed(t, person)
+
 	held, readErr := os.ReadFile(path)
 	if !errors.Is(err, slackauth.ErrLocked) || readErr != nil || string(held) != contents {
 		t.Errorf("slack login = %v, and %s holds %q (%v); want it to wait on the lock and keep nothing "+

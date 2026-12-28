@@ -154,7 +154,7 @@ func withWebhook(messaging config.Messaging, webhook config.Secret) config.Messa
 	}
 
 	messaging.Kind, messaging.WebhookURL, messaging.ClientID = config.KindSlack, webhook, ""
-	messaging.ClientSecret, messaging.RefreshToken, messaging.AccessToken, messaging.ExpiresAt = "", "", "", ""
+	messaging.RefreshToken, messaging.AccessToken, messaging.ExpiresAt = "", "", ""
 
 	return messaging
 }

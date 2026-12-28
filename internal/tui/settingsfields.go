@@ -177,12 +177,9 @@ func messagingSettings() []setting {
 			hint: "Slack user token: your app's client ID, from its Basic Information page.",
 		},
 		{
-			section: section, label: "Client secret", path: "messaging.client_secret", kind: settingSecret,
-			hint: "Slack user token: your app's client secret; leave empty to keep the stored one.",
-		},
-		{
 			section: section, label: "Refresh token", path: "messaging.refresh_token", kind: settingSecret,
-			hint: "Slack user token: a refresh token (xoxe-1-…); workflow refreshes it and keeps each new one.",
+			hint: "Slack user token: a refresh token (xoxe-1-…) from `workflow slack login`; " +
+				"workflow refreshes it and keeps each new one.",
 		},
 		{
 			section: section, label: "Webhook URL", path: "messaging.webhook_url", kind: settingSecret,

@@ -124,8 +124,7 @@ func TestAKeychainEntryMissingItsSecretsSaysToLogIn(t *testing.T) {
 	for name, entry := range map[string]string{
 		"empty":            `{}`,
 		"null":             `null`,
-		"no client secret": `{"refresh_token":"xoxe-1-x"}`,
-		"no refresh token": `{"client_secret":"s"}`,
+		"no refresh token": `{"access_token":"xoxe.xoxp-1-x"}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -149,6 +148,61 @@ func TestAKeychainEntryMissingItsSecretsSaysToLogIn(t *testing.T) {
 	}
 }
 
+func TestAKeychainEntryHoldingItsPairAloneLoads(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	item := emptyKeychain(t)
+
+	err := item.Store(t.Context(), `{"refresh_token":"`+oldRefresh+`","access_token":"`+oldAccess+`","expires_at":""}`)
+	if err != nil {
+		t.Fatalf("Store = %v", err)
+	}
+
+	// Act
+	loaded, err := slackauth.KeychainStore(item, config.SaveLocks{}, config.Files{}).Load(t.Context())
+
+	// Assert
+	want := slackauth.Credentials{RefreshToken: oldRefresh, AccessToken: oldAccess}
+	if err != nil || loaded != want {
+		t.Errorf("Load = %+v, %v; want %+v, with no client secret to ask for", loaded, err, want)
+	}
+}
+
+func TestTheKeychainKeepsThePairAndNothingElse(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	item := emptyKeychain(t)
+	store := slackauth.KeychainStore(item, config.SaveLocks{}, config.Files{})
+
+	// Act
+	err := store.Save(t.Context(), startingPair())
+
+	// Assert
+	line, readErr := item.Read(t.Context())
+	if err != nil || readErr != nil || strings.Contains(line, "client_secret") || !strings.Contains(line, oldRefresh) {
+		t.Errorf("Save = %v, the keychain holds %q (%v); want the pair and no client secret", err, line, readErr)
+	}
+}
+
+func TestAFileHoldingItsPairAloneLoads(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	path := configFile(t, `{"messaging": {"kind": "slack", "client_id": "`+clientID+`", "refresh_token": "`+
+		oldRefresh+`", "access_token": "`+oldAccess+`"}}`)
+
+	// Act
+	loaded, err := slackauth.FileStore(config.SaveLocks{}, config.Files{Home: path}).Load(t.Context())
+
+	// Assert
+	want := slackauth.Credentials{RefreshToken: oldRefresh, AccessToken: oldAccess}
+	if err != nil || loaded != want {
+		t.Errorf("Load = %+v, %v; want %+v, with no client secret to ask for", loaded, err, want)
+	}
+}
+
 // homeHolding is a home file whose Slack app is named, holding the user
 // token's secrets when held says so, beneath a repository file setting only a
 // Jira project.
@@ -157,7 +211,7 @@ func homeHolding(t *testing.T, held bool) config.Files {
 
 	secrets := ""
 	if held {
-		secrets = `, "client_secret": "` + clientSecret + `", "refresh_token": "` + oldRefresh + `"`
+		secrets = `, "refresh_token": "` + oldRefresh + `"`
 	}
 
 	return config.Files{
@@ -200,7 +254,7 @@ func TestSecretsTheRepositoryFileHoldsStayThereAndItStaysAnOverlay(t *testing.T)
 	// Arrange
 	files := config.Files{
 		Home: configFile(t, `{"messaging": {"kind": "slack", "client_id": "`+clientID+`", "channel": "#dev"}}`),
-		Repo: configFile(t, `{"messaging": {"client_secret": "`+clientSecret+`", "refresh_token": "old-refresh"}}`),
+		Repo: configFile(t, `{"messaging": {"refresh_token": "old-refresh"}}`),
 	}
 
 	// Act
@@ -241,7 +295,7 @@ func TestAHomeFileNamingATokenCommandStillKeepsThePair(t *testing.T) {
 
 // notAConfiguration is a configuration file cut short, which no JSON reader
 // can read.
-const notAConfiguration = `{"messaging": {"kind": "slack", "client_secret": "s", "refresh_token": "xoxe-1-x"`
+const notAConfiguration = `{"messaging": {"kind": "slack", "refresh_token": "xoxe-1-x"`
 
 func TestAFileStoreReportsAFileThatIsNoConfiguration(t *testing.T) {
 	t.Parallel()
@@ -258,11 +312,11 @@ func TestAFileStoreReportsAFileThatIsNoConfiguration(t *testing.T) {
 	}
 }
 
-func TestAFileStoreHoldingARefreshTokenWithoutItsSecretSaysToLogIn(t *testing.T) {
+func TestAFileStoreHoldingAnAccessTokenWithoutItsRefreshTokenSaysToLogIn(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	path := configFile(t, `{"messaging": {"kind": "slack", "client_id": "`+clientID+`", "refresh_token": "xoxe-1-x"}}`)
+	path := configFile(t, `{"messaging": {"kind": "slack", "client_id": "`+clientID+`", "access_token": "xoxe.xoxp-1-x"}}`)
 
 	// Act
 	_, err := slackauth.FileStore(config.SaveLocks{}, config.Files{Home: path}).Load(t.Context())
@@ -296,7 +350,7 @@ func TestAFileStoreWritesNothingOverAFileThatIsNoConfiguration(t *testing.T) {
 // errDiskFull is a store's save that fails every time.
 var errDiskFull = errors.New("no space left on device")
 
-func TestAPairNotKeptSaysToReinstallTheApp(t *testing.T) {
+func TestAPairNotKeptSaysToLogInAgain(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
@@ -308,7 +362,8 @@ func TestAPairNotKeptSaysToReinstallTheApp(t *testing.T) {
 	err := store.Keep(t.Context(), pairExpiringIn(time.Hour))
 
 	// Assert
-	if !errors.Is(err, slackauth.ErrNotKept) || !strings.Contains(err.Error(), "reinstall the app") {
-		t.Errorf("Keep = %v, want %v saying to reinstall the app for a fresh refresh token", err, slackauth.ErrNotKept)
+	if !errors.Is(err, slackauth.ErrNotKept) || !strings.Contains(err.Error(), "run `workflow slack login` again") ||
+		strings.Contains(err.Error(), "reinstall") {
+		t.Errorf("Keep = %v, want %v saying to log in again, with no app to reinstall", err, slackauth.ErrNotKept)
 	}
 }

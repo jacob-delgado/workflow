@@ -21,12 +21,11 @@ import (
 
 // The app and the pair a refresh starts from and the one Slack answers with.
 const (
-	clientID     = "1234.5678"
-	clientSecret = "client-secret-9999"
-	oldRefresh   = "xoxe-1-old-refresh"
-	oldAccess    = "xoxe.xoxp-1-old-access"
-	newRefresh   = "xoxe-1-new-refresh"
-	newAccess    = "xoxe.xoxp-1-new-access"
+	clientID   = "1234.5678"
+	oldRefresh = "xoxe-1-old-refresh"
+	oldAccess  = "xoxe.xoxp-1-old-access"
+	newRefresh = "xoxe-1-new-refresh"
+	newAccess  = "xoxe.xoxp-1-new-access"
 )
 
 // errNoRoute stands in for a network that does not reach Slack.
@@ -83,9 +82,7 @@ func refresherFor(server *httptest.Server) slackauth.Refresher {
 
 // startingPair is the credentials a refresh starts from.
 func startingPair() slackauth.Credentials {
-	return slackauth.Credentials{
-		ClientSecret: clientSecret, RefreshToken: oldRefresh, AccessToken: oldAccess, ExpiresAt: testNow(),
-	}
+	return slackauth.Credentials{RefreshToken: oldRefresh, AccessToken: oldAccess, ExpiresAt: testNow()}
 }
 
 // rotated is Slack's answer to a refresh of a user token.
@@ -106,22 +103,36 @@ func TestRefreshSwapsThePairForSlacksNewOne(t *testing.T) {
 	}
 
 	want := slackauth.Credentials{
-		ClientSecret: clientSecret, RefreshToken: newRefresh, AccessToken: newAccess,
-		ExpiresAt: testNow().Add(12 * time.Hour),
+		RefreshToken: newRefresh, AccessToken: newAccess, ExpiresAt: testNow().Add(12 * time.Hour),
 	}
 	if refreshed != want {
 		t.Errorf("Refresh = %+v, want %+v", refreshed, want)
 	}
 
 	request := seen()[0]
-	if request.path != "/oauth.v2.access" || request.user != clientID || request.password != clientSecret {
-		t.Errorf("asked %s as %q, want oauth.v2.access with the app's client ID and secret in Basic auth",
-			request.path, request.user)
+	if request.path != "/oauth.v2.access" || request.user != "" || request.password != "" {
+		t.Errorf("asked %s with Basic %q, want oauth.v2.access with no Basic authentication", request.path, request.user)
 	}
 
 	if request.form.Get("grant_type") != "refresh_token" || request.form.Get("refresh_token") != oldRefresh ||
-		request.form.Has("client_secret") {
-		t.Errorf("form = %v, want the refresh grant and token, and the secret kept out of it", request.form)
+		request.form.Get("client_id") != clientID || request.form.Has("client_secret") {
+		t.Errorf("form = %v, want the refresh grant, the token and the app's client ID, and no secret", request.form)
+	}
+}
+
+func TestARefreshTokenSlackNoLongerTakesSaysToLogInAgain(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	server, _ := fakeSlack(t, `{"ok":false,"error":"invalid_refresh_token"}`)
+
+	// Act
+	_, err := refresherFor(server).Refresh(t.Context(), startingPair())
+
+	// Assert
+	if !errors.Is(err, slackauth.ErrRefreshRefused) || !strings.Contains(err.Error(), "30 days") ||
+		!strings.Contains(err.Error(), "run `workflow slack login` again") {
+		t.Errorf("Refresh = %v, want it to say a refresh token lasts 30 days and to log in again", err)
 	}
 }
 
@@ -154,7 +165,7 @@ func TestRefreshReportsSlacksRefusalWithoutASecret(t *testing.T) {
 		t.Fatalf("Refresh = %v, want Slack's refusal named", err)
 	}
 
-	for _, secret := range []string{clientSecret, oldRefresh, oldAccess} {
+	for _, secret := range []string{oldRefresh, oldAccess} {
 		if strings.Contains(err.Error(), secret) {
 			t.Errorf("the error %q carries a credential", err)
 		}

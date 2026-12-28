@@ -79,11 +79,11 @@ func TestASlackPairTheFileKeepsIsRefusedWhileAnotherWorkflowHoldsTheSaveLock(t *
 	synctest.Test(t, func(t *testing.T) {
 		// Arrange
 		env, cfg, over := savedElsewhere(t, `{"messaging": {"kind": "slack", "client_id": "1234.5678", `+
-			`"channel": "#dev", "client_secret": "kept-secret", "refresh_token": "xoxe-1-kept"}}`)
+			`"channel": "#dev", "refresh_token": "xoxe-1-kept"}}`)
 
 		// Act
 		err := env.SlackStore(t.Context(), cfg).Save(t.Context(), slackauth.Credentials{
-			ClientSecret: "kept-secret", RefreshToken: "xoxe-1-renewed", AccessToken: "xoxp-renewed",
+			RefreshToken: "xoxe-1-renewed", AccessToken: "xoxp-renewed",
 		})
 
 		// Assert

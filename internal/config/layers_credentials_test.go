@@ -28,7 +28,7 @@ const tokenSourcesHome = `{"jira": {"base_url": "https://jira.example.com",
   "token_command": "pass show jira", "token_env": "JIRA_TOKEN"}}`
 
 // slackUserHome is a home file posting with a Slack user token.
-const slackUserHome = `{"messaging": {"client_id": "1.2", "client_secret": "client-secret-home",
+const slackUserHome = `{"messaging": {"client_id": "1.2",
   "refresh_token": "xoxe-1-home", "access_token": "xoxe.xoxp-home", "expires_at": "2026-01-01T00:00:00Z"}}`
 
 // heldCredentials is every credential a configuration carries, revealed so a
@@ -56,8 +56,7 @@ func credentialsOf(cfg config.Config) heldCredentials {
 	return heldCredentials{
 		JiraToken: cfg.Jira.Token.Reveal(), JiraCommand: cfg.Jira.TokenCommand, JiraEnv: cfg.Jira.TokenEnv,
 		JiraHeaders: headers, ForgeToken: cfg.Forge.Token.Reveal(), WebhookURL: cfg.Messaging.WebhookURL.Reveal(),
-		SlackSecrets: cfg.Messaging.ClientSecret.Reveal() + cfg.Messaging.RefreshToken.Reveal() +
-			cfg.Messaging.AccessToken.Reveal(),
+		SlackSecrets: cfg.Messaging.RefreshToken.Reveal() + cfg.Messaging.AccessToken.Reveal(),
 	}
 }
 
@@ -146,7 +145,7 @@ func TestARepositoryLayerBorrowsAHomeCredentialOnlyForTheSameAddress(t *testing.
 		{
 			name: "slack user token kept for another channel", home: slackUserHome,
 			repo: `{"messaging": {"channel": "#oss"}}`,
-			want: heldCredentials{SlackSecrets: "client-secret-homexoxe-1-homexoxe.xoxp-home"},
+			want: heldCredentials{SlackSecrets: "xoxe-1-homexoxe.xoxp-home"},
 		},
 	}
 

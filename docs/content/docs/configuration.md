@@ -84,7 +84,7 @@ credentials with it:
 | --- | --- | --- |
 | `jira` | `base_url` | `token`, `token_command`, `token_env`, `headers` |
 | `forge` | `host` | `token` |
-| `messaging` | `kind` | `webhook_url` and the Slack user token (`client_id`, `client_secret`, `refresh_token`, `access_token`, `expires_at`) |
+| `messaging` | `kind` | `webhook_url` and the Slack user token (`client_id`, `refresh_token`, `access_token`, `expires_at`) |
 
 A repository's file that leaves the address alone, or repeats the home file's,
 still inherits them, and one that moves it may set a token of its own. A
@@ -175,8 +175,8 @@ refused]({{< relref "/docs/faq#when-the-configuration-file-is-refused" >}}).
 | `jira.review_status` | no | The status an issue moves to once its pull request is open, e.g. `In Review`. Opening a pull request offers the move to this status by name. Empty (the default) makes no offer. |
 | `issues.forge` | no | List the issues assigned to you on this repository's own GitHub or GitLab project beside Jira's, at the head of the first issue list. Set it in the repository's file, over your home file's default. With no `jira.base_url` the forge's issues are the whole list whatever it says. Defaults to `false`. See [Where it looks](#where-it-looks-and-what-wins). |
 | `messaging.kind` | no | Service to post to: `slack` (the default when empty), `teams`, `discord`, or a plain `webhook`, spelled in lowercase; any other value is refused when the file loads. It decides the message body and link markup. |
-| `messaging.client_id` | for a Slack user token | Your Slack app's client ID, which its rotating user token is refreshed with. Not a secret; `workflow slack login` writes it. Slack only, and never together with `messaging.webhook_url`. |
-| `messaging.client_secret`, `messaging.refresh_token`, `messaging.access_token`, `messaging.expires_at` | written by workflow | The user token's rotating credentials where there is no keychain; where there is one, the keychain alone keeps them and these are ignored, with a warning. workflow rewrites the last three on every refresh. All but `expires_at` are **credentials**. |
+| `messaging.client_id` | for a Slack user token | Your Slack app's client ID, which its rotating user token is logged in and refreshed with. Not a secret: the app has PKCE on, so there is no client secret to keep, and `messaging.client_secret` is no key; a file that sets one is refused when it loads, so delete it. `workflow slack login` writes the client ID. Slack only, and never together with `messaging.webhook_url`. |
+| `messaging.refresh_token`, `messaging.access_token`, `messaging.expires_at` | written by workflow | The user token's rotating credentials where there is no keychain; where there is one, the keychain alone keeps them and these are ignored, with a warning. workflow rewrites all three on every refresh. All but `expires_at` are **credentials**. |
 | `messaging.webhook_url` | for a webhook, where there is no keychain | Incoming webhook URL. **This is a credential**, not just an address. The only transport for Teams, Discord and a plain webhook; for Slack, set it or a user token, never both. Where there is a keychain it is ignored, with a warning: `messaging.webhook` names the one the keychain keeps. |
 | `messaging.webhook` | for a webhook, where there is a keychain | The name of the incoming webhook the keychain keeps, in its item `workflow-webhook <name>`; `workflow secret set webhook <name>` keeps one, and `config init` and the first-run setup keep theirs as `slack`. Not a secret: at most 64 characters, each one printable. A repository's file may name another of the webhooks you keep, to post to its own channel — and so a repository you clone can send announcements to any channel one of your kept webhooks posts to, never to one you did not keep. Never together with a user token. |
 | `messaging.channel` | with a Slack user token | Channel to post in, e.g. `#dev-workflow`. You must be in it. A webhook carries its own. `workflow announce --channel` and `workflow summary --post --channel` post one message elsewhere instead. |
@@ -369,7 +369,7 @@ token is read from the keychain item kept for `jira.base_url`, a Slack user
 token's secrets from the item `workflow-slack`, and the forge token from the
 item kept for the forge's host, and from nowhere else. A `jira.token` in any
 `.workflow.json`, `jira.token_env` and `jira.token_command`; a
-`messaging.client_secret`, `refresh_token` or `access_token`; a
+`messaging.refresh_token` or `access_token`; a
 `messaging.webhook_url`; a `jira.headers` value; and a
 `forge.token`, `$GITHUB_TOKEN`, `$GH_TOKEN`,
 `$GH_ENTERPRISE_TOKEN`, `$GITHUB_ENTERPRISE_TOKEN`, `$GITLAB_TOKEN`,
@@ -561,47 +561,89 @@ it loads, so it is always clear which one posts.
 Posts go out as you, through Slack's API, with a token that **rotates**: each
 access token (`xoxe.xoxp-…`) lasts twelve hours, and a refresh token
 (`xoxe-1-…`), which works once, swaps it for a new pair. workflow refreshes it
-for you before it runs out, and keeps each new pair.
+for you before it runs out, and keeps each new pair. You get the first pair by
+logging in to Slack in your browser, where your workspace's own sign-in,
+single sign-on included, happens; workflow never sees your password.
+
+The login uses **PKCE** (RFC 7636): the app is a public client, with no client
+secret for anyone to keep, so one app's **client ID** is all each person needs.
+One teammate creates the app once; everyone logs in with its client ID.
 
 1. Create an app at [api.slack.com/apps](https://api.slack.com/apps) in your
-   workspace, by hand or from a manifest with an app configuration token
-   ([Creating the app from a manifest](#creating-the-app-from-a-manifest),
-   below).
-2. Under **OAuth & Permissions**, add the `chat:write` **user** token scope,
-   and turn on **token rotation**. Slack does not let rotation be turned off
-   again. Tagging reviewers and user groups in an announcement is optional and
-   needs four more user token scopes: `users:read` and `channels:read` (and
-   `groups:read` for a private channel) to match people to the channel, and
-   `usergroups:read` to offer user groups. Without them the announcement posts
-   untagged and names the scope to add; a token issued before you add them must
-   be issued again, by reinstalling the app and running `workflow slack login`.
-3. Install the app to the workspace. Copy the **refresh token** it gives, and
-   the app's **Client ID** and **Client Secret** from **Basic Information**.
-4. Set `messaging.channel` to a channel you are in, then run:
+   workspace, from the manifest below or by hand
+   ([Creating the app from a manifest](#creating-the-app-from-a-manifest)).
+   By hand, under **OAuth & Permissions**:
+   - add the **Redirect URL** `http://localhost:8794/slack/callback`, exactly:
+     the port and the path must match, and `127.0.0.1` in its place does not;
+   - add the `chat:write` **user** token scope; a login through `localhost`
+     may not ask for a bot scope, and needs none. Tagging reviewers and
+     user groups in an announcement is optional and needs four more user
+     token scopes: `users:read` and `channels:read` (and `groups:read` for a
+     private channel) to match people to the channel, and `usergroups:read` to
+     offer user groups. The login asks for all five; without the last four
+     the announcement posts untagged and names the scope to add, and a token
+     issued before you add them must be issued again by logging in again;
+   - turn on **token rotation**. Slack does not let rotation be turned off
+     again.
+2. Turn on **PKCE** under **OAuth & Permissions** (or `"pkce_enabled": true`
+   in the manifest). It is **one-way**: an app with PKCE on is a public client
+   from then on, which only Slack support can undo; its refresh tokens expire
+   after **30 days** rather than lasting indefinitely, so a token nothing
+   refreshes for 30 days, no post and no `doctor --online`, needs a new login;
+   and only with it on does Slack take `http://localhost` as a redirect for a
+   desktop app. An
+   app made for another purpose is better left alone: create one for workflow.
+3. Install the app to the workspace, from **Install App**. Where your
+   workspace approves apps before they are installed, this is a **request to
+   its administrators** instead, and the login cannot finish until they
+   approve it. One approved app serves the whole team: share its client ID, from
+   **Basic Information**; it is not a secret.
+4. Set `messaging.channel` to a channel you are in, then run, at a terminal on
+   the machine whose browser you use:
 
    ```sh
    workflow slack login
    ```
 
-   It asks for the client ID, then the client secret and refresh token without
-   echoing them, checks that where the token is kept takes a write, refreshes
-   the token once to prove them, keeps the token with `messaging.client_id`
-   beside it, and says whose token it is. A place that would not take a write
-   — a file that cannot be written or does not parse, a keychain that will
-   not store — is refused before the refresh, so the refresh token typed is
-   not spent.
+   It asks for the client ID, offering the one `messaging.client_id` already
+   names; checks that where the token is kept takes a write; then opens your
+   browser at `http://localhost:8794/slack/login`, which sends it on to
+   Slack's authorize page, and shows that address too, to open by hand where
+   no browser opens. Allow the app there. Slack sends the browser back to
+   `http://localhost:8794/slack/callback`, where the login waits for it, for
+   no longer than five minutes or until Ctrl+C; the browser is told to go
+   back to the terminal. The login exchanges the code Slack sent with the
+   proof key it made, keeps the token with `messaging.client_id` beside it,
+   and says whose token it is.
+
+What the login listens with, and what it refuses:
+
+- It listens on port **8794** of this machine alone, at `127.0.0.1` and, where
+  the machine has IPv6, `::1`, so a browser that resolves `localhost` to
+  either reaches it. Another program on that port is refused, naming the
+  port, with exit status 4: stop it, then log in again.
+- It takes one redirect, and only one that carries the random `state` this
+  login sent to Slack: any other is refused, as is a request that names a
+  host other than `localhost`, `127.0.0.1` or `::1`. Slack declining, or you
+  declining at Slack, ends the login with Slack's reason.
+- The code is exchanged with the proof key's `code_verifier`, which never
+  leaves the process but in that request, so a code read off the browser's
+  address bar is no use to anyone else.
+- Over SSH, the browser is on the other machine: forward the port first, with
+  `ssh -L 8794:localhost:8794 <host>`, and open the address it shows there.
 
 Where the token is kept:
 
 - **Where there is a keychain** (macOS, or Linux with `secret-tool` and a
   Secret Service): in the keychain, under `workflow-slack`, and nowhere else.
-  A `messaging.client_secret`, `refresh_token` or `access_token` in any
-  `.workflow.json` is ignored there, with a warning: never read, refreshed or
-  rewritten. Log in again to keep the token in the keychain, then delete them
-  from the file.
+  A `messaging.refresh_token` or `access_token` in any `.workflow.json` is
+  ignored there, with a warning: never read, refreshed or rewritten. Log in
+  again to keep the token in the keychain, then delete them from the file.
 - **Where there is none**: in the configuration file, which workflow rewrites
   after every refresh — the file is written readable only by you, as `config
   init` writes it.
+
+No client secret is kept anywhere: there is none.
 
 The client ID goes in the same file as the secrets, in the same write: the
 file that already holds them, or else your home directory's where you have
@@ -611,38 +653,44 @@ the secrets, the client ID goes in your home directory's file all the same,
 just before the keychain keeps them, and comes out again if the keychain
 refuses. A repository whose own file names another app's
 `messaging.client_id` would override the one the login names there, so the
-login refuses before it refreshes anything and names that file. Secrets with
+login refuses before it opens the browser and names that file. Secrets with
 no client ID beside them are a login that did not finish: `workflow doctor`
 names `messaging.client_id`, and a post says to run `workflow slack login`
 again.
 
 Every post asks for the token anew and refreshes it when it has less than ten
-minutes left, and once more if Slack still calls it expired. Slack spends the
+minutes left, and once more if Slack still calls it expired. A refresh sends
+the refresh token and the client ID alone. Slack spends the
 refresh token as it answers, so a refresh first checks that where the token is
 kept takes a write: the keychain stores and deletes an item of its own,
 `workflow-slack-probe`, and the file must parse and have a file made beside
 it. Where it does not, the post is refused with nothing spent and the token as
 it was: unlock the keychain, make the file's directory writable, or fix a
-file that does not parse, then post again. Two
+file that does not parse, then post again. A refresh token past its 30 days is
+refused by Slack with `invalid_refresh_token`, and workflow says to run
+`workflow slack login` again. Two
 workflows running at once — the terminal and `--web`, say — take turns through a lock
 the system holds on a file beside the store, so they never spend the same
 refresh token twice. `workflow slack login` and a Settings save that
 refreshes take the same lock, so a post never keeps its pair over the one they
-just kept. The system lets the lock go when its holder ends, so one left by a
+just kept; the login takes it only once the browser is back, for the exchange
+and the keep, so posts are not held up while you sign in. The system lets the
+lock go when its holder ends, so one left by a
 workflow that stopped mid-refresh never holds the next one up.
 `workflow doctor --online` refreshes it if it is due, and says whose it is,
 where it is kept and when it expires. Under `--dry-run` it uses the token as
 held, and leaves one due a refresh unchecked rather than write a new one.
 
-The web's Settings takes the same three answers. Where the keychain keeps the
-token, a save refreshes it once with what you typed — a field left blank keeps
-the keychain's — and keeps the new pair there, never in the file; Slack
-refusing them is said at once, and nothing is written. A keychain that cannot
+The web's Settings takes a refresh token too. Where the keychain keeps the
+token, a save refreshes it once with what you typed and keeps the new pair
+there, never in the file; Slack refusing it is said at once, and nothing is
+written. A keychain that cannot
 be read, a locked one say, or one that will not store — the save first stores
 and deletes an item of its own, `workflow-slack-probe`, to see — refuses the
 save before anything is spent: unlock it, then save again. Where the file keeps
 the token, what you type is written to it, and the next post refreshes with
-it, which is when a refusal shows.
+it, which is when a refusal shows. `workflow slack login` is the way to a
+first token; Settings is for one you already hold.
 
 **Asking somewhere other than Slack — a hook for tests and proxies.** Every
 request that carries the user token goes to `https://slack.com/api`, unless the
@@ -659,84 +707,37 @@ keychain, an address off this machine is honored, and where messaging posts
 to Slack with a user token, each command that loads the configuration warns
 once on stderr that the Slack secrets the files keep are sent there, naming
 its host, never a login it carries. A webhook
-carries its own address and is not affected.
+carries its own address and is not affected. The browser is always sent to
+Slack's own authorize page, at `https://slack.com/oauth/v2/authorize`.
 
 ##### Creating the app from a manifest
 
-An app configuration token, from **Your App Configuration Tokens** at
-[api.slack.com/apps](https://api.slack.com/apps), is not a token workflow can
-log in or post with, and neither is the refresh token generated with it, though
-that one starts `xoxe-1-` like the one `workflow slack login` asks for. The pair
-only manages apps, through Slack's App Manifest API, and the configuration
-token lasts twelve hours; once it has expired, generate a new one on the same
-page. What it can do is create the app from a manifest, in place of steps 1
-and 2 above, as **Create New App** → **From an app manifest** does on that
-page, and that app gives the client ID, client secret and refresh token
-`workflow slack login` asks for. It acts as you, with no more right than you
-have: where your workspace approves apps before they are installed, the
-install is a request to its administrators either way.
+**Create New App** → **From an app manifest** at
+[api.slack.com/apps](https://api.slack.com/apps) takes this manifest in place
+of step 1 and 2's settings. The last four scopes are the optional ones for
+tagging; leave them out to post untagged:
 
-1. Save the app's manifest as `manifest.json`. The last four scopes are the
-   optional ones for tagging; leave them out to post untagged:
+```json
+{
+  "display_information": { "name": "workflow" },
+  "oauth_config": {
+    "redirect_urls": ["http://localhost:8794/slack/callback"],
+    "scopes": {
+      "user": ["chat:write", "users:read", "channels:read", "groups:read", "usergroups:read"]
+    },
+    "pkce_enabled": true
+  },
+  "settings": { "token_rotation_enabled": true }
+}
+```
 
-   ```json
-   {
-     "display_information": { "name": "workflow" },
-     "oauth_config": {
-       "redirect_urls": ["https://localhost/slack"],
-       "scopes": {
-         "user": ["chat:write", "users:read", "channels:read", "groups:read", "usergroups:read"]
-       }
-     },
-     "settings": { "token_rotation_enabled": true }
-   }
-   ```
-
-2. Create the app with the configuration token. The `read` line waits, showing
-   nothing, for you to paste the token and press Enter, which keeps it off the
-   screen, out of your shell's history and off curl's command line:
-
-   ```sh
-   read -rs CONFIG_TOKEN
-   printf 'Authorization: Bearer %s\n' "$CONFIG_TOKEN" |
-     curl -s https://slack.com/api/apps.manifest.create -H @- \
-       --data-urlencode manifest@manifest.json
-   unset CONFIG_TOKEN
-   ```
-
-   The answer holds the app's `credentials.client_id` and
-   `credentials.client_secret`, and an `oauth_authorize_url`. Where it says
-   `"ok":false`, its `error` says why: `invalid_auth` or `token_expired` is a
-   configuration token mistyped or past its twelve hours, so generate a new
-   one; `invalid_manifest` names the field at fault. Where that is the
-   redirect address, put an `https://` address you control in the manifest
-   instead: all it has to do is leave the `code` of step 3 in the browser's
-   address bar.
-3. Install the app. It now appears among your apps at
-   [api.slack.com/apps](https://api.slack.com/apps), where **OAuth &
-   Permissions** offers **Install to Workspace** and then shows the refresh
-   token. Or install it from the terminal: open the `oauth_authorize_url` and
-   allow the app. The browser then goes to `https://localhost/slack?code=…`,
-   which does not load; the `code` in its address is good for ten minutes, and
-   is exchanged for the token, the client secret pasted at the `read` line as
-   in step 2:
-
-   ```sh
-   read -rs CLIENT_SECRET
-   printf %s "$CLIENT_SECRET" |
-     curl -s https://slack.com/api/oauth.v2.access \
-       -d client_id=<client id> \
-       --data-urlencode client_secret@- \
-       -d code=<code>
-   unset CLIENT_SECRET
-   ```
-
-   The refresh token is the answer's `authed_user.refresh_token`
-   (`xoxe-1-…`). It works once, so leave it for `workflow slack login` to
-   spend.
-4. Go on from step 4 of the list above: set `messaging.channel` to a channel
-   you are in, and run `workflow slack login` with the client ID, the client
-   secret and the refresh token.
+Then install it (step 3) and log in (step 4). An app configuration token, from
+**Your App Configuration Tokens** on the same page, creates the same app
+through Slack's `apps.manifest.create`, as you and with no more right than you
+have; it, and the refresh token generated with it, only manage apps, and
+neither is a token workflow logs in or posts with. Where your workspace
+approves apps before they are installed, the install is a request to its
+administrators either way.
 
 #### Incoming webhook — the two-minute option
 

@@ -195,22 +195,22 @@ func TestRealKeychainIgnoresAJiraHeaderValueInTheHomeFile(t *testing.T) {
 func slackIgnoring(t *testing.T, key string) ignoring {
 	t.Helper()
 
-	clientSecret, installed, access, refresh, planted := canary(t), canary(t), canary(t), canary(t), canary(t)
-	slack := realSlack(t, renewal(access, refresh))
+	code, access, refresh, planted := canary(t), canary(t), canary(t), canary(t)
+	slack := realSlack(t, installation(access, refresh))
+	person := browserOpening(t, 0, approving(code))
 	where := realPlace(t, t.TempDir())
 	clitest.WriteFile(t, where.Home, `{"messaging": {"kind": "slack", "channel": "#dev", "client_id": "`+
 		clitest.SlackClientID+`", "`+key+`": "`+planted+`"}}`)
 
-	prompt := asking([]string{clitest.SlackClientID}, []string{clientSecret, "xoxe-1-" + installed},
-		new([]string), new([]string))
-
-	printed, err := clitest.RunStreamsAt(t, where, prompt, "slack", "login")
+	printed, err := clitest.RunStreamsAt(t, where, loginTyped(), "slack", "login")
 	if err != nil {
 		t.Fatalf("slack login = %v (%+v)", err, printed)
 	}
 
+	awaitBrowsed(t, person)
+
 	return ignoring{
-		where: where, service: slack, kept: []string{clientSecret, installed, access, refresh}, planted: planted,
+		where: where, service: slack, kept: []string{code, access, refresh}, planted: planted,
 		marker: filepath.Join(t.TempDir(), "no-program"),
 	}
 }
@@ -226,7 +226,7 @@ func requireListed(t *testing.T, printed clitest.Streams, what string) {
 }
 
 func TestRealKeychainIgnoresEachSlackSecretInTheHomeFile(t *testing.T) {
-	for _, key := range []string{"client_secret", "refresh_token", "access_token"} {
+	for _, key := range []string{"refresh_token", "access_token"} {
 		t.Run(key, func(t *testing.T) {
 			// Arrange
 			world := slackIgnoring(t, key)
@@ -235,7 +235,7 @@ func TestRealKeychainIgnoresEachSlackSecretInTheHomeFile(t *testing.T) {
 			printed, _ := clitest.RunStreamsAt(t, world.where, clitest.UnusedPrompt(t), "doctor", "--online")
 
 			// Assert
-			if !strings.Contains(world.service.sent(), "xoxe.xoxp-1-"+world.kept[2]) {
+			if !strings.Contains(world.service.sent(), "xoxe.xoxp-1-"+world.kept[1]) {
 				t.Errorf("Slack was not asked with the access token kept:\n%s", printed.Stdout)
 			}
 

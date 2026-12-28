@@ -49,7 +49,7 @@ func SlackDueConfig() string {
 // slackConfigExpiring is SlackLoggedInConfig with a user token expiring at.
 func slackConfigExpiring(at time.Time) string {
 	return `{"forge":{"cli":true,"kind":"github","host":"github.com"},` +
-		`"messaging":{"client_id":"1234.5678","client_secret":"client-secret-9999",` +
+		`"messaging":{"client_id":"1234.5678",` +
 		`"refresh_token":"xoxe-1-refresh","access_token":"xoxe.xoxp-1-held",` +
 		`"expires_at":"` + at.UTC().Format(time.RFC3339) + `","channel":"#dev"}}`
 }

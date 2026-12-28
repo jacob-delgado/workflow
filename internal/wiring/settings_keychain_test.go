@@ -89,7 +89,7 @@ func TestSettingsHandsTypedSlackSecretsToTheKeychain(t *testing.T) {
 	before := `{"messaging": {"kind": "slack", "client_id": "` + placedClientID + `", "channel": "#dev"}}`
 	path, deps := settingsUnder(t, before, onMacOSRunning(refusingStores))
 	read, over, _ := deps.Settings.Read()
-	read.Messaging.ClientSecret, read.Messaging.RefreshToken = typedSecret, typedRefresh
+	read.Messaging.RefreshToken = typedRefresh
 
 	// Act
 	_, _, err := deps.Settings.Save(t.Context(), read, nil, over)

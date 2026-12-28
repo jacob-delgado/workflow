@@ -65,3 +65,15 @@ test('the Channel hint says it is for a Slack user token', async () => {
     await screen.findByRole('textbox', { name: 'Channel', description: /user token/ }),
   ).toBeTruthy()
 })
+
+test('the Refresh token hint says where one comes from', async () => {
+  // Arrange
+  readsAs(mockConfig)
+  await inSection('Messaging')
+
+  // Act
+  const refreshToken = screen.getByLabelText('Refresh token')
+
+  // Assert
+  expect(description(refreshToken)).toContain('from `workflow slack login`')
+})

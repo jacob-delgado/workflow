@@ -74,16 +74,23 @@ MESSAGING — SLACK, TEAMS, DISCORD OR A PLAIN WEBHOOK
 
   Slack user token (post as you, to the channel you choose at runtime):
 
-  1. Go to https://api.slack.com/apps and create an app in your workspace.
-  2. Under OAuth & Permissions, add the chat:write user token scope, and turn
-     on token rotation. Tagging reviewers and user groups is optional and also
-     needs users:read, channels:read, groups:read and usergroups:read; without
-     them an announcement posts untagged.
-  3. Install the app to the workspace. Its access token starts "xoxe.xoxp-"
-     and lasts twelve hours; its refresh token starts "xoxe-1-".
+  1. Go to https://api.slack.com/apps and create an app in your workspace,
+     or have one teammate create it once: everyone logs in with its client
+     ID, which is not a secret.
+  2. Under OAuth & Permissions, add the redirect URL
+     http://localhost:8794/slack/callback and the chat:write user token
+     scope, and turn on token rotation and PKCE, which is one-way. Tagging
+     reviewers and user groups is optional and also needs users:read,
+     channels:read, groups:read and usergroups:read; without them an
+     announcement posts untagged.
+  3. Install the app to the workspace; where the workspace approves apps,
+     that is a request to its administrators.
   4. Set messaging.channel, then run "workflow slack login" with the app's
-     client ID and secret (Basic Information) and the refresh token.
+     client ID (Basic Information): it logs you in through your browser,
+     your workspace's single sign-on included.
 
+  The access token starts "xoxe.xoxp-" and lasts twelve hours; its refresh
+  token starts "xoxe-1-" and, with PKCE, lasts 30 days unused.
   workflow refreshes the token before it runs out and keeps each new one in
   the keychain where there is one (macOS, or Linux with secret-tool and a
   Secret Service), or in .workflow.json where there is none.

@@ -115,7 +115,6 @@ const (
 	KeyJiraToken        = "jira.token"
 	KeyJiraTokenEnv     = "jira.token_env"          //nolint:gosec // a setting's key, not a credential
 	KeyJiraTokenCommand = "jira.token_command"      //nolint:gosec // a setting's key, not a credential
-	KeyClientSecret     = "messaging.client_secret" //nolint:gosec // a setting's key, not a credential
 	KeyRefreshToken     = "messaging.refresh_token" //nolint:gosec // a setting's key, not a credential
 	KeyAccessToken      = "messaging.access_token"  //nolint:gosec // a setting's key, not a credential
 	KeyForgeToken       = "forge.token"
@@ -135,8 +134,8 @@ func heldIn(layer Layer, cfg Config) []HeldCredential {
 
 	for key, value := range map[string]string{
 		KeyJiraToken: cfg.Jira.Token.Reveal(), KeyJiraTokenEnv: cfg.Jira.TokenEnv,
-		KeyJiraTokenCommand: cfg.Jira.TokenCommand, KeyClientSecret: cfg.Messaging.ClientSecret.Reveal(),
-		KeyRefreshToken: cfg.Messaging.RefreshToken.Reveal(), KeyAccessToken: cfg.Messaging.AccessToken.Reveal(),
+		KeyJiraTokenCommand: cfg.Jira.TokenCommand,
+		KeyRefreshToken:     cfg.Messaging.RefreshToken.Reveal(), KeyAccessToken: cfg.Messaging.AccessToken.Reveal(),
 		KeyForgeToken: cfg.Forge.Token.Reveal(), KeyWebhookURL: cfg.Messaging.WebhookURL.Reveal(),
 	} {
 		if value != "" {

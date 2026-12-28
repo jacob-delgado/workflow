@@ -18,8 +18,8 @@ const (
 
 // The rows of Settings whose hints and choices the tests read.
 const (
-	channelRow      = messagingKindRow + 6
-	announcementRow = messagingKindRow + 8
+	channelRow      = messagingKindRow + 5
+	announcementRow = messagingKindRow + 7
 	titleSourceRow  = branchTemplateRow + 4
 
 	taskwarriorDisabledRow = storeDisabledRow + 2
@@ -110,6 +110,16 @@ func TestTheChannelHintSaysItIsForASlackUserToken(t *testing.T) {
 
 	// Assert
 	requireScreen(t, view, "With a Slack user token; a webhook posts to its own channel.")
+}
+
+func TestTheRefreshTokenHintSaysWhereOneComesFrom(t *testing.T) {
+	t.Parallel()
+
+	// Act
+	view := typing(t, newWorld().live(t, 120, 40), toRow(refreshTokenRow)...).View().Content
+
+	// Assert
+	requireScreen(t, view, "from `workflow slack login`")
 }
 
 func TestTheAnnouncementHintNamesItsPlaceholdersAndThatItIsSlackOnly(t *testing.T) {

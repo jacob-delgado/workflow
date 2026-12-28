@@ -278,7 +278,7 @@ func TestRealKeychainPostsToTheWebhookKeptForItsName(t *testing.T) {
 }
 
 // realSlack is a Slack of the test's own on this machine, which the
-// commands are pointed at, renewing a pair as renewed says.
+// commands are pointed at, giving a pair at oauth.v2.access as renewed says.
 func realSlack(t *testing.T, renewed string) *recorder {
 	t.Helper()
 
@@ -291,38 +291,38 @@ func realSlack(t *testing.T, renewed string) *recorder {
 	return slack
 }
 
-// renewal is Slack's answer to a refresh it accepts, with access and
-// refresh as the new pair.
-func renewal(access, refresh string) string {
-	return `{"ok":true,"token_type":"user","access_token":"xoxe.xoxp-1-` + access +
-		`","refresh_token":"xoxe-1-` + refresh + `","expires_in":43200}`
+// installation is Slack's answer to a login's code it accepts, with access
+// and refresh as authed_user's pair.
+func installation(access, refresh string) string {
+	return `{"ok":true,"authed_user":{"token_type":"user","access_token":"xoxe.xoxp-1-` + access +
+		`","refresh_token":"xoxe-1-` + refresh + `","expires_in":43200}}`
 }
 
 func TestRealKeychainKeepsThePairASlackLoginIsGiven(t *testing.T) {
 	// Arrange
-	clientSecret, installed, access, refresh := canary(t), canary(t), canary(t), canary(t)
-	slack := realSlack(t, renewal(access, refresh))
+	code, access, refresh := canary(t), canary(t), canary(t)
+	slack := realSlack(t, installation(access, refresh))
+	person := browserOpening(t, 0, approving(code))
 	where := realPlace(t, t.TempDir())
 	clitest.WriteFile(t, where.Home, `{"messaging": {"kind": "slack", "channel": "#dev"}}`)
 
-	prompt := asking([]string{clitest.SlackClientID}, []string{clientSecret, "xoxe-1-" + installed},
-		new([]string), new([]string))
-
 	// Act
-	printed, err := clitest.RunStreamsAt(t, where, prompt, "slack", "login")
+	printed, err := clitest.RunStreamsAt(t, where, loginTyped(), "slack", "login")
 
 	// Assert
+	awaitBrowsed(t, person)
+
 	held, readErr := kept(t, where, keychain.Slack)
-	if err != nil || readErr != nil || !strings.Contains(held, refresh) || !strings.Contains(held, clientSecret) {
-		t.Fatalf("slack login = %v (%+v), the item read %v; want the client secret and the pair Slack gave kept",
+	if err != nil || readErr != nil || !strings.Contains(held, refresh) || strings.Contains(held, "client_secret") {
+		t.Fatalf("slack login = %v (%+v), the item read %v; want the pair Slack gave kept, and no client secret",
 			err, printed, readErr)
 	}
 
-	if !strings.Contains(slack.sent(), installed) {
-		t.Errorf("Slack was not sent the refresh token typed:\n%s", slack.sent())
+	if !strings.Contains(slack.sent(), code) {
+		t.Errorf("Slack was not sent the code the browser came back with:\n%s", slack.sent())
 	}
 
-	requireNowhere(t, where, printed, clientSecret, installed, access, refresh)
+	requireNowhere(t, where, printed, code, access, refresh)
 }
 
 func TestRealKeychainSecretRemoveLeavesTheItemEmpty(t *testing.T) {

@@ -56,7 +56,7 @@ sources() {
     local keys=(jira.headers.X-Gateway jira.token jira.token_command jira.token_env)
     flaw miss-warning || keys+=(forge.token)
     if grep -q client_id "${HOME}/.workflow.json"; then
-      keys+=(messaging.access_token messaging.client_secret messaging.refresh_token)
+      keys+=(messaging.access_token messaging.refresh_token)
     else
       keys+=(messaging.webhook_url)
     fi

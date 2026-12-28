@@ -111,15 +111,15 @@ type Messaging struct {
 	// markup the notifier sends.
 	Kind MessagingKind `json:"kind"`
 	// ClientID is the Slack app's client ID, which a rotating user token is
-	// refreshed with. It is no secret; `workflow slack login` writes it.
+	// logged in and refreshed with. It is no secret: the app has PKCE on, so
+	// it has no client secret workflow keeps; `workflow slack login` writes
+	// it.
 	ClientID string `json:"client_id"`
-	// ClientSecret, RefreshToken, AccessToken and ExpiresAt are the Slack user
-	// token's rotating credentials when this file is where they are kept — on
-	// Linux, or on macOS once they are put here — rather than in the
-	// keychain. workflow rewrites the last three after every refresh. The
+	// RefreshToken, AccessToken and ExpiresAt are the Slack user token's
+	// rotating credentials when this file is where they are kept, where there
+	// is no keychain. workflow rewrites all three after every refresh. The
 	// access token starts "xoxe.xoxp-", the refresh token "xoxe-1-"; ExpiresAt
 	// is RFC 3339 UTC.
-	ClientSecret Secret `json:"client_secret"`
 	RefreshToken Secret `json:"refresh_token"`
 	AccessToken  Secret `json:"access_token"`
 	ExpiresAt    string `json:"expires_at"`
@@ -375,10 +375,10 @@ func (m Messaging) ChannelChoices() []string {
 }
 
 // HoldsUserTokenSecrets reports that this file keeps the user token's rotating
-// credentials — the client secret or a token — which makes the file, not the
-// keychain, where they are read and written.
+// credentials — either token — which makes the file, not the keychain, where
+// they are read and written.
 func (m Messaging) HoldsUserTokenSecrets() bool {
-	return m.ClientSecret != "" || m.RefreshToken != "" || m.AccessToken != ""
+	return m.RefreshToken != "" || m.AccessToken != ""
 }
 
 // hasWebhook reports a webhook set up: its URL in this file, or the name of

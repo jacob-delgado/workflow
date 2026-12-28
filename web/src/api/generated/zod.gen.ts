@@ -1213,7 +1213,6 @@ export const zMessagingConfig = z.object({
         'webhook'
     ]).optional(),
     client_id: z.string().optional(),
-    client_secret: z.string().nullable(),
     refresh_token: z.string().nullable(),
     access_token: z.string().optional(),
     expires_at: z.string().optional(),

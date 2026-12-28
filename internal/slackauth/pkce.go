@@ -75,7 +75,7 @@ func (p Proof) GoString() string {
 // the browser back to.
 func (p Proof) AuthorizeURL(clientID, redirect string) string {
 	query := url.Values{
-		"client_id": {clientID}, "scope": {""}, "user_scope": {UserScopes},
+		clientIDField: {clientID}, "scope": {""}, "user_scope": {UserScopes},
 		"code_challenge": {p.challenge}, "code_challenge_method": {"S256"},
 		"redirect_uri": {redirect}, "state": {p.state},
 	}

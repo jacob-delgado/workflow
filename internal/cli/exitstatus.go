@@ -18,6 +18,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/gitrepo"
 	"github.com/jacob-delgado/workflow/internal/jira"
 	"github.com/jacob-delgado/workflow/internal/loop"
+	"github.com/jacob-delgado/workflow/internal/loopback"
 	"github.com/jacob-delgado/workflow/internal/messaging"
 	"github.com/jacob-delgado/workflow/internal/setup"
 	"github.com/jacob-delgado/workflow/internal/slackauth"
@@ -102,8 +103,8 @@ func exitFamilies() []exitFamily {
 // incomplete — a credential or an address not set, or set unusably — shared,
 // holding a credential a service would not accept, or a ui.keys map the
 // interface refuses, a Slack login the messaging section cannot take, whose
-// app a repository's file would override, or whose credentials Slack will not
-// refresh, a worklog with no Jira to log it in, and a repository with no
+// app a repository's file would override, whose code Slack will not exchange
+// or whose credentials Slack will not refresh, a worklog with no Jira to log it in, and a repository with no
 // remote to name the forge, or one on a host neither it nor forge.kind names:
 // what the user fixes in the file, the environment, a login or the
 // repository's remotes. A command meeting a credential that is not there
@@ -118,7 +119,7 @@ func configurationErrors() []error {
 		doctor.ErrCredentialRejected, doctor.ErrCredentialMissing, doctor.ErrIncomplete, doctor.ErrInvalid, doctor.ErrShared,
 		cmdkit.ErrMessagingNotConfigured, errLoginNeedsConfig, errLoginOverWebhook, errLoginNotSlack,
 		issues.ErrWorklogNeedsJira, secret.ErrNoAddress, secret.ErrRepositoryAddress,
-		slackauth.ErrRefreshRefused, slackauth.ErrNotAUserToken, slackauth.ErrAppOverridden,
+		slackauth.ErrRefreshRefused, slackauth.ErrExchangeRefused, slackauth.ErrNotAUserToken, slackauth.ErrAppOverridden,
 	}, config.KeyRefusals()...)
 }
 
@@ -128,7 +129,8 @@ func configurationErrors() []error {
 // operation stopped part way and the commit it merged at that could not be
 // fetched among the reasons, a directory that is no repository, a store file
 // that could not be removed, a summary too long for the messaging service, a
-// move to a status the tracker does not offer or one that asks for fields.
+// move to a status the tracker does not offer or one that asks for fields,
+// and a Slack login whose port another program on this machine holds.
 func refusalErrors() []error {
 	return []error{
 		loop.ErrPullAlreadyOpen, loop.ErrNothingToOpen, loop.ErrNoPullRequest, loop.ErrPullMerging,
@@ -144,5 +146,6 @@ func refusalErrors() []error {
 		armed.ErrUnheard,
 		pr.ErrOnlyReadyWaits,
 		secret.ErrNoKeychain,
+		loopback.ErrPortInUse,
 	}
 }

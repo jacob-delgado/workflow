@@ -212,6 +212,14 @@ func (e Environment) SlackRefresher(ctx context.Context, clientID string, do htt
 	return slackauth.Refresher{Do: toSlack, Base: base, ClientID: clientID, Now: time.Now}
 }
 
+// SlackExchanger exchanges a Slack login's code for the app clientID names,
+// through do, at the address SlackAPI says under ctx.
+func (e Environment) SlackExchanger(ctx context.Context, clientID string, do httpx.Doer) slackauth.Exchanger {
+	base, toSlack := e.SlackAPI(ctx, do)
+
+	return slackauth.Exchanger{Do: toSlack, Base: base, ClientID: clientID, Now: time.Now}
+}
+
 // SlackToken hands out cfg's Slack user token, refreshing it through do when it
 // is about to run out, under a lock every workflow on the machine shares. Its
 // failures read as the messaging client's: none set up is no credential, a
@@ -274,8 +282,8 @@ func (e Environment) slackLockPath(configPath string) string {
 
 // PlaceSlackCredentials is Controls.PlaceSlackCredentials with the keychain
 // found here, under ctx, refreshing through transport. Where a keychain keeps
-// a Slack user token's secrets, those typed into Settings are spent on a
-// refresh and the new pair kept there, once the file that holds none of them
+// a Slack user token's secrets, a refresh token typed into Settings is spent
+// on a refresh and the new pair kept there, once the file that holds none of them
 // is written, under the refresh lock, which a wait on gives up as ctx ends;
 // with no keychain here it is nil, and the file keeps them.
 func (e Environment) PlaceSlackCredentials(
@@ -296,25 +304,18 @@ func (e Environment) PlaceSlackCredentials(
 	}
 }
 
-// renewTyped spends the Slack secrets typed into cfg, each left blank taken
-// from those the keychain keeps, on a refresh through transport, and keeps
-// the pair Slack gives back there, once the keychain is proved to take a
-// write: one that would not is slackauth.ErrKeepRefused, with nothing spent.
-// It runs under the refresh lock, so the pair it reads is not one another
-// workflow is spending.
+// renewTyped spends the Slack refresh token typed into cfg on a refresh
+// through transport, and keeps the pair Slack gives back in the keychain,
+// once it is proved to take a write: one that would not is
+// slackauth.ErrKeepRefused, with nothing spent. It runs under the refresh
+// lock, so the pair it replaces is not one another workflow is spending.
 func (e Environment) renewTyped(ctx context.Context, transport httpx.Doer, cfg config.Config) error {
 	secretless := cfg
-	secretless.Messaging.ClientSecret, secretless.Messaging.RefreshToken = "", ""
-	secretless.Messaging.AccessToken, secretless.Messaging.ExpiresAt = "", ""
+	secretless.Messaging.RefreshToken, secretless.Messaging.AccessToken, secretless.Messaging.ExpiresAt = "", "", ""
 
 	store := e.SlackStore(ctx, secretless)
 
-	starting, err := keptUnlessTyped(ctx, store, cfg.Messaging)
-	if err != nil {
-		return err
-	}
-
-	err = store.Prove(ctx)
+	err := store.Prove(ctx)
 	if err != nil {
 		return err
 	}
@@ -323,43 +324,14 @@ func (e Environment) renewTyped(ctx context.Context, transport httpx.Doer, cfg c
 	// keep run whatever becomes of the caller: one who left between them
 	// would lose the only pair that still works.
 	renewing := context.WithoutCancel(ctx)
+	typed := slackauth.Credentials{RefreshToken: cfg.Messaging.RefreshToken}
 
-	renewed, err := e.SlackRefresher(ctx, cfg.Messaging.ClientID, transport).Refresh(renewing, starting)
+	renewed, err := e.SlackRefresher(ctx, cfg.Messaging.ClientID, transport).Refresh(renewing, typed)
 	if err != nil {
 		return asMessagingError(err)
 	}
 
 	return store.Keep(renewing, renewed)
-}
-
-// keptUnlessTyped is the secrets typed into settings, each one left blank
-// taken from those inKeychain already keeps, so changing one leaves the other.
-// A keychain that keeps none is the secrets typed; one that cannot be read
-// is its failure, before anything is spent, since it would not keep the pair
-// a refresh gave either.
-func keptUnlessTyped(
-	ctx context.Context, inKeychain slackauth.Store, settings config.Messaging,
-) (slackauth.Credentials, error) {
-	starting := slackauth.Credentials{ClientSecret: settings.ClientSecret, RefreshToken: settings.RefreshToken}
-
-	kept, err := inKeychain.Load(ctx)
-	if errors.Is(err, slackauth.ErrNotLoggedIn) {
-		return starting, nil
-	}
-
-	if err != nil {
-		return slackauth.Credentials{}, fmt.Errorf("reading what the keychain keeps: %w", err)
-	}
-
-	if starting.ClientSecret == "" {
-		starting.ClientSecret = kept.ClientSecret
-	}
-
-	if starting.RefreshToken == "" {
-		starting.RefreshToken = kept.RefreshToken
-	}
-
-	return starting, nil
 }
 
 // slackUserClient is the client a directory reads with: built from the

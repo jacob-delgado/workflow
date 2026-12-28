@@ -38,7 +38,7 @@ func loggedIn(t *testing.T) config.Config {
 	t.Helper()
 
 	path := filepath.Join(t.TempDir(), config.FileName)
-	contents := `{"messaging": {"kind": "slack", "client_id": "1234.5678", "client_secret": "client-secret-9999",` +
+	contents := `{"messaging": {"kind": "slack", "client_id": "1234.5678", ` +
 		` "refresh_token": "xoxe-1-refresh", "access_token": "` + loggedInToken + `",` +
 		` "expires_at": "` + time.Now().Add(time.Hour).UTC().Format(time.RFC3339) + `", "channel": "#dev"}}`
 
@@ -268,7 +268,7 @@ func TestAPostUnderTheKeychainSendsTheItemsTokenAlone(t *testing.T) {
 	var slack slackSeen
 
 	expires := time.Now().Add(time.Hour).UTC().Format(time.RFC3339)
-	security := &fakeSecurity{kept: `{"client_secret":"client-secret-item","refresh_token":"xoxe-1-item",` +
+	security := &fakeSecurity{kept: `{"refresh_token":"xoxe-1-item",` +
 		`"access_token":"` + itemToken + `","expires_at":"` + expires + `"}`}
 	env := namingSlackAPI("http://"+net.JoinHostPort("127.0.0.1", slack.start(t)), onMacOS(security))
 	env.StateDir, env.LookPath = stateDirAt(t.TempDir()), proc.LookPath
@@ -289,7 +289,7 @@ func TestARefreshUnderTheKeychainSpendsTheItemsPairAndLeavesTheFileAsItWas(t *te
 	// Arrange
 	slack := &slackRefreshes{answer: renewedPair}
 	ranOut := time.Now().Add(-time.Hour).UTC().Format(time.RFC3339)
-	security := &fakeSecurity{kept: `{"client_secret":"client-secret-item","refresh_token":"xoxe-1-item",` +
+	security := &fakeSecurity{kept: `{"refresh_token":"xoxe-1-item",` +
 		`"access_token":"` + itemToken + `","expires_at":"` + ranOut + `"}`}
 	cfg := runOut(t)
 

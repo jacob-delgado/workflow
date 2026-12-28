@@ -20,11 +20,10 @@ import (
 var ErrNotLoggedIn = errors.New("no Slack user token is set up; run `workflow slack login`")
 
 // ErrNotKept reports a new pair Slack gave that could not be kept: the refresh
-// token it replaced is spent, so a login with it would be refused too. Only a
-// fresh refresh token, from reinstalling the app, and a login with it bring
-// posting back.
+// token it replaced is spent, so only a login, which gets a fresh pair
+// through the browser, brings posting back.
 var ErrNotKept = errors.New("slack gave a new token that could not be kept, and the refresh token it " +
-	"replaced is spent; reinstall the app for a fresh refresh token, then run `workflow slack login`")
+	"replaced is spent; run `workflow slack login` again")
 
 // ErrKeepRefused reports a place the Slack token is kept that would not take
 // a write, found before a refresh, so no refresh token was spent and the pair
@@ -235,7 +234,7 @@ func RefuseAppOverride(files config.Files, clientID string) error {
 func secretsFile(files config.Files) string {
 	for _, path := range []string{files.Repo, files.Home} {
 		held, err := readSecrets(path)
-		if err == nil && held.ClientSecret+held.RefreshToken != "" {
+		if err == nil && held.RefreshToken != "" {
 			return path
 		}
 	}
@@ -276,7 +275,7 @@ func loadFile(path string) (Credentials, error) {
 		return Credentials{}, err
 	}
 
-	if messaging.RefreshToken == "" || messaging.ClientSecret == "" {
+	if messaging.RefreshToken == "" {
 		return Credentials{}, ErrNotLoggedIn
 	}
 
@@ -285,10 +284,7 @@ func loadFile(path string) (Credentials, error) {
 		return Credentials{}, err
 	}
 
-	return Credentials{
-		ClientSecret: messaging.ClientSecret, RefreshToken: messaging.RefreshToken,
-		AccessToken: messaging.AccessToken, ExpiresAt: expires,
-	}, nil
+	return Credentials{RefreshToken: messaging.RefreshToken, AccessToken: messaging.AccessToken, ExpiresAt: expires}, nil
 }
 
 // saveFile writes the messaging settings change makes into path, one of
@@ -339,8 +335,8 @@ func proveFile(files config.Files, path string) error {
 // holding is messaging settings holding credentials in place of their own.
 func holding(credentials Credentials) func(config.Messaging) config.Messaging {
 	return func(messaging config.Messaging) config.Messaging {
-		messaging.ClientSecret, messaging.RefreshToken = credentials.ClientSecret, credentials.RefreshToken
-		messaging.AccessToken, messaging.ExpiresAt = credentials.AccessToken, stamp(credentials.ExpiresAt)
+		messaging.RefreshToken, messaging.AccessToken = credentials.RefreshToken, credentials.AccessToken
+		messaging.ExpiresAt = stamp(credentials.ExpiresAt)
 
 		return messaging
 	}

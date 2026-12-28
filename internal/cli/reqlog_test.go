@@ -104,14 +104,15 @@ func TestLogReachesSlackLogin(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	clitest.FakeSlack(t, map[string]clitest.SlackAnswer{slackRefresh: {Status: http.StatusOK, Body: slackRenewed}})
+	clitest.FakeSlack(t, map[string]clitest.SlackAnswer{slackRefresh: {Status: http.StatusOK, Body: slackInstalled}})
+	person := browserOpening(t, 0, approving(theCode))
 
 	dir := t.TempDir()
 	clitest.WriteFile(t, dir, `{"messaging": {"kind": "slack", "client_id": "`+clitest.SlackClientID+`",`+
-		` "client_secret": "client-secret-old", "channel": "#dev"}}`)
+		` "channel": "#dev"}}`)
 
 	logPath := filepath.Join(t.TempDir(), "requests.log")
-	prompt := asking([]string{clitest.SlackClientID}, typedLogin(), new([]string), new([]string))
+	prompt := asking([]string{clitest.SlackClientID}, new([]string), new([]string))
 
 	// Act
 	output, err := clitest.RunGuided(t, dir, prompt, "--request-log", logPath, "slack", "login")
@@ -120,6 +121,8 @@ func TestLogReachesSlackLogin(t *testing.T) {
 	}
 
 	// Assert
+	awaitBrowsed(t, person)
+
 	logged := clitest.ReadLog(t, logPath)
 	if !strings.Contains(logged, "slack POST "+slackRefresh) ||
 		!strings.Contains(logged, "slack POST "+clitest.SlackAuthTest) {

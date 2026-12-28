@@ -31,9 +31,8 @@ const (
 )
 
 const (
-	// keptSecret and keptRefresh are the user token's secrets a file already
+	// keptRefresh and keptAccess are the user token's secrets a file already
 	// holds; typedRefresh is a refresh token typed into Settings.
-	keptSecret   = "client-secret-kept-1111"
 	keptRefresh  = "slack-refresh-kept-2222"
 	keptAccess   = "xoxe.xoxp-kept-3333"
 	typedRefresh = "slack-refresh-typed-4444"
@@ -51,8 +50,7 @@ func fileKeepingSlack(t *testing.T) config.Config {
 	cfg.Path = filepath.Join(t.TempDir(), config.FileName)
 	cfg.Messaging = config.Messaging{
 		Kind: config.KindSlack, ClientID: slackApp, Channel: slackChannel,
-		ClientSecret: keptSecret, RefreshToken: keptRefresh, AccessToken: keptAccess,
-		ExpiresAt: "2026-09-30T20:00:00Z",
+		RefreshToken: keptRefresh, AccessToken: keptAccess, ExpiresAt: "2026-09-30T20:00:00Z",
 	}
 
 	_, err := config.SaveLayers(config.SaveLocks{}, config.Files{Home: cfg.Path}, cfg, config.Revision{})
@@ -113,8 +111,7 @@ func TestSlackSecretsSavedInSettingsArePlacedAndKeptOutOfTheFile(t *testing.T) {
 	handler := webtest.ServeWith(t, deps, cfg, webserver.Info{Version: webtest.TestVersion})
 	next := cfg
 	next.Messaging = config.Messaging{
-		Kind: config.KindSlack, ClientID: slackApp, ClientSecret: "client-secret-9999",
-		RefreshToken: "slack-refresh-8888", Channel: slackChannel,
+		Kind: config.KindSlack, ClientID: slackApp, RefreshToken: "slack-refresh-8888", Channel: slackChannel,
 	}
 
 	// Act
@@ -151,7 +148,7 @@ func TestSlackSecretsSentBackMaskedAreKeptAsTheyWere(t *testing.T) {
 	saved := webtest.PutConfigOver(t, handler, read.Body.String(), read.Header().Get("ETag"))
 
 	// Assert
-	for _, secret := range []string{keptSecret, keptRefresh, keptAccess} {
+	for _, secret := range []string{keptRefresh, keptAccess} {
 		if strings.Contains(read.Body.String(), secret) {
 			t.Errorf("the read sent a Slack secret back unmasked: %s", read.Body.String())
 		}
@@ -160,7 +157,7 @@ func TestSlackSecretsSentBackMaskedAreKeptAsTheyWere(t *testing.T) {
 	written, _, err := config.LoadLayersAt(config.Files{Home: cfg.Path})
 	held := written.Messaging
 
-	kept := held.ClientSecret == keptSecret && held.RefreshToken == keptRefresh && held.AccessToken == keptAccess &&
+	kept := held.RefreshToken == keptRefresh && held.AccessToken == keptAccess &&
 		held.ExpiresAt == cfg.Messaging.ExpiresAt
 	if saved.Code != http.StatusOK || err != nil || !kept {
 		t.Errorf("status %d, file %+v, %v; want the secrets kept as they were", saved.Code, held, err)
@@ -186,7 +183,7 @@ func TestSlackSecretsTypedOverAFileThatKeepsThemArePlacedAlone(t *testing.T) {
 
 	// Assert
 	if saved.Code != http.StatusOK || len(placed) != 1 || placed[0].RefreshToken != typedRefresh ||
-		placed[0].ClientSecret != "" {
+		placed[0].AccessToken != "" {
 		t.Fatalf("status %d, placed %+v: %s; want the typed refresh token placed alone, none of the file's",
 			saved.Code, placed, saved.Body.String())
 	}

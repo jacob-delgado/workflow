@@ -148,7 +148,7 @@ func slackDryRun(fields string) func(t *testing.T) ran {
 		t.Helper()
 
 		return doctorIn(t, configuredWith(t, `"messaging":{"client_id":"1234.5678",`+
-			`"client_secret":"client-secret-9999",`+fields+`"channel":"#dev"}`), "--online", "--dry-run")
+			``+fields+`"channel":"#dev"}`), "--online", "--dry-run")
 	}
 }
 

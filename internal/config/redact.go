@@ -31,7 +31,6 @@ func (c Config) Redacted() Config {
 	redacted := c
 	redacted.Jira.Token = redactSecret(c.Jira.Token)
 	redacted.Jira.Headers = redactHeaders(c.Jira.Headers)
-	redacted.Messaging.ClientSecret = redactSecret(c.Messaging.ClientSecret)
 	redacted.Messaging.RefreshToken = redactSecret(c.Messaging.RefreshToken)
 	redacted.Messaging.AccessToken = redactSecret(c.Messaging.AccessToken)
 	redacted.Messaging.WebhookURL = redactSecret(c.Messaging.WebhookURL)
@@ -147,7 +146,7 @@ type credentialMask struct {
 // is left out: replacing "" would splice the mask between every character.
 func (c Config) credentialMasks() []credentialMask {
 	secrets := append([]Secret{
-		c.Jira.Token, c.Messaging.ClientSecret, c.Messaging.RefreshToken, c.Messaging.AccessToken,
+		c.Jira.Token, c.Messaging.RefreshToken, c.Messaging.AccessToken,
 		c.Messaging.WebhookURL, c.Forge.Token,
 	},
 		slices.Collect(maps.Values(c.Jira.Headers))...)
@@ -172,16 +171,15 @@ func (c Config) credentialMasks() []credentialMask {
 type Credential string
 
 // The credentials an editor can remove. A Jira header is removed by leaving
-// it out of jira.headers, and the Slack access token goes with the client
-// secret or the refresh token it was made from. Each is a path in the file,
-// not a credential, which gosec's name-based check cannot tell.
+// it out of jira.headers, and the Slack access token goes with the refresh
+// token it was made from. Each is a path in the file, not a credential,
+// which gosec's name-based check cannot tell.
 //
 //nolint:gosec // G101: the names of credentials, not credentials
 const (
 	CredentialJiraToken    Credential = "jira.token"
 	CredentialForgeToken   Credential = "forge.token"
 	CredentialWebhookURL   Credential = "messaging.webhook_url"
-	CredentialClientSecret Credential = "messaging.client_secret"
 	CredentialRefreshToken Credential = "messaging.refresh_token"
 )
 
@@ -192,7 +190,6 @@ const (
 // removed it.
 func KeepStored(incoming, stored Config, removed []Credential) Config {
 	incoming.Jira.Token = keepSecret(incoming.Jira.Token, stored.Jira.Token)
-	incoming.Messaging.ClientSecret = keepSecret(incoming.Messaging.ClientSecret, stored.Messaging.ClientSecret)
 	incoming.Messaging.RefreshToken = keepSecret(incoming.Messaging.RefreshToken, stored.Messaging.RefreshToken)
 	incoming.Messaging.AccessToken = keepSecret(incoming.Messaging.AccessToken, stored.Messaging.AccessToken)
 	incoming.Messaging.WebhookURL = keepSecret(incoming.Messaging.WebhookURL, stored.Messaging.WebhookURL)
@@ -207,8 +204,8 @@ func KeepStored(incoming, stored Config, removed []Credential) Config {
 }
 
 // without is the configuration with a credential removed. The Slack access
-// token and its expiry go with the client secret or the refresh token: it was
-// made from them, and would go on posting until it expired.
+// token and its expiry go with the refresh token: it was made from it, and
+// would go on posting until it expired.
 func (c Config) without(credential Credential) Config {
 	switch credential {
 	case CredentialJiraToken:
@@ -217,8 +214,6 @@ func (c Config) without(credential Credential) Config {
 		c.Forge.Token = ""
 	case CredentialWebhookURL:
 		c.Messaging.WebhookURL = ""
-	case CredentialClientSecret:
-		c.Messaging.ClientSecret, c.Messaging.AccessToken, c.Messaging.ExpiresAt = "", "", ""
 	case CredentialRefreshToken:
 		c.Messaging.RefreshToken, c.Messaging.AccessToken, c.Messaging.ExpiresAt = "", "", ""
 	}

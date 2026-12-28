@@ -118,7 +118,7 @@ func TestARefreshToAnAddressThatIsNoneAsksNothing(t *testing.T) {
 	_, err := refresher.Refresh(t.Context(), startingPair())
 
 	// Assert
-	if !errors.Is(err, slackauth.ErrUnreachable) || strings.Contains(err.Error(), clientSecret) {
+	if !errors.Is(err, slackauth.ErrUnreachable) || strings.Contains(err.Error(), oldRefresh) {
 		t.Errorf("Refresh = %v; want ErrUnreachable with no credential in it", err)
 	}
 }
@@ -247,7 +247,7 @@ func TestTheKeychainStoreSaysWhyItHoldsNoPair(t *testing.T) {
 				t.Helper()
 
 				return keychainAnswering(t,
-					`{"client_secret":"s","refresh_token":"xoxe-1-x","expires_at":"next tuesday"}`, 0)
+					`{"refresh_token":"xoxe-1-x","expires_at":"next tuesday"}`, 0)
 			},
 			want: slackauth.ErrNotLoggedIn,
 		},
@@ -287,7 +287,7 @@ func TestAFileStoreKeepingAnExpiryThatIsNoTimeSaysToLogIn(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	path := configFile(t, `{"messaging": {"kind": "slack", "client_id": "`+clientID+`", "client_secret": "s",`+
+	path := configFile(t, `{"messaging": {"kind": "slack", "client_id": "`+clientID+`",`+
 		` "refresh_token": "xoxe-1-x", "expires_at": "next tuesday"}}`)
 
 	// Act

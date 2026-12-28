@@ -85,7 +85,7 @@ func TestDoctorUnderDryRunHoldsBackARefreshThatWouldWrite(t *testing.T) {
 
 	// Arrange
 	dir := t.TempDir()
-	path := clitest.WriteFile(t, dir, `{"messaging":{"client_id":"1234.5678","client_secret":"client-secret-9999",`+
+	path := clitest.WriteFile(t, dir, `{"messaging":{"client_id":"1234.5678",`+
 		`"refresh_token":"slack-refresh-8888","access_token":"xoxe.xoxp-old","expires_at":"2020-01-01T00:00:00Z",`+
 		`"channel":"#dev"}}`)
 
@@ -121,7 +121,7 @@ func TestDoctorOnlineRefreshesASlackTokenThatIsDue(t *testing.T) {
 	}})
 
 	dir := t.TempDir()
-	path := clitest.WriteFile(t, dir, `{"messaging":{"client_id":"1234.5678","client_secret":"client-secret-9999",`+
+	path := clitest.WriteFile(t, dir, `{"messaging":{"client_id":"1234.5678",`+
 		`"refresh_token":"slack-refresh-8888","access_token":"xoxe.xoxp-old","expires_at":"2020-01-01T00:00:00Z",`+
 		`"channel":"#dev"}}`)
 
@@ -153,7 +153,7 @@ func TestDoctorUnderDryRunCallsASlackTokenNeverLoggedInMissing(t *testing.T) {
 	// never finished.
 	dir := t.TempDir()
 	clitest.WriteFile(
-		t, dir, `{"messaging":{"client_id":"1234.5678","client_secret":"client-secret-9999","channel":"#dev"}}`,
+		t, dir, `{"messaging":{"client_id":"1234.5678","channel":"#dev"}}`,
 	)
 
 	// Act
@@ -191,7 +191,7 @@ func TestDoctorUnderDryRunHoldsBackARefreshForATokenNeverHeld(t *testing.T) {
 	// The login kept a refresh token but no access token yet, so the first
 	// post would refresh, which writes.
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, `{"messaging":{"client_id":"1234.5678","client_secret":"client-secret-9999",`+
+	clitest.WriteFile(t, dir, `{"messaging":{"client_id":"1234.5678",`+
 		`"refresh_token":"slack-refresh-8888","expires_at":"2999-01-01T00:00:00Z","channel":"#dev"}}`)
 
 	// Act

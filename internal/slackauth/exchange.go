@@ -33,7 +33,7 @@ type Exchanger struct {
 // client. Neither the code nor the verifier reaches an error it returns.
 func (e Exchanger) Exchange(ctx context.Context, proof Proof, code, redirect string) (Credentials, error) {
 	form := url.Values{
-		"client_id": {e.ClientID}, "code": {code}, "code_verifier": {proof.verifier}, "redirect_uri": {redirect},
+		clientIDField: {e.ClientID}, "code": {code}, "code_verifier": {proof.verifier}, "redirect_uri": {redirect},
 	}
 
 	request, err := accessRequest(ctx, e.Base, form)

@@ -68,8 +68,8 @@ test.each([
   {
     section: 'Messaging',
     group: 'Messaging',
-    label: 'Client secret',
-    kept: { messaging: { ...mockConfig.messaging, client_secret: '' } },
+    label: 'Refresh token',
+    kept: { messaging: { ...mockConfig.messaging, refresh_token: '' } },
     said: 'Not in the file; your keychain keeps it, where there is one',
   },
 ])(

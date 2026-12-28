@@ -131,7 +131,7 @@ func FuzzLoadNeverLeaksACredential(f *testing.F) {
 func credentials(cfg config.Config) []config.Secret {
 	return slices.AppendSeq(
 		[]config.Secret{
-			cfg.Jira.Token, cfg.Messaging.ClientSecret, cfg.Messaging.RefreshToken, cfg.Messaging.AccessToken,
+			cfg.Jira.Token, cfg.Messaging.RefreshToken, cfg.Messaging.AccessToken,
 			cfg.Messaging.WebhookURL, cfg.Forge.Token,
 		},
 		maps.Values(cfg.Jira.Headers))

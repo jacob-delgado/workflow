@@ -23,7 +23,8 @@ func TestSlackLoginOnLinuxKeepsThePairInTheSecretService(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	clitest.FakeSlack(t, map[string]clitest.SlackAnswer{slackRefresh: {Status: http.StatusOK, Body: slackRenewed}})
+	clitest.FakeSlack(t, map[string]clitest.SlackAnswer{slackRefresh: {Status: http.StatusOK, Body: slackInstalled}})
+	person := browserOpening(t, 0, approving(theCode))
 
 	service := newSecretService()
 	where := clitest.Place{Dir: t.TempDir(), Home: t.TempDir(), Keychain: onLinux(service)}
@@ -31,12 +32,14 @@ func TestSlackLoginOnLinuxKeepsThePairInTheSecretService(t *testing.T) {
 
 	var askedLine, askedSecret []string
 
-	prompt := asking([]string{clitest.SlackClientID}, typedLogin(), &askedLine, &askedSecret)
+	prompt := asking([]string{clitest.SlackClientID}, &askedLine, &askedSecret)
 
 	// Act
 	printed, err := clitest.RunStreamsAt(t, where, prompt, "slack", "login")
 
 	// Assert
+	awaitBrowsed(t, person)
+
 	written, readErr := os.ReadFile(homeFile)
 	if err != nil || readErr != nil || !strings.Contains(service.storedUnder(keychain.Slack), renewedRefresh) {
 		t.Fatalf("slack login = %v (%+v), reading the file %v; want the pair Slack gave kept in the Secret Service",
@@ -52,7 +55,8 @@ func TestSlackLoginOnLinuxWithoutASecretServiceKeepsTheFile(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	clitest.FakeSlack(t, map[string]clitest.SlackAnswer{slackRefresh: {Status: http.StatusOK, Body: slackRenewed}})
+	clitest.FakeSlack(t, map[string]clitest.SlackAnswer{slackRefresh: {Status: http.StatusOK, Body: slackInstalled}})
+	person := browserOpening(t, 0, approving(theCode))
 
 	service := &secretServiceAt{kept: map[string]string{}, refusal: noSecretService}
 	where := clitest.Place{Dir: t.TempDir(), Home: t.TempDir(), Keychain: onLinux(service)}
@@ -60,12 +64,14 @@ func TestSlackLoginOnLinuxWithoutASecretServiceKeepsTheFile(t *testing.T) {
 
 	var askedLine, askedSecret []string
 
-	prompt := asking([]string{clitest.SlackClientID}, typedLogin(), &askedLine, &askedSecret)
+	prompt := asking([]string{clitest.SlackClientID}, &askedLine, &askedSecret)
 
 	// Act
 	printed, err := clitest.RunStreamsAt(t, where, prompt, "slack", "login")
 
 	// Assert
+	awaitBrowsed(t, person)
+
 	cfg, loadErr := config.Load(t.TempDir(), where.Home)
 	if err != nil || loadErr != nil || cfg.Messaging.RefreshToken.Reveal() != renewedRefresh ||
 		service.stored(keychain.Slack) {

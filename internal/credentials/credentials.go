@@ -92,7 +92,7 @@ func Shown(cfg config.Config, store config.CredentialStore) config.Config {
 // token, a webhook's URL and each jira.headers value, its name kept.
 func withoutSources(cfg config.Config) config.Config {
 	cfg.Jira.Token, cfg.Jira.TokenEnv, cfg.Jira.TokenCommand = "", "", ""
-	cfg.Messaging.ClientSecret, cfg.Messaging.RefreshToken, cfg.Messaging.AccessToken = "", "", ""
+	cfg.Messaging.RefreshToken, cfg.Messaging.AccessToken = "", ""
 	cfg.Forge.Token, cfg.Messaging.WebhookURL = "", ""
 	cfg.Jira.Headers = valuesless(cfg.Jira.Headers)
 

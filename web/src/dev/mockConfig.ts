@@ -20,7 +20,6 @@ export const mockConfig: Config = {
   messaging: {
     kind: 'slack',
     client_id: '1234.5678',
-    client_secret: '',
     refresh_token: '',
     access_token: '',
     expires_at: '',
