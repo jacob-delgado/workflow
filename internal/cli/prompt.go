@@ -76,18 +76,13 @@ func LineReader(input *bufio.Reader, prompts io.Writer) func(prompt string) (str
 // SecretReader is cmdkit.Prompt.Secret over input: it prints each prompt to
 // prompts and reads one line from input without echoing it. Input that is no
 // terminal — a pipe, a file — has no echo to turn off, and Line's buffered
-// reader may already hold what follows its line, so it is answered as the end
-// of the input, which every question words as how to go on without one.
+// reader may already hold what follows its line, so TerminalOnly answers it
+// as the end of the input, as it answers Line.
 func SecretReader(input *os.File, prompts io.Writer) func(prompt string) (string, error) {
-	return func(prompt string) (string, error) {
-		descriptor := int(input.Fd())
-		if !term.IsTerminal(descriptor) {
-			return "", io.EOF
-		}
-
+	return TerminalOnly(input, func(prompt string) (string, error) {
 		fmt.Fprint(prompts, prompt)
 
-		secret, err := term.ReadPassword(descriptor)
+		secret, err := term.ReadPassword(int(input.Fd()))
 
 		fmt.Fprintln(prompts)
 
@@ -96,5 +91,5 @@ func SecretReader(input *os.File, prompts io.Writer) func(prompt string) (string
 		}
 
 		return string(secret), nil
-	}
+	})
 }
