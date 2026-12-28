@@ -465,3 +465,26 @@ func TestARunThatHandsNoFileOverStillRevokes(t *testing.T) {
 		t.Errorf("status = %d with %d live, want 204 and none", recorder.Code, len(access.Sessions.Agents()))
 	}
 }
+
+func TestAHandedOverFileNamesTheSocketTheAPIIsServedOnToo(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	dir := t.TempDir()
+	owner := edge.NewSession()
+	access := webserver.Access{
+		Sessions: edge.NewSessions(t.Context(), owner), URL: servedURL, Socket: "/run/user/1000/workflow/web-13579.sock",
+		Files: handover.NewRun(func() (string, error) { return dir, nil }),
+	}
+	world := webserver.World{Deps: webtest.FilledDeps(), Config: config.Default(), Info: webserver.Info{}}
+	handler := webtest.Presenting(t, owner, webtest.Bare(t, world, fstest.MapFS{}, access))
+
+	// Act
+	recorder := webtest.Send(t, handler, http.MethodPost, agentSessionsPath, `{"name":"claude","tier":"read"}`)
+
+	// Assert
+	handed := webtest.Decode[api.HandedOverAgentSession](t, recorder)
+	if file := readHandedOver(t, handed.File); file.Socket != access.Socket || file.URL != servedURL {
+		t.Errorf("the file names %q and %q, want %q and %q", file.URL, file.Socket, servedURL, access.Socket)
+	}
+}

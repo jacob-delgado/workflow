@@ -53,7 +53,7 @@ func TestVerboseWebSaysTheServersRequestsAsDebugLines(t *testing.T) {
 	dir := t.TempDir()
 	clitest.WriteConfigFor(t, dir, clitest.WorkingJira(t))
 
-	askingJira := func(string) cli.RunWeb {
+	askingJira := func(cli.WebAt) cli.RunWeb {
 		return func(ctx context.Context, _ config.Config, deps webserver.Deps, _ webserver.Info, _ io.Writer) error {
 			_, _ = deps.Jira.Issue(ctx, "PROJ-1")
 

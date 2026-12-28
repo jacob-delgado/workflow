@@ -121,6 +121,7 @@ workflow [flags]
       --port int               the port --web serves on, from 1 to 65535 (default 13579)
   -q, --quiet[=true|false]     say only warnings, errors and questions on stderr, leaving every note out
       --request-log FILE       append a one-line outline of each request (method, path, status, duration) to FILE, for a bug report
+      --socket[=true|false]    serve --web on a Unix socket too, in a directory only you can open, where agent sessions are handed over
       --verbose[=true|false]   also say each request's outline on stderr, as a debug line (not while the terminal interface draws)
   -v, --version[=true|false]   version for workflow
       --web[=true|false]       serve the web interface on http://127.0.0.1 instead of opening the terminal interface

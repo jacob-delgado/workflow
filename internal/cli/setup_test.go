@@ -160,7 +160,7 @@ func setUpThroughTheInterface(t *testing.T, where clitest.Place, jiraURL, logPat
 		return drive(t, model, firstRunKeys(jiraURL)...).Destination(), nil
 	}
 
-	root := cli.NewRootCmdOver(prompt, runInterface, func(string) cli.RunWeb {
+	root := cli.NewRootCmdOver(prompt, runInterface, func(cli.WebAt) cli.RunWeb {
 		return func(context.Context, config.Config, webserver.Deps, webserver.Info, io.Writer) error { return nil }
 	}, clitest.EnvironmentFor(t, where))
 	root.SetArgs([]string{"--request-log=" + logPath})

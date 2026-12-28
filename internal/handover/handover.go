@@ -16,22 +16,22 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"runtime"
 	"time"
 
 	"github.com/jacob-delgado/workflow/internal/fileowner"
 )
 
-// ErrNoDir is a machine with nowhere to hand a file over in: a Mac with no
-// home, or a Linux session with no runtime directory.
+// ErrNoDir is a machine with no directory to hand a file over or make the
+// socket in: a Mac with no home, or a Linux session with no runtime
+// directory.
 var ErrNoDir = errors.New(
-	"there is nowhere to hand an agent session over: on Linux, $XDG_RUNTIME_DIR names no directory; " +
-		"on macOS, no home directory is set")
+	"there is no directory only you can open for an agent session's file or the socket: " +
+		"on Linux, $XDG_RUNTIME_DIR names no directory; on macOS, no home directory is set")
 
 // ErrUntrustedDir is a directory to hand over in that is not its user's
 // alone: one another user owns, one others may write, or a link in place of
 // one, which another user could point at a directory of their own.
-var ErrUntrustedDir = errors.New("the directory agent sessions are handed over in is not yours alone")
+var ErrUntrustedDir = errors.New("the directory for agent sessions' files and the socket is not yours alone")
 
 // The modes of what is handed over: a directory and files only their owner
 // can open.
@@ -56,15 +56,11 @@ type File struct {
 	Expires time.Time `json:"expires"`
 	// URL is where the API is served, which a request's path follows.
 	URL string `json:"url"`
+	// Socket is the Unix socket the API is served on too, where it is: a
+	// request there names any address, and sends Host: localhost.
+	Socket string `json:"socket,omitempty"`
 	// Token is presented on every request as Authorization: Bearer <token>.
 	Token string `json:"token"`
-}
-
-// DefaultDir is the directory this machine hands agent sessions over in.
-func DefaultDir() (string, error) {
-	home, _ := os.UserHomeDir()
-
-	return Dir(runtime.GOOS, home, os.LookupEnv)
 }
 
 // Dir is the directory a platform, home and environment hand agent sessions
@@ -124,6 +120,26 @@ func Remove(dir, id string) error {
 	}
 
 	return nil
+}
+
+// Socket is where the run serving port makes its Unix socket in dir, made
+// its owner's alone if it was not, and with any socket an earlier run on the
+// same port left there taken away: the caller holds port, so no run serving
+// now made it.
+func Socket(dir string, port int) (string, error) {
+	err := ownersDir(dir)
+	if err != nil {
+		return "", err
+	}
+
+	socket := filepath.Join(dir, fmt.Sprintf("web-%d.sock", port))
+
+	err = os.Remove(socket)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return "", fmt.Errorf("taking away the socket an earlier run left: %w", err)
+	}
+
+	return socket, nil
 }
 
 // pathOf is where the file of the agent session id is in dir.

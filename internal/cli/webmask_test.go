@@ -118,7 +118,9 @@ func notesAfter(t *testing.T, cfg config.Config, deps webserver.Deps, use func(s
 	notes := &sharedNotes{}
 	done := make(chan error, 1)
 
-	go func() { done <- cli.WebServerAt("127.0.0.1:0")(ctx, cfg, deps, webserver.Info{}, notes) }()
+	go func() {
+		done <- cli.WebServerAt(cli.WebAt{Addr: anyLoopbackPort})(ctx, cfg, deps, webserver.Info{}, notes)
+	}()
 
 	served := servingAt(t, notes, done)
 	awaitServing(t, served.base)

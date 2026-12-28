@@ -35,7 +35,7 @@ func TestBareWorkflowWithNoTerminalSaysWhatToRunAndExits2(t *testing.T) {
 		return tui.Next{}, fmt.Errorf("%w: %w", tui.ErrNoTerminal, errNoSuchDevice)
 	}
 
-	noWeb := func(string) cli.RunWeb {
+	noWeb := func(cli.WebAt) cli.RunWeb {
 		return func(context.Context, config.Config, webserver.Deps, webserver.Info, io.Writer) error {
 			t.Error("bare workflow served the web")
 

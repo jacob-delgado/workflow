@@ -18,6 +18,7 @@ second implementation, and the terminal stays the fuller of the two.
 workflow --web              # serve http://127.0.0.1:13579
 workflow --web --dry-run    # the same, read-only
 workflow --web --port 7001  # serve http://127.0.0.1:7001
+workflow --web --socket     # and on a Unix socket only you can reach
 ```
 
 Run it inside a repository, then open the address it prints on stderr,
@@ -45,6 +46,18 @@ printed. Treat that address as you would a password while
 the server runs; it is no use once the run ends. With no `.workflow.json` to read, it
 says so on stderr and serves anyway: **Settings** sets a first one up (see
 [Setting up](#setting-up)), as `workflow config init` does at a prompt.
+
+**A socket too, with `--socket`.** The server serves the same API on a Unix
+socket beside the port, `web-<port>.sock` in
+`~/Library/Application Support/workflow` on macOS and in
+`$XDG_RUNTIME_DIR/workflow` on Linux, a directory only you can open; with
+no `$XDG_RUNTIME_DIR` on Linux there is nowhere to put it, and the server
+says so and does not start. It says where the socket is once it serves,
+and the socket goes when it stops. A request there presents a session as
+any other does, and sends `Host: localhost`, as `curl --unix-socket` does.
+It is for a program that reaches this machine through the socket alone,
+such as an agent in a container the socket is mounted into. `--socket` goes
+only with `--web`.
 
 Every build carries the web app inside it: the release binaries, `task build`
 and `go install` alike.

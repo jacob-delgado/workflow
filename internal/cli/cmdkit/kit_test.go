@@ -23,6 +23,7 @@ const (
 	probeCommand = "probe"
 	webFlag      = "--web"
 	portFlag     = "--port"
+	socketFlag   = "--socket"
 	verboseFlag  = "--verbose"
 )
 
