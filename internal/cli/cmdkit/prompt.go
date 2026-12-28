@@ -29,7 +29,9 @@ var ErrNoTerminal = errors.New("no terminal to answer on")
 // A zero Prompt is enough for a command that never asks anything — the doctor,
 // or the reference generator that only walks the tree.
 type Prompt struct {
-	// Line prints prompt and reads one visible line, for an address or a choice.
+	// Line prints prompt and reads one visible line, for an address or a choice;
+	// with no terminal to read it from, it answers io.EOF, so a confirmation
+	// is a person's answer and never a line a script piped in.
 	Line func(prompt string) (string, error)
 	// Secret prints prompt and reads one line without echoing it, for a token;
 	// with no terminal to read it from, it answers io.EOF.
