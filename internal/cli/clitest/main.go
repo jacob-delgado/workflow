@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -18,13 +19,13 @@ import (
 // Main runs the tests m holds in a process readied for them and returns their
 // exit code, for a TestMain to exit with once it has cleared git's repository
 // variables (gittest.ClearLocalVariables): it trusts the local servers the
-// tests deliver to, for as long as they run, takes every task program off
-// PATH, and keeps every program a test or a command starts out of the
+// tests deliver to, for as long as they run, takes every task program, gh
+// and glab off PATH, and keeps every program a test or a command starts out of the
 // developer's own home and git configuration; once they have run, it removes
 // what it made, every test's world with it.
 func Main(m *testing.M) int {
 	roots := trustTestServers()
-	shadows := withoutTaskPrograms()
+	shadows := withoutMachinePrograms()
 	home := awayFromHome()
 	code := m.Run()
 
@@ -67,19 +68,26 @@ func awayFromHome() string {
 	return home
 }
 
-// withoutTaskPrograms takes every task program off PATH, and returns the
-// directories it made to do so. doctor looks for Taskwarrior among them, and a
-// test must never run the machine's own: go-task, or the user's Taskwarrior over
-// their own tasks. A directory holding one is replaced by a directory of links to
-// everything else in it, since git may live beside it.
-func withoutTaskPrograms() []string {
+// machinePrograms are the programs a test must never run the machine's own
+// of: task, which doctor looks for Taskwarrior among, as go-task or the
+// user's Taskwarrior over their own tasks; and gh and glab, which carry
+// forge requests with the user's own login wherever no token is found.
+func machinePrograms() []string {
+	return []string{"task", "gh", "glab"}
+}
+
+// withoutMachinePrograms takes every one of machinePrograms off PATH, and
+// returns the directories it made to do so. A directory holding one is
+// replaced by a directory of links to everything else in it, since git may
+// live beside it.
+func withoutMachinePrograms() []string {
 	var (
 		path    []string
 		shadows []string
 	)
 
 	for _, dir := range filepath.SplitList(os.Getenv("PATH")) {
-		if !holdsTaskProgram(dir) {
+		if !holdsMachineProgram(dir) {
 			path = append(path, dir)
 
 			continue
@@ -90,7 +98,7 @@ func withoutTaskPrograms() []string {
 			panic(err)
 		}
 
-		shadow := linksToAllButTask(absolute)
+		shadow := linksToAllButMachinePrograms(absolute)
 		path = append(path, shadow)
 		shadows = append(shadows, shadow)
 	}
@@ -103,16 +111,18 @@ func withoutTaskPrograms() []string {
 	return shadows
 }
 
-// holdsTaskProgram reports a directory with a task in it.
-func holdsTaskProgram(dir string) bool {
-	_, err := os.Stat(filepath.Join(dir, "task")) //nolint:gosec // a directory of this process's own PATH
+// holdsMachineProgram reports a directory with one of machinePrograms in it.
+func holdsMachineProgram(dir string) bool {
+	return slices.ContainsFunc(machinePrograms(), func(program string) bool {
+		_, err := os.Stat(filepath.Join(dir, program)) //nolint:gosec // a directory of this process's own PATH
 
-	return err == nil
+		return err == nil
+	})
 }
 
-// linksToAllButTask is a new directory linking to every entry of dir but its
-// task program.
-func linksToAllButTask(dir string) string {
+// linksToAllButMachinePrograms is a new directory linking to every entry of
+// dir but machinePrograms.
+func linksToAllButMachinePrograms(dir string) string {
 	shadow, err := os.MkdirTemp("", "workflow-test-path-*")
 	if err != nil {
 		panic(err)
@@ -124,7 +134,7 @@ func linksToAllButTask(dir string) string {
 	}
 
 	for _, entry := range entries {
-		if entry.Name() == "task" {
+		if slices.Contains(machinePrograms(), entry.Name()) {
 			continue
 		}
 

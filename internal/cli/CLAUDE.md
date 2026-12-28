@@ -181,7 +181,8 @@ for a client's unreachable service, `cmdkit.ServicesUnreachable` in
   any test runs (`gittest.ClearLocalVariables`), so a hook's `GIT_DIR` never
   sends a test's git at the developer's repository; it then runs the tests
   through `clitest.Main`, which keeps every program a test starts out of the
-  developer's home and git configuration and every task program off PATH.
+  developer's home and git configuration, and every task program, `gh` and
+  `glab` off PATH.
   `TestTheTestsLeaveTheRepositoryAHookNamesAlone` proves the scrub; a new
   package whose tests run git needs the same (CONTRIBUTING.md, *Tests*).
   Every git a test or a command under test starts reads the tests' own
