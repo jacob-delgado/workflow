@@ -62,6 +62,37 @@ func TestRemoteLinksTellAConfluencePageFromAWebLink(t *testing.T) {
 	}
 }
 
+// liveRemoteLinkBody is the answer a Data Center Jira gave for an issue a
+// Confluence page mentions, its host, ids and title replaced: the
+// relationship Jira writes for a mention, a summary of null, an empty icon
+// and a status, none of which the page needs.
+const liveRemoteLinkBody = `[{"id":1,` +
+	`"self":"https://jira.example.com/rest/api/2/issue/OPS-1/remotelink/123",` +
+	`"globalId":"appId=4b2dce17-0123-4ba8-bd51-c123ccfe7da0&pageId=123",` +
+	`"application":{"type":"com.atlassian.confluence","name":"The Wiki"},` +
+	`"relationship":"mentioned in",` +
+	`"object":{"url":"https://wiki.example.com/pages/viewpage.action?pageId=123",` +
+	`"title":"Rollout notes","summary":null,"icon":{},"status":{"resolved":null,"icon":{}}}}]`
+
+func TestRemoteLinksReadThePageALiveDataCenterNamed(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	client := serve(t, answer(liveRemoteLinkBody, "fred"))
+
+	// Act
+	links, err := client.RemoteLinks(t.Context(), "OPS-1")
+
+	// Assert
+	want := jira.RemoteLink{
+		Kind: jira.LinkConfluencePage, Title: "Rollout notes",
+		URL: "https://wiki.example.com/pages/viewpage.action?pageId=123", PageID: "123",
+	}
+	if err != nil || len(links) != 1 || links[0] != want {
+		t.Errorf("RemoteLinks = %+v, %v; want [%+v]", links, err, want)
+	}
+}
+
 func TestRemoteLinksDropALinkThatIsNotHTTP(t *testing.T) {
 	t.Parallel()
 
