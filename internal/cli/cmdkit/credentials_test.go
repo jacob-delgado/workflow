@@ -118,3 +118,34 @@ func TestAKeychainLookedForAndCutShortIsWhyNothingLoaded(t *testing.T) {
 		t.Errorf("LoadCredentialed = %v, want %v", err, keychain.ErrProbeCutShort)
 	}
 }
+
+// slackAddressWarned is what a run is warned with of a Slack address off
+// this machine where the files keep credentials.
+const slackAddressWarned = "$WORKFLOW_SLACK_API, the Slack address slack-proxy.example.com, is sent the Slack secrets"
+
+func TestASlackAddressTheFilesSendSecretsToIsWarnedOnceARunAndAProxyNever(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	where := clitest.Place{Dir: t.TempDir(), Home: t.TempDir()}
+	clitest.WriteFile(t, where.Home, `{"jira": {"base_url": "https://jira.example.com", "token": "jira-token-1234"},
+  "messaging": {"client_id": "1234.5678"}}`)
+	clitest.SetVariable(t, "WORKFLOW_SLACK_API", "https://slack-proxy.example.com/api/")
+	clitest.SetVariable(t, "HTTPS_PROXY", "proxy.example.com:3128")
+
+	root := probeTree(clitest.EnvironmentFor(t, where), func(cmd *cobra.Command, _ []string) error {
+		_, firstErr := cmdkit.LoadFromEnvironment(cmd)
+		_, secondErr := cmdkit.LoadFromEnvironment(cmd)
+
+		return errors.Join(firstErr, secondErr)
+	})
+
+	// Act
+	printed, err := runTree(t, root, probeCommand)
+
+	// Assert
+	warned := strings.Count(printed.Stderr, slackAddressWarned)
+	if err != nil || warned != 1 || strings.Contains(printed.Stderr, "HTTPS_PROXY") {
+		t.Errorf("probe = %v, stderr %q; want %q once, and no proxy", err, printed.Stderr, slackAddressWarned)
+	}
+}

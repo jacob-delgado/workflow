@@ -844,9 +844,10 @@ address, or `http://` only to `127.0.0.1`, `::1` or `localhost`. Anything else
 is refused with `WORKFLOW_SLACK_API must be an https:// address, or http:// to
 this machine (127.0.0.1, ::1 or localhost)`, and nothing is sent. Where a
 keychain keeps the token, only an address on this machine is honored; any
-other is ignored, with a warning, and Slack itself is asked. Webhooks ignore
-it, since a webhook carries its own address. See [Configuration: Slack: a
-user token or a
+other is ignored, with a warning, and Slack itself is asked. Where there is
+none, any other is honored, with a warning that the Slack secrets go there.
+Webhooks ignore it, since a webhook carries its own address. See
+[Configuration: Slack: a user token or a
 webhook]({{< relref "/docs/configuration#slack-a-user-token-or-a-webhook" >}}).
 
 ## Announcements
