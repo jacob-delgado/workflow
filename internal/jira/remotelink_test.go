@@ -68,8 +68,8 @@ func TestRemoteLinksTellAConfluencePageFromAWebLink(t *testing.T) {
 // and a status, none of which the page needs.
 const liveRemoteLinkBody = `[{"id":1,` +
 	`"self":"https://jira.example.com/rest/api/2/issue/OPS-1/remotelink/123",` +
-	`"globalId":"appId=4b2dce17-0123-4ba8-bd51-c123ccfe7da0&pageId=123",` +
-	`"application":{"type":"com.atlassian.confluence","name":"The Wiki"},` +
+	`"globalId":"appId=53cb06de-e618-4ff0-831a-ef056210500d&pageId=123",` +
+	`"application":{"type":"com.atlassian.confluence","name":"Confluence"},` +
 	`"relationship":"mentioned in",` +
 	`"object":{"url":"https://wiki.example.com/pages/viewpage.action?pageId=123",` +
 	`"title":"Rollout notes","summary":null,"icon":{},"status":{"resolved":null,"icon":{}}}}]`
