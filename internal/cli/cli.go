@@ -43,6 +43,11 @@ import (
 // SIGINT and SIGTERM cancel the context every command runs under, which flows to
 // each HTTP request and subprocess: a hung `doctor --online` or a slow git
 // command stops on the first Ctrl+C rather than needing a second, harder signal.
+// A question asked at the terminal waits in a read that no signal ends, so
+// while it waits it holds the terminal with its signals off
+// (internal/ttymode), where Ctrl+C arrives as a key, and answers
+// cmdkit.ErrInterrupted, which the command ends with as it ends with any
+// interrupt, the terminal put back as it was found.
 // The interface handles no signal itself: it puts the terminal in raw mode,
 // where Ctrl+C arrives as a key, which quits it, and a signal ends it through
 // this context, as it ends every other command. Once the last interface has
@@ -144,8 +149,15 @@ func prepare(root *cobra.Command, run invocation) *cmdkit.CheckedOutput {
 // interrupted is err with ctx's error put back once ctx has ended. A git or
 // gh child stopped by the interrupt fails with its own exit status, and a
 // failed git read is then reported as no repository at all; neither carries
-// ctx's error, so it is put back for ExitStatus to find.
+// ctx's error, so it is put back for ExitStatus to find. A Ctrl+C typed at a
+// prompt, where the terminal sends it as a key rather than a signal, ends no
+// context, so the cancellation it stands for is put in front of it, and it
+// exits and reads as every other interrupt does.
 func interrupted(ctx context.Context, err error) error {
+	if errors.Is(err, cmdkit.ErrInterrupted) {
+		return fmt.Errorf("%w: %w", context.Canceled, err)
+	}
+
 	if err == nil || ctx.Err() == nil {
 		return err
 	}

@@ -18,6 +18,10 @@ import (
 // closed, or piped and already read to its end.
 var ErrNoTerminal = errors.New("no terminal to answer on")
 
+// ErrInterrupted reports a question the person at the terminal answered with
+// Ctrl+C, which ends the command as an interrupt does, nothing typed used.
+var ErrInterrupted = errors.New("interrupted at the prompt")
+
 // Prompt is how a command asks the person at the terminal: reading an answer,
 // for the guided init and every scriptable write's yes/no question, and
 // reading standard input whole, for a comment's text. Each is a seam so a
@@ -30,10 +34,12 @@ var ErrNoTerminal = errors.New("no terminal to answer on")
 type Prompt struct {
 	// Line prints prompt and reads one visible line, for an address or a choice;
 	// with no terminal to read it from, it answers io.EOF, so a confirmation
-	// is a person's answer and never a line a script piped in.
+	// is a person's answer and never a line a script piped in. Ctrl+C typed
+	// at it answers ErrInterrupted.
 	Line func(prompt string) (string, error)
 	// Secret prints prompt and reads one line without echoing it, for a token;
-	// with no terminal to read it from, it answers io.EOF.
+	// with no terminal to read it from, it answers io.EOF, and Ctrl+C typed at
+	// it answers ErrInterrupted.
 	Secret func(prompt string) (string, error)
 	// Input is standard input, read to its end for a comment's text, as `git
 	// commit -F -` reads a message, so a script never quotes it. It shares Line's

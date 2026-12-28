@@ -29,6 +29,13 @@ func TestMain(m *testing.M) {
 		panic(err)
 	}
 
+	// The child exits by itself: gobco rewrites an os.Exit written in
+	// TestMain to save its counters, which the child would otherwise race to
+	// overwrite.
+	if dir := os.Getenv(promptChildMode); dir != "" {
+		initAtTheTerminal(dir)
+	}
+
 	os.Exit(clitest.Main(m))
 }
 
