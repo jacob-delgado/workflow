@@ -12,7 +12,34 @@ import (
 	"strings"
 
 	"golang.org/x/term"
+
+	"github.com/jacob-delgado/workflow/internal/cli/cmdkit"
 )
+
+// TerminalPrompt answers a command's questions from the terminal: a visible
+// line through a reader over stdin shared across prompts, a secret read
+// without echo, each prompt printed to prompts, and whether a stream is a
+// terminal, by x/term, under the TERM getenv reads. main wires it over the
+// process's own stdin and stderr; composing in the editor comes from its own
+// package.
+func TerminalPrompt(stdin *os.File, prompts io.Writer, getenv func(name string) string) cmdkit.Prompt {
+	reader := bufio.NewReader(stdin)
+
+	return cmdkit.Prompt{
+		Line:       LineReader(reader, prompts),
+		Secret:     SecretReader(stdin, prompts),
+		Input:      reader,
+		IsTerminal: func(stream io.Writer) bool { return erasable(stream, getenv) },
+	}
+}
+
+// erasable reports whether stream is a terminal that can erase a line: a file
+// x/term says is one, under any TERM but dumb, which has no erase.
+func erasable(stream io.Writer, getenv func(name string) string) bool {
+	file, ok := stream.(*os.File)
+
+	return ok && term.IsTerminal(int(file.Fd())) && getenv("TERM") != "dumb"
+}
 
 // LineReader is cmdkit.Prompt.Line over input: it prints each prompt to
 // prompts and reads one line from input, without its line ending. A last line

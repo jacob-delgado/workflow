@@ -57,8 +57,8 @@ scriptable output. It imports no command, and not the web server
 and the families of errors that earn them stay at the root (`exitstatus.go`),
 since the families name sentinels the commands declare, `internal/cli/pr`'s,
 `internal/cli/doctor`'s and `internal/cli/issues`' among them, and so do the
-two terminal reads `cmd/workflow` wires (`LineReader` and `SecretReader`,
-`prompt.go`).
+two terminal reads `TerminalPrompt` builds for `cmd/workflow` (`LineReader`
+and `SecretReader`, `prompt.go`).
 
 `workflow doctor` has left as `internal/cli/doctor`, a command beside the
 tree: `cli.go` registers its `NewCmd`, and `exitstatus.go`'s families name

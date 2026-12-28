@@ -7,6 +7,7 @@ package cli_test
 // in for.
 
 import (
+	"io"
 	"os"
 	"strings"
 	"syscall"
@@ -15,6 +16,10 @@ import (
 	"github.com/jacob-delgado/workflow/internal/cli"
 	"github.com/jacob-delgado/workflow/internal/ptytest"
 )
+
+// underXterm is the environment of a terminal under TERM=xterm-256color, one
+// that erases a line.
+func underXterm(string) string { return "xterm-256color" }
 
 func TestSecretReaderReadsTheLineTypedAtATerminal(t *testing.T) {
 	t.Parallel()
@@ -62,5 +67,102 @@ func TestSecretReaderSaysWhyATerminalCouldNotBeRead(t *testing.T) {
 	// Assert
 	if err == nil || !strings.Contains(err.Error(), "reading the answer") || answer != "" {
 		t.Errorf("read = %q, %v; want no answer and the read's failure", answer, err)
+	}
+}
+
+func TestTerminalPromptCallsATerminalOneThatCanEraseALine(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	_, terminal := ptytest.Open(t)
+	prompt := cli.TerminalPrompt(terminal, new(strings.Builder), underXterm)
+
+	// Act
+	erasable := prompt.IsTerminal(terminal)
+
+	// Assert
+	if !erasable {
+		t.Error("a pseudo-terminal under TERM=xterm-256color is no terminal, want one that erases a line")
+	}
+}
+
+func TestTerminalPromptAnswersAQuestionWithTheLineTypedAtTheTerminal(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	typing, terminal := ptytest.Open(t)
+
+	_, err := typing.WriteString("y\n")
+	if err != nil {
+		t.Fatalf("typing the answer: %v", err)
+	}
+
+	var prompts strings.Builder
+
+	prompt := cli.TerminalPrompt(terminal, &prompts, underXterm)
+
+	// Act
+	answer, err := prompt.Line("Remove it? [y/N]: ")
+
+	// Assert
+	if err != nil || answer != "y" || prompts.String() != "Remove it? [y/N]: " {
+		t.Errorf("Line = %q, %v, printing %q; want the question asked and the line typed", answer, err, prompts.String())
+	}
+}
+
+func TestTerminalPromptReadsASecretTypedAtTheTerminal(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	typing, terminal := ptytest.Open(t)
+
+	_, err := typing.WriteString("s3cret-answer\n")
+	if err != nil {
+		t.Fatalf("typing the answer: %v", err)
+	}
+
+	var prompts strings.Builder
+
+	prompt := cli.TerminalPrompt(terminal, &prompts, underXterm)
+
+	// Act
+	answer, err := prompt.Secret("Token: ")
+
+	// Assert
+	if err != nil || answer != "s3cret-answer" || prompts.String() != "Token: \n" {
+		t.Errorf("Secret = %q, %v, printing %q; want the prompt and the line typed, unechoed", answer, err, prompts.String())
+	}
+}
+
+func TestTerminalPromptCallsNoStreamThatCannotEraseALineATerminal(t *testing.T) {
+	t.Parallel()
+
+	_, terminal := ptytest.Open(t)
+	piped := pipedInput(t, "")
+
+	cases := map[string]struct {
+		stream io.Writer
+		term   string
+	}{
+		"a terminal under TERM=dumb": {stream: terminal, term: "dumb"},
+		"a pipe":                     {stream: piped, term: "xterm"},
+		"a stream that is no file":   {stream: new(strings.Builder), term: "xterm"},
+	}
+
+	for name, tt := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			// Arrange
+			prompt := cli.TerminalPrompt(terminal, new(strings.Builder), func(string) string { return tt.term })
+
+			// Act
+			erasable := prompt.IsTerminal(tt.stream)
+
+			// Assert
+			if erasable {
+				t.Errorf("%s is a terminal, want none that erases a line", name)
+			}
+		})
 	}
 }
