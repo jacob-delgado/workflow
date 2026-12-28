@@ -7,6 +7,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -92,7 +93,7 @@ func forgeCLIDoer(capture forgeCapture, program, base string, kind forge.Kind) f
 
 		response, parseErr := http.ReadResponse(bufio.NewReader(bytes.NewReader(out)), request)
 		if parseErr != nil {
-			return nil, cliFailure(program, runErr, parseErr)
+			return nil, cliFailure(program, runErr)
 		}
 
 		return response, nil
@@ -113,14 +114,19 @@ func requestBody(request *http.Request) ([]byte, error) {
 	return body, nil
 }
 
+// errUnreadableReply is a CLI's answer that is no HTTP response.
+var errUnreadableReply = errors.New("unreadable response: not an HTTP answer")
+
 // cliFailure explains a CLI transport that produced nothing to parse: the run's
-// own error where there was one, otherwise the parse failure.
-func cliFailure(program string, runErr, parseErr error) error {
+// own error where there was one, otherwise that the answer was unreadable. The
+// parse's own error is left out: it quotes what the program printed, which
+// could be anything, a credential among it, and a failure reaches the screen.
+func cliFailure(program string, runErr error) error {
 	if runErr != nil {
 		return fmt.Errorf("%s api: %w", program, runErr)
 	}
 
-	return fmt.Errorf("%s api: unreadable response: %w", program, parseErr)
+	return fmt.Errorf("%s api: %w", program, errUnreadableReply)
 }
 
 // cliArgs builds the `api` invocation for a request: the method, the body on
