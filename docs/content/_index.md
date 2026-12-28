@@ -67,6 +67,9 @@ format that may still change before 1.0.
   interface: exit codes, streams and what standard error says, `--json`,
   `--yes`, `--dry-run`, `--quiet`, `--verbose`, `--log-format` and
   `--request-log`.
+- **[Coding agents]({{< relref "/docs/agents" >}})** — letting an agent such as
+  Claude Code drive the commands: what it may run, the permissions that make
+  it ask before every write, and what those do not protect.
 - **[Questions and troubleshooting]({{< relref "/docs/faq" >}})** — what people
   ask most, and what to do when a setup step, a token or a post does not work.
 - **[Command reference]({{< relref "/docs/reference" >}})** — every command and

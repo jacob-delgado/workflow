@@ -175,13 +175,19 @@ CREDENTIALS
   says what is set up and what is missing; workflow doctor --online checks
   each credential with its service.
 
-  These rules, and the permissions a coding agent is given to keep them, limit
-  what an agent does through workflow. They do not stop a program running as
-  the same user from reading the keychain: only another user, or a machine
-  or container without the keychain, does that.`
+  These rules, and the permissions a coding agent is given to keep them,
+  limit what an agent does through workflow. They do not stop a program
+  running as the same user from reading the keychain: only another user, or
+  a machine or container without the keychain, does that. Nor does a
+  question only a terminal answers stop a program with a terminal of its
+  own. The permissions, and what they leave open: ` + agentsURL
 
 // scriptingURL is the published page of what a script relies on.
 const scriptingURL = "https://jacob-delgado.github.io/workflow/docs/scripting/"
+
+// agentsURL is the published page that sets a coding agent up, with the
+// permissions that make it ask before every write.
+const agentsURL = "https://jacob-delgado.github.io/workflow/docs/agents/"
 
 // newAgentsTopic is `workflow help agents`, a help topic rather than a
 // command: it runs nothing, and its help is the guide.
