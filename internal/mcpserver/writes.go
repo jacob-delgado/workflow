@@ -26,6 +26,10 @@ var (
 	errNoWorklog = fmt.Errorf("%w: only a Jira issue keeps a worklog", errRefused)
 )
 
+// saidField names the field a write says what it did in, which names what
+// the tracker or the repository holds.
+const saidField = "said"
+
 // writeAnswer is what a write did, or under --dry-run would do.
 type writeAnswer struct {
 	Done      bool     `json:"done"`
@@ -92,7 +96,7 @@ func (t tools) written(
 	ctx context.Context, said string, act func(context.Context) (string, error),
 ) (writeAnswer, error) {
 	if t.deps.DryRun {
-		return writeAnswer{Said: "dry run: would " + said, Untrusted: []string{"said"}}, nil
+		return writeAnswer{Said: "dry run: would " + said, Untrusted: []string{saidField}}, nil
 	}
 
 	done, err := act(ctx)
@@ -100,7 +104,7 @@ func (t tools) written(
 		return writeAnswer{}, err
 	}
 
-	return writeAnswer{Done: true, Said: done, Untrusted: []string{"said"}}, nil
+	return writeAnswer{Done: true, Said: done, Untrusted: []string{saidField}}, nil
 }
 
 // refused is err, a refusal in workflow's own words that quote what the

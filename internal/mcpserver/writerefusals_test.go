@@ -54,7 +54,7 @@ func TestBranchStartOfABranchThereAlreadyIsRefused(t *testing.T) {
 	made := &writes{}
 	deps := writingDeps(made)
 	deps.Git.Branches = func(context.Context) ([]string, error) {
-		return []string{mainBranch, "feat/PROJ-7-redact-tokens"}, nil
+		return []string{mainBranch, startedBranch}, nil
 	}
 	session := serve(t, deps)
 

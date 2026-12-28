@@ -130,6 +130,7 @@ func offerTools(server *mcp.Server, session tools) {
 	session.offerReviewReads(server)
 	session.offerSummary(server)
 	session.offerWrites(server)
+	session.offerPullRequestOpen(server)
 }
 
 var (

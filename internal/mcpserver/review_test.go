@@ -28,7 +28,7 @@ func failedCheck() forge.Check {
 func workingGit() seams.Git {
 	return seams.Git{Branch: func(context.Context) (gitrepo.Branch, error) {
 		return gitrepo.Branch{
-			Name: "feat/PROJ-7-redact", Head: "b2", Base: "origin/main", BaseRemote: "origin", Ahead: 1,
+			Name: "feat/PROJ-7-redact", Head: "b2", Base: originMain, BaseRemote: originRemote, Ahead: 1,
 			Commits: []gitrepo.Commit{{Hash: "b2", Subject: "feat: redact" + tagged}},
 		}, nil
 	}}

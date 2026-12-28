@@ -20,9 +20,9 @@ Its tools read the issue tracker, the branch, its pull request and CI, the
 review queue and the Summary, each in the shapes workflow --json prints. A
 write is offered only up to --tier: read offers none, local adds starting
 work on an issue, and notify adds the writes others are told of, a comment,
-a status change, an assignee and logged work. Announcing, posting and
-merging are never offered. Under --dry-run each write says what it would do
-and does none.
+a status change, an assignee, logged work and opening the pull request.
+Announcing, posting and merging are never offered. Under --dry-run each
+write says what it would do and does none.
 
 ```
 workflow mcp [flags]

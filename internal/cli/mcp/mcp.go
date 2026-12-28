@@ -39,9 +39,9 @@ func NewCmd() *cobra.Command {
 			"review queue and the Summary, each in the shapes workflow --json prints. A\n" +
 			"write is offered only up to --tier: read offers none, local adds starting\n" +
 			"work on an issue, and notify adds the writes others are told of, a comment,\n" +
-			"a status change, an assignee and logged work. Announcing, posting and\n" +
-			"merging are never offered. Under --dry-run each write says what it would do\n" +
-			"and does none.",
+			"a status change, an assignee, logged work and opening the pull request.\n" +
+			"Announcing, posting and merging are never offered. Under --dry-run each\n" +
+			"write says what it would do and does none.",
 		Example: cmdkit.Examples(
 			`claude mcp add workflow -- workflow mcp                  # reads only, in Claude Code`,
 			`claude mcp add workflow -- workflow mcp --tier notify    # and the writes others are told of`,
