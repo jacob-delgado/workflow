@@ -294,18 +294,18 @@ function useListing(typed: string) {
   }
 }
 
-// Footer is the desktop's own folder dialog, where the server's desktop has
-// one, the dialog's way out, and the switch to the place the row highlighted
-// names once there is one.
-function Footer({
-  place,
-  folderDialog,
-  onChoose,
-}: {
+interface FooterProps {
+  // place is where the row highlighted switches to, or undefined while no
+  // row is.
   place: Destination | undefined
   folderDialog: FolderDialog
   onChoose: (place: Destination) => void
-}) {
+}
+
+// Footer is the desktop's own folder dialog, where the server's desktop has
+// one, the dialog's way out, and the switch to the place the row highlighted
+// names once there is one.
+function Footer({ place, folderDialog, onChoose }: FooterProps) {
   return (
     <div className="flex flex-wrap justify-end gap-item border-t border-border px-4 py-3">
       {folderDialog.offered ? (
