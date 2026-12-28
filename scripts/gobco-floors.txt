@@ -53,6 +53,11 @@ internal/config 94
 # from a file the user was told is ignored, or warns of none.
 internal/credentials 98
 
+# internal/handover writes an agent session's token to the file it is
+# handed over in: an arm it misses leaves the file, or its directory, open
+# to someone other than its owner.
+internal/handover 86
+
 # internal/httpx is the transport every client shares, refusing a redirect
 # that would carry a token to another host and bounding what an answer may
 # hold.

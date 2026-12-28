@@ -42,6 +42,7 @@ internal/config/layers.go encodeValue any 1 err != nil
 internal/config/layers.go decodeBuilt any 1 err != nil
 internal/config/save.go indented any 1 err != nil
 internal/forge/client.go Client.newRequest any 1 err != nil
+internal/handover/handover.go Write any 2 err != nil
 internal/jira/jira.go Client.newJSONRequest any 1 err != nil
 internal/messaging/post.go Client.postJSON any 1 err != nil
 internal/slackauth/keychainstore.go saveKeychain any 1 err != nil
@@ -54,6 +55,13 @@ internal/webserver/config.go configDTO any 1 err != nil
 internal/webserver/config.go configDTO any 2 err != nil
 internal/webserver/config.go fromDTO any 1 err != nil
 internal/webserver/stream.go sendEvent any 1 err != nil
+
+# A directory handed over in is narrowed to its owner only once it was
+# found a directory its user owns, which a chmod refuses only on a failing
+# system; and a file just opened for writing is refused a write or a close
+# only by a full or failing disk, which no test can make.
+internal/handover/handover.go ownersDir any 4 err != nil
+internal/handover/handover.go writeNew any 2 err != nil
 
 # What the binary embeds, the OpenAPI contract and the web app, is taken to
 # load: both are compiled in, so only a build-time defect trips these arms,
