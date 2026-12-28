@@ -25,6 +25,8 @@ import {
   getRepositories,
   getSlackGroups,
   getSlackMembers,
+  handOverAgentSession,
+  listAgentSessions,
   listHooks,
   listReviews,
   listStatusChanges,
@@ -32,6 +34,7 @@ import {
   listViews,
   logWork,
   previewBranchIssue,
+  revokeAgentSession,
   updateConfig,
 } from '@/api/generated/sdk.gen.ts'
 import { useEventStream, useSnapshotStore } from '@/api/snapshot.ts'
@@ -270,6 +273,23 @@ test("the mockup's desktop folder dialog chooses the favorite web", async () => 
 
   // Assert
   expect(chosen).toEqual({ dir: '/home/ana/src/web', shown: '~/src/web' })
+})
+
+test('each agent session the mockup hands over has an id of its own, after a revoke too', async () => {
+  // Arrange
+  await installed()
+  const grant = { name: 'claude', tier: 'read' } as const
+  await handOverAgentSession({ body: grant, throwOnError: true })
+  const { data: before } = await listAgentSessions({ throwOnError: true })
+  await revokeAgentSession({ path: { id: before.sessions[0]?.id ?? '' }, throwOnError: true })
+
+  // Act
+  await handOverAgentSession({ body: grant, throwOnError: true })
+
+  // Assert
+  const { data: after } = await listAgentSessions({ throwOnError: true })
+  const ids = after.sessions.map((each) => each.id)
+  expect(new Set(ids).size).toBe(ids.length)
 })
 
 test('the mockup is a writable build', async () => {

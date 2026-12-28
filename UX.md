@@ -132,7 +132,8 @@ command, key or control; "—" names the entry or feature that would fill
 it. "Not for scripts" marks a deliberate gap: the command line leaves
 browsing, a choice a person makes as they go, and what git, lefthook, the
 forge's own CLI or Taskwarrior already do on their own command line, to
-them.
+them. "Not in the terminal" marks the one the terminal leaves: what
+belongs to `--web` alone, as its sessions do.
 
 | Capability | Command line | Terminal | Web |
 | --- | --- | --- | --- |
@@ -197,6 +198,7 @@ them.
 | Change it, every section and list | edit the file | Settings, `ctrl+s` | Settings, Save changes |
 | Check the setup | `doctor [--online]` | a failure names `workflow doctor` | a failure names `workflow doctor` |
 | Remove the local data | `db-clean` | Local data: `L` on the Repositories pane | Settings: Local data, Remove |
+| Hand a program an agent session, list and revoke one | not for scripts: `--web`'s API, `/api/agent-sessions`, under the owner's session | not in the terminal: an agent session is a session of `--web` | Settings: Agent sessions, Hand over, Revoke… |
 | Every key or command | `--help` | `?` | `?`, and ⌘K or Ctrl+K (outside a Mac's text field) to find an action by name |
 | Hold back every write | `--dry-run` (`-n`) | `--dry-run` | `--web --dry-run` |
 

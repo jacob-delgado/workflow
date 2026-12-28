@@ -27,6 +27,7 @@ const settingsSections = [
   'Advanced',
   'People and groups',
   'Local data',
+  'Agent sessions',
 ]
 
 // bottomOf is where an element's box ends, down the window.

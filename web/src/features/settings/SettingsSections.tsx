@@ -10,6 +10,7 @@ import { MessagingFieldset } from './fieldsets/MessagingFieldset.tsx'
 import { TaskwarriorFieldset } from './fieldsets/TaskwarriorFieldset.tsx'
 import { KeyboardFieldset, TerminalFieldset } from './fieldsets/TerminalAndKeyboardFieldsets.tsx'
 import { StoreFieldset, TimingFieldset } from './fieldsets/TimingAndStoreFieldsets.tsx'
+import { AgentSessions } from './agents/AgentSessions.tsx'
 import type { SettingsValues } from './formValues.ts'
 import { LocalData } from './people/LocalData.tsx'
 import { PeopleAndGroups } from './people/PeopleAndGroups.tsx'
@@ -129,7 +130,8 @@ interface SettingsSectionsProps {
 
 // SettingsSections is Settings a section at a time, chosen from the list
 // beside it: the configuration's sections, which save together, then People
-// and groups and Local data, which save on their own as they change.
+// and groups, Local data and Agent sessions, which save on their own as they
+// change.
 export function SettingsSections({
   section,
   onSection,
@@ -155,6 +157,7 @@ export function SettingsSections({
           People and groups
         </Tab>
         <Tab value="local-data">Local data</Tab>
+        <Tab value="agents">Agent sessions</Tab>
       </TabList>
       <div className={cn('flex min-w-0 flex-1 flex-col gap-section', contentMeasure)}>
         <form {...form} className="flex flex-col gap-section">
@@ -169,6 +172,9 @@ export function SettingsSections({
         </TabPanel>
         <TabPanel value="local-data">
           <LocalData />
+        </TabPanel>
+        <TabPanel value="agents">
+          <AgentSessions />
         </TabPanel>
         {bar}
       </div>

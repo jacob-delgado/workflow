@@ -28,6 +28,7 @@ import {
   zWorklogRequest,
 } from '@/api/generated/zod.gen.ts'
 import { mockActivity } from './mockActivity.ts'
+import { agentSessionRoutes } from './mockAgentSessions.ts'
 import {
   mockAnnouncedNow,
   mockAnnouncement,
@@ -323,6 +324,7 @@ function allRoutes(): Routes {
     ...peopleRoutes(),
     ...configRoutes(),
     ...taskRoutes(),
+    ...agentSessionRoutes(),
     'GET /api/activity': ({ url }) => {
       const from = url.searchParams.get('from')
       const to = url.searchParams.get('to')
