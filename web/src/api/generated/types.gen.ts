@@ -2544,6 +2544,31 @@ export type GetHealthResponses = {
 
 export type GetHealthResponse = GetHealthResponses[keyof GetHealthResponses];
 
+export type GetContractData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/openapi.yaml';
+};
+
+export type GetContractErrors = {
+    /**
+     * An RFC 9457 problem details object describing the failure.
+     */
+    default: Problem;
+};
+
+export type GetContractError = GetContractErrors[keyof GetContractErrors];
+
+export type GetContractResponses = {
+    /**
+     * The contract.
+     */
+    200: string;
+};
+
+export type GetContractResponse = GetContractResponses[keyof GetContractResponses];
+
 export type ListViewsData = {
     body?: never;
     path?: never;

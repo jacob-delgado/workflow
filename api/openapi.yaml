@@ -123,6 +123,26 @@ paths:
                 $ref: "#/components/schemas/Health"
         default: {$ref: "#/components/responses/Problem"}
 
+  /api/openapi.yaml:
+    get:
+      operationId: getContract
+      x-tier: read
+      summary: This contract, as the running server serves it.
+      description: >-
+        The OpenAPI document the server checks every request against, as it
+        was built into this run, comments and all: what a program handed an
+        agent session reads to learn the operations, what each takes and
+        answers, and how far each reaches (x-tier). Served to any session,
+        the owner's or an agent's.
+      tags: [meta]
+      responses:
+        "200":
+          description: The contract.
+          content:
+            application/yaml:
+              schema: {type: string}
+        default: {$ref: "#/components/responses/Problem"}
+
   /api/views:
     get:
       operationId: listViews

@@ -19,12 +19,13 @@ import (
 // Handler is the request boundary around serve: the API under /api, checked
 // against the contract by the request validator, which admits only a request
 // presenting one of sessions, and a write only up to the tier its session was
-// granted, before serve takes it, and the embedded single-page app,
-// assets, under every other path. The whole surface is behind the loopback
-// guard, so a browser aimed at the server from a foreign origin is refused,
-// read-only when dryRun is set, and every answer carries the content policy,
-// so no other page can frame the app. It fails when the embedded spec cannot
-// be loaded or routed, which is a build defect.
+// granted, before serve takes it; the contract itself, which it answers at
+// /api/openapi.yaml to a request presenting a session; and the embedded
+// single-page app, assets, under every other path. The whole surface is
+// behind the loopback guard, so a browser aimed at the server from a foreign
+// origin is refused, read-only when dryRun is set, and every answer carries
+// the content policy, so no other page can frame the app. It fails when the
+// embedded spec cannot be loaded or routed, which is a build defect.
 func Handler(dryRun bool, sessions *Sessions, assets fs.FS, serve OperationServer) (http.Handler, error) {
 	spec, err := routedContract()
 	if err != nil {
@@ -35,8 +36,10 @@ func Handler(dryRun bool, sessions *Sessions, assets fs.FS, serve OperationServe
 	// so a request presenting no session learns nothing of what serve would
 	// do with it; the app is not, since its paths are not in the spec, so only
 	// the /api subtree passes through the validator.
+	admitted := spec.admitting(sessions)
 	root := http.NewServeMux()
-	root.Handle("/api/", spec.admitting(sessions).admit(serve))
+	root.Handle("/api/", admitted.admit(serve))
+	root.Handle("GET "+contractPath, admitted.admit(serveContract))
 	root.Handle("/", spaHandler(assets))
 
 	return withPolicyHeaders(guardLoopback(refuseWritesInDryRun(dryRun, root))), nil
