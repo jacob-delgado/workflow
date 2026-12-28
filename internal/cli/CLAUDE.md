@@ -80,6 +80,17 @@ registers its six commands, and `exitstatus.go`'s families name the six
 sentinels it exports. Its tests live beside it as status's do, with the fake
 Jira they alone need (`trackerfake_test.go`).
 
+`workflow mcp` lives as `internal/cli/mcp` from the start: the command, its
+`--tier`, and the wiring from `cmdkit.Connect` to `internal/mcpserver`,
+which holds every tool and is the one package that calls the protocol's SDK
+(`.golangci.yml`'s `go-sdk-only-in-mcpserver`). `cli.go` registers its one
+export, `mcp.NewCmd`; a `--tier` it refuses is a `cmdkit.ErrUsage`, so it
+names no sentinel of its own. Its tests drive the command through
+`cli.Execute` with standard input and output of their own
+(`clitest.Place.Input` and `Output`), with a `TestMain` and a proof of
+their own, as status's do; what each tool answers is `internal/mcpserver`'s
+to test.
+
 ## What a command prints
 
 - **stdout is the artifact**, and nothing else. It is written through
@@ -121,7 +132,8 @@ for a client's unreachable service, `cmdkit.ServicesUnreachable` in
 
 - **A command reads the process only through `cmdkit.Environment`**
   (`cmdkit/environment.go`): the working directory, home, variables, store
-  directory and programs. `Execute`'s caller builds it from the operating
+  directory, programs and standard input, which `cmdkit.InputOf` hands a
+  command that reads it, as `workflow mcp` does. `Execute`'s caller builds it from the operating
   system, so a test hands each run its own.
 - `Execute`'s doc comment (`cli.go`) is the reference for signals: SIGINT and
   SIGTERM cancel every command's context; after the interface quits, workflow

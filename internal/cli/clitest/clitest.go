@@ -82,6 +82,11 @@ type Place struct {
 	// Keychain, when set, is the platform a keychain is reached on: a
 	// system the test names, with a runner of its own.
 	Keychain keychain.Platform
+	// Input, when set, is what the command reads on standard input.
+	Input io.Reader
+	// Output, when set, is handed standard output as it is written, beside
+	// what the run returns, for a test that answers what it reads.
+	Output io.Writer
 }
 
 // RunStreamsAt is RunStreams in the home directory the test chose.
@@ -90,7 +95,12 @@ func RunStreamsAt(t *testing.T, where Place, prompt cmdkit.Prompt, args ...strin
 
 	var stdout, stderr bytes.Buffer
 
-	err := cli.Execute(args, &stdout, &stderr, prompt, EnvironmentFor(t, where))
+	out := io.Writer(&stdout)
+	if where.Output != nil {
+		out = io.MultiWriter(&stdout, where.Output)
+	}
+
+	err := cli.Execute(args, out, &stderr, prompt, EnvironmentFor(t, where))
 
 	return Streams{Stdout: stdout.String(), Stderr: stderr.String()}, err
 }

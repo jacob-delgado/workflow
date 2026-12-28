@@ -27,7 +27,8 @@ func main() {
 
 // processEnvironment is the process workflow runs in, as the operating system
 // tells it: the one place a command's working directory, home, variables,
-// store, programs, keychain and folder dialog are read from it.
+// store, programs, keychain, folder dialog and standard input are read from
+// it.
 func processEnvironment() cmdkit.Environment {
 	// A machine without a home directory is unusual but not a failure: the
 	// working directory alone is still a valid place to find a configuration.
@@ -40,5 +41,6 @@ func processEnvironment() cmdkit.Environment {
 			Home: home, Getenv: os.Getenv, StateDir: store.DefaultDir, LookPath: proc.LookPath,
 			Keychain: keychain.Remembered(keychain.System()), FolderDialog: folderdialog.System(),
 		},
+		Input: os.Stdin,
 	}
 }

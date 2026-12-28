@@ -23,6 +23,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/cli/console"
 	"github.com/jacob-delgado/workflow/internal/cli/doctor"
 	"github.com/jacob-delgado/workflow/internal/cli/issues"
+	"github.com/jacob-delgado/workflow/internal/cli/mcp"
 	"github.com/jacob-delgado/workflow/internal/cli/pr"
 	"github.com/jacob-delgado/workflow/internal/cli/secret"
 	"github.com/jacob-delgado/workflow/internal/cli/status"
@@ -440,6 +441,6 @@ func subcommands(prompt cmdkit.Prompt) []*cobra.Command {
 		newBranchCmd(prompt), pr.NewCmd(prompt), newFinishCmd(prompt), pr.NewAnnounceCmd(prompt),
 		issues.NewCommentCmd(prompt), issues.NewTransitionCmd(prompt), issues.NewAssignCmd(prompt),
 		issues.NewWorklogCmd(prompt),
-		newSlackCmd(prompt), secret.NewCmd(prompt), newDBCleanCmd(prompt), newAgentsTopic(),
+		newSlackCmd(prompt), secret.NewCmd(prompt), newDBCleanCmd(prompt), newAgentsTopic(), mcp.NewCmd(),
 	}
 }

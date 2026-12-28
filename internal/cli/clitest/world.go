@@ -174,6 +174,7 @@ func EnvironmentFor(t *testing.T, where Place) cmdkit.Environment {
 			LookPath: func(name string) (string, error) { return lookPathIn(getenv("PATH"), name) },
 			Keychain: keychain.Remembered(where.Keychain),
 		},
+		Input: where.Input,
 	}
 }
 

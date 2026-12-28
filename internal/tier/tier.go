@@ -55,6 +55,11 @@ func (t Tier) String() string {
 	return names()[t]
 }
 
+// ReadOnly reports whether t changes nothing: Read alone.
+func (t Tier) ReadOnly() bool {
+	return t == Read
+}
+
 // Grantable reports whether an agent can be granted t: Notify and below.
 func (t Tier) Grantable() bool {
 	return t <= Notify
@@ -74,8 +79,12 @@ func Parse(name string) (Tier, error) {
 // Write names a write a surface offers an agent.
 type Write string
 
-// The writes an agent is offered, each by the web API's operationId.
+// The writes an agent is offered, each by the web API's operationId, and
+// NoWrite, which a read names.
 const (
+	// NoWrite is what a read makes: nothing, at Read. A read names it rather
+	// than naming no write, so a tool that names none reads as Credential.
+	NoWrite Write = "none"
 	// CreateBranch starts work on an issue: a branch made and switched to.
 	CreateBranch Write = "createBranch"
 	// AddComment comments on an issue.
@@ -95,15 +104,33 @@ func Writes() []Write {
 	return []Write{CreateBranch, AddComment, ChangeStatus, AssignIssue, LogWork, OpenPullRequest}
 }
 
-// Tier is how far w reaches: Credential for a write named nowhere here, so
-// one added without a tier is refused rather than allowed.
+// Tier is how far w reaches: Read for NoWrite, and Credential for a write
+// named nowhere here, a blank one among them, so one added without a tier is
+// refused rather than allowed.
 func (w Write) Tier() Tier {
 	switch w {
+	case NoWrite:
+		return Read
 	case CreateBranch:
 		return Local
 	case AddComment, ChangeStatus, AssignIssue, LogWork, OpenPullRequest:
 		return Notify
 	default:
 		return Credential
+	}
+}
+
+// Destructive reports whether w may replace what was there rather than only
+// add to it: a status or an assignee replaced, or an issue moved on as its
+// pull request opens. A write named nowhere here is, so one added without
+// saying is taken at its worst; NoWrite is not.
+func (w Write) Destructive() bool {
+	switch w {
+	case NoWrite, CreateBranch, AddComment, LogWork:
+		return false
+	case ChangeStatus, AssignIssue, OpenPullRequest:
+		return true
+	default:
+		return true
 	}
 }

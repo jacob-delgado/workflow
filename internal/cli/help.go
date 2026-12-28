@@ -128,6 +128,10 @@ WHAT TO RUN
   are said on stderr, tagged WARN or ERROR, and --log-format json says them
   as JSON.
 
+  A client that speaks the Model Context Protocol, as Claude Code does, can
+  start workflow mcp instead and call its tools, which answer in the shapes
+  --json prints, and never announce, post or merge.
+
 EXIT STATUS
 
   0    success
