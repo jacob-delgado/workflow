@@ -27,11 +27,7 @@ export function removalWords(removal: Removal): string {
 // removalConsequence is what goes with a removal beyond what it names: a Slack
 // access token was made from the refresh token, and goes with it.
 export function removalConsequence(removal: Removal): string {
-  if (
-    'credential' in removal &&
-    removal.credential.startsWith('messaging.') &&
-    removal.credential !== 'messaging.webhook_url'
-  ) {
+  if ('credential' in removal && removal.credential === 'messaging.refresh_token') {
     return 'The access token made from it goes too. '
   }
 

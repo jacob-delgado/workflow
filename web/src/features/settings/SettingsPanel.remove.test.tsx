@@ -245,3 +245,22 @@ test('a removal asked for while a save writes waits for it, and names what it wr
   expect(removed?.headers.get('If-Match')).toBe('"rev-2"')
   expect(((await removed?.json()) as Config).jira.user).toBe(`${mockConfig.jira.user ?? ''}x`)
 })
+
+test.each([
+  { what: 'the refresh token', messaging: { refresh_token: '****8888' }, says: true },
+  { what: 'the webhook URL', messaging: { webhook_url: '****9999' }, says: false },
+])(
+  'the question to remove $what says the access token goes too: $says',
+  async ({ what, messaging, says }) => {
+    // Arrange
+    await opened({ ...mockConfig, messaging: { ...mockConfig.messaging, ...messaging } })
+    await inSection('Messaging')
+
+    // Act
+    await userEvent.click(screen.getByRole('button', { name: `Remove ${what}…` }))
+
+    // Assert
+    const question = screen.getByRole('group', { name: `Remove ${what} from the file?` })
+    expect(within(question).queryByText(/access token made from it goes too/) !== null).toBe(says)
+  },
+)
