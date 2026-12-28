@@ -20,8 +20,12 @@ import (
 	"github.com/jacob-delgado/workflow/internal/wiring"
 )
 
-// githubAPI is the API base of github.com, which no test here ever reaches.
-const githubAPI = "https://api.github.com"
+// githubAPI and gitlabAPI are the API bases of github.com and gitlab.com,
+// which no test here ever reaches.
+const (
+	githubAPI = "https://api.github.com"
+	gitlabAPI = "https://gitlab.com/api/v4"
+)
 
 // branchPulls is a read of a branch's pull requests, which the stand-in gh
 // answers.
@@ -36,9 +40,18 @@ func overHTTP() wiring.Requests {
 	return wiring.Requests{HTTP: http.DefaultClient.Do}
 }
 
+// ownerRepo is the path of the repository remoteGitHub and remoteGitLab
+// name.
+const ownerRepo = "owner/repo"
+
 // githubOwnerRepo is the repository remoteGitHub names, as the forge reads it.
 func githubOwnerRepo() forge.Repo {
-	return forge.Repo{Kind: forge.KindGitHub, Host: hostGitHub, Path: "owner/repo"}
+	return forge.Repo{Kind: forge.KindGitHub, Host: hostGitHub, Path: ownerRepo}
+}
+
+// gitlabOwnerRepo is the repository remoteGitLab names, as the forge reads it.
+func gitlabOwnerRepo() forge.Repo {
+	return forge.Repo{Kind: forge.KindGitLab, Host: "gitlab.com", Path: ownerRepo}
 }
 
 func TestReachingAForgeOverHTTPCarriesTheTokenItFound(t *testing.T) {
@@ -62,6 +75,48 @@ func TestReachingAForgeOverHTTPCarriesTheTokenItFound(t *testing.T) {
 
 	if access.Via != "token from the environment" {
 		t.Errorf("ReachForge says it reached the forge %q, want by the token from the environment", access.Via)
+	}
+}
+
+func TestReachingAForgeWithNoTokenGoesThroughItsCLI(t *testing.T) {
+	// Arrange
+	// glab gives no token, and none is set: glab's own login is the one there
+	// is.
+	glab := installForgeCLI(t, "glab", forgeReplies{})
+	t.Setenv("GITLAB_HOST", "")
+	t.Setenv("GL_HOST", "")
+
+	process := processEnvironment()
+
+	// Act
+	access, err := process.ReachForge(t.Context(), config.Forge{}, gitlabOwnerRepo(), gitlabAPI, overHTTP())
+
+	// Assert
+	if err != nil || access.Through != "glab" || access.Via != "through glab's own login" {
+		t.Errorf("ReachForge = %+v, %v; want the forge reached through glab's own login", access, err)
+	}
+
+	if args := glab.args(); len(args) != 0 {
+		t.Errorf("glab was run as %v before any request was made", args)
+	}
+}
+
+func TestReachingAForgeOfNoKnownKindGoesThroughNoCLI(t *testing.T) {
+	// Arrange
+	// gh and glab are both installed, and forge.cli is on, but neither speaks
+	// for a forge workflow cannot name.
+	installForgeCLI(t, "gh", forgeReplies{})
+	installForgeCLI(t, "glab", forgeReplies{})
+
+	process := processEnvironment()
+	repo := forge.Repo{Kind: forge.KindUnknown, Host: "git.example.com", Path: ownerRepo}
+
+	// Act
+	access, err := process.ReachForge(t.Context(), config.Forge{CLI: true}, repo, githubAPI, overHTTP())
+
+	// Assert
+	if !errors.Is(err, forge.ErrNoToken) || access.Through != "" {
+		t.Errorf("ReachForge = %+v, %v; want no token and no CLI", access, err)
 	}
 }
 
@@ -112,8 +167,8 @@ func TestReachingAForgeThroughItsCLIAsksForNoToken(t *testing.T) {
 	access, err := process.ReachForge(t.Context(), cfg.Forge, githubOwnerRepo(), githubAPI, overHTTP())
 
 	// Assert
-	if err != nil || access.Via != "through gh" {
-		t.Fatalf("ReachForge = %+v, %v; want the forge reached through gh", access, err)
+	if err != nil || access.Through != "gh" || access.Via != "through gh's own login" {
+		t.Fatalf("ReachForge = %+v, %v; want the forge reached through gh's own login", access, err)
 	}
 
 	if lookups := ghStub.tokenLookups(); lookups != 0 {

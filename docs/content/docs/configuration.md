@@ -186,7 +186,7 @@ refused]({{< relref "/docs/faq#when-the-configuration-file-is-refused" >}}).
 | `forge.kind` | on-prem only | `github` or `gitlab`, in lowercase, for a host whose name says neither. Anything else, `GitHub` included, is refused when the file loads. |
 | `forge.host` | with `forge.kind` | The host `forge.kind` and `forge.token` are for, e.g. `git.example.com`. |
 | `forge.token` | **no** | GitHub or GitLab token where there is no keychain; where there is one, the keychain item for the forge's host alone gives it, and this is ignored, with a warning. Usually leave it empty — see below. |
-| `forge.cli` | no | Route forge API calls through the forge's own command-line tool — `gh` for GitHub, `glab` for GitLab — instead of over HTTP, so the login that tool already holds carries the request. This is what reaches a forge behind an SSO gateway a bare token cannot. Falls back to HTTP when the tool is not installed. Defaults to `false`. |
+| `forge.cli` | no | Route forge API calls through the forge's own command-line tool — `gh` for GitHub, `glab` for GitLab — instead of over HTTP, so the login that tool already holds carries the request, even where a token is found, keychain or not. This is what reaches a forge behind an SSO gateway a bare token cannot. Falls back to HTTP when the tool is not installed. Off, the tool still carries the calls where no token is found ([below](#the-forge-token-you-probably-do-not-need)). Defaults to `false`. |
 | `ui.mouse` | no | Capture the mouse, so a click focuses a pane or selects a row. Defaults to `true`. |
 | `ui.ascii` | no | Draw borders and glyphs in plain ASCII, in the interface and on the live line a command keeps while it waits. Defaults to `false`. |
 | `ui.color` | no | `never` turns off the system hues; bold, faint and the cursor stay. Empty (the default) draws them; any other value is refused when the file loads. `NO_COLOR`, set to a non-empty value, also turns them off. |
@@ -371,9 +371,9 @@ item kept for the forge's host, and from nowhere else. A `jira.token` in any
 `.workflow.json`, `jira.token_env` and `jira.token_command`; a
 `messaging.client_secret`, `refresh_token` or `access_token`; a
 `messaging.webhook_url`; a `jira.headers` value; and a
-`forge.token`, `forge.cli`, `$GITHUB_TOKEN`, `$GH_TOKEN`,
+`forge.token`, `$GITHUB_TOKEN`, `$GH_TOKEN`,
 `$GH_ENTERPRISE_TOKEN`, `$GITHUB_ENTERPRISE_TOKEN`, `$GITLAB_TOKEN`,
-`$GLAB_TOKEN` and `gh`'s login are ignored there: never read, never run,
+`$GLAB_TOKEN` and `gh auth token` are ignored there: never read, never run,
 never moved and never refused. So is a `WORKFLOW_SLACK_API` naming an
 address off this machine. Each command that loads the configuration warns once on stderr
 of each it ignores, naming the key and the file it is in, never its value,
@@ -387,10 +387,13 @@ Keep the Jira token in the keychain with `workflow secret set jira`,
 `workflow config init` or Settings, the Slack user token with `workflow
 slack login` or Settings, and the forge token with `workflow secret set
 forge` or Settings, then delete the ignored keys from the file and unset the
-ignored variables. A `gh` or `glab` login cannot be seen without reading
-their store, so it is never listed; `workflow doctor --online` says when one
-is installed and not asked. `workflow doctor` and the terminal
-interface say nothing of them on stderr. Settings shows none of them; a save
+ignored variables. A `gh` or `glab` login is not ignored: where the keychain
+keeps no token for the forge's host, the tool, where it is installed, carries
+the forge's requests with the login it holds in its own store, as `forge.cli`
+has it do even where the keychain keeps one; workflow reads no token from it,
+and runs it with the ignored variables empty, so none of them carries a request
+through it either. `workflow doctor --online` says when it went through one.
+`workflow doctor` and the terminal interface say nothing of them on stderr. Settings shows none of them; a save
 keeps them as the file holds them, and Remove still takes one out.
 
 `workflow doctor` says where credentials are kept on its `Credentials` row —
@@ -793,19 +796,36 @@ message before it is posted, so you see exactly what will go out.
 
 Where there is a keychain, the forge token is the keychain item for the
 forge's host alone, kept with `workflow secret set forge`: none of the
-sources below is read, and `forge.cli` routes nothing through `gh` or `glab`,
-so a forge only they could reach, behind an SSO gateway say, needs a token in
-the keychain. Where there is none, `forge.token` is consulted **last**, and
-most people never set it. workflow looks for a GitHub or GitLab credential in
-this order:
+sources below is read. Where there is none, `forge.token` is consulted
+**last**, and most people never set it. workflow looks for a GitHub or GitLab
+credential in this order:
 
 1. `$GITHUB_TOKEN` or `$GH_TOKEN` (`$GITLAB_TOKEN` or `$GLAB_TOKEN` for GitLab)
 2. `gh auth token`, if `gh` is installed and signed in to that host
 3. `forge.token`
 
-So if you already use `gh auth login`, there is nothing to configure and no
-second copy of a credential to keep safe. `workflow doctor --online` reports
-which of the three it used, which is what answers "why is it using that one?".
+With no token found — none in the keychain's item where there is a keychain,
+none from these three where there is not — workflow hands each request to the
+forge's own command-line tool, `gh` for GitHub or `glab` for GitLab, where it
+is installed, and the tool carries it with the login it already holds:
+workflow reads no token from it, keychain or not. Nor does the tool take one
+from the environment, as it otherwise would ahead of its login, for whatever
+host a request names: workflow runs it, and `gh auth token` too, with
+`$GH_TOKEN`, `$GITHUB_TOKEN`, `$GH_ENTERPRISE_TOKEN`,
+`$GITHUB_ENTERPRISE_TOKEN`, `$GITLAB_TOKEN`, `$GITLAB_ACCESS_TOKEN`,
+`$OAUTH_TOKEN` and `$GLAB_TOKEN` empty and `glab`'s CI sign-in off.
+`forge.cli: true` has the
+tool carry every request even where a token is found, which is what reaches a
+forge behind an SSO gateway that only the tool's login gets through. With
+neither a token nor the tool, the forge has no token, exit status 3 on the
+command line; a tool that is not signed in, or never answers, is a forge that
+could not be reached, exit status 5.
+
+So if you already use `gh auth login` or `glab auth login`, there is nothing
+to configure and no second copy of a credential to keep safe.
+`workflow doctor --online` reports which token it used, or that it went
+through `gh`'s or `glab`'s own login, which is what answers "why is it using
+that one?".
 
 A `gh` that is stopped before it answers, at its own 30-second limit or when
 whatever asked gives up, as one waiting on a keyring that never unlocks is, has
@@ -813,12 +833,13 @@ not said it holds no token. `forge.token` still gets its turn after it, and
 with none there the forge is reported as not reached, exit status 5 on the
 command line, rather than as no token found.
 
-There is no `glab` step. `glab` reports its token through `auth status`, whose
-output is prose on standard error, and parsing prose is not something to put a
-credential behind — GitLab users set `$GITLAB_TOKEN` or `forge.token` instead.
+There is no `glab` step in that order. `glab` reports its token through
+`auth status`, whose output is prose on standard error, and parsing prose is
+not something to put a credential behind; with no token found, `glab` carries
+the requests itself instead.
 
 `forge.token` is never reported as missing, because failing `doctor` for everyone
-correctly relying on `gh auth login` would be wrong.
+correctly relying on `gh auth login` or `glab auth login` would be wrong.
 
 ### Every token is for a host
 
@@ -832,6 +853,7 @@ variables, and a token is offered to the host it is for and to no other:
 | `$GITLAB_TOKEN`, `$GLAB_TOKEN` | the host `$GITLAB_HOST` (or `$GL_HOST`) names, and `gitlab.com` when neither names one |
 | `gh auth token` | whichever hosts you have signed `gh` in to |
 | `forge.token` | `forge.host`, and with no `forge.host`, `github.com` or `gitlab.com` |
+| `gh` or `glab` carrying the request | the repository's host, with the login the tool holds for it |
 
 So a GitHub Enterprise Server at `git.example.com` takes
 `GH_HOST=git.example.com` beside `$GH_ENTERPRISE_TOKEN`, or `gh auth login
@@ -844,15 +866,15 @@ read.
 ### What the token needs to be allowed
 
 Every call workflow makes to the forge carries this token, or the login `gh`
-or `glab` holds when `forge.cli` routes the call through them, so it needs the
+or `glab` holds when the call goes through them, so it needs the
 permissions below. Pushing is not one of those calls: `git` pushes with its own
 credentials. A token that may only read still shows issues, pull requests or
 merge requests, reviews and CI; a write it may not make is refused, and workflow
 says which forge refused it, what that forge asks for — GitLab's `api` scope,
 or GitHub's `repo` scope or, for a fine-grained token, the permission the table
 below names — and the forge's own reason, in the same words in the terminal and
-the browser. A token the forge did not accept at all is told apart: it may have
-expired or been revoked. `workflow doctor --online` warns of a GitLab token
+the browser. A credential the forge did not accept at all, a token or the
+login of `gh` or `glab`, is told apart: it may have expired or been revoked. `workflow doctor --online` warns of a GitLab token
 that can read but not write, when GitLab will say what the token may do; for
 some tokens, such as an OAuth token, it will not, and doctor then says nothing.
 
@@ -1197,7 +1219,7 @@ When yours is slower or tighter, stretch them:
 ```
 
 - `request_timeout` bounds each request to a service — ten seconds unless set —
-  including one `forge.cli` hands to `gh` or `glab`. Raise it for an
+  including one handed to `gh` or `glab`. Raise it for an
   on-premises host that is slow to answer. A failed CI job's log is read to its
   end however long that takes, so over HTTP it is bounded by each wait for the
   next part of it rather than as a whole; `gh` and `glab` hand a log back

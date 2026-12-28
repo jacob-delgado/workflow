@@ -39,7 +39,7 @@ export function ForgeFieldset({ register }: { register: Register }) {
       <CheckboxField
         register={register}
         name="forge.cli"
-        label="Use the forge CLI for authentication"
+        label="Always reach the forge through gh or glab"
       />
     </Fieldset>
   )

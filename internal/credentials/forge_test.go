@@ -14,14 +14,15 @@ import (
 )
 
 // forgeSourcesRepo is a repository's file keeping a forge token and routing
-// the forge through its CLI, and another that turns the CLI off.
+// the forge through its CLI, and noForgeCLIHome a home file that turns the
+// CLI off.
 const (
 	forgeSourcesRepo = `{"forge": {"kind": "github", "host": "github.example.com", "token": "forge-token-5678",
 	  "cli": true}}`
 	noForgeCLIHome = `{"forge": {"cli": false}}`
 )
 
-func TestApplyUnderTheKeychainIgnoresTheForgeTokenAndItsCLI(t *testing.T) {
+func TestApplyUnderTheKeychainIgnoresTheForgeTokenAndLeavesItsCLI(t *testing.T) {
 	t.Parallel()
 
 	for name, store := range keychains() {
@@ -35,16 +36,13 @@ func TestApplyUnderTheKeychainIgnoresTheForgeTokenAndItsCLI(t *testing.T) {
 			applied, ignored, err := credentials.Apply(cfg, store)
 
 			// Assert
-			want := credentials.Ignored{
-				{Where: credentials.WhereRepositoryFile, What: config.KeyForgeCLI},
-				{Where: credentials.WhereRepositoryFile, What: config.KeyForgeToken},
-			}
+			want := credentials.Ignored{{Where: credentials.WhereRepositoryFile, What: config.KeyForgeToken}}
 			if err != nil || !reflect.DeepEqual(ignored, want) {
 				t.Errorf("Apply = %v, ignoring %+v; want %+v", err, ignored, want)
 			}
 
-			if forge := applied.Forge; forge.Token != "" || forge.Host != "github.example.com" {
-				t.Errorf("Apply left %+v; want the host, no token", applied.Redacted().Forge)
+			if forge := applied.Forge; forge.Token != "" || forge.Host != "github.example.com" || !forge.CLI {
+				t.Errorf("Apply left %+v; want the host and the CLI, no token", applied.Redacted().Forge)
 			}
 		})
 	}
@@ -102,9 +100,9 @@ func TestAForgeTokenIsKeptWithSecretSetForge(t *testing.T) {
 			source: credentials.IgnoredSource{Where: credentials.WhereEnvironment, What: "$GITHUB_TOKEN"},
 			then:   "Keep it with `workflow secret set forge`, then unset it.",
 		},
-		"the file's CLI, a switch and no credential": {
-			source: credentials.IgnoredSource{Where: credentials.WhereHomeFile, What: config.KeyForgeCLI},
-			then:   "Keep a token with `workflow secret set forge`, then turn it off there.",
+		"the file's token": {
+			source: credentials.IgnoredSource{Where: credentials.WhereHomeFile, What: config.KeyForgeToken},
+			then:   "Keep it with `workflow secret set forge`, then remove it from there.",
 		},
 	}
 

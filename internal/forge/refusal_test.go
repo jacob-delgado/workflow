@@ -47,10 +47,15 @@ func TestAdviceSaysWhyTheForgeTurnedTheTokenDown(t *testing.T) {
 				"GitLab said: insufficient_scope: The request requires higher privileges than provided by " +
 				"the access token. (needs the api scope)",
 		},
-		"a GitLab token it did not accept": {
+		"a GitLab credential it did not accept": {
 			kind: forge.KindGitLab, status: http.StatusUnauthorized, body: `{"message":"401 Unauthorized"}`,
-			want: "GitLab did not accept the token; it may have expired or been revoked. " +
-				"`workflow doctor --online` tests it. GitLab said: 401 Unauthorized",
+			want: "GitLab did not accept the credential, the token or glab's own login; it may have expired or " +
+				"been revoked. `workflow doctor --online` tests it. GitLab said: 401 Unauthorized",
+		},
+		"a GitHub credential it did not accept": {
+			kind: forge.KindGitHub, status: http.StatusUnauthorized, body: `{"message":"Bad credentials"}`,
+			want: "GitHub did not accept the credential, the token or gh's own login; it may have expired or " +
+				"been revoked. `workflow doctor --online` tests it. GitHub said: Bad credentials",
 		},
 		"a GitHub refusal": {
 			kind: forge.KindGitHub, status: http.StatusForbidden,
@@ -90,9 +95,9 @@ func TestAdviceTellsARefusalNoForgeNamedAsTheForgesUnnamed(t *testing.T) {
 		err  error
 		want string
 	}{
-		"a token not accepted": {
+		"a credential not accepted": {
 			err: fmt.Errorf("checking the token: %w", forge.ErrUnauthorized),
-			want: "The forge did not accept the token; it may have expired or been revoked. " +
+			want: "The forge did not accept the credential; it may have expired or been revoked. " +
 				"`workflow doctor --online` tests it.",
 		},
 		"a request refused": {

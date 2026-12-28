@@ -88,8 +88,9 @@ func everySeamFailure() map[string]spoken {
 			"`forge.kind` is set without `forge.host`. Add the host it describes.",
 		},
 		"forge unauthorized": {
-			fmt.Errorf("finding: %w", forge.ErrUnauthorized), "the forge token is not valid",
-			"The forge did not accept the token; it may have expired or been revoked. `workflow doctor --online` tests it.",
+			fmt.Errorf("finding: %w", forge.ErrUnauthorized), "forge credential not accepted",
+			"The forge did not accept the credential; it may have expired or been revoked. " +
+				"`workflow doctor --online` tests it.",
 		},
 		"forge refused": {
 			fmt.Errorf("finding: %w", forge.ErrRefused), "the forge refused the request",

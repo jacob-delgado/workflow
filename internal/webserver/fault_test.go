@@ -136,12 +136,12 @@ func TestAForgeFailureSaysWhatToDo(t *testing.T) {
 		"no token found for GitLab": {
 			fmt.Errorf("%w: %s", forge.ErrNoToken, forge.Sources(forge.KindGitLab, forgeHost)), unprocessable, "$GITLAB_TOKEN",
 		},
-		"a kind without its host":       {forge.ErrKindNeedsHost, unprocessable, "forge.kind is set without forge.host"},
-		"a token not accepted":          {forge.ErrUnauthorized, unprocessable, "did not accept the token"},
-		"no API at the address":         {forge.ErrNoAPI, unprocessable, "no forge API answered"},
-		"an answer that is not JSON":    {forge.ErrNotJSON, unprocessable, "no forge API answered"},
-		"a refusal of the token":        {forge.ErrRefused, unprocessable, lacksAScope},
-		"a status it does not document": {forge.ErrUnexpectedStatus, unreachable, undocumentedStatus},
+		"a kind without its host":         {forge.ErrKindNeedsHost, unprocessable, "forge.kind is set without forge.host"},
+		"a forge credential not accepted": {forge.ErrUnauthorized, unprocessable, "did not accept the credential"},
+		"no API at the address":           {forge.ErrNoAPI, unprocessable, "no forge API answered"},
+		"an answer that is not JSON":      {forge.ErrNotJSON, unprocessable, "no forge API answered"},
+		"a refusal of the token":          {forge.ErrRefused, unprocessable, lacksAScope},
+		"a status it does not document":   {forge.ErrUnexpectedStatus, unreachable, undocumentedStatus},
 		"a status the forge explained": {
 			fmt.Errorf("%w: 500 Internal Server Error", forge.ErrRejected), unreachable, undocumentedStatus,
 		},

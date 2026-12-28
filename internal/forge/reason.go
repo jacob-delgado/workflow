@@ -176,8 +176,8 @@ func Advice(err error) (string, bool) {
 
 	switch {
 	case errors.Is(refusal.Status, ErrUnauthorized):
-		advice = refusal.Kind.speaker() + " did not accept the token; it may have expired or been revoked. " +
-			"`workflow doctor --online` tests it."
+		advice = refusal.Kind.speaker() + " did not accept " + refusal.Kind.credential() +
+			"; it may have expired or been revoked. `workflow doctor --online` tests it."
 	case errors.Is(refusal.Status, ErrRefused):
 		advice = refusal.Kind.speaker() + " refused this: the token may lack " + refusal.Kind.writeScope() +
 			", or your role may not allow it."
@@ -225,6 +225,18 @@ func (k Kind) speaker() string {
 	}
 
 	return k.String()
+}
+
+// credential names what a forge was asked with, without knowing which: a
+// token, or the login of the forge's own CLI where that carried the request,
+// as it does where no token is found.
+func (k Kind) credential() string {
+	program, known := CLIProgram(k)
+	if !known {
+		return "the credential"
+	}
+
+	return "the credential, the token or " + program + "'s own login"
 }
 
 // writeScope names what a token needs to write on the forge.

@@ -451,18 +451,20 @@ func TestAFetchGitCannotRunSaysGitWasNotFound(t *testing.T) {
 
 func TestTheForgeSeamRetriesAfterAFailedConnection(t *testing.T) {
 	// Arrange
+	// The keychain keeps no token for the host and no gh is installed, so
+	// each connection fails; the keychain records each time it is asked.
 	keepGitUntranslated(t)
 
 	dir := t.TempDir()
-	probe := filepath.Join(dir, "attempts")
-	write(t, filepath.Join(dir, "gh"), "#!/bin/sh\nprintf 'x\\n' >> '"+probe+"'\nexit 1\n", 0o700)
 	t.Setenv("PATH", dir)
-	t.Setenv("GITHUB_TOKEN", "")
-	t.Setenv("GH_TOKEN", "")
 
-	forgeSeam := wired(t,
-		config.Config{Forge: config.Forge{Kind: githubKind}},
-		onOrigin(dir, githubRemote), nil).Forge
+	held, system := macOSHolding(map[string]string{})
+	process := processEnvironment()
+	process.Keychain = system
+
+	deps, _ := process.Deps(t.Context(), config.Config{Forge: config.Forge{Kind: githubKind}},
+		onOrigin(dir, githubRemote), nil)
+	forgeSeam := deps.Forge
 
 	// Act
 	_, _, first := forgeSeam.FindPullRequest(t.Context(), featureBranch)
@@ -473,8 +475,7 @@ func TestTheForgeSeamRetriesAfterAFailedConnection(t *testing.T) {
 		t.Fatalf("both lookups should fail without a token: %v, %v", first, second)
 	}
 
-	attempts, err := os.ReadFile(probe)
-	if err != nil || strings.Count(string(attempts), "x") != 2 {
-		t.Errorf("the forge was reached %q, want a second attempt rather than a cached failure", attempts)
+	if asked := held.services(); strings.Count(strings.Join(asked, "\n"), "workflow-forge github.com") != 2 {
+		t.Errorf("the keychain was asked for %q, want a second attempt rather than a cached failure", asked)
 	}
 }

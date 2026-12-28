@@ -10,6 +10,7 @@ package wiring_test
 // ignores, nor one it keeps from the host the request is for.
 
 import (
+	"net/http"
 	"testing"
 
 	"github.com/jacob-delgado/workflow/internal/config"
@@ -107,6 +108,39 @@ func TestAskingGhForATokenRunsItWithEveryTokenVariableEmpty(t *testing.T) {
 	if err != nil || source != forge.SourceCLI || token.Secret() != "stand-in-token" {
 		t.Fatalf("Resolve = %v from %v, %v; want gh's own token", token, source, err)
 	}
+
+	requireRunWithoutTokens(t, ghStub)
+}
+
+func TestTheForgeCLIUnderTheKeychainWithNoItemRunsWithEveryTokenVariableEmpty(t *testing.T) {
+	// Arrange
+	// Where a keychain keeps credentials the variables are ignored, so gh,
+	// carrying the request for want of an item, must not carry one of them.
+	ghStub := installForgeCLI(t, "gh", forgeReplies{})
+	settingEveryTokenVariable(t)
+
+	_, system := macOSHolding(map[string]string{})
+	process := processEnvironment()
+	process.Keychain = system
+
+	access, err := process.ReachForge(t.Context(), config.Forge{}, githubOwnerRepo(), githubAPI, overHTTP())
+	if err != nil || access.Through != "gh" {
+		t.Fatalf("ReachForge = %v through %q, want gh carrying the requests", err, access.Through)
+	}
+
+	request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, branchPulls, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Act
+	response, err := access.Doer(request)
+	// Assert
+	if err != nil {
+		t.Fatalf("the request through gh: %v", err)
+	}
+
+	_ = response.Body.Close()
 
 	requireRunWithoutTokens(t, ghStub)
 }

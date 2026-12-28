@@ -551,10 +551,10 @@ func TestAMergeThatFailsSurfacesTheForgesReason(t *testing.T) {
 			want:   "✗ the forge rejected the request: the base branch moved on",
 			refuse: []string{lacksWriteScope},
 		},
-		// A 401 is told as a token not accepted, never as a scope it may lack.
+		// A 401 is told as a credential not accepted, never as a scope it may lack.
 		"a credential the forge did not accept": {
 			err:    forge.ErrUnauthorized,
-			want:   "✗ The forge did not accept the token; it may have expired or been revoked.",
+			want:   "✗ The forge did not accept the credential; it may have expired or been revoked.",
 			refuse: []string{lacksWriteScope},
 		},
 		// The forge's own words, not a paraphrase that drops the cause.

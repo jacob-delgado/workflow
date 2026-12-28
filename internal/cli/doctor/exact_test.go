@@ -198,7 +198,9 @@ func onlineRowCases() map[string]fixedCase {
 		},
 		"gh signed out": {
 			run:  onlineIn(githubRepository, ghSignedOut),
-			read: row("forge"), want: "gh is installed but not signed in to github.com; run `gh auth login`",
+			read: row("forge"),
+			want: "could not reach the forge at https://api.github.com: gh api: gh: exit status 1 " +
+				"(through gh's own login)",
 		},
 		"through gh": {
 			run: onlineIn(func(t *testing.T) string {
@@ -206,17 +208,17 @@ func onlineRowCases() map[string]fixedCase {
 
 				return forgeCLIRepository(t, githubSSHRemote)
 			}, ghSignedOutButAnswering),
-			read: row("forge"), want: "authenticates as octo (through gh)",
+			read: row("forge"), want: octoThroughGh,
 		},
 		"a token that only reads": {
 			run:  onlineIn(gitlabCLIRepository, scopes(`"read_api","read_user"`)),
 			read: row("forge"),
-			want: "authenticates as tanuki (through glab); can read but not write: it has read_api, not api",
+			want: tanukiThroughGlab + "; can read but not write: it has read_api, not api",
 		},
 		"a token without the API": {
 			run:  onlineIn(gitlabCLIRepository, scopes(`"read_user","read_repository"`)),
 			read: row("forge"),
-			want: "authenticates as tanuki (through glab); cannot use the API: it has read_user, read_repository, not api",
+			want: tanukiThroughGlab + "; cannot use the API: it has read_user, read_repository, not api",
 		},
 		"a refresh held back": {
 			run: slackDryRun(`"refresh_token":"slack-refresh-8888","access_token":"xoxe.xoxp-old",` +

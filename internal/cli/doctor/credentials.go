@@ -135,8 +135,8 @@ func credentialVerdict(outcomes ...error) error {
 
 // serviceDoers are the online transport once per HTTP-only service, each
 // outlining its requests in the request log under that service's name, as the
-// commands that wire the services do. The forge is not among them: forge.cli
-// can route it through gh or glab, which wiring.ReachForge decides.
+// commands that wire the services do. The forge is not among them: gh or glab
+// may carry its requests, which wiring.ReachForge decides.
 type serviceDoers struct {
 	jira      httpx.Doer
 	messaging httpx.Doer
@@ -173,12 +173,12 @@ func apiBase(repo forge.Repo) (string, bool) {
 }
 
 // checkForge asks the forge who the credential belongs to, reaching it the way
-// the commands do — through gh or glab when forge.cli routes it there — and
-// says how it was reached.
+// the commands do — through gh or glab when forge.cli routes it there, or
+// when no token is found — and says how it was reached.
 //
-// It reports the credential's SOURCE rather than the token: knowing which of
-// three places a credential was taken from, or that the forge's own CLI signed
-// the request, is what answers "why is it using that one?".
+// It reports the credential's SOURCE rather than the token: knowing which
+// place a credential was taken from, or that the forge's own CLI signed the
+// request with its own login, is what answers "why is it using that one?".
 func checkForge(ctx context.Context, run doctorRun, remote string) (credentialLine, error) {
 	repo, ok := forgeRepo(remote)
 	if !ok {
@@ -211,7 +211,7 @@ func checkForge(ctx context.Context, run doctorRun, remote string) (credentialLi
 
 	access, err := process.ReachForge(ctx, run.cfg.Forge, repo, base, requests)
 	if err != nil {
-		return noForgeToken(ctx, run.store, process.Available, repo, err)
+		return noForgeToken(ctx, run.store, repo, err)
 	}
 
 	client := forge.New(run.log.Wrap("forge", access.Doer), base, access.Token).On(repo.Kind)
@@ -220,56 +220,23 @@ func checkForge(ctx context.Context, run doctorRun, remote string) (credentialLi
 }
 
 // noForgeToken is the forge's line when the lookup of a token for repo failed
-// with err: missing when no source held one, and otherwise the forge not
-// reached, as when gh was stopped before it answered. A lookup cut short says
-// nothing of whether there is a token to find.
+// with err: missing when no source held one, which with the forge's CLI not
+// installed to carry the requests instead says how to keep one, or to sign the
+// CLI in; and otherwise the forge not reached, as when gh was stopped before
+// it answered. A lookup cut short says nothing of whether there is a token to
+// find.
 func noForgeToken(
-	ctx context.Context, store config.CredentialStore, available func(string) bool, repo forge.Repo, err error,
+	ctx context.Context, store config.CredentialStore, repo forge.Repo, err error,
 ) (credentialLine, error) {
 	if errors.Is(err, forge.ErrNoToken) && store != config.CredentialStoreFiles {
-		return credentialMissing("forge", noKeptForgeTokenMessage(available, repo.Kind, repo.Host))
+		return credentialMissing("forge", "none in the keychain — "+forge.KeychainSource(repo.Kind, repo.Host))
 	}
 
 	if errors.Is(err, forge.ErrNoToken) {
-		return credentialMissing("forge", noForgeTokenMessage(available, repo.Kind, repo.Host))
+		return credentialMissing("forge", "none — "+forge.Sources(repo.Kind, repo.Host))
 	}
 
 	return credentialFailed("forge", unansweredBecause(ctx, err)+" (looking for a token)", err)
-}
-
-// noForgeTokenMessage explains why no forge token resolved. When gh is the
-// forge's own tool and is installed, the resolver already ran it and it yielded
-// nothing, so the token is missing because gh is not signed in to this host —
-// which the generic list of sources cannot say, because to the resolver a
-// signed-out gh looks exactly like one that is not installed at all. An
-// installed glab is never asked for its token, so someone signed in with it
-// is told where the token is read from instead, and that forge.cli goes
-// through glab's own login.
-func noForgeTokenMessage(available func(string) bool, kind forge.Kind, host string) string {
-	switch {
-	case kind == forge.KindGitHub && available("gh"):
-		return fmt.Sprintf("gh is installed but not signed in to %s; run `gh auth login`", host)
-	case kind == forge.KindGitLab && available("glab"):
-		return "none — glab is installed, but its login is not read: " + forge.Sources(kind, host) +
-			", or turn on forge.cli to go through glab"
-	default:
-		return "none — " + forge.Sources(kind, host)
-	}
-}
-
-// noKeptForgeTokenMessage explains why no forge token resolved where a
-// keychain keeps credentials: the keychain item for host holds none, and is
-// the one place read. A gh or glab installed is never asked there, which a
-// person signed in with it would otherwise not know.
-func noKeptForgeTokenMessage(available func(string) bool, kind forge.Kind, host string) string {
-	message := "none in the keychain — " + forge.KeychainSource(host)
-
-	program := map[forge.Kind]string{forge.KindGitHub: "gh", forge.KindGitLab: "glab", forge.KindUnknown: ""}[kind]
-	if available(program) {
-		message += "; " + program + " is installed, but where a keychain keeps credentials its login is never asked"
-	}
-
-	return message
 }
 
 // askForge asks the forge who the credential belongs to, and says beside the

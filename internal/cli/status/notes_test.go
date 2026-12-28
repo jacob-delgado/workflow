@@ -120,10 +120,9 @@ func TestStatusSaysTheForgeIsNotSetUpWhenItHasNoToken(t *testing.T) {
 
 	// Arrange
 	server := clitest.JiraServer(t, http.StatusOK, clitest.IssueFixture("PROJ-7", "Bug", "Fix login"), new(atomic.Bool))
-	clitest.FakeGh(t, clitest.GhResponses{SignedOut: true})
 	repo := clitest.JiraFeatureRepo(t, server.URL)
-	// Not through gh's own transport, so the forge needs a token, and none is
-	// set or signed in.
+	// No token is set, and no gh is installed to carry the forge's requests
+	// with its own login.
 	clitest.WriteFile(
 		t, repo, `{"jira":{"base_url":"`+server.URL+`","token":"t"},"forge":{"kind":"github","host":"github.com"}}`,
 	)
@@ -147,8 +146,8 @@ func TestStatusSaysTheForgeIsNotSetUpOnceWhenItIsTheTrackerToo(t *testing.T) {
 
 	// Arrange
 	// No Jira, so the forge's issues are the tracker, and no token for the
-	// forge: the issue and the pull request are both unread for the one cause.
-	clitest.FakeGh(t, clitest.GhResponses{SignedOut: true})
+	// forge, nor a gh to carry its requests: the issue and the pull request
+	// are both unread for the one cause.
 	repo := clitest.GithubRepo(t, "fix/42-thing")
 	clitest.WriteFile(t, repo, `{"forge":{"kind":"github","host":"github.com"}}`)
 

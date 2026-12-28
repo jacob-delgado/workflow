@@ -127,6 +127,9 @@ or a coding agent such as Claude Code. Such a program can:
   search the Secret Service for the items whose `application` attribute is
   `workflow`; where there is no keychain, it can read the configuration file,
   the environment variable or the program's output the credential comes from.
+  `gh` and `glab` keep their login in a store of their own, and carry
+  workflow's forge requests where no token is kept, so it can run them as
+  workflow does.
 - **Watch the requests.** It can point `HTTPS_PROXY` at a proxy of its own, or
   `SSL_CERT_FILE` or `SSL_CERT_DIR` at certificates it chose, for the
   workflow it starts.

@@ -4,11 +4,14 @@
 package wiring_test
 
 // Where a keychain keeps credentials, the forge token is the keychain item
-// for the forge's host alone: GitHub's and GitLab's variables, gh's login,
-// forge.token and forge.cli are never read or run.
+// for the forge's host alone: GitHub's and GitLab's variables, `gh auth
+// token` and forge.token are never read or run. With no item for the host,
+// or with forge.cli on, the forge's own CLI carries the requests with its
+// own login, where it is installed, and no token is read at all.
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -21,8 +24,12 @@ import (
 // errProgramNotFound is a program no PATH holds.
 var errProgramNotFound = errors.New("not found")
 
-// itemForgeToken is the forge token the keychain's item keeps.
-const itemForgeToken = "item-forge-token-1111"
+// itemForgeToken is the forge token the keychain's item keeps, and
+// githubItem the item it keeps it in, github.com's.
+const (
+	itemForgeToken = "item-forge-token-1111"
+	githubItem     = "workflow-forge github.com"
+)
 
 // everyForgeSource is forge settings naming a token of their own and routing
 // the forge through its CLI.
@@ -31,15 +38,15 @@ func everyForgeSource() config.Forge {
 }
 
 // forgeAsking is an environment over system whose every variable is set and
-// whose every program, gh among them, fails the test as it is looked for.
-func forgeAsking(t *testing.T, system keychain.Memo) wiring.Environment {
-	t.Helper()
-
+// whose PATH holds installed alone, none of which is ever run.
+func forgeAsking(system keychain.Memo, installed ...string) wiring.Environment {
 	return wiring.Environment{
 		Getenv:   func(name string) string { return "variable-forge-token-of-" + name },
 		Keychain: system,
 		LookPath: func(name string) (string, error) {
-			t.Errorf("looked for %s on PATH", name)
+			if slices.Contains(installed, name) {
+				return "/usr/local/bin/" + name, nil
+			}
 
 			return "", errProgramNotFound
 		},
@@ -50,8 +57,8 @@ func TestReachForgeUnderTheKeychainCarriesTheItemsTokenAlone(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	held, system := macOSHolding(map[string]string{"workflow-forge github.com": itemForgeToken})
-	process := forgeAsking(t, system)
+	held, system := macOSHolding(map[string]string{githubItem: itemForgeToken})
+	process := forgeAsking(system)
 
 	// Act
 	access, err := process.ReachForge(t.Context(), everyForgeSource(), githubOwnerRepo(), githubAPI, overHTTP())
@@ -65,7 +72,7 @@ func TestReachForgeUnderTheKeychainCarriesTheItemsTokenAlone(t *testing.T) {
 		t.Errorf("ReachForge says %q, want %q", access.Via, want)
 	}
 
-	if asked := held.services(); len(asked) != 1 || asked[0] != "workflow-forge github.com" {
+	if asked := held.services(); len(asked) != 1 || asked[0] != githubItem {
 		t.Errorf("the keychain was asked for %q, want the forge's host's item alone", asked)
 	}
 }
@@ -75,14 +82,72 @@ func TestReachForgeUnderTheKeychainWithNoItemSaysHowToKeepOne(t *testing.T) {
 
 	// Arrange
 	_, system := macOSHolding(map[string]string{})
-	process := forgeAsking(t, system)
+	process := forgeAsking(system)
 
 	// Act
 	_, err := process.ReachForge(t.Context(), everyForgeSource(), githubOwnerRepo(), githubAPI, overHTTP())
 
 	// Assert
-	if !errors.Is(err, forge.ErrNoToken) || !strings.Contains(err.Error(), forge.KeychainSource("github.com")) {
-		t.Errorf("ReachForge = %v, want ErrNoToken saying %s", err, forge.KeychainSource("github.com"))
+	if !errors.Is(err, forge.ErrNoToken) || !strings.Contains(err.Error(), "or install gh and run `gh auth login`") {
+		t.Errorf("ReachForge = %v, want ErrNoToken saying how to keep one, or sign gh in", err)
+	}
+}
+
+func TestReachForgeUnderTheKeychainWithNoItemGoesThroughTheForgesCLI(t *testing.T) {
+	t.Parallel()
+
+	cases := map[string]struct {
+		repo    forge.Repo
+		base    string
+		program string
+	}{
+		"GitHub": {repo: githubOwnerRepo(), base: githubAPI, program: "gh"},
+		"GitLab": {repo: gitlabOwnerRepo(), base: gitlabAPI, program: "glab"},
+	}
+
+	for name, tt := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			// Arrange
+			_, system := macOSHolding(map[string]string{})
+			process := forgeAsking(system, tt.program)
+
+			// Act
+			access, err := process.ReachForge(t.Context(), config.Forge{}, tt.repo, tt.base, overHTTP())
+
+			// Assert
+			if want := "through " + tt.program + "'s own login"; err != nil || access.Via != want {
+				t.Fatalf("ReachForge = %v, saying %q; want %q", err, access.Via, want)
+			}
+
+			if access.Through != tt.program || strings.Contains(access.Token.Secret(), "variable-forge-token") {
+				t.Errorf("ReachForge went through %q carrying a token of the environment's; want %s and none",
+					access.Through, tt.program)
+			}
+		})
+	}
+}
+
+func TestReachForgeUnderTheKeychainGoesThroughTheCLIForgeCLITurnsOn(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	// An SSO gateway lets through only what the forge's CLI signs, so a token
+	// kept is not what the requests should carry.
+	held, system := macOSHolding(map[string]string{githubItem: itemForgeToken})
+	process := forgeAsking(system, "gh")
+
+	// Act
+	access, err := process.ReachForge(t.Context(), everyForgeSource(), githubOwnerRepo(), githubAPI, overHTTP())
+
+	// Assert
+	if err != nil || access.Through != "gh" || access.Token.Secret() == itemForgeToken {
+		t.Errorf("ReachForge = %v, through %q carrying %v; want gh's own login, no token", err, access.Through, access.Token)
+	}
+
+	if asked := held.services(); len(asked) != 0 {
+		t.Errorf("the keychain was asked for %q, want nothing: gh carries its own login", asked)
 	}
 }
 
@@ -109,7 +174,7 @@ func TestReachForgeUnderAKeychainThatCannotBeReadSaysSo(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	process := forgeAsking(t, onMacOSRunning(refusingEveryStore))
+	process := forgeAsking(onMacOSRunning(refusingEveryStore))
 
 	// Act
 	_, err := process.ReachForge(t.Context(), everyForgeSource(), githubOwnerRepo(), githubAPI, overHTTP())

@@ -55,8 +55,10 @@ func setUpCauses() []setUpCause {
 			"jira.headers value with `workflow secret set jira-header <Name>`, or, where there is no " +
 			"keychain, set jira.token, or check that jira.token_command or jira.token_env gives one — " +
 			"workflow doctor --online tests it"},
-		{forge.ErrNoToken, "no forge token was found; for GitHub set $GITHUB_TOKEN or sign in with gh, for GitLab " +
-			"set $GITLAB_TOKEN, or set forge.token; workflow doctor names where it looks for this repository"},
+		{forge.ErrNoToken, "no forge token was found, nor gh or glab to go through; keep one with " +
+			"`workflow secret set forge`, or install gh for GitHub or glab for GitLab and sign in with it, or, " +
+			"where there is no keychain, set $GITHUB_TOKEN, $GITLAB_TOKEN or forge.token; workflow doctor names " +
+			"where it looks for this repository"},
 		{forge.ErrNotARemote, "the base remote (upstream in a fork's clone, else origin), or a branch's push " +
 			"remote, does not name a repository on a forge; point it at the repository"},
 		{forge.ErrUnknownForge, "cannot tell which forge this repository is on; set forge.kind and forge.host"},

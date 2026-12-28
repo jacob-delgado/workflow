@@ -157,10 +157,12 @@ repeats all of this at the terminal.
 
 ### Reaching a forge behind SSO
 
-If a bare token cannot reach your forge — an SSO gateway in front of it, say —
-set `forge.cli` to `true`. workflow then routes its GitHub or GitLab API calls
-through `gh` or `glab`, reusing the login those tools already hold, and falls
-back to HTTP when the tool is not installed.
+With no forge token set, workflow already routes its GitHub or GitLab API
+calls through `gh` or `glab` where it is installed, reusing the login those
+tools already hold. If a token you keep cannot reach your forge — an SSO
+gateway in front of it, say — set `forge.cli` to `true`: the calls then go
+through the tool even where a token is found, and fall back to HTTP when the
+tool is not installed.
 
 ### Keeping the tokens safe
 

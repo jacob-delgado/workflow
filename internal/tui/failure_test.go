@@ -145,7 +145,7 @@ func TestARailSpeaksInBrief(t *testing.T) {
 			start:   newWorld,
 			prepare: func(w *world) { w.reviewsErr = fmt.Errorf("listing review requests: %w", forge.ErrUnauthorized) },
 			keys:    []string{"6"},
-			want:    "✗ the forge token is not valid",
+			want:    "✗ forge credential not accepted",
 		},
 		"the Review rail, when a program it waited on timed out": {
 			start: withoutPull,

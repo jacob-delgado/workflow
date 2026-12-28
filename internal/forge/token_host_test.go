@@ -193,12 +193,14 @@ func TestSourcesNamesWhatWouldBeReadForTheHost(t *testing.T) {
 		},
 		"GitLab's own host": {
 			kind: forge.KindGitLab, host: gitlabHost,
-			want:     []string{"$" + gitlabToken, tokenKey},
+			want:     []string{"$" + gitlabToken, "`glab auth login`", tokenKey},
 			unwanted: []string{hostForGitLab, ghAuth, hostKey},
 		},
 		"another GitLab host": {
 			kind: forge.KindGitLab, host: onPremHost,
-			want:     []string{"$" + gitlabToken, "$" + hostForGitLab, onPremHost, tokenKey, hostKey},
+			want: []string{
+				"$" + gitlabToken, "$" + hostForGitLab, "glab auth login --hostname " + onPremHost, tokenKey, hostKey,
+			},
 			unwanted: []string{ghAuth},
 		},
 	}

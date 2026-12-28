@@ -332,27 +332,37 @@ func TestRealKeychainIgnoresEachForgeTokenVariable(t *testing.T) {
 	}
 }
 
-func TestRealKeychainNeverAsksGhOrGlabUnderForgeCLI(t *testing.T) {
-	for _, forgeKind := range []string{"github", "gitlab"} {
+func TestRealKeychainGoesThroughGhOrGlabUnderForgeCLI(t *testing.T) {
+	for forgeKind, program := range map[string]string{"github": "gh", "gitlab": "glab"} {
 		t.Run(forgeKind, func(t *testing.T) {
 			// Arrange
+			// The token kept is not what the requests carry: forge.cli hands
+			// them to the forge's CLI, which here prints a canary, no answer.
 			world, glabRan := forgeIgnoring(t, forgeKind, `{"forge": {"cli": true}}`)
+			ran := map[string]string{"gh": world.marker, "glab": glabRan}[program]
 
 			// Act
 			printed, err := clitest.RunStreamsAt(t, world.where, clitest.UnusedPrompt(t), "doctor", "--online")
 
 			// Assert
-			if !strings.Contains(world.service.sent(), world.kept[0]) {
-				t.Errorf("doctor --online = %v; the forge was not sent the token kept:\n%s", err, printed.Stdout)
+			_, statErr := os.Stat(ran)
+			if statErr != nil {
+				t.Errorf("doctor --online = %v; %s never ran (%v):\n%s", err, program, statErr, printed.Stdout)
 			}
 
-			_, statErr := os.Stat(glabRan)
-			if !errors.Is(statErr, fs.ErrNotExist) {
-				t.Errorf("glab ran (%v)", statErr)
+			if strings.Contains(world.service.sent(), world.kept[0]) {
+				t.Error("the forge was sent the token kept, which forge.cli routes around")
 			}
 
-			world.requireNeverSent(t, printed)
-			requireListed(t, printed, "forge.cli in ~/.workflow.json")
+			if strings.Contains(printed.Stdout+printed.Stderr, world.planted) {
+				t.Errorf("the output holds what %s printed", program)
+			}
+
+			requireNowhere(t, world.where, printed, world.kept...)
+
+			if strings.Contains(printed.Stdout+printed.Stderr, "forge.cli in ~/.workflow.json") {
+				t.Errorf("doctor names forge.cli among the sources it ignores:\n%s", printed.Stdout)
+			}
 		})
 	}
 }

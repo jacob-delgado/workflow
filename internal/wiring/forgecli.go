@@ -14,29 +14,25 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jacob-delgado/workflow/internal/config"
 	"github.com/jacob-delgado/workflow/internal/forge"
 	"github.com/jacob-delgado/workflow/internal/proc"
 )
 
-// forgeTransport chooses how forge requests travel: through the forge's own CLI
-// when forge.cli asks for it and the tool is installed, each bounded by
-// requests' timeout, and otherwise over requests' HTTP client. The bool
-// reports that the CLI was chosen, so the caller knows the request carries its
-// own authentication and no token is required.
-func (e Environment) forgeTransport(
-	settings config.Forge, repo forge.Repo, base string, requests Requests,
-) (forge.Doer, bool) {
-	if !settings.CLI {
-		return requests.HTTP, false
+// throughCLI is how requests reach repo's forge at base through the forge's
+// own CLI, gh or glab, which signs each with the login it already holds, each
+// run bounded by requests' timeout; false where the CLI is not installed.
+func (e Environment) throughCLI(repo forge.Repo, base string, requests Requests) (ForgeAccess, bool) {
+	program, known := forge.CLIProgram(repo.Kind)
+	if !known || !e.Available(program) {
+		return ForgeAccess{}, false
 	}
 
-	program, ok := forgeProgram(repo.Kind)
-	if !ok || !e.Available(program) {
-		return requests.HTTP, false
-	}
-
-	return forgeCLIDoer(e.captureWithin(requests.Timeout), program, base, repo.Kind), true
+	return ForgeAccess{
+		Doer:    forgeCLIDoer(e.captureWithin(requests.Timeout), program, base, repo.Kind),
+		Token:   cliToken,
+		Via:     "through " + program + "'s own login",
+		Through: program,
+	}, true
 }
 
 // captureWithin is capture bounded by timeout.
@@ -56,20 +52,6 @@ const cliToken = "workflow-signed-by-the-forge-cli"
 // forgeCapture runs a program with a request body on standard input and returns
 // its standard output, the seam the CLI transport is tested through.
 type forgeCapture func(ctx context.Context, program proc.Command, input []byte) ([]byte, error)
-
-// forgeProgram is the command-line tool that speaks a forge's API: gh for
-// GitHub, glab for GitLab. An unknown forge has none.
-func forgeProgram(kind forge.Kind) (string, bool) {
-	//nolint:exhaustive // KindUnknown has no program on purpose; its lookup miss is the false below.
-	programs := map[forge.Kind]string{
-		forge.KindGitHub: "gh",
-		forge.KindGitLab: "glab",
-	}
-
-	program, ok := programs[kind]
-
-	return program, ok
-}
 
 // forgeCLIDoer routes a forge request through gh or glab's `api` command instead
 // of net/http, so the login the shell already holds — which an SSO gateway may

@@ -281,22 +281,52 @@ func TokenVariables() []string {
 	}
 }
 
-// KeychainSource says how to keep a token for host where a keychain keeps
-// credentials, which read it from the keychain item for host alone.
-func KeychainSource(host string) string {
-	return "keep one with `workflow secret set forge " + Hostname(host) + "`"
+// KeychainSource says how to give workflow what reaches host on kind's forge
+// where a keychain keeps credentials, which read a token from the keychain
+// item for host alone: keep one there, or sign in the forge's own CLI, which
+// carries the requests with its own login where no token is kept.
+func KeychainSource(kind Kind, host string) string {
+	keep := "keep one with `workflow secret set forge " + Hostname(host) + "`"
+
+	program, ok := CLIProgram(kind)
+	if !ok {
+		return keep
+	}
+
+	return keep + ", or install " + program + " and run " + cliLogin(program, host)
 }
 
-// Sources says where a token for a host would be read from, for telling someone
-// who has none what to set. It names only what Resolve would read for that host.
+// CLIProgram is the command-line tool that speaks a forge's API with a login
+// of its own: gh for GitHub, glab for GitLab. An unknown forge has none.
+func CLIProgram(kind Kind) (string, bool) {
+	program := map[Kind]string{KindGitHub: "gh", KindGitLab: "glab", KindUnknown: ""}[kind]
+
+	return program, program != ""
+}
+
+// cliLogin is the command that signs program in to host, quoted: with no
+// hostname for the host each tool signs in to by default.
+func cliLogin(program, host string) string {
+	name := Hostname(host)
+	if name == githubCom || name == gitlabCom {
+		return "`" + program + " auth login`"
+	}
+
+	return "`" + program + " auth login --hostname " + name + "`"
+}
+
+// Sources says where a token for a host would be read from, or what carries
+// the requests without one, for telling someone who has none what to set. It
+// names only what Resolve would read for that host, and the forge's CLI.
 func Sources(kind Kind, host string) string {
 	name := Hostname(host)
 
 	switch {
 	case kind == KindGitLab && name == gitlabCom:
-		return "set $GITLAB_TOKEN, or set forge.token"
+		return "set $GITLAB_TOKEN, run `glab auth login`, or set forge.token"
 	case kind == KindGitLab:
-		return "set $GITLAB_TOKEN with $GITLAB_HOST naming " + name + ", or set forge.token with forge.host"
+		return "set $GITLAB_TOKEN with $GITLAB_HOST naming " + name + ", run " + cliLogin("glab", host) +
+			", or set forge.token with forge.host"
 	case name == githubCom:
 		return "set $GITHUB_TOKEN, run `gh auth login`, or set forge.token"
 	case githubsOwn(host):

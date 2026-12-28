@@ -5,7 +5,8 @@ package cli_test
 
 // Where a keychain keeps credentials, the forge token is the keychain item
 // for the forge's host alone, and each run warns once of every other source
-// of one: a variable, forge.token and forge.cli.
+// of one: a variable and forge.token. forge.cli is no such source, gh or glab
+// carrying the requests with their own login, and is not warned of.
 
 import (
 	"strings"
@@ -28,11 +29,14 @@ func TestEachForgeSourceTheKeychainIgnoresIsWarnedOfOnce(t *testing.T) {
 	// Assert
 	for _, warning := range []string{
 		"$GITHUB_TOKEN in the environment is ignored", "forge.token in ~/.workflow.json is ignored",
-		"forge.cli in ~/.workflow.json is ignored",
 	} {
 		if err != nil || strings.Count(printed.Stderr, warning) != 1 {
 			t.Errorf("config show = %v, stderr %q; want %q once", err, printed.Stderr, warning)
 		}
+	}
+
+	if strings.Contains(printed.Stderr, "forge.cli") {
+		t.Errorf("stderr %q warns of forge.cli, which carries no credential", printed.Stderr)
 	}
 
 	if strings.Contains(printed.Stdout+printed.Stderr, "forge-token") {

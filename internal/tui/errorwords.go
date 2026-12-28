@@ -204,9 +204,11 @@ func forgeErrors() []knownError {
 			brief: "forge.kind needs forge.host",
 			full:  "`forge.kind` is set without `forge.host`. Add the host it describes.",
 		}},
-		// The full sentence for a token the forge turned down is forge.Advice's,
-		// the one the web shows too, naming the forge and the scope it asks for.
-		{forge.ErrUnauthorized, wording{brief: "the forge token is not valid", full: "", whole: false}},
+		// The full sentence for a credential the forge turned down is
+		// forge.Advice's, the one the web shows too, naming the forge and the
+		// scope it asks for. It says credential, not token: gh's or glab's own
+		// login carries the requests where no token is found.
+		{forge.ErrUnauthorized, wording{brief: "forge credential not accepted", full: "", whole: false}},
 		{forge.ErrRefused, wording{brief: "the forge refused the request", full: "", whole: false}},
 		{forge.ErrNoAPI, wording{
 			brief: "no forge API at that address",
