@@ -96,6 +96,24 @@ func (e CIState) Valid() bool {
 	}
 }
 
+// Defines values for CallerKind.
+const (
+	CallerKindAgent CallerKind = "agent"
+	CallerKindOwner CallerKind = "owner"
+)
+
+// Valid indicates whether the value is a known member of the CallerKind enum.
+func (e CallerKind) Valid() bool {
+	switch e {
+	case CallerKindAgent:
+		return true
+	case CallerKindOwner:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ChangeKind.
 const (
 	ChangeKindConflicted ChangeKind = "conflicted"
@@ -234,6 +252,27 @@ func (e GitOperation) Valid() bool {
 	case GitOperationRebase:
 		return true
 	case GitOperationRevert:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GrantedTier.
+const (
+	GrantedTierLocal  GrantedTier = "local"
+	GrantedTierNotify GrantedTier = "notify"
+	GrantedTierRead   GrantedTier = "read"
+)
+
+// Valid indicates whether the value is a known member of the GrantedTier enum.
+func (e GrantedTier) Valid() bool {
+	switch e {
+	case GrantedTierLocal:
+		return true
+	case GrantedTierNotify:
+		return true
+	case GrantedTierRead:
 		return true
 	default:
 		return false
@@ -1262,6 +1301,30 @@ type ActivityYear struct {
 	Year   int             `json:"year"`
 }
 
+// AgentSession An agent session as anyone may see it, never its token: an id its owner revokes it by, the name its owner gave it, the highest tier of write it may make, and when it expires.
+type AgentSession struct {
+	Expires time.Time `json:"expires"`
+	ID      string    `json:"id"`
+	Name    string    `json:"name"`
+
+	// Tier The highest tier of write an agent session may make: read changes nothing, local only this machine, and notify the tracker or the forge too. No agent session is granted more.
+	Tier GrantedTier `json:"tier"`
+}
+
+// AgentSessionGrant What an agent session is handed over with: a name to know it by, the highest tier of write it may make, and how many hours it lasts, 8 when none are named.
+type AgentSessionGrant struct {
+	Hours *int   `json:"hours,omitempty"`
+	Name  string `json:"name"`
+
+	// Tier The highest tier of write an agent session may make: read changes nothing, local only this machine, and notify the tracker or the forge too. No agent session is granted more.
+	Tier GrantedTier `json:"tier"`
+}
+
+// AgentSessions The live agent sessions this run has handed over.
+type AgentSessions struct {
+	Sessions []AgentSession `json:"sessions"`
+}
+
 // AnnounceMentions Whom to tag with the post. The linked user owners are tagged from what is kept, not from the request; users are the ones the preview showed tagged, so a post whose kept links changed since is refused rather than tagging someone else. groups name the user groups checked, each one the announcement offered.
 type AnnounceMentions struct {
 	Groups []string `json:"groups"`
@@ -1445,6 +1508,16 @@ type CI struct {
 
 // CIState defines model for CIState.
 type CIState string
+
+// Caller Who presented the session a request was admitted under: owner, the person who started the run, or agent, a program the owner handed an agent session over to, which agent describes.
+type Caller struct {
+	// Agent The agent session presented; absent for the owner.
+	Agent *AgentSession `json:"agent,omitempty"`
+	Kind  CallerKind    `json:"kind"`
+}
+
+// CallerKind defines model for Caller.Kind.
+type CallerKind string
 
 // Change defines model for Change.
 type Change struct {
@@ -1775,6 +1848,9 @@ type GitOnlyHook struct {
 // GitOperation The git operation stopped part way in the work tree, which git finishes with --continue or ends with --abort; none when nothing is.
 type GitOperation string
 
+// GrantedTier The highest tier of write an agent session may make: read changes nothing, local only this machine, and notify the tracker or the forge too. No agent session is granted more.
+type GrantedTier string
+
 // GroupTag A user group an announcement offers to tag.
 type GroupTag struct {
 	// Checked Whether it starts checked — a team owning the changed paths links it, or it was chosen last time.
@@ -1785,6 +1861,15 @@ type GroupTag struct {
 
 	// Slack A Slack user or user group, by its ID and the name Slack shows for it.
 	Slack SlackTarget `json:"slack"`
+}
+
+// HandedOverAgentSession An agent session just handed over, and the file it was handed over in, which only you can read and which holds its token.
+type HandedOverAgentSession struct {
+	// File The file's absolute path.
+	File string `json:"file"`
+
+	// Session An agent session as anyone may see it, never its token: an id its owner revokes it by, the name its owner gave it, the highest tier of write it may make, and when it expires.
+	Session AgentSession `json:"session"`
 }
 
 // Health defines model for Health.
@@ -3358,6 +3443,9 @@ type GetSlackMembersParams struct {
 
 // PostActivityJSONRequestBody defines body for PostActivity for application/json ContentType.
 type PostActivityJSONRequestBody = ActivityPostRequest
+
+// HandOverAgentSessionJSONRequestBody defines body for HandOverAgentSession for application/json ContentType.
+type HandOverAgentSessionJSONRequestBody = AgentSessionGrant
 
 // AnnounceJSONRequestBody defines body for Announce for application/json ContentType.
 type AnnounceJSONRequestBody = AnnounceRequest

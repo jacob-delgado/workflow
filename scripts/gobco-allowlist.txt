@@ -56,6 +56,11 @@ internal/webserver/config.go configDTO any 2 err != nil
 internal/webserver/config.go fromDTO any 1 err != nil
 internal/webserver/stream.go sendEvent any 1 err != nil
 
+# The contract admits a hand-over only of a tier an agent session may be
+# granted, read, local or notify, for 1 to 24 hours, so the request validator
+# refuses every grant edge.Sessions.HandOver would before the server sees it.
+internal/webserver/agentsessions.go server.HandOverAgentSession any 1 err != nil
+
 # A directory handed over in is narrowed to its owner only once it was
 # found a directory its user owns, which a chmod refuses only on a failing
 # system; and a file just opened for writing is refused a write or a close

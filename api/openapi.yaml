@@ -98,6 +98,10 @@ tags:
       Whom each code owner is on Slack, and the user groups a repository
       may tag, kept between sessions; and the Slack directory they are
       picked from.
+  - name: sessions
+    description: >-
+      Who asked, and the agent sessions the owner hands over to programs,
+      lists and revokes.
   - name: events
     description: >-
       A live stream of state snapshots, pushed on connect and then every few
@@ -3085,6 +3089,106 @@ paths:
               schema: {$ref: "#/components/schemas/Problem"}
         default: {$ref: "#/components/responses/Problem"}
 
+  /api/session:
+    get:
+      operationId: getSession
+      x-tier: read
+      summary: Who presented the session this request was admitted under.
+      description: >-
+        Says whether the request presented the owner's session, the one the
+        address the run printed carries, or an agent session the owner handed
+        over, and for an agent session what it is: its tier and when it
+        ends. A program handed an agent session reads it to learn what it
+        may do.
+      tags: [sessions]
+      responses:
+        "200":
+          description: Who asked.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Caller"}
+        default: {$ref: "#/components/responses/Problem"}
+
+  /api/agent-sessions:
+    get:
+      operationId: listAgentSessions
+      x-tier: read
+      summary: The agent sessions this run has handed over that are still live.
+      description: >-
+        Every agent session handed over in this run that has neither expired
+        nor been revoked, in the order they were handed over; never a token.
+        An agent session ends with the run, so a new run lists none.
+      tags: [sessions]
+      responses:
+        "200":
+          description: The live agent sessions.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AgentSessions"}
+        default: {$ref: "#/components/responses/Problem"}
+    post:
+      operationId: handOverAgentSession
+      x-tier: credential
+      summary: Hand an agent session over, in a file only you can read.
+      description: >-
+        Makes an agent session of the tier asked, read, local or notify,
+        lasting the hours asked, 8 when none are, 24 at most and never past
+        this run, and writes what a program needs to reach the API as it,
+        its token among them, to a file only you can read:
+        ~/Library/Application Support/workflow on macOS and
+        $XDG_RUNTIME_DIR/workflow on Linux. The answer names the file and
+        never carries the token. Only the owner hands one over: an agent
+        session asking is refused 403 with not_granted. Refused with 422
+        where there is nowhere to write the file, and with 403 under
+        --dry-run, by the guard every write passes.
+      tags: [sessions]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/AgentSessionGrant"}
+      responses:
+        "201":
+          description: The agent session, and the file it was handed over in.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/HandedOverAgentSession"}
+        "422":
+          description: There is nowhere to write the file, or it could not be written.
+          content:
+            application/problem+json:
+              schema: {$ref: "#/components/schemas/Problem"}
+        default: {$ref: "#/components/responses/Problem"}
+
+  /api/agent-sessions/{id}:
+    delete:
+      operationId: revokeAgentSession
+      x-tier: credential
+      summary: Revoke an agent session.
+      description: >-
+        Ends the agent session at once and takes its file away: a request
+        presenting it from now on is answered 401, and a read it holds
+        open, the event stream among them, ends; a write it made goes on.
+        Only the owner revokes one: an agent session asking is refused 403
+        with not_granted. Refused with 404 when no live agent session of
+        this run has the id, and with 403 under --dry-run.
+      tags: [sessions]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The agent session's id, as the list gives it.
+          schema: {type: string, minLength: 1}
+      responses:
+        "204":
+          description: The agent session has ended, and its file is gone.
+        "404":
+          description: No live agent session of this run has that id.
+          content:
+            application/problem+json:
+              schema: {$ref: "#/components/schemas/Problem"}
+        default: {$ref: "#/components/responses/Problem"}
+
 components:
   securitySchemes:
     session:
@@ -3252,6 +3356,80 @@ components:
           description: >-
             Whether a favorite can be marked or forgotten here: false when the
             store keeps nothing, or under --dry-run.
+      additionalProperties: false
+
+    Caller:
+      type: object
+      description: >-
+        Who presented the session a request was admitted under: owner, the
+        person who started the run, or agent, a program the owner handed an
+        agent session over to, which agent describes.
+      required: [kind]
+      properties:
+        kind:
+          type: string
+          enum: [owner, agent]
+        agent:
+          description: The agent session presented; absent for the owner.
+          nullable: true
+          x-omitempty: true
+          allOf: [{$ref: "#/components/schemas/AgentSession"}]
+      additionalProperties: false
+
+    AgentSession:
+      type: object
+      description: >-
+        An agent session as anyone may see it, never its token: an id its
+        owner revokes it by, the name its owner gave it, the highest tier of
+        write it may make, and when it expires.
+      required: [id, name, tier, expires]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        tier: {$ref: "#/components/schemas/GrantedTier"}
+        expires: {type: string, format: date-time}
+      additionalProperties: false
+
+    GrantedTier:
+      type: string
+      description: >-
+        The highest tier of write an agent session may make: read changes
+        nothing, local only this machine, and notify the tracker or the
+        forge too. No agent session is granted more.
+      enum: [read, local, notify]
+
+    AgentSessions:
+      type: object
+      description: The live agent sessions this run has handed over.
+      required: [sessions]
+      properties:
+        sessions:
+          type: array
+          items: {$ref: "#/components/schemas/AgentSession"}
+      additionalProperties: false
+
+    AgentSessionGrant:
+      type: object
+      description: >-
+        What an agent session is handed over with: a name to know it by, the
+        highest tier of write it may make, and how many hours it lasts, 8
+        when none are named.
+      required: [name, tier]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 80}
+        tier: {$ref: "#/components/schemas/GrantedTier"}
+        hours: {type: integer, minimum: 1, maximum: 24}
+      additionalProperties: false
+
+    HandedOverAgentSession:
+      type: object
+      description: >-
+        An agent session just handed over, and the file it was handed over
+        in, which only you can read and which holds its token.
+      required: [session, file]
+      properties:
+        session: {$ref: "#/components/schemas/AgentSession"}
+        file: {type: string, description: "The file's absolute path."}
       additionalProperties: false
 
     DirectoryChoice:

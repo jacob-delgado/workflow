@@ -984,7 +984,7 @@ errors]({{< relref "/docs/errors" >}}) lists the codes.
 ## Scripting the API
 
 These requests answer what a section shows, for a script on the same
-machine: eight reads, and the Repositories section's three writes — a `PUT`
+machine: nine reads, and the Repositories section's three writes — a `PUT`
 that switches where the server works, and a `PUT` and a `DELETE` on one path
 that keep or forget a favorite. The page takes the first four reads from its
 stream, and makes the others as its sections need them.
@@ -1003,6 +1003,7 @@ describes each answer's fields, and every other request the API serves.
 | `PUT` / `DELETE /api/repositories/favorites` | Keep a directory as a favorite, or forget it |
 | `GET /api/directories` | The directories in one, or those whose names start with a prefix, to browse for one to switch to; a listing cut short at its limit gives that limit as `truncated_to` |
 | `GET /api/tasks` | Your pending Taskwarrior tasks, most urgent first, waiting ones included, with the active context and whether a sync backend is set |
+| `GET /api/session` | Who presented the session: the owner, or an agent session with its tier and when it ends |
 
 Every request presents the run's session, the part of the printed address
 after `#session=`, as `Authorization: Bearer <session>`; one without it is

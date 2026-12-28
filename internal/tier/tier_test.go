@@ -170,6 +170,7 @@ func TestEveryWriteHasItsTier(t *testing.T) {
 
 		tier.UpdateConfig: tier.Credential, tier.SetUp: tier.Credential,
 		tier.SwitchRepository: tier.Credential, tier.ChooseFolder: tier.Credential,
+		tier.HandOverAgentSession: tier.Credential, tier.RevokeAgentSession: tier.Credential,
 	}
 
 	for _, write := range tier.Writes() {
@@ -239,6 +240,7 @@ func TestEveryWriteThatReplacesWhatWasThereIsDestructive(t *testing.T) {
 		tier.Push: false, tier.Commit: false, tier.AddTask: false, tier.TrackIssue: false,
 		tier.SyncTasks: false, tier.StartTask: false, tier.StopTask: false, tier.AnnotateTask: false,
 		tier.PostActivity: false, tier.AddFavorite: false, tier.ChooseFolder: false,
+		tier.HandOverAgentSession: false,
 
 		tier.TransitionIssue: true, tier.ChangeStatus: true, tier.AssignIssue: true,
 		tier.StartRun: true, tier.SetUpHooks: true, tier.StopRun: true, tier.Discard: true,
@@ -247,7 +249,7 @@ func TestEveryWriteThatReplacesWhatWasThereIsDestructive(t *testing.T) {
 		tier.SetRepoGroups: true, tier.LinkBranchIssue: true, tier.UnlinkBranchIssue: true,
 		tier.CancelQueuedAnnouncement: true, tier.EditPullRequest: true, tier.OpenPullRequest: true,
 		tier.UndoTasks: true, tier.CompleteTask: true, tier.ModifyTask: true,
-		tier.SwitchRepository: true, tier.RemoveFavorite: true,
+		tier.SwitchRepository: true, tier.RemoveFavorite: true, tier.RevokeAgentSession: true,
 	}
 
 	for _, write := range tier.Writes() {

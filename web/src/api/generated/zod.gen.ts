@@ -59,6 +59,57 @@ export const zRepositories = z.object({
 });
 
 /**
+ * The highest tier of write an agent session may make: read changes nothing, local only this machine, and notify the tracker or the forge too. No agent session is granted more.
+ */
+export const zGrantedTier = z.enum([
+    'read',
+    'local',
+    'notify'
+]);
+
+/**
+ * An agent session as anyone may see it, never its token: an id its owner revokes it by, the name its owner gave it, the highest tier of write it may make, and when it expires.
+ */
+export const zAgentSession = z.object({
+    id: z.string(),
+    name: z.string(),
+    tier: zGrantedTier,
+    expires: z.iso.datetime({ offset: true })
+});
+
+/**
+ * Who presented the session a request was admitted under: owner, the person who started the run, or agent, a program the owner handed an agent session over to, which agent describes.
+ */
+export const zCaller = z.object({
+    kind: z.enum(['owner', 'agent']),
+    agent: zAgentSession.nullish()
+});
+
+/**
+ * The live agent sessions this run has handed over.
+ */
+export const zAgentSessions = z.object({
+    sessions: z.array(zAgentSession)
+});
+
+/**
+ * What an agent session is handed over with: a name to know it by, the highest tier of write it may make, and how many hours it lasts, 8 when none are named.
+ */
+export const zAgentSessionGrant = z.object({
+    name: z.string().min(1).max(80),
+    tier: zGrantedTier,
+    hours: z.int().gte(1).lte(24).optional()
+});
+
+/**
+ * An agent session just handed over, and the file it was handed over in, which only you can read and which holds its token.
+ */
+export const zHandedOverAgentSession = z.object({
+    session: zAgentSession,
+    file: z.string()
+});
+
+/**
  * A directory, as an absolute path.
  */
 export const zDirectoryChoice = z.object({
@@ -2023,3 +2074,29 @@ export const zChooseFolderResponse = z.union([
     zChosenFolder,
     z.void()
 ]);
+
+/**
+ * Who asked.
+ */
+export const zGetSessionResponse = zCaller;
+
+/**
+ * The live agent sessions.
+ */
+export const zListAgentSessionsResponse = zAgentSessions;
+
+export const zHandOverAgentSessionBody = zAgentSessionGrant;
+
+/**
+ * The agent session, and the file it was handed over in.
+ */
+export const zHandOverAgentSessionResponse = zHandedOverAgentSession;
+
+export const zRevokeAgentSessionPath = z.object({
+    id: z.string().min(1)
+});
+
+/**
+ * The agent session has ended, and its file is gone.
+ */
+export const zRevokeAgentSessionResponse = z.void();
