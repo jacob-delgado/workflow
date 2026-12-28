@@ -39,7 +39,7 @@ internal/cli/pr/      the pull or merge request's flow: workflow pr, and workflo
 internal/cli/secret/  workflow secret: keeping a credential in the keychain, and removing it
 internal/config/      .workflow.json loading, saving, redaction, validation
 internal/keychain/    storing a token in the OS keychain and reading it back
-internal/credentials/ where each credential is read from, and which sources a keychain ignores
+internal/credentials/ where each credential is read from, which sources a keychain ignores, and who else sees one
 internal/setup/       the first run: where the file goes, the Jira check, the token kept where credentials are
 internal/seams/       the seams every surface shares, over domain and loop types
 internal/wiring/      connects every surface's seams to the real clients

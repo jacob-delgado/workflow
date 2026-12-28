@@ -97,7 +97,7 @@ func secretService(refusal error) keychain.Runner {
 // onLinux is a Linux with secret-tool, run through run.
 func onLinux(run keychain.Runner) keychain.Platform {
 	return keychain.Platform{
-		GOOS: "linux", Run: run, Exists: func(path string) bool { return path == "/usr/bin/secret-tool" },
+		GOOS: linux, Run: run, Exists: func(path string) bool { return path == "/usr/bin/secret-tool" },
 		Getenv: func(string) string { return "" },
 	}
 }
@@ -109,10 +109,10 @@ func TestTheStoreOfEachFinding(t *testing.T) {
 		platform keychain.Platform
 		want     config.CredentialStore
 	}{
-		"macOS":                   {platform: keychain.Platform{GOOS: "darwin"}, want: config.CredentialStoreMacOSKeychain},
+		"macOS":                   {platform: keychain.Platform{GOOS: macOS}, want: config.CredentialStoreMacOSKeychain},
 		"a Secret Service":        {platform: onLinux(secretService(nil)), want: config.CredentialStoreSecretService},
 		"a locked Secret Service": {platform: onLinux(secretService(errLocked)), want: config.CredentialStoreSecretService},
-		"no keychain":             {platform: keychain.Platform{GOOS: "linux"}, want: config.CredentialStoreFiles},
+		"no keychain":             {platform: keychain.Platform{GOOS: linux}, want: config.CredentialStoreFiles},
 	}
 
 	for name, tt := range cases {

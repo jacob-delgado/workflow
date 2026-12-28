@@ -3,8 +3,9 @@
 
 // Package credentials says where each credential is read from: the keychain
 // alone where one is available, else the files, the environment and
-// programs; and which sources a keychain leaves ignored, by where they are
-// and their key, never their value.
+// programs; which sources a keychain leaves ignored, by where they are and
+// their key, never their value; and who besides its services can see a
+// credential, by variable, key and host, never a credential or a login.
 package credentials
 
 import (
