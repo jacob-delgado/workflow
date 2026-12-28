@@ -72,7 +72,7 @@ The guards in 2 and 3, and the app's refusal of any other method, answer in
 plain text; that boundary stays. The validator answers as problem details,
 through `problem.Write`: `unauthorized` without the session, `not_found` and
 `method_not_allowed` for a route the spec lacks, `bad_request` for a request
-that does not match it. The session (`edge.Session`, `edge/guard.go`) rides
+that does not match it. The session (`edge.Session`, `edge/session.go`) rides
 the fragment of the address the server prints, which no browser sends to a
 server; the page keeps it and presents it where the contract's security
 schemes say, a bearer token or, for the event stream, a query parameter.
