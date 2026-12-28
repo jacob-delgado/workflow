@@ -61,6 +61,11 @@ internal/httpx 98
 # internal/keychain keeps a token in the OS keychain and reads it back.
 internal/keychain 98
 
+# internal/loopback receives a browser login's redirect on this machine: it
+# carries the Slack login's code and holds its state check, so an arm it
+# misses takes a redirect this login did not start, or never ends a wait.
+internal/loopback 98
+
 # internal/mcpserver serves workflow to a coding agent: an arm it misses
 # offers a write past the session's tier, or makes one under --dry-run.
 internal/mcpserver 97

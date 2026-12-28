@@ -77,6 +77,7 @@ internal/messaging/directory/ the Slack directory people are tagged from, read o
 internal/slackauth/   the Slack user token: refreshing, storing, locking
 internal/taskwarrior/ finding Taskwarrior and reading and changing its tasks
 internal/httpx/       the redirect-refusing HTTP transport the clients share
+internal/loopback/    the one redirect a browser login sends back to this machine, caught without a goroutine
 internal/fileowner/   who owns a file, as Unix keeps it
 internal/filelock/    an advisory lock on an open file
 internal/gitrepo/     reading and changing the repository through git
