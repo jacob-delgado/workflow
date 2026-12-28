@@ -70,11 +70,7 @@ func jiraDeps(settings config.Jira, jiraClient *jiraConnection) seams.Jira {
 				return client.AddComment(ctx, issueKey, text)
 			})
 		},
-		Activity: func(ctx context.Context, start, end time.Time) (jira.Activity, error) {
-			return askJira(ctx, jiraClient, func(client jira.Client) (jira.Activity, error) {
-				return client.Activity(ctx, start, end)
-			})
-		},
+		Activity: jiraActivity(jiraClient),
 		Assign: func(ctx context.Context, issueKey jira.Key, assignee string) error {
 			return tellJiraIssue(ctx, jiraClient, issueKey, func(client jira.Client) error {
 				return client.Assign(ctx, issueKey, assignee)
@@ -90,7 +86,28 @@ func jiraDeps(settings config.Jira, jiraClient *jiraConnection) seams.Jira {
 				return client.LinkPullRequest(ctx, issueKey, pullURL, title)
 			})
 		},
-		BrowseURL: func(issueKey jira.Key) string { return browseJiraIssue(addresses, issueKey) },
+		LinkedPages: jiraLinkedPages(jiraClient),
+		BrowseURL:   func(issueKey jira.Key) string { return browseJiraIssue(addresses, issueKey) },
+	}
+}
+
+// jiraLinkedPages reads an issue's remote links through jiraClient, refusing
+// a key Jira would read as another issue's id.
+func jiraLinkedPages(jiraClient *jiraConnection) func(context.Context, jira.Key) ([]jira.RemoteLink, error) {
+	return func(ctx context.Context, issueKey jira.Key) ([]jira.RemoteLink, error) {
+		return askJiraIssue(ctx, jiraClient, issueKey, func(client jira.Client) ([]jira.RemoteLink, error) {
+			return client.RemoteLinks(ctx, issueKey)
+		})
+	}
+}
+
+// jiraActivity reads what you did to Jira issues over a period through
+// jiraClient.
+func jiraActivity(jiraClient *jiraConnection) func(context.Context, time.Time, time.Time) (jira.Activity, error) {
+	return func(ctx context.Context, start, end time.Time) (jira.Activity, error) {
+		return askJira(ctx, jiraClient, func(client jira.Client) (jira.Activity, error) {
+			return client.Activity(ctx, start, end)
+		})
 	}
 }
 

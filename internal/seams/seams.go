@@ -64,6 +64,11 @@ type Jira struct {
 	// LinkPullRequest records a pull request as a web link on an issue. Nil when
 	// Jira is not configured.
 	LinkPullRequest func(ctx context.Context, issueKey jira.Key, pullURL, title string) error
+	// LinkedPages is every link on an issue to a page outside the tracker,
+	// a Confluence page told from any other, as Jira lists them. A forge
+	// issue keeps its links on its own page, so its are none, asking
+	// nothing. Nil when there is no tracker.
+	LinkedPages func(ctx context.Context, issueKey jira.Key) ([]jira.RemoteLink, error)
 	// BrowseURL links an issue for someone to click.
 	BrowseURL func(issueKey jira.Key) string
 	// Activity is what you did to Jira issues from start up to end, for the

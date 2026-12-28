@@ -54,7 +54,8 @@ func trackerDeps(
 // forgeIssuesDeps adapts the forge's issues to the tracker seam the Issues pane
 // reads. The pane, the detail, the status change, assigning, commenting and the
 // link run unchanged; logged work and a remote link, which a forge issue has no
-// equivalent for here, are left nil so those features simply do not appear.
+// equivalent for here, are left nil so those features simply do not appear,
+// and its linked pages are none.
 // An issue's link is built from the repository setup names, so it asks
 // nothing of the forge and needs no token.
 func forgeIssuesDeps(setup forgeSetup, connect func(context.Context) (forgeConnection, error)) seams.Jira {
@@ -78,8 +79,15 @@ func forgeIssuesDeps(setup forgeSetup, connect func(context.Context) (forgeConne
 		Comment: func(ctx context.Context, issueKey jira.Key, text string) (jira.Comment, error) {
 			return commentOnForgeIssue(ctx, connect, issueKey, text)
 		},
-		BrowseURL: func(issueKey jira.Key) string { return browseForgeIssue(setup.repo, issueKey) },
+		LinkedPages: noLinkedPages,
+		BrowseURL:   func(issueKey jira.Key) string { return browseForgeIssue(setup.repo, issueKey) },
 	}
+}
+
+// noLinkedPages is a forge issue's pages linked from the tracker: none, since
+// a forge issue keeps its links on its own page, so nothing is asked.
+func noLinkedPages(context.Context, jira.Key) ([]jira.RemoteLink, error) {
+	return []jira.RemoteLink{}, nil
 }
 
 // commentOnForgeIssue posts text as a comment on the issue behind a tracker

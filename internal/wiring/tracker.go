@@ -80,6 +80,7 @@ func combinedTracker(settings config.Jira, jiraSide, forgeSide seams.Jira) seams
 
 			return err
 		},
+		LinkedPages: byTracker(jiraSide.LinkedPages, forgeSide.LinkedPages),
 		BrowseURL: func(issueKey jira.Key) string {
 			return pick(issueKey, jiraSide.BrowseURL, forgeSide.BrowseURL)(issueKey)
 		},
