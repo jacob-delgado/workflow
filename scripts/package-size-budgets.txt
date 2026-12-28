@@ -195,13 +195,15 @@ internal/webserver 31
 # pr and announce flow over the forge and messaging has left too, as
 # internal/cli/pr, doctor's checks as internal/cli/doctor, and status and the
 # issue commands as internal/cli/status and internal/cli/issues. No split is
-# still to come, and the 13 files left are one more than the default allows, so
-# the entry stays: the maintainer's budget decision (a split leaves its parent
-# a ratcheted budget at the count it leaves) makes it 13, the files it holds,
-# so the next file trips the gate and a new command is a bump with its reason
-# written here. A file that leaves takes it to the default, and the entry goes
-# then.
-internal/cli 13
+# still to come, and the files left are more than the default allows, so the
+# entry stays: the maintainer's budget decision (a split leaves its parent a
+# ratcheted budget at the count it leaves) made it 13, the files it held, so
+# the next file trips the gate and a new command is a bump with its reason
+# written here. 14 since help.go: the root's help, out of cli.go, which it
+# carried past the 500-line target, and the home of the help topics beside
+# it; the same responsibility (what the tree says of itself) one concern
+# wider. A file that leaves lowers it, and the entry goes at the default.
+internal/cli 14
 
 # internal/loop — the loop composed once for the command line, the terminal
 # and the web: which issue a branch names, the pull request draft, the
