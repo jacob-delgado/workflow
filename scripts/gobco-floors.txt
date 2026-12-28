@@ -71,6 +71,10 @@ internal/slackauth 97
 # never trusted, and kept.db holds what the user decided and cannot see again.
 internal/store 90
 
+# internal/tier says how far each write reaches: an arm it misses grants an
+# agent a write above its tier, or names a write no tier at all.
+internal/tier 98
+
 # internal/tui/latest decides which answer each pane of the terminal shows:
 # an arm it misses shows a superseded read's answer over the latest one, or
 # drops the answer a pane waits for and leaves it reading forever.

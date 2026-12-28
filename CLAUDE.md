@@ -42,6 +42,7 @@ internal/keychain/    storing a token in the OS keychain and reading it back
 internal/credentials/ where each credential is read from, which sources a keychain ignores, and who else sees one
 internal/setup/       the first run: where the file goes, the Jira check, the token kept where credentials are
 internal/seams/       the seams every surface shares, over domain and loop types
+internal/tier/        how far each write reaches, and the most an agent can be granted
 internal/wiring/      connects every surface's seams to the real clients
 internal/loop/        the loop composed once for every surface, over their seams
 internal/armed/       an announcement armed until CI passes: one hold, its watch and its reads, which every surface drives
