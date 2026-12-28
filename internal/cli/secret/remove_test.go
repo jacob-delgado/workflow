@@ -21,7 +21,7 @@ func TestSecretRemoveTakesTheTokenOutOfTheItem(t *testing.T) {
 	where := homeWithJira(t, onLinux(kept))
 
 	// Act
-	printed, err := clitest.RunStreamsAt(t, where, clitest.UnusedPrompt(t), "secret", "remove", "jira")
+	printed, err := clitest.RunStreamsAt(t, where, confirming(), "secret", "remove", "jira")
 	// Assert
 	if err != nil {
 		t.Fatalf("secret remove jira = %v", err)
@@ -44,7 +44,7 @@ func TestSecretRemoveOfNoItemSucceeds(t *testing.T) {
 	where := homeWithJira(t, onMacOS(kept))
 
 	// Act
-	printed, err := clitest.RunStreamsAt(t, where, clitest.UnusedPrompt(t), "secret", "remove", "jira")
+	printed, err := clitest.RunStreamsAt(t, where, confirming(), "secret", "remove", "jira")
 	// Assert
 	if err != nil {
 		t.Fatalf("secret remove jira = %v", err)
@@ -63,7 +63,7 @@ func TestSecretRemoveWithoutAKeychainIsRefused(t *testing.T) {
 	where := homeWithJira(t, withoutSecretTool(kept))
 
 	// Act
-	_, err := clitest.RunStreamsAt(t, where, clitest.UnusedPrompt(t), "secret", "remove", "jira", jiraAt)
+	_, err := clitest.RunStreamsAt(t, where, confirming(), "secret", "remove", "jira", jiraAt)
 
 	// Assert
 	wantExit(t, err, 4)

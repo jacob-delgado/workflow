@@ -2,9 +2,11 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Package secret is `workflow secret`: keeping a credential in the keychain,
-// read from a hidden prompt or standard input and never from an argument,
-// and removing it again. Each is a one-shot flow — find the keychain, name
-// the item, keep or remove it — so it has no stage of its own to remember.
+// typed at a hidden prompt and never piped in or given as an argument, and
+// removing it again once confirmed. Both need the person at a terminal, and
+// neither takes --yes, so no program keeps or removes a credential for them.
+// Each is a one-shot flow — find the keychain, name the item, keep or remove
+// it — so it has no stage of its own to remember.
 package secret
 
 import (
@@ -50,7 +52,9 @@ func NewCmd(prompt cmdkit.Prompt) *cobra.Command {
 		Long: "Keep a credential in the keychain, or remove it, where there is one: macOS,\n" +
 			"or Linux with secret-tool and a Secret Service. There workflow reads\n" +
 			"credentials from the keychain alone. Its address stays in " + config.FileName + ";\n" +
-			"the value is typed at a hidden prompt or piped in, never given as an argument.",
+			"the value is typed at a hidden prompt, never piped in or given as an argument.\n" +
+			"Both commands need a terminal and take no --yes: a credential is kept or\n" +
+			"removed by the person at one, never by a program.",
 		Args: cobra.NoArgs,
 		// Runnable, so NoArgs refuses an unknown subcommand as misuse; declared
 		// here, not left to cmdkit.MarkMisuse, so the generated reference shows
@@ -58,7 +62,7 @@ func NewCmd(prompt cmdkit.Prompt) *cobra.Command {
 		RunE: func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
 	}
 
-	cmd.AddCommand(newSetCmd(prompt), newRemoveCmd())
+	cmd.AddCommand(newSetCmd(prompt), newRemoveCmd(prompt))
 
 	return cmd
 }
@@ -81,15 +85,15 @@ func newSetCmd(prompt cmdkit.Prompt) *cobra.Command {
 		Use:   "set <kind> [<address>]",
 		Short: "Keep a credential in the keychain",
 		Long: "Keep a credential of <kind> for <address> in the keychain, replacing any kept\n" +
-			"for it. The value is typed at a hidden prompt, or read from standard input\n" +
-			"where that is no terminal, one trailing line break dropped. Nothing is\n" +
-			"printed on stdout; a note on stderr names the item, never the value.\n" +
-			"--dry-run keeps nothing.\n\n" + kindsHelp,
+			"for it. The value is typed at a hidden prompt; with no terminal to type it at\n" +
+			"it is refused, exit 2, and nothing piped in is read. Nothing is printed on\n" +
+			"stdout; a note on stderr names the item, never the value. --dry-run keeps\n" +
+			"nothing.\n\n" + kindsHelp,
 		Example: cmdkit.Examples(
-			`workflow secret set jira                                     # typed at a hidden prompt`,
-			`pass show jira | workflow secret set jira https://jira.example.com`,
-			`gh auth token | workflow secret set forge github.com`,
-			`workflow secret set webhook releases                         # then set messaging.webhook`,
+			`workflow secret set jira                                 # the home file's jira.base_url`,
+			`workflow secret set jira https://jira.example.com`,
+			`workflow secret set forge github.com`,
+			`workflow secret set webhook releases                     # then set messaging.webhook`,
 			`workflow secret set jira-header X-Gateway`,
 		),
 		ValidArgs: words(),
@@ -101,20 +105,23 @@ func newSetCmd(prompt cmdkit.Prompt) *cobra.Command {
 }
 
 // newRemoveCmd is `workflow secret remove`.
-func newRemoveCmd() *cobra.Command {
+func newRemoveCmd(prompt cmdkit.Prompt) *cobra.Command {
 	return &cobra.Command{
 		Use:   "remove <kind> [<address>]",
 		Short: "Remove a credential from the keychain",
-		Long: "Remove the credential of <kind> kept for <address> from the keychain; one it\n" +
-			"holds none for is removed already. <address> defaults as `secret set`'s\n" +
-			"does. --dry-run removes nothing.\n\n" + kindsHelp,
+		Long: "Remove the credential of <kind> kept for <address> from the keychain, once you\n" +
+			"confirm it at the terminal; one it holds none for is removed already. With no\n" +
+			"terminal to answer the question it is refused, exit 2. <address> defaults as\n" +
+			"`secret set`'s does. --dry-run removes nothing and asks nothing.\n\n" + kindsHelp,
 		Example: cmdkit.Examples(
 			`workflow secret remove jira                              # the home file's jira.base_url`,
 			`workflow secret remove forge github.com`,
 		),
 		ValidArgs: words(),
 		Args:      cobra.MatchAll(cobra.RangeArgs(1, mostArguments), knownKind),
-		RunE:      remove,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return remove(cmd, prompt, args)
+		},
 	}
 }
 
@@ -159,8 +166,9 @@ func set(cmd *cobra.Command, prompt cmdkit.Prompt, args []string) error {
 }
 
 // remove removes the value from the item for the kind and address args
-// name, or says what it would remove under --dry-run.
-func remove(cmd *cobra.Command, args []string) error {
+// name once the person at the terminal confirms it through prompt, or says
+// what it would remove under --dry-run.
+func remove(cmd *cobra.Command, prompt cmdkit.Prompt, args []string) error {
 	target, err := itemFor(cmd, args)
 	if err != nil {
 		return err
@@ -171,6 +179,17 @@ func remove(cmd *cobra.Command, args []string) error {
 		notes.Note("dry run: would remove the " + target.said())
 
 		return nil
+	}
+
+	confirmed, err := cmdkit.Confirm(prompt, "Remove the "+target.said()+"?")
+	if errors.Is(err, cmdkit.ErrNoTerminal) {
+		return atATerminal()
+	}
+
+	if err != nil || !confirmed {
+		notes.Note("Nothing removed.")
+
+		return err
 	}
 
 	err = target.item.Delete(cmd.Context())

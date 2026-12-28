@@ -26,11 +26,11 @@ func TestSecretSetForgeDefaultsToTheRemotesHost(t *testing.T) {
 	}
 
 	// Act
-	printed, err := clitest.RunStreamsAt(t, where, piped(forgeToken+"\n"), "secret", "set", "forge")
+	printed, err := clitest.RunStreamsAt(t, where, typed(forgeToken), "secret", "set", "forge")
 
 	// Assert
 	if got := kept.keptIn("workflow-forge github.example.com"); err != nil || got != forgeToken {
-		t.Fatalf("secret set forge = %v, keeping %q for the remote's host; want the token piped in (%+v)",
+		t.Fatalf("secret set forge = %v, keeping %q for the remote's host; want the token typed (%+v)",
 			err, got, printed)
 	}
 
@@ -48,7 +48,7 @@ func TestSecretSetForgeTakesTheHostGiven(t *testing.T) {
 	where := clitest.Place{Dir: t.TempDir(), Home: t.TempDir(), Keychain: onLinux(kept)}
 
 	// Act
-	_, err := clitest.RunStreamsAt(t, where, piped(forgeToken), "secret", "set", "forge", "Git.Example.com:8443")
+	_, err := clitest.RunStreamsAt(t, where, typed(forgeToken), "secret", "set", "forge", "Git.Example.com:8443")
 
 	// Assert
 	if got := kept.keptIn("workflow-forge git.example.com"); err != nil || got != forgeToken {
@@ -65,7 +65,7 @@ func TestSecretSetForgeTakesTheHomeFilesHostWithNoRemote(t *testing.T) {
 	clitest.WriteFile(t, where.Home, `{"forge": {"kind": "gitlab", "host": "gitlab.example.com"}}`)
 
 	// Act
-	_, err := clitest.RunStreamsAt(t, where, piped(forgeToken), "secret", "set", "forge")
+	_, err := clitest.RunStreamsAt(t, where, typed(forgeToken), "secret", "set", "forge")
 
 	// Assert
 	if got := kept.keptIn("workflow-forge gitlab.example.com"); err != nil || got != forgeToken {
@@ -101,7 +101,7 @@ func TestSecretRemoveForgeTakesTheTokenOutOfTheItem(t *testing.T) {
 	where := clitest.Place{Dir: t.TempDir(), Home: t.TempDir(), Keychain: onMacOS(kept)}
 
 	// Act
-	_, err := clitest.RunStreamsAt(t, where, clitest.UnusedPrompt(t), "secret", "remove", "forge", "github.com")
+	_, err := clitest.RunStreamsAt(t, where, confirming(), "secret", "remove", "forge", "github.com")
 
 	// Assert
 	if left := kept.keptIn("workflow-forge github.com"); err != nil || left != "" {

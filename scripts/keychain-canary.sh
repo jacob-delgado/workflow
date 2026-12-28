@@ -23,8 +23,8 @@
 # that home too; the default keychain, as security says there, must be under
 # $RUNNER_TEMP, the throwaway one the job made, or nothing runs. The
 # Jira token, a jira.headers value, the forge token and a webhook are kept
-# with `workflow secret set`, piped in, and each is read back through the
-# platform's own tool. Then, in two rounds, one whose messaging is a webhook
+# with `workflow secret set`, typed at a terminal, and each is read back
+# through the platform's own tool. Then, in two rounds, one whose messaging is a webhook
 # and one a Slack user token, as no file may name both, every other source of
 # a credential is planted with a canary of its own: each secret key in the
 # home file, jira.token in the repository's, the six forge variables, the
@@ -40,12 +40,20 @@
 # anything printed, the request log among them (grep -a, so the SQLite store
 # is read as text), and no planted canary is in anything printed; a webhook
 # is looked for by the canary its address ends in. Last, each item is
-# removed with `workflow secret remove`, and must read back as gone.
+# removed with `workflow secret remove`, yes typed at a terminal, and must
+# read back as gone.
+#
+# workflow keeps or removes a credential only for the person at a terminal,
+# so those runs have one: script(1) makes it, for stdin alone, and what is
+# typed is written only once the terminal's echo is off, so it never echoes
+# back; stdout and stderr stay files, as every other run's do. script's own
+# flavor follows the system it runs on (util-linux's takes the command as one
+# line, BSD's, macOS's, as its arguments), whatever CANARY_SYSTEM says.
 #
 # fallback: no keychain may answer. The Jira token is in the home file, the
 # forge token in $GH_ENTERPRISE_TOKEN, for the host $GH_HOST names, and the
 # webhook in webhook_url, and the run fails unless `workflow secret set
-# jira` refuses with exit 4, config show and doctor exit 0, doctor says
+# jira`, at a terminal, refuses with exit 4, config show and doctor exit 0, doctor says
 # credentials come from files, the environment and programs, doctor
 # --online names the configuration file and the environment as where the
 # tokens came from, nothing is said to be ignored, and no canary is in
@@ -151,6 +159,38 @@ run() {
   printf '%s' "${status}" >"${out}/${name}.status"
 }
 
+# at_terminal runs workflow as run does, with stdin a terminal of its own,
+# made by script(1), at which $2 is typed once its echo is off; stdout and
+# stderr stay files, and the status is the one workflow exited with, or
+# "none" where it never ran.
+#   at_terminal <home> <typed> <name> [NAME=value]... -- <argument>...
+at_terminal() {
+  local home="$1" typed="$2" name="$3" variable child line waited=0
+  shift 3
+  local settings=(-u XDG_STATE_HOME -u XDG_CONFIG_HOME) ready="${work}/${name}.ready"
+  for variable in "${forge_variables[@]}"; do settings+=(-u "${variable}"); done
+  while [[ "$1" != -- ]]; do
+    settings+=("$1")
+    shift
+  done
+  shift
+  printf -v child 'stty -echo && : >%q && %q "$@" >%q 2>%q; printf %%s "$?" >%q' "${ready}" "${workflow}" \
+    "${out}/${name}.out" "${out}/${name}.err" "${out}/${name}.status"
+  printf 'none' >"${out}/${name}.status"
+  local terminal=(script -q /dev/null sh -c "${child}" sh "$@")
+  if [[ "$(uname -s)" != Darwin ]]; then
+    printf -v line '%q ' sh -c "${child}" sh "$@"
+    terminal=(script -qec "${line}" /dev/null)
+  fi
+  (
+    cd "${repo}"
+    {
+      while [[ ! -e "${ready}" ]] && ((waited++ < 300)); do sleep 0.1; done
+      printf '%s' "${typed}"
+    } | env "${settings[@]}" HOME="${home}" TMPDIR="${tmp}" PATH="${stubs}:${PATH}" "${terminal[@]}"
+  ) >/dev/null 2>&1 || true
+}
+
 # expect_status fails the run unless the run named $1 exited $2, saying the
 # start of what it said on stderr, each canary in it masked.
 expect_status() {
@@ -227,7 +267,7 @@ plant_programs() {
 keep() {
   local home="$1" name="$2" value="$3"
   shift 3
-  run "${home}" "${value}"$'\n' "keep-$1" -- secret set "$@"
+  at_terminal "${home}" "${value}"$'\n' "keep-$1" -- secret set "$@"
   expect_status "keep-$1" 0
   kept_names+=("${name}")
   kept_values+=("${value}")
@@ -258,12 +298,13 @@ read_back() {
 }
 
 # remove_each removes each item kept with `workflow secret remove` at home
-# $1, and fails the run where one still holds anything.
+# $1, yes typed at its terminal, and fails the run where one still holds
+# anything.
 remove_each() {
   local index held kind
   for index in "${!kept_items[@]}"; do
     read -r -a kind <<<"${kept_kinds[index]}"
-    run "$1" "" "remove-${kind[0]}" -- secret remove "${kind[@]}"
+    at_terminal "$1" $'y\n' "remove-${kind[0]}" -- secret remove "${kind[@]}"
     expect_status "remove-${kind[0]}" 0
     held="$(lookup "${kept_items[index]}")"
     [[ -z "${held}" ]] || problem "${kept_items[index]} still holds a secret once removed"
@@ -381,7 +422,7 @@ prove_fallback() {
     "messaging": {"webhook_url": "'"${webhook_url}"'"}, "forge": {'"${forge_names}"'}}')"
   local variables=("GH_HOST=${forge_host%:*}" "GH_ENTERPRISE_TOKEN=${forge_token}")
 
-  run "${at_home}" "$(canary)"$'\n' fallback-secret "${variables[@]}" -- secret set jira
+  at_terminal "${at_home}" "$(canary)"$'\n' fallback-secret "${variables[@]}" -- secret set jira
   run "${at_home}" "" fallback-config "${variables[@]}" -- config show
   run "${at_home}" "" fallback-doctor "${variables[@]}" -- doctor
   run "${at_home}" "" fallback-online "${variables[@]}" -- doctor --online

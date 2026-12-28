@@ -20,15 +20,15 @@ const maxValue = 8192
 // errBadValue is a value no keychain item can keep.
 var errBadValue = errors.New("the value cannot be kept")
 
-// readValue is the value to keep: typed at the hidden prompt asking question
-// where there is a terminal to type it at, or else read from the input to its
-// end, one trailing line break dropped. Either way it is refused, as a usage
-// error, when it is empty, holds a line break or a NUL byte, or is longer
-// than any keychain keeps.
+// readValue is the value to keep, typed at the hidden prompt asking
+// question, and refused, as a usage error, when it is empty, holds a line
+// break or a NUL byte, or is longer than any keychain keeps. With no terminal
+// to type it at, nothing is read: a credential is the person's to give, at a
+// terminal, and never one a program pipes in.
 func readValue(prompt cmdkit.Prompt, question string) (string, error) {
 	typed, err := prompt.Secret(question)
 	if errors.Is(err, io.EOF) {
-		typed, err = piped(prompt.Input)
+		return "", atATerminal()
 	}
 
 	if err != nil {
@@ -38,26 +38,12 @@ func readValue(prompt cmdkit.Prompt, question string) (string, error) {
 	return typed, checkValue(typed)
 }
 
-// piped is the input read to its end, past which no value could be kept,
-// with one trailing line break, "\n" or "\r\n", dropped. Nil reads as empty.
-func piped(input io.Reader) (string, error) {
-	if input == nil {
-		return "", nil
-	}
-
-	// Two bytes past the longest value for its line break, and one more to
-	// tell a value too long from one that fits.
-	read, err := io.ReadAll(io.LimitReader(input, int64(maxValue+len("\r\n")+1)))
-	if err != nil {
-		return "", fmt.Errorf("reading the value from the input: %w", err)
-	}
-
-	value := string(read)
-	if trimmed, cut := strings.CutSuffix(value, "\r\n"); cut {
-		return trimmed, nil
-	}
-
-	return strings.TrimSuffix(value, "\n"), nil
+// atATerminal is a credential's command run with no terminal to answer it,
+// which only the person at one may: no --yes, piped value or answer stands
+// in for theirs.
+func atATerminal() error {
+	return fmt.Errorf("%w; run it at a terminal: a credential is kept or removed by the person at one, "+
+		"never by a program", cmdkit.ErrNoTerminal)
 }
 
 // checkValue refuses a value no keychain item keeps whole, saying why but

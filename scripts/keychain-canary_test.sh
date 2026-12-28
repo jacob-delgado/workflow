@@ -1,25 +1,26 @@
 #!/usr/bin/env bash
 #
-# Tests for keychain-canary.sh, over a stand-in workflow that keeps what
-# `secret set` is piped in a directory of the test's own and answers the
-# rest as the real one does, and a stand-in lookup that reads that
-# directory. Each check the script makes has a stand-in flawed so that the
-# check alone refuses it, failing the run and naming the file, the output or
-# the source, never a canary. In keychain mode a stand-in that behaves
-# passes, and one fails that leaves a canary under its home, prints a kept
-# one, the planted one or a webhook's path without its host, runs
-# token_command's program, gh or glab, leaves out a warning or one of
-# doctor's Ignored rows, says one twice, says another store keeps
-# credentials or doctor --online read a token from elsewhere, keeps another
-# value than it was given, keeps an item it was asked to remove, or exits
-# non-zero from secret, config show, doctor or status; on macOS, run under
-# a HOME of its own, security is asked under the account's own home, and the
-# run stops before anything is kept unless the default keychain it names
-# there is under $RUNNER_TEMP. In fallback mode a stand-in that behaves passes, and one
-# fails that keeps a secret, warns of an ignored source, prints the Jira
-# token, the forge token or the webhook, says a keychain keeps credentials
-# or doctor --online read a token from it, or exits non-zero from config
-# show or doctor. Anything but a mode and a program is a usage error.
+# Tests for keychain-canary.sh, over a stand-in workflow that keeps what is
+# typed at `secret set`'s terminal in a directory of the test's own, removes
+# it once yes is typed at `secret remove`'s, refuses both where stdin is no
+# terminal, and answers the rest as the real one does, and a stand-in lookup
+# that reads that directory. Each check the script makes has a stand-in flawed
+# so that the check alone refuses it, failing the run and naming the file, the
+# output or the source, never a canary. In keychain mode a stand-in that
+# behaves passes, and one fails that leaves a canary under its home, prints a
+# kept one, the planted one or a webhook's path without its host, runs
+# token_command's program, gh or glab, leaves out a warning or one of doctor's
+# Ignored rows, says one twice, says another store keeps credentials or doctor
+# --online read a token from elsewhere, keeps another value than it was given,
+# keeps an item it was asked to remove, or exits non-zero from secret, config
+# show, doctor or status; on macOS, run under a HOME of its own, security is
+# asked under the account's own home, and the run stops before anything is
+# kept unless the default keychain it names there is under $RUNNER_TEMP. In
+# fallback mode a stand-in that behaves passes, and one fails that keeps a
+# secret, warns of an ignored source, prints the Jira token, the forge token
+# or the webhook, says a keychain keeps credentials or doctor --online read a
+# token from it, or exits non-zero from config show or doctor. Anything but a
+# mode and a program is a usage error.
 #
 # Usage:
 #   scripts/keychain-canary_test.sh
@@ -117,12 +118,18 @@ command="$1"
 case "$1 ${2:-}" in
   "secret set")
     keychain || { echo "ERROR no keychain here" >&2; exit 4; }
+    [[ -t 0 ]] || { echo "ERROR no terminal to answer on; run it at a terminal" >&2; exit 2; }
     read -r value
     flaw not-kept && value="another-value"
     flaw leak-home && echo "${value}" >>"${HOME}/leak.txt"
     printf '%s' "${value}" >"$(item_file "$(item "$3" "${4:-}")")"
     ;;
-  "secret remove") flaw not-removed || rm -f "$(item_file "$(item "$3" "${4:-}")")" ;;
+  "secret remove")
+    [[ -t 0 ]] || { echo "ERROR no terminal to answer on; run it at a terminal" >&2; exit 2; }
+    read -r answer
+    [[ "${answer}" == y ]] || { echo "Nothing removed." >&2; exit 0; }
+    flaw not-removed || rm -f "$(item_file "$(item "$3" "${4:-}")")"
+    ;;
   "config show") warn; config_show ;;
   "status --json") warn; echo "{}" ;;
   "doctor --online") online ;;

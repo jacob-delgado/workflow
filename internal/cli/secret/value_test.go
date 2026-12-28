@@ -44,7 +44,7 @@ func TestSecretSetRefusesABadValue(t *testing.T) {
 			where := homeWithJira(t, tt.platform(kept))
 
 			// Act
-			printed, err := clitest.RunStreamsAt(t, where, piped(tt.value), "secret", "set", "jira")
+			printed, err := clitest.RunStreamsAt(t, where, typed(tt.value), "secret", "set", "jira")
 
 			// Assert
 			wantExit(t, err, 2)

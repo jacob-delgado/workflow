@@ -18,7 +18,7 @@ import (
 // jiraToken is the token the tests keep, which no output may carry.
 const jiraToken = "jira-token-kept-5555"
 
-func TestSecretSetJiraKeepsStdinInTheItem(t *testing.T) {
+func TestSecretSetJiraKeepsTheTypedTokenInTheItem(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
@@ -26,14 +26,14 @@ func TestSecretSetJiraKeepsStdinInTheItem(t *testing.T) {
 	where := homeWithJira(t, onMacOS(kept))
 
 	// Act
-	printed, err := clitest.RunStreamsAt(t, where, piped(jiraToken+"\n"), "secret", "set", "jira")
+	printed, err := clitest.RunStreamsAt(t, where, typed(jiraToken), "secret", "set", "jira")
 	// Assert
 	if err != nil {
 		t.Fatalf("secret set jira = %v", err)
 	}
 
 	if got := kept.keptJira(); got != jiraToken {
-		t.Errorf("the keychain keeps %q under %q, want the token piped in", got, jiraItem)
+		t.Errorf("the keychain keeps %q under %q, want the token typed", got, jiraItem)
 	}
 
 	if slices.ContainsFunc(kept.arguments(), func(argument string) bool { return strings.Contains(argument, jiraToken) }) {
@@ -63,38 +63,18 @@ func TestSecretSetKeepsTheTokenForTheAddressGiven(t *testing.T) {
 	where := clitest.Place{Dir: t.TempDir(), Home: t.TempDir(), Keychain: onLinux(kept)}
 
 	// Act
-	printed, err := clitest.RunStreamsAt(t, where, piped(jiraToken+"\r\n"), "secret", "set", "jira", jiraAt+"/")
+	printed, err := clitest.RunStreamsAt(t, where, typed(jiraToken), "secret", "set", "jira", jiraAt+"/")
 	// Assert
 	if err != nil {
 		t.Fatalf("secret set jira %s/ = %v", jiraAt, err)
 	}
 
 	if got := kept.keptJira(); got != jiraToken {
-		t.Errorf("the Secret Service keeps %q under %q, want the token piped in", got, jiraItem)
+		t.Errorf("the Secret Service keeps %q under %q, want the token typed", got, jiraItem)
 	}
 
 	if !strings.Contains(printed.Stderr, "given as an argument") {
 		t.Errorf("stderr = %q, want it to say where the address came from", printed.Stderr)
-	}
-}
-
-func TestSecretSetFallsBackToInputWhenSecretAnswersEOF(t *testing.T) {
-	t.Parallel()
-
-	// Arrange
-	kept := newKeyring()
-	where := homeWithJira(t, onMacOS(kept))
-	prompt := cmdkit.Prompt{Secret: clitest.AnswersThenEnds(), Input: strings.NewReader(jiraToken)}
-
-	// Act
-	_, err := clitest.RunStreamsAt(t, where, prompt, "secret", "set", "jira")
-	// Assert
-	if err != nil {
-		t.Fatalf("secret set jira = %v", err)
-	}
-
-	if got := kept.keptJira(); got != jiraToken {
-		t.Errorf("the keychain keeps %q, want the token read from the input", got)
 	}
 }
 
@@ -253,7 +233,7 @@ func TestSecretSetTakesTheHomeAddressARepositoryRepeats(t *testing.T) {
 	clitest.WriteFile(t, where.Dir, `{"jira": {"base_url": "https://jira.example.com"}}`)
 
 	// Act
-	_, err := clitest.RunStreamsAt(t, where, piped(jiraToken), "secret", "set", "jira")
+	_, err := clitest.RunStreamsAt(t, where, typed(jiraToken), "secret", "set", "jira")
 	// Assert
 	if err != nil {
 		t.Fatalf("secret set jira = %v", err)
@@ -339,7 +319,7 @@ func TestSecretSetUnderDryRunKeepsNothing(t *testing.T) {
 	where := homeWithJira(t, onMacOS(kept))
 
 	// Act
-	printed, err := clitest.RunStreamsAt(t, where, piped(jiraToken), "--dry-run", "secret", "set", "jira")
+	printed, err := clitest.RunStreamsAt(t, where, typed(jiraToken), "--dry-run", "secret", "set", "jira")
 	// Assert
 	if err != nil {
 		t.Fatalf("secret set jira --dry-run = %v", err)
