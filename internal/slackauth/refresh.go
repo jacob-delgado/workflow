@@ -26,19 +26,21 @@ var (
 	// ErrRefreshRefused reports Slack turning a refresh down, in its own code —
 	// invalid_refresh_token, bad_client_secret and the like.
 	ErrRefreshRefused = errors.New("refreshing the Slack user token was refused")
-	// ErrNotAUserToken reports a refresh that answered with a token other than
-	// a user token, which is the only kind workflow posts with.
-	ErrNotAUserToken = errors.New("refreshing gave no Slack user token")
-	// ErrUnreachable reports a refresh that never reached Slack, or an answer
-	// that could not be read.
-	ErrUnreachable = errors.New("could not reach Slack to refresh the user token")
-	// ErrUnexpectedStatus reports a refresh Slack answered with a status other
-	// than the 200 its every verdict comes with, or the 429 that asks to wait.
-	ErrUnexpectedStatus = errors.New("slack answered the refresh with an unexpected status")
+	// ErrNotAUserToken reports a refresh or a login that answered with a token
+	// other than a user token, which is the only kind workflow posts with.
+	ErrNotAUserToken = errors.New("slack gave no user token")
+	// ErrUnreachable reports a refresh or a login's exchange that never
+	// reached Slack, or an answer that could not be read.
+	ErrUnreachable = errors.New("could not reach Slack for the user token")
+	// ErrUnexpectedStatus reports a refresh or an exchange Slack answered with
+	// a status other than the 200 its every verdict comes with, or the 429
+	// that asks to wait.
+	ErrUnexpectedStatus = errors.New("slack answered with an unexpected status for the user token")
 )
 
-// refreshPath is Slack's method that swaps a refresh token for a new pair.
-const refreshPath = "/oauth.v2.access"
+// accessPath is Slack's method that swaps a refresh token, or a login's code,
+// for a new pair.
+const accessPath = "/oauth.v2.access"
 
 // answerLimit bounds how much of Slack's answer is read.
 const answerLimit = 64 << 10
@@ -62,14 +64,17 @@ type Refresher struct {
 	Now      func() time.Time
 }
 
-// refreshAnswer is the part of Slack's answer a refresh reads.
-type refreshAnswer struct {
-	OK           bool   `json:"ok"`
-	Error        string `json:"error"`
-	AccessToken  string `json:"access_token"`
-	RefreshToken string `json:"refresh_token"`
-	TokenType    string `json:"token_type"`
-	ExpiresIn    int    `json:"expires_in"`
+// tokenAnswer is the part of Slack's answer at oauth.v2.access a refresh or
+// a login reads: a refresh's user token is at the top, and a login's is
+// AuthedUser's.
+type tokenAnswer struct {
+	OK           bool         `json:"ok"`
+	Error        string       `json:"error"`
+	AccessToken  string       `json:"access_token"`
+	RefreshToken string       `json:"refresh_token"`
+	TokenType    string       `json:"token_type"`
+	ExpiresIn    int          `json:"expires_in"`
+	AuthedUser   *tokenAnswer `json:"authed_user"`
 }
 
 // Refresh swaps credentials' refresh token for a new pair, sending the client
@@ -79,72 +84,92 @@ type refreshAnswer struct {
 func (r Refresher) Refresh(ctx context.Context, credentials Credentials) (Credentials, error) {
 	form := url.Values{"grant_type": {"refresh_token"}, "refresh_token": {credentials.RefreshToken.Reveal()}}
 
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, r.Base+refreshPath,
-		strings.NewReader(form.Encode()))
-	if err != nil {
-		return Credentials{}, fmt.Errorf("%w: the API address could not be used", ErrUnreachable)
-	}
-
-	request.SetBasicAuth(r.ClientID, credentials.ClientSecret.Reveal())
-	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-
-	answer, err := r.ask(request)
+	request, err := accessRequest(ctx, r.Base, form)
 	if err != nil {
 		return Credentials{}, err
 	}
 
-	return r.renewed(credentials, answer)
+	request.SetBasicAuth(r.ClientID, credentials.ClientSecret.Reveal())
+
+	answer, err := ask(r.Do, r.Base, request)
+	if err != nil {
+		return Credentials{}, err
+	}
+
+	if !answer.OK {
+		return Credentials{}, fmt.Errorf("%w: %s", ErrRefreshRefused, slackCode(answer.Error))
+	}
+
+	renewed, err := userPair(answer, r.Now, ErrRefreshRefused)
+	if err != nil {
+		return Credentials{}, err
+	}
+
+	renewed.ClientSecret = credentials.ClientSecret
+
+	return renewed, nil
 }
 
-// ask sends the refresh and reads Slack's answer. Slack gives every verdict,
-// a refusal included, with a 200; a 429 asks to wait, and any other status
-// says something its body is no verdict on.
-func (r Refresher) ask(request *http.Request) (refreshAnswer, error) {
-	response, err := r.Do(request)
+// accessRequest is a POST of form to oauth.v2.access at base.
+func accessRequest(ctx context.Context, base string, form url.Values) (*http.Request, error) {
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, base+accessPath, strings.NewReader(form.Encode()))
 	if err != nil {
-		return refreshAnswer{}, httpx.Unreachable(ErrUnreachable, r.Base, err)
+		return nil, fmt.Errorf("%w: the API address could not be used", ErrUnreachable)
+	}
+
+	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+
+	return request, nil
+}
+
+// ask sends request through do to Slack at base and reads its answer. Slack
+// gives every verdict, a refusal included, with a 200; a 429 asks to wait,
+// and any other status says something its body is no verdict on.
+func ask(do httpx.Doer, base string, request *http.Request) (tokenAnswer, error) {
+	response, err := do(request)
+	if err != nil {
+		return tokenAnswer{}, httpx.Unreachable(ErrUnreachable, base, err)
 	}
 	defer func() { _ = response.Body.Close() }()
 
 	switch response.StatusCode {
 	case http.StatusOK:
 	case http.StatusTooManyRequests:
-		return refreshAnswer{}, httpx.RateLimited(response.Header)
+		return tokenAnswer{}, httpx.RateLimited(response.Header)
 	default:
-		return refreshAnswer{}, fmt.Errorf("%w: %d", ErrUnexpectedStatus, response.StatusCode)
+		return tokenAnswer{}, fmt.Errorf("%w: %d", ErrUnexpectedStatus, response.StatusCode)
 	}
 
 	body, err := httpx.Read(response.Body, answerLimit)
 	if err != nil {
-		return refreshAnswer{}, fmt.Errorf("%w: %w", ErrUnreachable, err)
+		return tokenAnswer{}, fmt.Errorf("%w: %w", ErrUnreachable, err)
 	}
 
-	var answer refreshAnswer
+	var answer tokenAnswer
 
 	err = json.Unmarshal(body, &answer)
 	if err != nil {
-		return refreshAnswer{}, fmt.Errorf("%w: its answer was not JSON", ErrUnreachable)
+		return tokenAnswer{}, fmt.Errorf("%w: its answer was not JSON", ErrUnreachable)
 	}
 
 	return answer, nil
 }
 
-// renewed is credentials with answer's new pair, or why answer gives none.
-func (r Refresher) renewed(credentials Credentials, answer refreshAnswer) (Credentials, error) {
+// userPair is the user token answer gives, expiring as long after now says
+// as Slack says, or why it gives none: a token of another kind is
+// ErrNotAUserToken, and one without its pair or its lifetime is incomplete.
+func userPair(answer tokenAnswer, now func() time.Time, incomplete error) (Credentials, error) {
 	switch {
-	case !answer.OK:
-		return Credentials{}, fmt.Errorf("%w: %s", ErrRefreshRefused, slackCode(answer.Error))
 	case answer.TokenType != "user":
 		return Credentials{}, fmt.Errorf("%w: it answered a %q token", ErrNotAUserToken, slackCode(answer.TokenType))
 	case answer.AccessToken == "" || answer.RefreshToken == "" || answer.ExpiresIn <= 0:
-		return Credentials{}, fmt.Errorf("%w: its answer left out the new token or its lifetime", ErrRefreshRefused)
+		return Credentials{}, fmt.Errorf("%w: its answer left out the new token or its lifetime", incomplete)
 	}
 
 	return Credentials{
-		ClientSecret: credentials.ClientSecret,
 		RefreshToken: config.Secret(answer.RefreshToken),
 		AccessToken:  config.Secret(answer.AccessToken),
-		ExpiresAt:    r.Now().UTC().Add(time.Duration(answer.ExpiresIn) * time.Second),
+		ExpiresAt:    now().UTC().Add(time.Duration(answer.ExpiresIn) * time.Second),
 	}, nil
 }
 

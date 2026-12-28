@@ -75,7 +75,7 @@ still in flight. A service that is limiting requests says
 When workflow cannot connect, the command line says
 `could not reach the server at …` for Jira, and `could not reach the forge`,
 `could not reach the messaging service` or
-`could not reach Slack to refresh the user token` for the others; the cause
+`could not reach Slack for the user token` for the others; the cause
 follows, and the command exits 5. The terminal interface says
 `Jira did not answer`, `could not reach the forge` or
 `could not reach messaging`, and the web says
@@ -754,7 +754,7 @@ the file first. All three exit with status 3, the configuration family. See
 
 ### `workflow slack login` says it answered a "bot" token. What did I do wrong?
 
-`` refreshing gave no Slack user token: it answered a "bot" token `` means the
+`` slack gave no user token: it answered a "bot" token `` means the
 refresh token you typed belongs to the app's **bot** token, not its user token.
 workflow only posts with a user token. Add the `chat:write` scope under **User
 Token Scopes** (not Bot Token Scopes), reinstall the app, and give
