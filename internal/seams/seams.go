@@ -400,6 +400,12 @@ type Repositories struct {
 	// in, the main one first, read each time it is asked. Nil outside a
 	// repository.
 	Worktrees func(ctx context.Context) ([]gitrepo.Worktree, error)
+	// ChooseFolder opens the desktop's own folder dialog under ctx and
+	// answers the folder chosen in it, as an absolute path,
+	// folderdialog.ErrNothingChosen for a dialog closed with none, or
+	// folderdialog.ErrCannotShow for one the desktop could not show; the
+	// dialog closes when ctx ends. Nil where the desktop offers none.
+	ChooseFolder func(ctx context.Context) (string, error)
 }
 
 // Hooks is what a surface asks of lefthook.

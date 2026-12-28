@@ -16,7 +16,9 @@ import (
 	"testing"
 
 	"github.com/jacob-delgado/workflow/internal/config"
+	"github.com/jacob-delgado/workflow/internal/folderdialog"
 	"github.com/jacob-delgado/workflow/internal/forge"
+	"github.com/jacob-delgado/workflow/internal/proc"
 	"github.com/jacob-delgado/workflow/internal/wiring"
 	"github.com/jacob-delgado/workflow/internal/workdirs"
 )
@@ -334,5 +336,48 @@ func TestLocateReadsADirectoryThatIsNotThereAsItIsNamed(t *testing.T) {
 	// Assert
 	if where.Root != dir || where.Dir != dir || where.Repository {
 		t.Errorf("Locate(%s) = %+v, want the directory as named, in no repository", dir, where)
+	}
+}
+
+func TestAProcessWithNoFolderDialogOffersNone(t *testing.T) {
+	// Arrange
+	homeOfItsOwn(t)
+
+	// Act
+	repositories := wired(t, config.Default(), onOrigin(t.TempDir(), ""), nil).Repositories
+
+	// Assert
+	if repositories.ChooseFolder != nil {
+		t.Error("ChooseFolder is set, want nil: the zero FolderDialog finds no dialog, so a test's world opens none")
+	}
+}
+
+func TestChooseFolderOpensTheDialogTheDesktopOffers(t *testing.T) {
+	// Arrange
+	homeOfItsOwn(t)
+
+	var ran []proc.Command
+
+	environment := processEnvironment()
+	environment.FolderDialog = folderdialog.Desktop{
+		GOOS: macOS,
+		Run: func(_ context.Context, program proc.Command, _ []byte) ([]byte, error) {
+			ran = append(ran, program)
+
+			return []byte("/Users/ana/src/api/\n"), nil
+		},
+	}
+	deps, _ := environment.Deps(t.Context(), config.Default(), onOrigin(t.TempDir(), ""), nil)
+
+	if deps.Repositories.ChooseFolder == nil {
+		t.Fatal("ChooseFolder is nil, want the desktop's dialog")
+	}
+
+	// Act
+	chosen, err := deps.Repositories.ChooseFolder(t.Context())
+
+	// Assert
+	if err != nil || chosen != "/Users/ana/src/api" || len(ran) != 1 || ran[0].Name != "osascript" {
+		t.Errorf("chose %q, %v, running %+v; want /Users/ana/src/api from osascript, once", chosen, err, ran)
 	}
 }

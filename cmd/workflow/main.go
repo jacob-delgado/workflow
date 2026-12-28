@@ -14,6 +14,7 @@ import (
 
 	"github.com/jacob-delgado/workflow/internal/cli"
 	"github.com/jacob-delgado/workflow/internal/cli/cmdkit"
+	"github.com/jacob-delgado/workflow/internal/folderdialog"
 	"github.com/jacob-delgado/workflow/internal/keychain"
 	"github.com/jacob-delgado/workflow/internal/proc"
 	"github.com/jacob-delgado/workflow/internal/store"
@@ -28,7 +29,7 @@ func main() {
 
 // processEnvironment is the process workflow runs in, as the operating system
 // tells it: the one place a command's working directory, home, variables,
-// store, programs and keychain are read from it.
+// store, programs, keychain and folder dialog are read from it.
 func processEnvironment() cmdkit.Environment {
 	// A machine without a home directory is unusual but not a failure: the
 	// working directory alone is still a valid place to find a configuration.
@@ -39,7 +40,7 @@ func processEnvironment() cmdkit.Environment {
 		Chdir:      os.Chdir,
 		Process: wiring.Environment{
 			Home: home, Getenv: os.Getenv, StateDir: store.DefaultDir, LookPath: proc.LookPath,
-			Keychain: keychain.Remembered(keychain.System()),
+			Keychain: keychain.Remembered(keychain.System()), FolderDialog: folderdialog.System(),
 		},
 	}
 }
