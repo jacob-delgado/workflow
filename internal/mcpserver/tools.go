@@ -94,6 +94,7 @@ func (t tools) lifetime(ctx context.Context, spec toolSpec) (context.Context, co
 // offerTools adds every tool the session's grant reaches to server.
 func offerTools(server *mcp.Server, session tools) {
 	session.offerIssueReads(server)
+	session.offerSearch(server)
 }
 
 var (

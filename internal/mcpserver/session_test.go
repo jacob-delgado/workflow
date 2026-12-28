@@ -57,8 +57,12 @@ func serve(t *testing.T, deps mcpserver.Deps) served {
 // testName names the client, and the build serving it.
 const testName = "test"
 
-// keyArg is the argument a tool asked about one issue takes.
-const keyArg = "key"
+// keyArg is the argument a tool asked about one issue takes, and afterArg
+// the one a list's next page is asked by.
+const (
+	keyArg   = "key"
+	afterArg = "after"
+)
 
 // readDeps are deps granting reads alone, over seams, with the default
 // configuration.

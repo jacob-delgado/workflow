@@ -77,15 +77,9 @@ func (t tools) issueList(ctx context.Context, input issueListInput) (issueListAn
 		return issueListAnswer{}, fmt.Errorf("%w: %q", errUnknownView, input.View)
 	}
 
-	after := jira.Cursor{}
-
-	if input.After != "" {
-		parsed, err := jira.ParseCursor(input.After)
-		if err != nil {
-			return issueListAnswer{}, fmt.Errorf("%w: after: %w", errRefused, err)
-		}
-
-		after = parsed
+	after, err := cursorOf(input.After)
+	if err != nil {
+		return issueListAnswer{}, err
 	}
 
 	if t.deps.Jira.SearchAfter == nil {
