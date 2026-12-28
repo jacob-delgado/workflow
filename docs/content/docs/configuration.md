@@ -1537,3 +1537,52 @@ address. `workflow doctor` never prints it at all — not even masked — becaus
 doctor's output is what the bug report template asks people to paste.
 
 Nothing in workflow prints a credential in full.
+
+### Who else sees a credential
+
+A credential reaches more than its service when something else stands
+between, or beside, them. `workflow doctor` lists each on its `Seen by` rows,
+by what sets it, never by a credential, with what to do about it under it:
+
+- the proxy `HTTPS_PROXY` (or `https_proxy`) names, which every request
+  workflow sends with a credential goes through, to a host `NO_PROXY` (or
+  `no_proxy`) does not name, named by its host alone, never the login its
+  address may carry;
+- the certificates `SSL_CERT_FILE` or `SSL_CERT_DIR` names, which workflow
+  trusts in place of, or beside, the system's, even where they are the
+  system's own: whoever can change them decides whom a credential is sent
+  to;
+- where there is no keychain, the address `WORKFLOW_SLACK_API` names off this
+  machine, which the Slack secrets are sent to where messaging posts to Slack
+  with a user token, and each credential a file or a variable holds, which
+  every program you run can read, an agent among them.
+
+`NO_PROXY` is read as Go reads it: `*` names every host, `.example.com` and
+`*.example.com` the hosts under it, `example.com` that host and those under
+it, an address or a block of them its addresses, each with its port alone
+where the entry names one. The proxy is left off once it names every host
+workflow sends a credential to: `jira.base_url`'s, the forge's API host
+(`api.github.com` for `github.com`), and Slack's, the address
+`WORKFLOW_SLACK_API` names, or the webhook's. Where the configuration does
+not name a host, as the forge's is not until `forge.host` is set, nor a
+webhook's a keychain keeps, only `*` names it.
+
+On Linux, `SSL_CERT_FILE` takes the place of the system's bundle and
+`SSL_CERT_DIR` of its directories, so setting one still trusts what the
+system keeps in the other; on macOS either takes the place of the system's
+trust store, unless `GODEBUG` sets `x509sslcertoverrideplatform=0`, which
+has Go ignore both, and doctor then lists neither.
+
+They are warnings, and leave doctor's verdict and exit status as they were.
+SECURITY.md's *Programs you run as yourself* says what workflow cannot keep
+from a program run as you.
+
+```text
+Seen by:       $HTTPS_PROXY, the proxy proxy.example.com:3128, carries each request workflow sends with a credential to a host NO_PROXY does not name, and can read the credential where this machine trusts a certificate the proxy holds.
+                 Unset it, or name each service's host in NO_PROXY, with forge.host set to the forge's, unless you trust that proxy.
+```
+
+Under `GODEBUG=http2debug=1` or `2`, Go logs every header a program sends over
+HTTP/2, a credential among them, so workflow sends over HTTP/1.1 alone while
+either is set, and hands no program it runs, `gh` and `glab` among them, the
+setting.

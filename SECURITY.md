@@ -134,6 +134,9 @@ or a coding agent such as Claude Code. Such a program can:
   pseudo-terminal, pass `--yes` to a command, or open the owner's session that
   `workflow --web` prints when it starts.
 
+`workflow doctor` lists, on its `Seen by` rows, the proxy, the certificates,
+the Slack address and the readable credentials it finds in effect.
+
 So what workflow does for an agent, telling it what is safe to run and asking
 before a write, is a guardrail, not a boundary. An agent is kept from your
 credentials only where it runs as another user, or in a container or a

@@ -170,5 +170,6 @@ Run `workflow help agents` first and follow it. In short:
 - Never run `workflow secret`, `workflow slack login` or `workflow config
   init`, never ask for a token, and never read the keychain or
   `~/.workflow.json`: credentials are the person's to set, in a terminal.
-  `workflow doctor` says what is set up and what is missing.
+  `workflow doctor` says what is set up and what is missing, and on its
+  `Seen by` rows who else can see a credential.
 ````

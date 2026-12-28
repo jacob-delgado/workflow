@@ -143,11 +143,13 @@ type doctorRun struct {
 	loadErr error
 	// store is where credentials are kept here, which the configuration is
 	// read as, by what was found of the keychain; ignored is every source of
-	// a credential the files name that the keychain leaves unread.
-	store    config.CredentialStore
-	keychain keychain.Finding
-	ignored  credentials.Ignored
-	online   bool
+	// a credential the files name that the keychain leaves unread; onlookers
+	// is everyone else who can see a credential here.
+	store     config.CredentialStore
+	keychain  keychain.Finding
+	ignored   credentials.Ignored
+	onlookers credentials.Onlookers
+	online    bool
 	// dryRun holds back a refresh of the Slack user token, which writes.
 	dryRun bool
 	log    *wiring.RequestLog
@@ -170,6 +172,7 @@ func (run *doctorRun) load(ctx context.Context) error {
 
 	loaded, err := cmdkit.LoadCredentialed(ctx, run.env.Process, run.dir)
 	run.cfg, run.store, run.keychain, run.ignored = loaded.Shown, loaded.Store(), loaded.Keychain, loaded.Ignored
+	run.onlookers = loaded.Onlookers
 
 	return err
 }
@@ -352,6 +355,7 @@ func reportConfiguration(out io.Writer, run doctorRun, remote string) error {
 	// this output is what the bug report template invites people to paste.
 	field(out, cfg.Messaging.Service(), fmt.Sprintf("%s (%s)", cfg.Messaging.Target(), cfg.Messaging.Mode()))
 	reportKept(out, run)
+	reportOnlookers(out, run)
 
 	review := reviewConfiguration(cfg, run.store)
 	reportSharedMode(out, review.sharedPath, review)
