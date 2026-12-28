@@ -120,6 +120,7 @@ const sourceBuild = {
   forge_kind: 'github',
   forge_noun: 'pull request',
   forge_sigil: '#',
+  folder_dialog: false,
 }
 
 // widthDrawn is how wide an element is drawn.

@@ -77,6 +77,9 @@ type ServerInterface interface {
 	// GetDirectories The directories in one, to browse for a directory to switch to.
 	// (GET /api/directories)
 	GetDirectories(w http.ResponseWriter, r *http.Request, params GetDirectoriesParams)
+	// ChooseFolder Choose a directory in the desktop's own folder dialog.
+	// (POST /api/directories/choose)
+	ChooseFolder(w http.ResponseWriter, r *http.Request)
 	// Discard Drop a changed file's changes, staged and not.
 	// (POST /api/discard)
 	Discard(w http.ResponseWriter, r *http.Request)
@@ -672,6 +675,20 @@ func (siw *ServerInterfaceWrapper) GetDirectories(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetDirectories(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChooseFolder operation middleware
+func (siw *ServerInterfaceWrapper) ChooseFolder(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChooseFolder(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1954,6 +1971,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/repositories/favorites", wrapper.RemoveFavorite)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/repositories/favorites", wrapper.AddFavorite)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/directories", wrapper.GetDirectories)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/directories/choose", wrapper.ChooseFolder)
 
 	return m
 }
@@ -3413,6 +3431,76 @@ type GetDirectoriesdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response GetDirectoriesdefaultApplicationProblemPlusJSONResponse) VisitGetDirectoriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChooseFolderRequestObject struct {
+}
+
+type ChooseFolderResponseObject interface {
+	VisitChooseFolderResponse(w http.ResponseWriter) error
+}
+
+type ChooseFolder200JSONResponse ChosenFolder
+
+func (response ChooseFolder200JSONResponse) VisitChooseFolderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChooseFolder204Response struct {
+}
+
+func (response ChooseFolder204Response) VisitChooseFolderResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ChooseFolder422ApplicationProblemPlusJSONResponse Problem
+
+func (response ChooseFolder422ApplicationProblemPlusJSONResponse) VisitChooseFolderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChooseFolderdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ChooseFolderdefaultApplicationProblemPlusJSONResponse) VisitChooseFolderResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -7261,6 +7349,9 @@ type StrictServerInterface interface {
 	// GetDirectories The directories in one, to browse for a directory to switch to.
 	// (GET /api/directories)
 	GetDirectories(ctx context.Context, request GetDirectoriesRequestObject) (GetDirectoriesResponseObject, error)
+	// ChooseFolder Choose a directory in the desktop's own folder dialog.
+	// (POST /api/directories/choose)
+	ChooseFolder(ctx context.Context, request ChooseFolderRequestObject) (ChooseFolderResponseObject, error)
 	// Discard Drop a changed file's changes, staged and not.
 	// (POST /api/discard)
 	Discard(ctx context.Context, request DiscardRequestObject) (DiscardResponseObject, error)
@@ -8011,6 +8102,30 @@ func (sh *strictHandler) GetDirectories(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetDirectoriesResponseObject); ok {
 		if err := validResponse.VisitGetDirectoriesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ChooseFolder operation middleware
+func (sh *strictHandler) ChooseFolder(w http.ResponseWriter, r *http.Request) {
+	var request ChooseFolderRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ChooseFolder(ctx, request.(ChooseFolderRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ChooseFolder")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ChooseFolderResponseObject); ok {
+		if err := validResponse.VisitChooseFolderResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

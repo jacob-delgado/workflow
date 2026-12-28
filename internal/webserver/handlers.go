@@ -22,16 +22,18 @@ import (
 
 // GetHealth reports the build, whether writes are held back, which forge the
 // repository is on, and that forge's own words for a proposed change, so the
-// browser names it as the terminal does.
+// browser names it as the terminal does; and whether the desktop's own
+// folder dialog can be opened.
 func (s *server) GetHealth(_ context.Context, _ api.GetHealthRequestObject) (api.GetHealthResponseObject, error) {
 	kind := s.forgeKindNow()
 
 	return api.GetHealth200JSONResponse{
-		Version:    s.info.Version,
-		DryRun:     s.info.DryRun,
-		ForgeKind:  forgeKindDTO(kind),
-		ForgeNoun:  kind.Noun(),
-		ForgeSigil: kind.Sigil(),
+		Version:      s.info.Version,
+		DryRun:       s.info.DryRun,
+		ForgeKind:    forgeKindDTO(kind),
+		ForgeNoun:    kind.Noun(),
+		ForgeSigil:   kind.Sigil(),
+		FolderDialog: s.folderDialogOffered(),
 	}, nil
 }
 

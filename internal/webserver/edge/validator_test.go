@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/jacob-delgado/workflow/internal/api"
+	"github.com/jacob-delgado/workflow/internal/webserver/edge"
 )
 
 func TestABadQueryParameterIsRejected(t *testing.T) {
@@ -118,18 +119,23 @@ func TestAWrongMethodOnAKnownPathIsNotAllowed(t *testing.T) {
 	}
 }
 
-func TestTheServerIsToldWhichOperationsSwitch(t *testing.T) {
+func TestTheServerIsToldHowTheContractMarksEachOperation(t *testing.T) {
 	t.Parallel()
 
 	cases := map[string]struct {
 		method, target, body string
-		want                 bool
+		want                 edge.Operation
 	}{
 		"a switch of directory": {
-			method: http.MethodPut, target: "/api/repositories/here", body: `{"dir":"/elsewhere"}`, want: true,
+			method: http.MethodPut, target: "/api/repositories/here", body: `{"dir":"/elsewhere"}`,
+			want: edge.Operation{Switches: true, EndsWithItsPage: false},
 		},
-		"a checkout": {method: http.MethodPost, target: checkoutPath, body: `{"branch":"main"}`, want: false},
-		"a read":     {method: http.MethodGet, target: branchPath, want: false},
+		"the desktop's folder dialog": {
+			method: http.MethodPost, target: "/api/directories/choose",
+			want: edge.Operation{Switches: false, EndsWithItsPage: true},
+		},
+		"a checkout": {method: http.MethodPost, target: checkoutPath, body: `{"branch":"main"}`},
+		"a read":     {method: http.MethodGet, target: branchPath},
 	}
 
 	for name, tt := range cases {
@@ -138,7 +144,6 @@ func TestTheServerIsToldWhichOperationsSwitch(t *testing.T) {
 
 			// Arrange
 			ops := &operations{}
-			ops.switched.Store(!tt.want)
 
 			// Act
 			recorder := call{method: tt.method, target: tt.target, body: tt.body}.send(t, serveOver(t, ops))
@@ -149,8 +154,8 @@ func TestTheServerIsToldWhichOperationsSwitch(t *testing.T) {
 					recorder.Code, ops.reached.Load(), recorder.Body.String())
 			}
 
-			if got := ops.switched.Load(); got != tt.want {
-				t.Errorf("switches = %v, want %v", got, tt.want)
+			if got := *ops.marked.Load(); got != tt.want {
+				t.Errorf("operation = %+v, want %+v", got, tt.want)
 			}
 		})
 	}

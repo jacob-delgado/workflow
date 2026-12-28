@@ -66,6 +66,14 @@ export const zDirectoryChoice = z.object({
 });
 
 /**
+ * A folder chosen in the desktop's own folder dialog.
+ */
+export const zChosenFolder = z.object({
+    dir: z.string(),
+    shown: z.string()
+});
+
+/**
  * A directory in another.
  */
 export const zDirectoryEntry = z.object({
@@ -502,6 +510,7 @@ export const zOpenPullRequestRequest = z.object({
 export const zHealth = z.object({
     version: z.string(),
     dry_run: z.boolean(),
+    folder_dialog: z.boolean(),
     forge_kind: z.enum([
         'github',
         'gitlab',
@@ -1986,3 +1995,8 @@ export const zGetDirectoriesQuery = z.object({
  * The directory and the directories in it.
  */
 export const zGetDirectoriesResponse = zDirectoryListing;
+
+export const zChooseFolderResponse = z.union([
+    zChosenFolder,
+    z.void()
+]);

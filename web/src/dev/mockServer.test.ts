@@ -274,6 +274,7 @@ test('the mockup is a writable build', async () => {
     forge_kind: 'github',
     forge_noun: 'pull request',
     forge_sigil: '#',
+    folder_dialog: false,
   })
 })
 
