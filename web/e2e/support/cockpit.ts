@@ -119,6 +119,14 @@ export const confirmSteps: {
     group: 'Remove workflow.db?',
     adds: ['Cancel', 'Remove'],
   },
+  {
+    step: 'revoke confirmation in Agent sessions',
+    section: 'Settings',
+    tab: 'Agent sessions',
+    opener: 'Revoke claude in web…',
+    group: 'Revoke claude in web?',
+    adds: ['Cancel', 'Revoke'],
+  },
 ]
 
 // pinTheme saves a theme choice before the app paints, so the whole run is in

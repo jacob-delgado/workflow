@@ -58,6 +58,7 @@ test('Settings lists its sections, those that save on their own last', async () 
     'Advanced',
     'People and groups',
     'Local data',
+    'Agent sessions',
   ])
 })
 

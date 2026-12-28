@@ -28,6 +28,11 @@ function servesSettings(): Request[] {
 
       return Response.json(stored, { headers: { ETag: `"read-${String(revision)}"` } })
     },
+    '/api/agent-sessions': {
+      sessions: [
+        { id: 'ABCDEFGHJK', name: 'claude', tier: 'read', expires: '2026-12-28T18:00:00Z' },
+      ],
+    },
     '/api/local-data': {
       dir: '/home/ana/.local/state/workflow',
       files: [{ name: 'workflow.db', kind: 'cache', bytes: 4096, size: '4.0 KiB', holds: [] }],
@@ -558,6 +563,7 @@ test("the switch that lists this repository's forge issues rides back through a 
 test.each([
   ['People and groups', 'Code owners on Slack'],
   ['Local data', 'Local data files'],
+  ['Agent sessions', 'Live agent sessions'],
 ])('%s is a section of its own, beside the configuration', async (section, table) => {
   // Arrange
   servesSettings()

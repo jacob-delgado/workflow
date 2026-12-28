@@ -27,6 +27,7 @@ import {
 import { useAskedSave } from './DropsHeld.tsx'
 import { LeaveUnsaved } from './LeaveUnsaved.tsx'
 import { EditsLeft, useReadAfterSwitch } from './SwitchedAway.tsx'
+import { AgentSessions } from './agents/AgentSessions.tsx'
 import { LocalData } from './people/LocalData.tsx'
 import { PeopleAndGroups } from './people/PeopleAndGroups.tsx'
 import { configOf, formValues, type SettingsValues } from './formValues.ts'
@@ -37,9 +38,10 @@ import { changedPaths, SaveBar } from './SaveBar.tsx'
 import { SetupArea } from './SetupForm.tsx'
 
 // SettingsPanel is the configuration form a section at a time, with the areas
-// that save on their own rather than with the file — people and groups, and
-// the local data — as sections of their own. Until the file is read, it is
-// why it is not, or the setup that writes a first one, above those two areas.
+// that save on their own rather than with the file — people and groups, the
+// local data and the agent sessions — as sections of their own. Until the
+// file is read, it is why it is not, or the setup that writes a first one,
+// above those three areas.
 export function SettingsPanel() {
   return <ConfigArea />
 }
@@ -52,6 +54,7 @@ function OwnSaves({ children }: { children: ReactNode }) {
       {children}
       <PeopleAndGroups />
       <LocalData />
+      <AgentSessions />
     </div>
   )
 }

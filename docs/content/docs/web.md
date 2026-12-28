@@ -969,6 +969,15 @@ for a change to People and groups under way, and the other way round. Under
 back. It is the web's `workflow db-clean` (see
 [Using workflow]({{< relref "/docs/usage#cleaning-the-local-data" >}})).
 
+**Agent sessions** hands a program, such as a coding agent, a session of its
+own, and lists and revokes the ones handed over in this run. **Hand over**
+takes a name, a tier, `read`, `local` or `notify`, and the hours it lasts,
+8 unless changed and 24 at most; what it says names the file the session
+went to, which only you can read, and the page never holds the session's
+token. Each live session is listed with its tier and when it ends, and
+**Revoke…** asks first, below the list. Under `--dry-run` handing over is
+held back.
+
 ## What stays in the terminal
 
 The web covers the loop's main line. These stay with the terminal interface, or
