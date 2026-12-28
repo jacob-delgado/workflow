@@ -1450,6 +1450,15 @@ type CheckoutRequest struct {
 	Branch string `json:"branch"`
 }
 
+// ChosenFolder A folder chosen in the desktop's own folder dialog.
+type ChosenFolder struct {
+	// Dir The folder, as an absolute path.
+	Dir string `json:"dir"`
+
+	// Shown The folder written from your home.
+	Shown string `json:"shown"`
+}
+
 // Comment defines model for Comment.
 type Comment struct {
 	Author string `json:"author"`
@@ -1731,6 +1740,9 @@ type GroupTag struct {
 type Health struct {
 	// DryRun Whether writes are held back (the --dry-run flag).
 	DryRun bool `json:"dry_run"`
+
+	// FolderDialog Whether POST /api/directories/choose can open the desktop's own folder dialog: false where the desktop offers none, and under --dry-run, which refuses it.
+	FolderDialog bool `json:"folder_dialog"`
 
 	// ForgeKind Which forge the repository is on under the settings in effect: forge.kind when it names one, else the one the base remote's host names (upstream's in a fork's clone, else origin's); unknown when neither says, as outside a repository or on a self-hosted forge the settings do not name. What the page decides by, where forge_noun and forge_sigil are only words to show.
 	//

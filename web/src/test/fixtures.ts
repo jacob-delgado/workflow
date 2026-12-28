@@ -112,6 +112,7 @@ export function makeHealth(overrides: Partial<Health> = {}): Health {
     forge_kind: 'github',
     forge_noun: 'pull request',
     forge_sigil: '#',
+    folder_dialog: false,
     ...overrides,
   }
 }

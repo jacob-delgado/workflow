@@ -125,6 +125,20 @@ export type DirectoryChoice = {
 };
 
 /**
+ * A folder chosen in the desktop's own folder dialog.
+ */
+export type ChosenFolder = {
+    /**
+     * The folder, as an absolute path.
+     */
+    dir: string;
+    /**
+     * The folder written from your home.
+     */
+    shown: string;
+};
+
+/**
  * A directory in another.
  */
 export type DirectoryEntry = {
@@ -928,6 +942,10 @@ export type Health = {
      * Whether writes are held back (the --dry-run flag).
      */
     dry_run: boolean;
+    /**
+     * Whether POST /api/directories/choose can open the desktop's own folder dialog: false where the desktop offers none, and under --dry-run, which refuses it.
+     */
+    folder_dialog: boolean;
     /**
      * Which forge the repository is on under the settings in effect: forge.kind when it names one, else the one the base remote's host names (upstream's in a fork's clone, else origin's); unknown when neither says, as outside a repository or on a self-hosted forge the settings do not name. What the page decides by, where forge_noun and forge_sigil are only words to show.
      */
@@ -4946,3 +4964,36 @@ export type GetDirectoriesResponses = {
 };
 
 export type GetDirectoriesResponse = GetDirectoriesResponses[keyof GetDirectoriesResponses];
+
+export type ChooseFolderData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/directories/choose';
+};
+
+export type ChooseFolderErrors = {
+    /**
+     * The desktop has no folder dialog, or cannot show it to this run.
+     */
+    422: Problem;
+    /**
+     * An RFC 9457 problem details object describing the failure.
+     */
+    default: Problem;
+};
+
+export type ChooseFolderError = ChooseFolderErrors[keyof ChooseFolderErrors];
+
+export type ChooseFolderResponses = {
+    /**
+     * The folder chosen.
+     */
+    200: ChosenFolder;
+    /**
+     * The dialog was closed with no folder chosen.
+     */
+    204: void;
+};
+
+export type ChooseFolderResponse = ChooseFolderResponses[keyof ChooseFolderResponses];

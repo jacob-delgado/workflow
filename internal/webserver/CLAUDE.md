@@ -18,7 +18,10 @@ a new word comes from that table.
   `tasks.Handlers` or the `runs.Runner` it embeds. An operation whose
   `x-switch` extension is set wires the directory again (`switchExtension`,
   `edge/validator.go`): a switch, a setup, and a configuration save, which
-  reopens the server with the file it wrote.
+  reopens the server with the file it wrote. An operation whose
+  `x-ends-with-its-page` extension is set is a write that ends with its page
+  rather than outlast it (`edge.Operation`): the folder dialog, which the page
+  waits on and which its leaving closes.
 
 ## One file per operation, and when code may leave
 
@@ -75,8 +78,9 @@ server; the page keeps it and presents it where the contract's security
 schemes say, a bearer token or, for the event stream, a query parameter.
 
 `worlds.serve` gives each request the server's lifetime; runs every write
-under a context that outlasts its page and ends only when the server stops
-(`outlivingItsPage`), so a closed tab never cuts a write in half; holds the
+but one marked `x-ends-with-its-page` under a context that outlasts its page
+and ends only when the server stops (`outlivingItsPage`), so a closed tab
+never cuts a write in half; holds the
 write gate shared for every write but an `x-switch` one, which takes the gate
 itself: a switch or a setup alone, refused while a write is in flight, and a
 configuration save shared for the save, then alone for the reopen after it,

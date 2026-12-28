@@ -244,6 +244,7 @@ test('under --dry-run an owner is not offered to link', async () => {
       forge_kind: 'github',
       forge_noun: 'pull request',
       forge_sigil: '#',
+      folder_dialog: false,
     },
   })
 

@@ -312,6 +312,7 @@ function allRoutes(): Routes {
       forge_kind: 'github',
       forge_noun: 'pull request',
       forge_sigil: '#',
+      folder_dialog: false,
     }),
     'GET /api/keys': () => mockKeys,
     ...issueRoutes(),

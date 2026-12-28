@@ -33,17 +33,17 @@ const (
 const loopbackHost = "127.0.0.1:13579"
 
 // operations stands in for the server behind the boundary: it answers every
-// request handed to it 200, counting them, and keeps whether the contract
-// marked the last one's operation a switch.
+// request handed to it 200, counting them, and keeps how the contract marked
+// the last one's operation.
 type operations struct {
-	reached  atomic.Int32
-	switched atomic.Bool
+	reached atomic.Int32
+	marked  atomic.Pointer[edge.Operation]
 }
 
 // serve is an edge.OperationServer.
-func (o *operations) serve(writer http.ResponseWriter, _ *http.Request, switches bool) {
+func (o *operations) serve(writer http.ResponseWriter, _ *http.Request, operation edge.Operation) {
 	o.reached.Add(1)
-	o.switched.Store(switches)
+	o.marked.Store(&operation)
 	writer.WriteHeader(http.StatusOK)
 }
 

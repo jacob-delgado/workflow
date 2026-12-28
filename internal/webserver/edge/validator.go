@@ -46,6 +46,10 @@ func loadSpec() (*openapi3.T, error) {
 // works with again, which takes the write gate itself rather than shared.
 const switchExtension = "x-switch"
 
+// endsWithItsPageExtension marks a write in the spec that ends with its page
+// rather than outlast it.
+const endsWithItsPageExtension = "x-ends-with-its-page"
+
 // contract is the embedded spec, ready to check requests against and to say
 // which operation a request asks for.
 type contract struct {
@@ -100,11 +104,28 @@ func (c contract) admitting(session Session) contract {
 	return c
 }
 
-// OperationServer serves a request the contract admitted, told whether the
-// operation it asks for is one the spec marks as a switch: one that changes
-// what the server works with — the directory, or a first configuration file
-// set up.
-type OperationServer func(writer http.ResponseWriter, request *http.Request, switches bool)
+// Operation is what the spec marks of the operation a request asks for.
+type Operation struct {
+	// Switches is an operation that changes what the server works with —
+	// the directory, or a first configuration file set up (x-switch).
+	Switches bool
+	// EndsWithItsPage is a write whose page waits on what it makes, a
+	// dialog on the desktop, which the page leaving ends rather than
+	// leaves to run on as every other write does (x-ends-with-its-page).
+	EndsWithItsPage bool
+}
+
+// operationOf is how the spec marks operation.
+func operationOf(operation *openapi3.Operation) Operation {
+	switches, _ := operation.Extensions[switchExtension].(bool)
+	endsWithItsPage, _ := operation.Extensions[endsWithItsPageExtension].(bool)
+
+	return Operation{Switches: switches, EndsWithItsPage: endsWithItsPage}
+}
+
+// OperationServer serves a request the contract admitted, told how the spec
+// marks the operation it asks for.
+type OperationServer func(writer http.ResponseWriter, request *http.Request, operation Operation)
 
 // admit checks each request against the contract, routing it once, before
 // serve takes it; one the contract does not admit is answered here, with the
@@ -127,9 +148,7 @@ func (c contract) admit(serve OperationServer) http.Handler {
 			return
 		}
 
-		switched, _ := route.Operation.Extensions[switchExtension].(bool)
-
-		serve(writer, request, switched)
+		serve(writer, request, operationOf(route.Operation))
 	})
 }
 

@@ -48,6 +48,7 @@ for (const theme of themes) {
             forge_kind: 'github',
             forge_noun: 'pull request',
             forge_sigil: '#',
+            folder_dialog: false,
           },
         }),
       )

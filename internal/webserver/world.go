@@ -97,19 +97,20 @@ func newWorlds(serving context.Context, first World) (*worlds, error) {
 // directory worked in, carrying the server's lifetime, which what the request
 // detaches from its page (a Slack directory read others share, a token's
 // refresh) still ends with. A write runs under a context that outlasts its
-// page, and a write but a switch holds the gate a switch waits on; a write is
-// refused when the page that sent it names another directory.
-func (w *worlds) serve(writer http.ResponseWriter, request *http.Request, switches bool) {
+// page, but one the spec marks as ending with it, and a write but a switch
+// holds the gate a switch waits on; a write is refused when the page that
+// sent it names another directory.
+func (w *worlds) serve(writer http.ResponseWriter, request *http.Request, operation edge.Operation) {
 	request = request.WithContext(lifetime.Within(request.Context(), w.lifetime))
 
-	if !edge.IsSafeMethod(request.Method) {
+	if !edge.IsSafeMethod(request.Method) && !operation.EndsWithItsPage {
 		var release context.CancelFunc
 
 		request, release = w.outlivingItsPage(request)
 		defer release()
 	}
 
-	if !edge.IsSafeMethod(request.Method) && !switches {
+	if !edge.IsSafeMethod(request.Method) && !operation.Switches {
 		w.gate.RLock()
 		defer w.gate.RUnlock()
 	}

@@ -138,6 +138,7 @@ async function opensForgeIssue(page: Page): Promise<void> {
         forge_kind: 'gitlab',
         forge_noun: 'merge request',
         forge_sigil: '!',
+        folder_dialog: false,
       },
     }),
   )

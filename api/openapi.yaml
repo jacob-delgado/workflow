@@ -2958,6 +2958,45 @@ paths:
               schema: {$ref: "#/components/schemas/Problem"}
         default: {$ref: "#/components/responses/Problem"}
 
+  /api/directories/choose:
+    post:
+      operationId: chooseFolder
+      # x-ends-with-its-page: what this write makes is a dialog open on the
+      # desktop, which the page that asked for it waits on; so rather than
+      # outlast its page, as every other write does, it ends with it, and
+      # the page leaving, or canceling the request, closes the dialog.
+      x-ends-with-its-page: true
+      summary: Choose a directory in the desktop's own folder dialog.
+      description: >-
+        Opens the folder dialog of the desktop the server runs on —
+        osascript's choose folder on macOS, and on a Linux desktop with a
+        display zenity's, else kdialog's — and answers once it closes with
+        the folder chosen, for the directory picker to go to; nothing is
+        switched. Health's folder_dialog says whether there is one. A dialog
+        closed with no folder chosen answers 204, which is no failure. The
+        dialog stays open until it is closed, or until its request ends: a
+        page that leaves, or cancels the request, closes it. Refused with
+        422 where the desktop has no folder dialog, or cannot show it to
+        this run — no display it can reach, or no one at a Mac's screen, as
+        over SSH — and with 403 under --dry-run, by the guard every write
+        passes. A desktop action, for the browser of the person at this
+        desktop alone: no agent's session may reach it.
+      tags: [repositories]
+      responses:
+        "200":
+          description: The folder chosen.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ChosenFolder"}
+        "204":
+          description: The dialog was closed with no folder chosen.
+        "422":
+          description: The desktop has no folder dialog, or cannot show it to this run.
+          content:
+            application/problem+json:
+              schema: {$ref: "#/components/schemas/Problem"}
+        default: {$ref: "#/components/responses/Problem"}
+
 components:
   securitySchemes:
     session:
@@ -3123,6 +3162,15 @@ components:
       required: [dir]
       properties:
         dir: {type: string, minLength: 1}
+      additionalProperties: false
+
+    ChosenFolder:
+      type: object
+      description: A folder chosen in the desktop's own folder dialog.
+      required: [dir, shown]
+      properties:
+        dir: {type: string, description: "The folder, as an absolute path."}
+        shown: {type: string, description: "The folder written from your home."}
       additionalProperties: false
 
     DirectoryEntry:
@@ -4152,7 +4200,7 @@ components:
 
     Health:
       type: object
-      required: [version, dry_run, forge_kind, forge_noun, forge_sigil]
+      required: [version, dry_run, forge_kind, forge_noun, forge_sigil, folder_dialog]
       properties:
         version:
           type: string
@@ -4160,6 +4208,12 @@ components:
         dry_run:
           type: boolean
           description: Whether writes are held back (the --dry-run flag).
+        folder_dialog:
+          type: boolean
+          description: >-
+            Whether POST /api/directories/choose can open the desktop's own
+            folder dialog: false where the desktop offers none, and under
+            --dry-run, which refuses it.
         forge_kind:
           type: string
           enum: [github, gitlab, unknown]
