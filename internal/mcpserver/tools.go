@@ -95,6 +95,7 @@ func (t tools) lifetime(ctx context.Context, spec toolSpec) (context.Context, co
 func offerTools(server *mcp.Server, session tools) {
 	session.offerIssueReads(server)
 	session.offerSearch(server)
+	session.offerPages(server)
 }
 
 var (
