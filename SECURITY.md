@@ -144,6 +144,12 @@ virtual machine that has no keychain and no `.workflow.json` of yours. The
 [agents page](https://jacob-delgado.github.io/workflow/docs/agents/) says how
 to set a coding agent up, and what its permissions leave open.
 
+`workflow mcp` offers a coding agent writes only up to the `--tier` its
+client started it with, and never an announcement, a post or a merge. That
+tier is a guardrail, not a boundary: an agent that can edit `.mcp.json`, as
+one working in the repository can, can raise its own `--tier` for its next
+session. A way past `notify` from within `workflow mcp` is a security bug.
+
 A way for another user to reach a credential is in scope. A program that runs
 as you reaching one by these means is not a vulnerability, though a way
 workflow could make that harder, at no cost to you, is welcome as an issue.
