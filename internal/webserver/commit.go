@@ -13,6 +13,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/convention"
 	"github.com/jacob-delgado/workflow/internal/gitrepo"
 	"github.com/jacob-delgado/workflow/internal/loop"
+	"github.com/jacob-delgado/workflow/internal/report"
 	"github.com/jacob-delgado/workflow/internal/webserver/problem"
 )
 
@@ -62,7 +63,7 @@ func (s *server) Commit(ctx context.Context, request api.CommitRequestObject) (a
 
 	s.rememberScope(ctx, subject.Scope)
 
-	return api.Commit200JSONResponse(branchDTO(branch)), nil
+	return api.Commit200JSONResponse(report.Branch(branch)), nil
 }
 
 // commitFailure answers a commit that did not land: an empty index, a commit

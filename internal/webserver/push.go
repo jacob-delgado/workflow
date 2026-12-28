@@ -13,6 +13,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/api"
 	"github.com/jacob-delgado/workflow/internal/gitrepo"
 	"github.com/jacob-delgado/workflow/internal/loop"
+	"github.com/jacob-delgado/workflow/internal/report"
 	"github.com/jacob-delgado/workflow/internal/webserver/problem"
 )
 
@@ -56,7 +57,7 @@ func (s *server) Push(ctx context.Context, _ api.PushRequestObject) (api.PushRes
 		return pushUnprocessable(pushFailure(err)), nil
 	}
 
-	return api.Push200JSONResponse(branchDTO(s.branchAfter(ctx, branch))), nil
+	return api.Push200JSONResponse(report.Branch(s.branchAfter(ctx, branch))), nil
 }
 
 // nothingToPush reports whether the branch has nothing to send: the tree is not

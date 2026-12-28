@@ -55,7 +55,7 @@ func (s *server) LinkPullRequest(
 		return problem.Answer[api.LinkPullRequestdefaultApplicationProblemPlusJSONResponse](s.fault(err)), nil
 	}
 
-	return api.LinkPullRequest200JSONResponse(pullDTO(pull)), nil
+	return api.LinkPullRequest200JSONResponse(report.Pull(pull)), nil
 }
 
 // branchPull is the pull request the forge has for the checked-out branch, when
@@ -246,7 +246,7 @@ func (s *server) ListStatusChanges(
 		return problem.Answer[api.ListStatusChangesdefaultApplicationProblemPlusJSONResponse](s.fault(err)), nil
 	}
 
-	return api.ListStatusChanges200JSONResponse(statusChangesDTO(moves)), nil
+	return api.ListStatusChanges200JSONResponse(report.StatusChanges(moves)), nil
 }
 
 // ChangeStatus makes the status change the request names with the field values

@@ -13,6 +13,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/gitrepo"
 	"github.com/jacob-delgado/workflow/internal/jira"
 	"github.com/jacob-delgado/workflow/internal/loop"
+	"github.com/jacob-delgado/workflow/internal/report"
 	"github.com/jacob-delgado/workflow/internal/webserver/problem"
 	"github.com/jacob-delgado/workflow/internal/workdirs"
 )
@@ -49,7 +50,7 @@ func (s *server) CreateBranch(
 		return s.createBranchFailure(err, request.Body.IssueKey), nil
 	}
 
-	return api.CreateBranch200JSONResponse(branchDTO(branch)), nil
+	return api.CreateBranch200JSONResponse(report.Branch(branch)), nil
 }
 
 // createBranchFailure answers a start of work that made no branch, as

@@ -14,6 +14,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/api"
 	"github.com/jacob-delgado/workflow/internal/loop"
 	"github.com/jacob-delgado/workflow/internal/messaging"
+	"github.com/jacob-delgado/workflow/internal/report"
 	"github.com/jacob-delgado/workflow/internal/webserver/problem"
 )
 
@@ -41,7 +42,7 @@ func (s *server) GetAnnouncement(
 
 	ci, read := s.previewCI(ctx, composed.Pull)
 	if read {
-		preview.Ci = new(ciState(ci.State))
+		preview.Ci = new(report.CIState(ci.State))
 	}
 
 	if canWaitForCI(moment, ci, read) {
@@ -212,7 +213,7 @@ func (s *server) announceNow(ctx context.Context, post announcePost) api.Announc
 	s.supersede(post.delivery.Made())
 
 	posted := announcementDTO(post.delivery.Text, post.delivery.Channel)
-	posted.Warning = optional(warning)
+	posted.Warning = report.Optional(warning)
 
 	return api.Announce200JSONResponse(posted)
 }

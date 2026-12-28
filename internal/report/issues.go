@@ -18,7 +18,7 @@ func Issue(issue jira.Issue) api.Issue {
 		Status:         issue.Status,
 		StatusCategory: StatusCategory(issue.StatusCategory),
 		Type:           issue.Type,
-		Priority:       optional(issue.Priority),
+		Priority:       Optional(issue.Priority),
 	}
 }
 
@@ -91,9 +91,9 @@ func IssueDetail(detail jira.IssueDetail, link string) api.IssueDetail {
 		Status:         detail.Issue.Status,
 		StatusCategory: StatusCategory(detail.Issue.StatusCategory),
 		Type:           detail.Issue.Type,
-		Priority:       optional(detail.Issue.Priority),
+		Priority:       Optional(detail.Issue.Priority),
 		Reporter:       detail.Reporter,
-		Assignee:       optional(detail.Assignee),
+		Assignee:       Optional(detail.Assignee),
 		Description:    detail.Description,
 		Comments:       comments,
 		CommentTotal:   detail.CommentTotal,
@@ -101,12 +101,51 @@ func IssueDetail(detail jira.IssueDetail, link string) api.IssueDetail {
 	}
 }
 
-// optional carries an empty string to the wire as an absent field rather than
+// Optional carries an empty string to the wire as an absent field rather than
 // an empty one, for the properties the contract marks optional.
-func optional(text string) *string {
+func Optional(text string) *string {
 	if text == "" {
 		return nil
 	}
 
 	return &text
+}
+
+// StatusChanges maps the status changes a tracker offers onto the wire, each
+// with the fields it needs; never nil, so it goes to the page as [].
+func StatusChanges(moves []jira.Transition) []api.StatusChange {
+	changes := make([]api.StatusChange, 0, len(moves))
+	for _, move := range moves {
+		fields := make([]api.StatusChangeField, 0, len(move.Fields))
+		for _, field := range move.Fields {
+			fields = append(fields, statusChangeField(field))
+		}
+
+		changes = append(changes, api.StatusChange{
+			ID: move.ID, Name: move.Name, ToStatus: move.ToStatus,
+			ToStatusCategory: StatusCategory(move.ToStatusCategory), Fields: fields,
+		})
+	}
+
+	return changes
+}
+
+// statusChangeField maps a field a status change needs, with the values it
+// allows. Its kind is a map, not a switch, so exhaustive keeps it complete.
+func statusChangeField(field jira.Field) api.StatusChangeField {
+	options := make([]api.FieldOption, 0, len(field.Options))
+	for _, option := range field.Options {
+		options = append(options, api.FieldOption{ID: option.ID, Name: option.Name})
+	}
+
+	kind := map[jira.FieldKind]api.StatusChangeFieldKind{
+		jira.FieldUnsupported: api.StatusChangeFieldKindOnlyJira,
+		jira.FieldOption:      api.StatusChangeFieldKindOption,
+		jira.FieldOptionList:  api.StatusChangeFieldKindOptionList,
+		jira.FieldText:        api.StatusChangeFieldKindText,
+		jira.FieldUser:        api.StatusChangeFieldKindUser,
+		jira.FieldDate:        api.StatusChangeFieldKindDate,
+	}[field.Kind]
+
+	return api.StatusChangeField{ID: field.ID, Name: field.Name, Kind: kind, Options: options}
 }
