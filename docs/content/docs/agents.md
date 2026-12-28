@@ -137,7 +137,10 @@ agent on your machine, under your user, can still read every credential
 workflow keeps: with `security` on macOS, from the Secret Service on Linux,
 or from the files where there is no keychain. What keeps the keys from an
 agent is running it where they are not: in a container or another machine
-with no keychain and no `~/.workflow.json`, or as another user.
+with no keychain and no `~/.workflow.json`, or as another user. The same
+holds for every program you run, as the security policy's [Programs you run
+as yourself](https://github.com/jacob-delgado/workflow/blob/main/SECURITY.md#programs-you-run-as-yourself)
+says.
 
 ## A Claude Code skill
 

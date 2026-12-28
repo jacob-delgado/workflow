@@ -87,10 +87,13 @@ company signs its own certificates.
 workflow has no setting that skips certificate checks. The requests it sends
 itself go through Go's standard HTTPS transport, which trusts what your
 operating system trusts, so add your company's root certificate to the system's
-trust store. On Linux, Go also reads `SSL_CERT_FILE` or `SSL_CERT_DIR` if you
-would rather name a bundle for workflow alone. git's pushes, and forge calls
-routed through `gh`
-or `glab` with `forge.cli`, use those tools' own trust settings. `jira.base_url`
+trust store. Go also reads `SSL_CERT_FILE` or `SSL_CERT_DIR`, on Linux and
+macOS alike, if you would rather name certificates for workflow alone. On
+macOS either takes the place of the system's trust store. On Linux
+`SSL_CERT_FILE` takes the place of the system's bundle and `SSL_CERT_DIR` of
+its directories, so setting one still trusts what the system keeps in the
+other. git's pushes, and forge calls routed through `gh` or `glab` with
+`forge.cli`, use those tools' own trust settings. `jira.base_url`
 must be `https` in any case; plain `http` is accepted only for `localhost` or a
 loopback address. See [Configuration:
 Fields]({{< relref "/docs/configuration#fields" >}}).

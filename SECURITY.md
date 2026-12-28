@@ -116,6 +116,35 @@ Out of scope:
   `.workflow.json` that you created by hand rather than with
   `workflow config init`.
 
+## Programs you run as yourself
+
+workflow keeps its credentials from other users of your machine. It cannot
+keep them from another program running as you: a script, an editor's plugin,
+or a coding agent such as Claude Code. Such a program can:
+
+- **Read every credential.** On macOS it can run the same
+  `security find-generic-password … -w` workflow runs, and on Linux it can
+  search the Secret Service for the items whose `application` attribute is
+  `workflow`; where there is no keychain, it can read the configuration file,
+  the environment variable or the program's output the credential comes from.
+- **Watch the requests.** It can point `HTTPS_PROXY` at a proxy of its own, or
+  `SSL_CERT_FILE` or `SSL_CERT_DIR` at certificates it chose, for the
+  workflow it starts.
+- **Answer for you.** It can answer a confirmation through a
+  pseudo-terminal, pass `--yes` to a command, or open the owner's session that
+  `workflow --web` prints when it starts.
+
+So what workflow does for an agent, telling it what is safe to run and asking
+before a write, is a guardrail, not a boundary. An agent is kept from your
+credentials only where it runs as another user, or in a container or a
+virtual machine that has no keychain and no `.workflow.json` of yours. The
+[agents page](https://jacob-delgado.github.io/workflow/docs/agents/) says how
+to set a coding agent up, and what its permissions leave open.
+
+A way for another user to reach a credential is in scope. A program that runs
+as you reaching one by these means is not a vulnerability, though a way
+workflow could make that harder, at no cost to you, is welcome as an issue.
+
 ## No telemetry
 
 workflow makes **no analytics, crash-reporting, or phone-home network calls of
