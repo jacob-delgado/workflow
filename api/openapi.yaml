@@ -16,6 +16,12 @@
 # writes it as null, where its description and the web client's frames golden
 # say it is absent. TestEveryOptionalNullablePropertyIsMarkedToBeLeftOut
 # (internal/webserver/contract_test.go) holds every schema to it.
+#
+# Every operation names its tier in `x-tier`, as internal/tier names the
+# write it makes: read for a GET, which changes nothing, and for any other
+# method the tier of the write spelled as its operationId. Nothing reads
+# x-tier at run time; it is published for whoever reads this contract, and
+# internal/webserver/edge/tiers_test.go holds each one to internal/tier.
 openapi: 3.0.3
 info:
   title: workflow web API
@@ -48,6 +54,12 @@ info:
     before the server takes it (a plain-text refusal of the loopback or
     dry-run guards, or a problem from the contract's validator) carries
     none, and wakes no frame.
+
+    Each operation names its tier in x-tier, how far what it does reaches:
+    read changes nothing, local changes only this machine, notify writes
+    to the tracker or the forge, where others are told, broadcast posts to
+    a channel, irreversible cannot be taken back, and credential changes
+    what workflow signs in with or where it works.
   version: 1.0.0
 servers:
   - url: http://127.0.0.1:13579
@@ -95,6 +107,7 @@ paths:
   /api/health:
     get:
       operationId: getHealth
+      x-tier: read
       summary: Server and build information.
       tags: [meta]
       responses:
@@ -109,6 +122,7 @@ paths:
   /api/views:
     get:
       operationId: listViews
+      x-tier: read
       summary: The configured issue views (saved JQL), in order.
       tags: [issues]
       responses:
@@ -123,6 +137,7 @@ paths:
   /api/issues:
     get:
       operationId: listIssues
+      x-tier: read
       summary: One page of the issues a view matches.
       tags: [issues]
       parameters:
@@ -160,6 +175,7 @@ paths:
   /api/issues/{key}:
     get:
       operationId: getIssue
+      x-tier: read
       summary: One issue in full, with its comments.
       tags: [issues]
       parameters:
@@ -185,6 +201,7 @@ paths:
   /api/issues/{key}/link:
     post:
       operationId: linkPullRequest
+      x-tier: notify
       summary: Link the checked-out branch's pull request on its issue.
       description: >-
         Records the pull request the forge has for the checked-out branch as a
@@ -228,6 +245,7 @@ paths:
   /api/issues/{key}/transition:
     post:
       operationId: transitionIssue
+      x-tier: notify
       summary: Move an issue to the configured review status.
       description: >-
         Moves the issue to jira.review_status — the move the terminal
@@ -269,6 +287,7 @@ paths:
   /api/issues/{key}/comment:
     post:
       operationId: addComment
+      x-tier: notify
       summary: Comment on an issue, in Jira or on the forge.
       description: >-
         Posts a comment on the issue, as the terminal interface's c does, and
@@ -322,6 +341,7 @@ paths:
   /api/issues/{key}/transitions:
     get:
       operationId: listStatusChanges
+      x-tier: read
       summary: The status changes the tracker offers an issue, with the fields each needs.
       description: >-
         Lists every status change the tracker offers the issue from where it
@@ -360,6 +380,7 @@ paths:
         default: {$ref: "#/components/responses/Problem"}
     post:
       operationId: changeStatus
+      x-tier: notify
       summary: Change an issue's status, filling the fields the change needs.
       description: >-
         Makes the status change named by its id, with a value for each field
@@ -415,6 +436,7 @@ paths:
   /api/issues/{key}/assignee:
     put:
       operationId: assignIssue
+      x-tier: notify
       summary: Assign an issue to someone, by username.
       description: >-
         Sets the issue's assignee, as the terminal interface's a does: a Jira
@@ -460,6 +482,7 @@ paths:
   /api/issues/{key}/worklog:
     post:
       operationId: logWork
+      x-tier: notify
       summary: Log time spent on a Jira issue.
       description: >-
         Logs work against a Jira issue, as the terminal interface's w does: a
@@ -505,6 +528,7 @@ paths:
   /api/branch:
     get:
       operationId: getBranch
+      x-tier: read
       summary: The current branch and how it stands against its base.
       tags: [repository]
       responses:
@@ -519,6 +543,7 @@ paths:
   /api/changes:
     get:
       operationId: listChanges
+      x-tier: read
       summary: The working tree's changes.
       tags: [repository]
       responses:
@@ -533,6 +558,7 @@ paths:
   /api/changes/diff:
     get:
       operationId: getChangeDiff
+      x-tier: read
       summary: A changed file's diff against HEAD, so it can be read before staging.
       description: >-
         The diff of one of the working tree's changes against HEAD, staged and
@@ -572,6 +598,7 @@ paths:
   /api/runs:
     post:
       operationId: startRun
+      x-tier: local
       summary: Run a hook, rebase onto the base, amend or fix up, streaming its output.
       description: >-
         Starts one of the git runs the terminal streams in its run overlay,
@@ -636,6 +663,7 @@ paths:
   /api/hooks:
     get:
       operationId: listHooks
+      x-tier: read
       summary: The hooks lefthook configures, split by whether a run by hand can run them.
       description: >-
         The hooks lefthook's configuration defines, merged as a run of
@@ -667,6 +695,7 @@ paths:
   /api/hooks/setup:
     get:
       operationId: getHookSetup
+      x-tier: read
       summary: The lefthook configuration offered for hooks lefthook does not manage.
       description: >-
         The git hooks in the repository's hooks directory that lefthook does
@@ -691,6 +720,7 @@ paths:
         default: {$ref: "#/components/responses/Problem"}
     post:
       operationId: setUpHooks
+      x-tier: local
       summary: Write the offered lefthook.yml and install lefthook.
       description: >-
         Writes the lefthook configuration GET /api/hooks/setup offers — or,
@@ -731,6 +761,7 @@ paths:
   /api/runs/current:
     delete:
       operationId: stopRun
+      x-tier: local
       summary: Stop the run that is going.
       description: >-
         Stops the run POST /api/runs started — its program and every process
@@ -752,6 +783,7 @@ paths:
   /api/stage:
     post:
       operationId: stage
+      x-tier: local
       summary: Stage a changed file, or every change the index does not hold yet.
       description: >-
         Takes a changed file into the index — the terminal interface's space —
@@ -794,6 +826,7 @@ paths:
   /api/unstage:
     post:
       operationId: unstage
+      x-tier: local
       summary: Take a changed file out of the index, or every staged change.
       description: >-
         Takes a file's staged changes out of the index, leaving the work tree
@@ -833,6 +866,7 @@ paths:
   /api/discard:
     post:
       operationId: discard
+      x-tier: irreversible
       summary: Drop a changed file's changes, staged and not.
       description: >-
         Discards a file's changes from the index and the work tree — the
@@ -871,6 +905,7 @@ paths:
   /api/pull-request/merge:
     get:
       operationId: getMergeMethods
+      x-tier: read
       summary: How the branch's pull request may be merged, for the merge's preview.
       description: >-
         The merge methods the repository permits — a merge commit, a squash,
@@ -903,6 +938,7 @@ paths:
         default: {$ref: "#/components/responses/Problem"}
     post:
       operationId: mergePullRequest
+      x-tier: irreversible
       summary: Merge the branch's pull request by a permitted method.
       description: >-
         Merges the checked-out branch's pull request by the method asked, one
@@ -941,6 +977,7 @@ paths:
   /api/branch/finish:
     post:
       operationId: finishBranch
+      x-tier: local
       summary: Finish a merged branch — switch to the base, catch it up, delete the branch.
       description: >-
         Runs the three git commands the terminal's F previews — git switch to
@@ -978,6 +1015,7 @@ paths:
   /api/review/rerun:
     post:
       operationId: rerunChecks
+      x-tier: notify
       summary: Re-run the failed CI on the branch's pull request.
       description: >-
         Asks the forge to re-run the failed checks of the checked-out
@@ -1010,6 +1048,7 @@ paths:
   /api/review/checks/{id}/log:
     get:
       operationId: getCheckLog
+      x-tier: read
       summary: The end of a check's log, read on demand.
       description: >-
         Reads the last lines of the log of one of the current pull request's
@@ -1045,6 +1084,7 @@ paths:
   /api/review:
     get:
       operationId: getReview
+      x-tier: read
       summary: The branch's pull request and its CI, if one is open.
       tags: [review]
       responses:
@@ -1059,6 +1099,7 @@ paths:
   /api/reviews:
     get:
       operationId: listReviews
+      x-tier: read
       summary: The pull requests on the forge that wait on your review.
       description: >-
         The review queue `workflow reviews` prints and the terminal's Reviews
@@ -1082,6 +1123,7 @@ paths:
   /api/messaging:
     get:
       operationId: getMessaging
+      x-tier: read
       summary: The service, channel, its alternates, and who a post would come from.
       tags: [messaging]
       responses:
@@ -1096,6 +1138,7 @@ paths:
   /api/config:
     get:
       operationId: getConfig
+      x-tier: read
       summary: The configuration in effect, with secrets masked.
       description: >-
         Reads the configuration file on each request, so an edit made to it on
@@ -1145,6 +1188,7 @@ paths:
         default: {$ref: "#/components/responses/Problem"}
     put:
       operationId: updateConfig
+      x-tier: credential
       # x-switch: this write reopens what the server works with, so the gate
       # every other write takes shared is not taken for it: it takes the gate
       # shared itself for the save, and alone for the reopen after it.
@@ -1272,6 +1316,7 @@ paths:
   /api/keys:
     get:
       operationId: getKeys
+      x-tier: read
       summary: The terminal interface's key actions, as its help lists them.
       description: >-
         Every action the terminal interface's help lists, in its order, with
@@ -1292,6 +1337,7 @@ paths:
   /api/config/setup:
     get:
       operationId: getSetup
+      x-tier: read
       summary: Whether a first configuration file is needed here, and where it may go.
       description: >-
         Says whether no configuration file applies where the server works, so
@@ -1311,6 +1357,7 @@ paths:
         default: {$ref: "#/components/responses/Problem"}
     post:
       operationId: setUp
+      x-tier: credential
       # x-switch: this write changes what the server works with, so it waits
       # for no other write and is refused while one is in flight.
       x-switch: true
@@ -1371,6 +1418,7 @@ paths:
   /api/local-data:
     get:
       operationId: getLocalData
+      x-tier: read
       summary: The local databases workflow keeps, each with its size and what it holds.
       description: >-
         Lists the directory the store keeps its files in and each database
@@ -1395,6 +1443,7 @@ paths:
         default: {$ref: "#/components/responses/Problem"}
     delete:
       operationId: removeLocalData
+      x-tier: irreversible
       summary: Remove the cache, or with scope all the kept associations and favorites too.
       description: >-
         Removes the cache's database with its -wal and -shm companions, and
@@ -1440,6 +1489,7 @@ paths:
   /api/slack/members:
     get:
       operationId: getSlackMembers
+      x-tier: read
       summary: The people in a Slack channel, to link a code owner to.
       description: >-
         Everyone in the channel, labeled by the name Slack shows for them —
@@ -1473,6 +1523,7 @@ paths:
   /api/slack/groups:
     get:
       operationId: getSlackGroups
+      x-tier: read
       summary: The Slack workspace's user groups, to tag or to link a team to.
       description: >-
         Every enabled user group in the workspace. Read only with a Slack user
@@ -1497,6 +1548,7 @@ paths:
   /api/people:
     get:
       operationId: getPeople
+      x-tier: read
       summary: Whom each code owner is on Slack, on this repository's forge host.
       description: >-
         Every code owner decided on this forge host — linked to a Slack user
@@ -1519,6 +1571,7 @@ paths:
         default: {$ref: "#/components/responses/Problem"}
     put:
       operationId: linkPerson
+      x-tier: local
       summary: Record whom a code owner is on Slack, or that they are not on it.
       description: >-
         Links an owner to a Slack user — a team to a user group — or marks
@@ -1552,6 +1605,7 @@ paths:
         default: {$ref: "#/components/responses/Problem"}
     delete:
       operationId: forgetPerson
+      x-tier: local
       summary: Forget what was decided for a code owner, so they are asked again.
       description: >-
         The owner is a query parameter, since a team's name holds a slash.
@@ -1580,6 +1634,7 @@ paths:
   /api/repo-groups:
     get:
       operationId: getRepoGroups
+      x-tier: read
       summary: The Slack user groups this repository's announcements may tag.
       description: >-
         The user groups chosen for this repository, which a ready-for-review
@@ -1600,6 +1655,7 @@ paths:
         default: {$ref: "#/components/responses/Problem"}
     put:
       operationId: setRepoGroups
+      x-tier: local
       summary: Replace the Slack user groups this repository may tag.
       description: >-
         Replaces the list with the groups named, by ID. A group already
@@ -1635,6 +1691,7 @@ paths:
   /api/branch/issue:
     put:
       operationId: linkBranchIssue
+      x-tier: local
       summary: Link the checked-out branch to an issue, for work begun outside workflow.
       description: >-
         Keeps the issue in the repository's git configuration, so a branch whose
@@ -1674,6 +1731,7 @@ paths:
         default: {$ref: "#/components/responses/Problem"}
     delete:
       operationId: unlinkBranchIssue
+      x-tier: local
       summary: Forget the issue the checked-out branch was linked to.
       tags: [repository]
       responses:
@@ -1698,6 +1756,7 @@ paths:
   /api/branch/issue/preview:
     get:
       operationId: previewBranchIssue
+      x-tier: read
       summary: What linking the checked-out branch to an issue would write in its pull request.
       tags: [repository]
       parameters:
@@ -1725,6 +1784,7 @@ paths:
   /api/checkout:
     post:
       operationId: checkout
+      x-tier: local
       summary: Check out a local branch, switching the working tree to it.
       description: >-
         Switches to the named local branch — the write half of moving between
@@ -1767,6 +1827,7 @@ paths:
   /api/branches:
     post:
       operationId: createBranch
+      x-tier: local
       summary: Create and switch to a branch for an issue — start work on it.
       description: >-
         Names a branch for the issue by the branch-name convention (from the
@@ -1809,6 +1870,7 @@ paths:
   /api/worktrees:
     post:
       operationId: createWorktree
+      x-tier: local
       summary: Create a branch for an issue in a new worktree — start work on it there.
       description: >-
         Names a branch for the issue as createBranch does, fetches the base
@@ -1848,6 +1910,7 @@ paths:
   /api/announcement:
     get:
       operationId: getAnnouncement
+      x-tier: read
       summary: The announcement message that would be posted, for a preview.
       description: >-
         Composes the announcement for the checked-out branch's pull request —
@@ -1887,6 +1950,7 @@ paths:
   /api/announce:
     post:
       operationId: announce
+      x-tier: broadcast
       summary: Post the pull request announcement to the configured service.
       description: >-
         Posts the composed announcement (see GET /api/announcement) to the
@@ -2008,6 +2072,7 @@ paths:
   /api/announce/queued:
     delete:
       operationId: cancelQueuedAnnouncement
+      x-tier: local
       summary: Stop the announcement waiting for CI to pass, unposted.
       description: >-
         Stops the announcement POST /api/announce holds until the pull
@@ -2033,6 +2098,7 @@ paths:
   /api/push:
     post:
       operationId: push
+      x-tier: notify
       summary: Push the current branch to its remote, setting upstream.
       description: >-
         Publishes the checked-out branch to the push remote, setting upstream if
@@ -2067,6 +2133,7 @@ paths:
   /api/commit:
     post:
       operationId: commit
+      x-tier: local
       summary: Commit the staged changes with a Conventional Commit message.
       description: >-
         Commits what is already staged, with a message assembled from the
@@ -2110,6 +2177,7 @@ paths:
   /api/pull-request/draft:
     get:
       operationId: getPullRequestDraft
+      x-tier: read
       summary: The pull request that would be opened for the branch, for a preview.
       parameters:
         - name: template
@@ -2162,6 +2230,7 @@ paths:
   /api/pull-request:
     get:
       operationId: getPullRequestText
+      x-tier: read
       summary: The branch's open pull request's title and description, to edit them.
       description: >-
         The title and description of the checked-out branch's pull request
@@ -2184,6 +2253,7 @@ paths:
         default: {$ref: "#/components/responses/Problem"}
     patch:
       operationId: editPullRequest
+      x-tier: notify
       summary: Change the branch's open pull request's title and description.
       description: >-
         Saves a new title and description on the checked-out branch's open
@@ -2219,6 +2289,7 @@ paths:
         default: {$ref: "#/components/responses/Problem"}
     post:
       operationId: openPullRequest
+      x-tier: notify
       summary: Open a pull request for the current branch, pushing it first if needed.
       description: >-
         Opens a pull request from the checked-out branch with the given title,
@@ -2279,6 +2350,7 @@ paths:
   /api/tasks:
     get:
       operationId: listTasks
+      x-tier: read
       summary: Your pending Taskwarrior tasks, most urgent first.
       description: >-
         The pending tasks of Taskwarrior's active context, most urgent first,
@@ -2302,6 +2374,7 @@ paths:
         default: {$ref: "#/components/responses/Problem"}
     post:
       operationId: addTask
+      x-tier: local
       summary: Add a task from a line in Taskwarrior's own grammar.
       description: >-
         Adds a task the way `task add` does: a description with attributes such
@@ -2334,6 +2407,7 @@ paths:
   /api/tasks/track:
     post:
       operationId: trackIssue
+      x-tier: local
       summary: Track an issue in Taskwarrior.
       description: >-
         Adds a task for the issue, read from the tracker: its key and page in
@@ -2377,6 +2451,7 @@ paths:
   /api/tasks/undo:
     post:
       operationId: undoTasks
+      x-tier: local
       summary: Revert Taskwarrior's last change.
       description: >-
         Reverts Taskwarrior's last change, whatever made it, as `task undo`
@@ -2406,6 +2481,7 @@ paths:
   /api/tasks/sync:
     post:
       operationId: syncTasks
+      x-tier: notify
       summary: Sync Taskwarrior with the backend its taskrc names.
       description: >-
         Syncs as `task sync` does. Answers the pending list after it, with said
@@ -2433,6 +2509,7 @@ paths:
   /api/tasks/{uuid}/start:
     post:
       operationId: startTask
+      x-tier: local
       summary: Start a task.
       description: >-
         Starts the task, whatever context Taskwarrior has active; starting a
@@ -2467,6 +2544,7 @@ paths:
   /api/tasks/{uuid}/stop:
     post:
       operationId: stopTask
+      x-tier: local
       summary: Stop a started task.
       description: >-
         Stops the task, whatever context Taskwarrior has active. Answers the
@@ -2500,6 +2578,7 @@ paths:
   /api/tasks/{uuid}/done:
     post:
       operationId: completeTask
+      x-tier: local
       summary: Complete a task.
       description: >-
         Marks the task done, whatever context Taskwarrior has active. Answers
@@ -2534,6 +2613,7 @@ paths:
   /api/tasks/{uuid}/annotations:
     post:
       operationId: annotateTask
+      x-tier: local
       summary: Add a note to a task.
       description: >-
         Annotates the task with the text, whatever context Taskwarrior has
@@ -2574,6 +2654,7 @@ paths:
   /api/tasks/{uuid}/modify:
     post:
       operationId: modifyTask
+      x-tier: local
       summary: Change a task by a line in Taskwarrior's own grammar.
       description: >-
         Changes the task the way `task modify` does — project:web, due:friday,
@@ -2614,6 +2695,7 @@ paths:
   /api/activity:
     get:
       operationId: getActivity
+      x-tier: read
       summary: What you did over a period, grouped by year, month, day and hour.
       description: >-
         Reads back what you did from start to end of the days from and to,
@@ -2661,6 +2743,7 @@ paths:
   /api/activity/post:
     post:
       operationId: postActivity
+      x-tier: broadcast
       summary: Post the Summary to the configured messaging service.
       description: >-
         Posts text — the Summary's Markdown for the days from and to, as GET
@@ -2708,6 +2791,7 @@ paths:
   /api/events:
     get:
       operationId: streamEvents
+      x-tier: read
       summary: >-
         A stream of state snapshots, pushed on connect, again as soon as any
         write here is answered, and every few seconds after, following the
@@ -2790,6 +2874,7 @@ paths:
   /api/repositories:
     get:
       operationId: getRepositories
+      x-tier: read
       summary: Where the server works, and your favorite directories.
       description: >-
         The directory the server works in, the repository it is in and the
@@ -2810,6 +2895,7 @@ paths:
   /api/repositories/here:
     put:
       operationId: switchRepository
+      x-tier: credential
       # x-switch: this write changes what the server works with, so it waits
       # for no other write and is refused while one is in flight.
       x-switch: true
@@ -2858,6 +2944,7 @@ paths:
   /api/repositories/favorites:
     put:
       operationId: addFavorite
+      x-tier: local
       summary: Keep a directory as a favorite.
       description: >-
         Marks the directory named a favorite in the store's kept file, keeping
@@ -2883,6 +2970,7 @@ paths:
         default: {$ref: "#/components/responses/Problem"}
     delete:
       operationId: removeFavorite
+      x-tier: local
       summary: Forget a directory as a favorite.
       description: >-
         Forgets the directory named as a favorite; one that was not is left as
@@ -2911,6 +2999,7 @@ paths:
   /api/directories:
     get:
       operationId: getDirectories
+      x-tier: read
       summary: The directories in one, to browse for a directory to switch to.
       description: >-
         Lists the directories in the one path names — from where the server
@@ -2959,6 +3048,7 @@ paths:
   /api/directories/choose:
     post:
       operationId: chooseFolder
+      x-tier: credential
       # x-ends-with-its-page: what this write makes is a dialog open on the
       # desktop, which the page that asked for it waits on; so rather than
       # outlast its page, as every other write does, it ends with it, and

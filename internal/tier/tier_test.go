@@ -128,13 +128,30 @@ func TestEveryWriteHasItsTier(t *testing.T) {
 	t.Parallel()
 
 	want := map[tier.Write]tier.Tier{
-		tier.NoWrite:         tier.Read,
-		tier.CreateBranch:    tier.Local,
-		tier.AddComment:      tier.Notify,
-		tier.ChangeStatus:    tier.Notify,
-		tier.AssignIssue:     tier.Notify,
-		tier.LogWork:         tier.Notify,
-		tier.OpenPullRequest: tier.Notify,
+		tier.NoWrite: tier.Read,
+
+		tier.StartRun: tier.Local, tier.SetUpHooks: tier.Local, tier.StopRun: tier.Local,
+		tier.Stage: tier.Local, tier.Unstage: tier.Local, tier.FinishBranch: tier.Local,
+		tier.LinkPerson: tier.Local, tier.ForgetPerson: tier.Local, tier.SetRepoGroups: tier.Local,
+		tier.LinkBranchIssue: tier.Local, tier.UnlinkBranchIssue: tier.Local, tier.Checkout: tier.Local,
+		tier.CreateBranch: tier.Local, tier.CreateWorktree: tier.Local,
+		tier.CancelQueuedAnnouncement: tier.Local, tier.Commit: tier.Local, tier.AddTask: tier.Local,
+		tier.TrackIssue: tier.Local, tier.UndoTasks: tier.Local, tier.StartTask: tier.Local,
+		tier.StopTask: tier.Local, tier.CompleteTask: tier.Local, tier.AnnotateTask: tier.Local,
+		tier.ModifyTask: tier.Local, tier.AddFavorite: tier.Local, tier.RemoveFavorite: tier.Local,
+
+		tier.LinkPullRequest: tier.Notify, tier.TransitionIssue: tier.Notify, tier.AddComment: tier.Notify,
+		tier.ChangeStatus: tier.Notify, tier.AssignIssue: tier.Notify, tier.LogWork: tier.Notify,
+		tier.RerunChecks: tier.Notify, tier.Push: tier.Notify, tier.EditPullRequest: tier.Notify,
+		tier.OpenPullRequest: tier.Notify, tier.SyncTasks: tier.Notify,
+
+		tier.Announce: tier.Broadcast, tier.PostActivity: tier.Broadcast,
+
+		tier.Discard: tier.Irreversible, tier.MergePullRequest: tier.Irreversible,
+		tier.RemoveLocalData: tier.Irreversible,
+
+		tier.UpdateConfig: tier.Credential, tier.SetUp: tier.Credential,
+		tier.SwitchRepository: tier.Credential, tier.ChooseFolder: tier.Credential,
 	}
 
 	for _, write := range tier.Writes() {
@@ -198,13 +215,21 @@ func TestEveryWriteThatReplacesWhatWasThereIsDestructive(t *testing.T) {
 	t.Parallel()
 
 	want := map[tier.Write]bool{
-		tier.NoWrite:         false,
-		tier.CreateBranch:    false,
-		tier.AddComment:      false,
-		tier.LogWork:         false,
-		tier.ChangeStatus:    true,
-		tier.AssignIssue:     true,
-		tier.OpenPullRequest: true,
+		tier.NoWrite: false, tier.LinkPullRequest: false, tier.AddComment: false, tier.LogWork: false,
+		tier.Stage: false, tier.Unstage: false, tier.RerunChecks: false, tier.SetUp: false,
+		tier.Checkout: false, tier.CreateBranch: false, tier.CreateWorktree: false, tier.Announce: false,
+		tier.Push: false, tier.Commit: false, tier.AddTask: false, tier.TrackIssue: false,
+		tier.SyncTasks: false, tier.StartTask: false, tier.StopTask: false, tier.AnnotateTask: false,
+		tier.PostActivity: false, tier.AddFavorite: false, tier.ChooseFolder: false,
+
+		tier.TransitionIssue: true, tier.ChangeStatus: true, tier.AssignIssue: true,
+		tier.StartRun: true, tier.SetUpHooks: true, tier.StopRun: true, tier.Discard: true,
+		tier.MergePullRequest: true, tier.FinishBranch: true, tier.UpdateConfig: true,
+		tier.RemoveLocalData: true, tier.LinkPerson: true, tier.ForgetPerson: true,
+		tier.SetRepoGroups: true, tier.LinkBranchIssue: true, tier.UnlinkBranchIssue: true,
+		tier.CancelQueuedAnnouncement: true, tier.EditPullRequest: true, tier.OpenPullRequest: true,
+		tier.UndoTasks: true, tier.CompleteTask: true, tier.ModifyTask: true,
+		tier.SwitchRepository: true, tier.RemoveFavorite: true,
 	}
 
 	for _, write := range tier.Writes() {
