@@ -11,9 +11,10 @@ Remove a credential from the keychain
 
 ### Synopsis
 
-Remove the credential of <kind> kept for <address> from the keychain; one it
-holds none for is removed already. <address> defaults as `secret set`'s
-does. --dry-run removes nothing.
+Remove the credential of <kind> kept for <address> from the keychain, once you
+confirm it at the terminal; one it holds none for is removed already. With no
+terminal to answer the question it is refused, exit 2. <address> defaults as
+`secret set`'s does. --dry-run removes nothing and asks nothing.
 
 The kinds, and the address each is kept for:
   jira  [<base_url>]  the Jira token; the home .workflow.json's jira.base_url

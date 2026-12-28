@@ -21,11 +21,11 @@ func TestSecretSetJiraHeaderUsesTheCanonicalName(t *testing.T) {
 	where := homeWithJira(t, onMacOS(kept))
 
 	// Act
-	printed, err := clitest.RunStreamsAt(t, where, piped(headerValue+"\n"), "secret", "set", "jira-header", "x-gateway")
+	printed, err := clitest.RunStreamsAt(t, where, typed(headerValue), "secret", "set", "jira-header", "x-gateway")
 
 	// Assert
 	if got := kept.keptIn("workflow-jira-header " + jiraAt + " X-Gateway"); err != nil || got != headerValue {
-		t.Fatalf("secret set jira-header = %v, keeping %q (%+v); want the value piped in, under the canonical name",
+		t.Fatalf("secret set jira-header = %v, keeping %q (%+v); want the value typed, under the canonical name",
 			err, got, printed)
 	}
 
@@ -82,7 +82,7 @@ func TestSecretRemoveJiraHeaderTakesTheValueOut(t *testing.T) {
 	where := homeWithJira(t, onLinux(kept))
 
 	// Act
-	_, err := clitest.RunStreamsAt(t, where, clitest.UnusedPrompt(t), "secret", "remove", "jira-header", "X-Gateway")
+	_, err := clitest.RunStreamsAt(t, where, confirming(), "secret", "remove", "jira-header", "X-Gateway")
 
 	// Assert
 	if left := kept.keptIn("workflow-jira-header " + jiraAt + " X-Gateway"); err != nil || left != "" {

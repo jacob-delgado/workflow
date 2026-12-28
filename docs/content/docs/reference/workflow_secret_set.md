@@ -12,10 +12,10 @@ Keep a credential in the keychain
 ### Synopsis
 
 Keep a credential of <kind> for <address> in the keychain, replacing any kept
-for it. The value is typed at a hidden prompt, or read from standard input
-where that is no terminal, one trailing line break dropped. Nothing is
-printed on stdout; a note on stderr names the item, never the value.
---dry-run keeps nothing.
+for it. The value is typed at a hidden prompt; with no terminal to type it at
+it is refused, exit 2, and nothing piped in is read. Nothing is printed on
+stdout; a note on stderr names the item, never the value. --dry-run keeps
+nothing.
 
 The kinds, and the address each is kept for:
   jira  [<base_url>]  the Jira token; the home .workflow.json's jira.base_url
@@ -35,10 +35,10 @@ workflow secret set <kind> [<address>] [flags]
 ### Examples
 
 ```
-  workflow secret set jira                                     # typed at a hidden prompt
-  pass show jira | workflow secret set jira https://jira.example.com
-  gh auth token | workflow secret set forge github.com
-  workflow secret set webhook releases                         # then set messaging.webhook
+  workflow secret set jira                                 # the home file's jira.base_url
+  workflow secret set jira https://jira.example.com
+  workflow secret set forge github.com
+  workflow secret set webhook releases                     # then set messaging.webhook
   workflow secret set jira-header X-Gateway
 ```
 

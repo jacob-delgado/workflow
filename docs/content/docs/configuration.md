@@ -296,7 +296,7 @@ Jira address and the header's name — `workflow-jira-header
 https://jira.example.com CF-Access-Client-Secret` — and the file names the
 header with an empty value; a value written there is ignored, with a warning.
 Keep each with `workflow secret set jira-header <Name>`, for the home file's
-`jira.base_url`, typed at a hidden prompt or piped in:
+`jira.base_url`, typed at a hidden prompt:
 
 ```sh
 workflow secret set jira-header CF-Access-Client-Id
@@ -470,22 +470,27 @@ finds nothing until you keep a token there — never the one for your home
 file's. An address and the same one with trailing slashes name one item.
 
 `workflow secret set jira` keeps a token there for the home file's
-`jira.base_url`, typed at a hidden prompt or piped in on stdin, and never
-given as an argument:
+`jira.base_url`, typed at a hidden prompt, never piped in or given as an
+argument:
 
 ```sh
 workflow secret set jira                                   # the home file's jira.base_url
-pass show jira | workflow secret set jira https://jira.example.com
-workflow secret remove jira                                # take it out again
+workflow secret set jira https://jira.example.com          # the address given
+workflow secret remove jira                                # take it out again, once you confirm
 ```
+
+Both commands need you at a terminal, and neither takes `--yes`: with no
+terminal to type the value at, or to answer `secret remove`'s question, each
+is refused (exit 2) and keeps or removes nothing, so no program, an agent
+among them, keeps or removes a credential in your name.
 
 `workflow secret set forge` keeps a forge token in the item named for its
 host — `workflow-forge github.com` — for the host the base remote points at,
 or with no remote, the home file's `forge.host`, or the host given:
 
 ```sh
-gh auth token | workflow secret set forge                  # the base remote's host
-workflow secret set forge git.example.com                  # typed at a hidden prompt
+workflow secret set forge                                  # the base remote's host
+workflow secret set forge git.example.com                  # the host given
 ```
 
 A repository's file never chooses where a token goes: where one sets the

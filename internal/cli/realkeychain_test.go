@@ -147,13 +147,13 @@ func realPlace(t *testing.T, dir string, touched ...keychain.Service) clitest.Pl
 }
 
 // keep keeps secret with `workflow secret set` and the arguments given,
-// piped in as a script would, failing the test where it is not kept.
+// typed at its hidden prompt, failing the test where it is not kept.
 func keep(t *testing.T, where clitest.Place, secret string, args ...string) {
 	t.Helper()
 
 	command := append([]string{"secret", "set"}, args...)
 
-	printed, err := clitest.RunStreamsAt(t, where, pipedPrompt(t, secret+"\n"), command...)
+	printed, err := clitest.RunStreamsAt(t, where, clitest.Scripted(nil, []string{secret}), command...)
 	if err != nil {
 		t.Fatalf("secret set %s = %v (%+v)", strings.Join(args, " "), err, printed)
 	}
@@ -333,7 +333,7 @@ func TestRealKeychainSecretRemoveLeavesTheItemEmpty(t *testing.T) {
 	keep(t, where, canary(t), "jira")
 
 	// Act
-	printed, err := clitest.RunStreamsAt(t, where, clitest.UnusedPrompt(t), "secret", "remove", "jira")
+	printed, err := clitest.RunStreamsAt(t, where, clitest.Scripted([]string{"y"}, nil), "secret", "remove", "jira")
 
 	// Assert
 	_, readErr := kept(t, where, keychain.JiraToken(jira.url))

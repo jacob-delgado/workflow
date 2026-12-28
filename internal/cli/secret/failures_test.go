@@ -19,15 +19,8 @@ import (
 	"github.com/jacob-delgado/workflow/internal/proc"
 )
 
-// errBroken is a prompt or an input that could not be read.
+// errBroken is a prompt that could not be read.
 var errBroken = errors.New("the terminal went away")
-
-// brokenInput fails every read.
-type brokenInput struct{}
-
-var _ io.Reader = brokenInput{}
-
-func (brokenInput) Read([]byte) (int, error) { return 0, errBroken }
 
 func TestSecretSetWithNoFileAndNoAddressIsAConfigurationError(t *testing.T) {
 	t.Parallel()
@@ -120,11 +113,7 @@ func TestSecretSetKeepsNothingWhenTheValueCannotBeRead(t *testing.T) {
 			prompt: cmdkit.Prompt{Secret: func(string) (string, error) { return "", errBroken }},
 			status: 1,
 		},
-		"an input that fails": {
-			prompt: cmdkit.Prompt{Secret: clitest.AnswersThenEnds(), Input: brokenInput{}},
-			status: 1,
-		},
-		"no input at all": {
+		"no terminal to type it at": {
 			prompt: cmdkit.Prompt{Secret: clitest.AnswersThenEnds()},
 			status: 2,
 		},
@@ -179,7 +168,7 @@ func TestSecretSetTheKeychainRefusesSaysSoAndNeverTheToken(t *testing.T) {
 	where := homeWithJira(t, onMacOS(kept))
 
 	// Act
-	printed, err := clitest.RunStreamsAt(t, where, piped(jiraToken), "secret", "set", "jira")
+	printed, err := clitest.RunStreamsAt(t, where, typed(jiraToken), "secret", "set", "jira")
 
 	// Assert
 	wantExit(t, err, 1)
@@ -201,7 +190,7 @@ func TestSecretRemoveTheKeychainRefusesSaysSo(t *testing.T) {
 	where := homeWithJira(t, onMacOS(kept))
 
 	// Act
-	_, err := clitest.RunStreamsAt(t, where, clitest.UnusedPrompt(t), "secret", "remove", "jira")
+	_, err := clitest.RunStreamsAt(t, where, confirming(), "secret", "remove", "jira")
 
 	// Assert
 	wantExit(t, err, 1)
@@ -238,5 +227,26 @@ func TestSecretSetInterruptedWhileTheKeychainIsLookedForKeepsNothing(t *testing.
 	// Assert
 	if !errors.Is(err, keychain.ErrProbeCutShort) {
 		t.Errorf("secret set jira = %v, want the keychain's finding cut short", err)
+	}
+}
+
+func TestSecretRemoveKeepsTheItemWhenTheAnswerCannotBeRead(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	kept := newKeyring()
+	kept.keep(jiraItem, jiraToken)
+	where := homeWithJira(t, onMacOS(kept))
+	prompt := cmdkit.Prompt{Line: func(string) (string, error) { return "", errBroken }}
+
+	// Act
+	_, err := clitest.RunStreamsAt(t, where, prompt, "secret", "remove", "jira")
+
+	// Assert
+	wantExit(t, err, 1)
+
+	if !errors.Is(err, errBroken) || kept.keptJira() != jiraToken {
+		t.Errorf("secret remove jira, the answer unread = %v, keeping %q; want the read's failure, the token left",
+			err, kept.keptJira())
 	}
 }

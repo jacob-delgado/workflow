@@ -22,11 +22,11 @@ func TestSecretSetWebhookKeepsItForTheHomeFilesName(t *testing.T) {
 	clitest.WriteFile(t, where.Home, `{"messaging": {"webhook": "team"}}`)
 
 	// Act
-	printed, err := clitest.RunStreamsAt(t, where, piped(webhookURL+"\n"), "secret", "set", "webhook")
+	printed, err := clitest.RunStreamsAt(t, where, typed(webhookURL), "secret", "set", "webhook")
 
 	// Assert
 	if got := kept.keptIn("workflow-webhook team"); err != nil || got != webhookURL {
-		t.Fatalf("secret set webhook = %v, keeping %q (%+v); want the URL piped in", err, got, printed)
+		t.Fatalf("secret set webhook = %v, keeping %q (%+v); want the URL typed", err, got, printed)
 	}
 
 	if !strings.Contains(printed.Stderr, "webhook URL for team (from ~/.workflow.json)") ||
@@ -44,7 +44,7 @@ func TestSecretSetWebhookTakesTheNameGiven(t *testing.T) {
 	where := clitest.Place{Dir: t.TempDir(), Home: t.TempDir(), Keychain: onLinux(kept)}
 
 	// Act
-	_, err := clitest.RunStreamsAt(t, where, piped(webhookURL), "secret", "set", "webhook", "releases")
+	_, err := clitest.RunStreamsAt(t, where, typed(webhookURL), "secret", "set", "webhook", "releases")
 
 	// Assert
 	if got := kept.keptIn("workflow-webhook releases"); err != nil || got != webhookURL {

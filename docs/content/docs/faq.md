@@ -1163,12 +1163,14 @@ The full message is `no terminal to answer on; pass --yes to go ahead without
 asking`. Every write (`branch`, `pr`, `finish`, `announce`, `comment`,
 `transition`, `assign`, `worklog`, `summary --post`, `db-clean`) prints a
 preview and then asks `[y/N]`. When standard input is piped or closed, as in CI
-or cron, nothing can answer, so the command stops and exits `2`. Pass `--yes`
-(`-y`) to go ahead without asking, or `--dry-run` (`-n`) to see what it would
-do. `comment` reads its text from stdin, so piped it always needs `--yes`. Three
-commands differ: the guided `config init` says to pass `--template`,
-`slack login` must run at a terminal because it asks for secrets, and `announce`
-at a moment already announced says to run it at a terminal to be asked again. In
+or cron, nothing can answer, so the command stops and exits `2`; a `y` piped
+in answers nothing either. Pass `--yes` (`-y`) to go ahead without asking, or
+`--dry-run` (`-n`) to see what it would do. `comment` reads its text from
+stdin, so piped it always needs `--yes`. Five commands differ: the guided
+`config init` says to pass `--template`; `slack login`, `secret set` and
+`secret remove` must run at a terminal, take no `--yes`, and never read a
+credential piped in, since a credential is yours to give; and `announce` at a
+moment already announced says to run it at a terminal to be asked again. In
 CI, supply tokens through the environment ([Where can each token come from, and
 which one wins?](#where-can-each-token-come-from-and-which-one-wins)). Don't
 copy a Slack user token to a CI machine: each refresh spends the copy the other

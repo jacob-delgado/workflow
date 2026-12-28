@@ -14,7 +14,9 @@ Keep a credential in the keychain, or remove it
 Keep a credential in the keychain, or remove it, where there is one: macOS,
 or Linux with secret-tool and a Secret Service. There workflow reads
 credentials from the keychain alone. Its address stays in .workflow.json;
-the value is typed at a hidden prompt or piped in, never given as an argument.
+the value is typed at a hidden prompt, never piped in or given as an argument.
+Both commands need a terminal and take no --yes: a credential is kept or
+removed by the person at one, never by a program.
 
 ```
 workflow secret [flags]

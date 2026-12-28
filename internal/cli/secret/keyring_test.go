@@ -272,11 +272,14 @@ func homeWithJira(t *testing.T, platform keychain.Platform) clitest.Place {
 	return clitest.Place{Dir: t.TempDir(), Home: home, Keychain: platform}
 }
 
-// piped is a prompt with no terminal, its input the piped text.
-func piped(text string) cmdkit.Prompt {
-	return cmdkit.Prompt{
-		Line:   clitest.AnswersThenEnds(),
-		Secret: clitest.AnswersThenEnds(),
-		Input:  strings.NewReader(text),
-	}
+// typed is a prompt at a terminal where value is typed at the hidden prompt,
+// and no question is answered.
+func typed(value string) cmdkit.Prompt {
+	return cmdkit.Prompt{Line: clitest.AnswersThenEnds(), Secret: clitest.AnswersThenEnds(value)}
+}
+
+// confirming is a prompt at a terminal where yes is typed to the one question
+// asked, and no value.
+func confirming() cmdkit.Prompt {
+	return clitest.Scripted([]string{"y"}, nil)
 }
