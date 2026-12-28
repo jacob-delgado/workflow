@@ -63,6 +63,27 @@ it as `?session=` instead (see
 is checked before anything else about the request, and a page opened without
 one says to open the printed address.
 
+An agent session presented once it has ended, when it expired, its owner
+revoked it or its run stopped, is answered the same way, saying the agent
+session has ended: ask its owner to hand over another.
+
+## Not granted
+
+Status 403. The request presented an agent session, and asked for a write the
+session is not granted. An agent session reads everything and makes a write
+only up to the tier it was granted, `read`, `local` or `notify`; each
+operation's `x-tier` in the contract says how far it reaches. The `detail`
+says which of two reasons applies:
+
+- **the ceiling**: the write's tier is past the one the session was granted,
+  and another agent session granted that tier could make it; or
+- **the owner only**: the write is `broadcast`, `irreversible` or
+  `credential`, which no agent session is granted, so only the owner, at the
+  page the run's printed address opens, makes it.
+
+This is not the plain-text 403 the dry-run guard answers every write with
+under `--dry-run`, which is not a problem details object.
+
 ## Not found
 
 Status 404. The addressed resource does not exist: most often an issue that is

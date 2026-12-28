@@ -334,7 +334,8 @@ func (s *server) taskwarriorSettings() config.Taskwarrior {
 
 // Handler builds the http.Handler that serves the web interface for first,
 // the directory it starts in: the API, behind the request boundary
-// (internal/webserver/edge), which admits only a request presenting session,
+// (internal/webserver/edge), which admits only a request presenting one of
+// sessions, and an agent session's write only up to the tier it was granted,
 // with the embedded single-page app, assets, under every other path. The
 // server starts from the configuration file at first.Config.Path as
 // startingPoint reads it, not from that configuration alone, which the process
@@ -342,7 +343,7 @@ func (s *server) taskwarriorSettings() config.Taskwarrior {
 // embedded spec cannot be loaded or routed, which is a build defect. ctx is
 // the server's lifetime: a read ends when its page goes, but a write goes on
 // to its end and ends only with ctx.
-func Handler(ctx context.Context, first World, assets fs.FS, session edge.Session) (http.Handler, error) {
+func Handler(ctx context.Context, first World, assets fs.FS, sessions *edge.Sessions) (http.Handler, error) {
 	held, err := newWorlds(ctx, first)
 	if err != nil {
 		return nil, err
@@ -351,7 +352,7 @@ func Handler(ctx context.Context, first World, assets fs.FS, session edge.Sessio
 	// The boundary checks each API request against the contract before
 	// held.serve takes it, so a write takes the gate a switch waits on, and is
 	// held to the directory its page shows, only once it presents the session.
-	return edge.Handler(first.Info.DryRun, session, assets, held.serve)
+	return edge.Handler(first.Info.DryRun, sessions, assets, held.serve)
 }
 
 // startingPoint is the configuration the server starts from, with the revision

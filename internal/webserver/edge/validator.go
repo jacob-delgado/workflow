@@ -96,10 +96,10 @@ func loadContract() (contract, error) {
 //nolint:gochecknoglobals // the embedded spec parsed once: a constant Go cannot spell as one, as regexp.MustCompile is
 var routedContract = sync.OnceValues(loadContract)
 
-// admitting is c admitting a request only where it presents session as the
-// spec's security schemes say.
-func (c contract) admitting(session Session) contract {
-	c.options = openapi3filter.Options{AuthenticationFunc: session.admits}
+// admitting is c admitting a request only where it presents one of
+// sessions as the spec's security schemes say.
+func (c contract) admitting(sessions *Sessions) contract {
+	c.options = openapi3filter.Options{AuthenticationFunc: sessions.admits}
 
 	return c
 }
@@ -127,9 +127,11 @@ func operationOf(operation *openapi3.Operation) Operation {
 // marks the operation it asks for.
 type OperationServer func(writer http.ResponseWriter, request *http.Request, operation Operation)
 
-// admit checks each request against the contract, routing it once, before
-// serve takes it; one the contract does not admit is answered here, with the
-// house error envelope.
+// admit checks each request against the contract, routing it once, and
+// against the tier its caller was granted, before serve takes it, carrying
+// its caller; one the contract or the grant does not admit is answered here,
+// with the house error envelope. Every operation of the contract asks for a
+// session, so a request served carries the owner or an agent session.
 func (c contract) admit(serve OperationServer) http.Handler {
 	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		route, parameters, err := c.router.FindRoute(request)
@@ -139,7 +141,9 @@ func (c contract) admit(serve OperationServer) http.Handler {
 			return
 		}
 
-		err = openapi3filter.ValidateRequest(request.Context(), &openapi3filter.RequestValidationInput{
+		checked, presented := withCallerSlot(request.Context())
+
+		err = openapi3filter.ValidateRequest(checked, &openapi3filter.RequestValidationInput{
 			Request: request, PathParams: parameters, Route: route, Options: &c.options,
 		})
 		if err != nil {
@@ -147,6 +151,9 @@ func (c contract) admit(serve OperationServer) http.Handler {
 
 			return
 		}
+
+		request, release := presented.caller.bound(request)
+		defer release()
 
 		serve(writer, request, operationOf(route.Operation))
 	})
@@ -169,15 +176,22 @@ func (c contract) refuseUnrouted(writer http.ResponseWriter, request *http.Reque
 }
 
 // refuseInvalid answers a request routed to an operation it does not fit. One
-// that presents no session of this run is unauthorized, before anything else
-// about it is checked; every other mismatch — a bad parameter, a body that
-// does not fit the schema — is a bad request. The specific validation detail
-// stays off the wire; that the request did not match the contract is what the
-// caller acts on.
+// that presents no session of this run is unauthorized, and an agent
+// session's write past its tier not granted, before anything else about it
+// is checked; every other mismatch — a bad parameter, a body that does not
+// fit the schema — is a bad request. The specific validation detail stays off
+// the wire; that the request did not match the contract is what the caller
+// acts on.
 func refuseInvalid(writer http.ResponseWriter, err error) {
-	if _, unauthorized := errors.AsType[*openapi3filter.SecurityRequirementsError](err); unauthorized {
+	if denied, isDenied := errors.AsType[*notGrantedError](err); isDenied {
+		problem.Write(writer, api.ProblemCodeNotGranted, denied.detail)
+
+		return
+	}
+
+	if refused, unauthorized := errors.AsType[*openapi3filter.SecurityRequirementsError](err); unauthorized {
 		writer.Header().Set("WWW-Authenticate", `Bearer realm="workflow"`)
-		problem.Write(writer, api.ProblemCodeUnauthorized, noSession)
+		problem.Write(writer, api.ProblemCodeUnauthorized, unauthorizedDetail(refused))
 
 		return
 	}
@@ -188,6 +202,22 @@ func refuseInvalid(writer http.ResponseWriter, err error) {
 // noSession is what a request presenting no session of this run is told.
 const noSession = "this request presented no session of the running workflow --web; " +
 	"open the address it printed as it started, which carries one"
+
+// endedSession is what a request presenting an agent session that has ended
+// is told.
+const endedSession = "this request presented an agent session that has ended: it expired, " +
+	"was revoked, or its run stopped; ask its owner to hand over another"
+
+// unauthorizedDetail is what a request refused its session is told: that the
+// agent session it presented has ended, where one did, and otherwise that
+// it presented none of this run.
+func unauthorizedDetail(refused *openapi3filter.SecurityRequirementsError) string {
+	if slices.ContainsFunc(refused.Errors, func(err error) bool { return errors.Is(err, errSessionEnded) }) {
+		return endedSession
+	}
+
+	return noSession
+}
 
 // contractMethods is every method an operation in paths takes, sorted, without
 // repeats: the methods worth asking the router about at any one path.

@@ -95,6 +95,24 @@ func TestOnlyTheTiersUpToNotifyCanBeGranted(t *testing.T) {
 	}
 }
 
+func TestATierOutsideTheListCannotBeGranted(t *testing.T) {
+	t.Parallel()
+
+	for _, outside := range []tier.Tier{tier.Read - 1, tier.Credential + 1} {
+		t.Run(strconv.Itoa(int(outside)), func(t *testing.T) {
+			t.Parallel()
+
+			// Act
+			grantable := outside.Grantable()
+
+			// Assert
+			if grantable {
+				t.Errorf("Tier(%d) is grantable, want no number no tier has granted", int(outside))
+			}
+		})
+	}
+}
+
 func TestAnUnknownWriteIsCredential(t *testing.T) {
 	t.Parallel()
 

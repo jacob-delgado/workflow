@@ -34,16 +34,21 @@ const loopbackHost = "127.0.0.1:13579"
 
 // operations stands in for the server behind the boundary: it answers every
 // request handed to it 200, counting them, and keeps how the contract marked
-// the last one's operation.
+// the last one's operation, and who it was admitted as.
 type operations struct {
 	reached atomic.Int32
 	marked  atomic.Pointer[edge.Operation]
+	caller  atomic.Pointer[edge.Caller]
 }
 
 // serve is an edge.OperationServer.
-func (o *operations) serve(writer http.ResponseWriter, _ *http.Request, operation edge.Operation) {
+func (o *operations) serve(writer http.ResponseWriter, request *http.Request, operation edge.Operation) {
 	o.reached.Add(1)
 	o.marked.Store(&operation)
+
+	caller := edge.CallerOf(request.Context())
+	o.caller.Store(&caller)
+
 	writer.WriteHeader(http.StatusOK)
 }
 
@@ -60,7 +65,14 @@ func fakeUI() fstest.MapFS {
 func build(t *testing.T, dryRun bool, session edge.Session, assets fs.FS, ops *operations) http.Handler {
 	t.Helper()
 
-	handler, err := edge.Handler(dryRun, session, assets, ops.serve)
+	return buildUnder(t, dryRun, edge.NewSessions(t.Context(), session), assets, ops)
+}
+
+// buildUnder is build admitting sessions.
+func buildUnder(t *testing.T, dryRun bool, sessions *edge.Sessions, assets fs.FS, ops *operations) http.Handler {
+	t.Helper()
+
+	handler, err := edge.Handler(dryRun, sessions, assets, ops.serve)
 	if err != nil {
 		t.Fatalf("building the boundary: %v", err)
 	}

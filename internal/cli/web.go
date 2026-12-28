@@ -63,7 +63,7 @@ func WebServerAt(addr string) RunWeb {
 
 		world := webserver.World{Deps: deps, Config: cfg, Info: info}
 
-		handler, err := webserver.Handler(ctx, world, web.Assets(), session)
+		handler, err := webserver.Handler(ctx, world, web.Assets(), edge.NewSessions(ctx, session))
 		if err != nil {
 			return fmt.Errorf("building the web server: %w", err)
 		}

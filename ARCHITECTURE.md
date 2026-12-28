@@ -493,8 +493,11 @@ exist only to hold a line:
   whole surface read-only. Every API request must also present the run's
   session, a secret each run makes as it starts and gives its page in the
   address it prints, so a program on the machine that was never shown that
-  address cannot drive the API. Beyond that there are no accounts or logins, by
-  design: a single local user over loopback.
+  address cannot drive the API, or an agent session its owner handed over to
+  a program, which reads everything and makes a write only up to the tier it
+  was granted (`internal/tier`, each operation's `x-tier`), until it
+  expires, is revoked or the run stops. Beyond that there are no accounts or
+  logins, by design: a single local user over loopback.
 - **Secrets are masked before any output** and are never written to the store;
   the token no-leak tests ship with any change that touches a credential path.
 - **Web API errors leak nothing.** Every error a handler returns is an RFC 9457

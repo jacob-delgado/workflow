@@ -60,7 +60,7 @@ func TestARefusedWriteChangesNothing(t *testing.T) {
 
 	world := webserver.World{Deps: deps, Config: config.Default()}
 
-	handler, err := webserver.Handler(t.Context(), world, fstest.MapFS{}, edge.NewSession())
+	handler, err := webserver.Handler(t.Context(), world, fstest.MapFS{}, edge.NewSessions(t.Context(), edge.NewSession()))
 	if err != nil {
 		t.Fatalf("building the handler: %v", err)
 	}

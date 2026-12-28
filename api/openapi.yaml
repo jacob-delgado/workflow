@@ -3097,6 +3097,16 @@ components:
         every request as Authorization: Bearer <session>. A request presenting
         none, or another, is answered 401 with code unauthorized. Each run
         makes a new one.
+
+        An agent session, which the owner hands over to a program, is
+        presented the same way. It reads everything, and makes a write only
+        up to the tier it was granted, read, local or notify: a write past
+        that tier, or any broadcast, irreversible or credential write, which
+        only the owner makes, is answered 403 with code not_granted. It ends
+        when it expires, when its owner revokes it, or when the run stops,
+        and a request presenting it after that is answered 401 with code
+        unauthorized, a read it holds open, the event stream among them,
+        ending with it; a write it made goes on.
     sessionQuery:
       type: apiKey
       in: query
@@ -3323,13 +3333,16 @@ components:
             to set it up; unprocessable is a request or a setting that cannot
             be used as it is; rate_limited is an upstream asking to be asked
             again later, unreachable one that could not be reached at all;
-            unauthorized is a request that presented no session, or another
-            run's; ci_failed is an announcement refused because a check failed
-            on its pull request; announced_unconfirmed is an announcement whose
+            unauthorized is a request that presented no session, another
+            run's, or an agent session that has ended; not_granted is a write
+            an agent session presented is not granted, whose detail says
+            whether its tier's ceiling or the owner alone is why; ci_failed is
+            an announcement refused because a check failed on its pull
+            request; announced_unconfirmed is an announcement whose
             post began, here or elsewhere, and was never confirmed, so it may
             have gone out and is not posted again unasked; not_claimed is an
             announcement the store could not claim, so nothing was posted.
-          enum: [bad_request, unauthorized, not_found, method_not_allowed, conflict, unprocessable, not_set_up, too_long, precondition_required, unreachable, rate_limited, fetch_failed, check_failed, ci_failed, announced_unconfirmed, not_claimed, internal]
+          enum: [bad_request, unauthorized, not_granted, not_found, method_not_allowed, conflict, unprocessable, not_set_up, too_long, precondition_required, unreachable, rate_limited, fetch_failed, check_failed, ci_failed, announced_unconfirmed, not_claimed, internal]
         retry_after:
           type: integer
           minimum: 1

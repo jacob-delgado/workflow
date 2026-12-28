@@ -4,7 +4,6 @@
 package edge
 
 import (
-	"context"
 	"crypto/rand"
 	"crypto/subtle"
 	"errors"
@@ -13,7 +12,6 @@ import (
 	"strings"
 
 	"github.com/getkin/kin-openapi/openapi3"
-	"github.com/getkin/kin-openapi/openapi3filter"
 )
 
 // errNoSession is a request that presented no session, or another run's.
@@ -49,18 +47,11 @@ func (s Session) Address(hostPort string) string {
 	return page.String()
 }
 
-// admits checks a security scheme the contract names for the request's
-// operation: the session as a bearer token in Authorization, or, where the
-// contract takes it in the query, there. Neither the zero Session nor an empty
-// one presented admits anything, and the comparison takes as long whatever
-// was presented.
-func (s Session) admits(_ context.Context, input *openapi3filter.AuthenticationInput) error {
-	presented := presentedSession(input.RequestValidationInput.Request, input.SecurityScheme)
-	if s.token == "" || subtle.ConstantTimeCompare([]byte(presented), []byte(s.token)) != 1 {
-		return errNoSession
-	}
-
-	return nil
+// matches reports whether presented is this session. Neither the zero
+// Session nor an empty one presented matches, and the comparison takes as
+// long whatever was presented.
+func (s Session) matches(presented string) bool {
+	return s.token != "" && subtle.ConstantTimeCompare([]byte(presented), []byte(s.token)) == 1
 }
 
 // presentedSession is the session request presents where scheme says: the
