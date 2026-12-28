@@ -126,7 +126,7 @@ func parsedRemote(where Workspace) (forge.Repo, bool) {
 // repositoriesDeps is what a surface asks of the directories it can work in:
 // where this session works, and any other directory read the same way, with
 // the configuration files that would apply there, each read under the context
-// it is asked under.
+// it is asked under; and the desktop's folder dialog, where it offers one.
 func (e Environment) repositoriesDeps(cfg config.Config, where Workspace) seams.Repositories {
 	return seams.Repositories{
 		Here: placeOf(where, cfg.Layers()),
@@ -145,7 +145,19 @@ func (e Environment) repositoriesDeps(cfg config.Config, where Workspace) seams.
 		},
 		Subdirectories: workdirs.List,
 		Worktrees:      e.worktreesOf(where),
+		ChooseFolder:   e.folderDialog(),
 	}
+}
+
+// folderDialog opens the folder dialog the desktop offers, or is nil where
+// it offers none.
+func (e Environment) folderDialog() func(ctx context.Context) (string, error) {
+	dialog, found := e.FolderDialog.Find()
+	if !found {
+		return nil
+	}
+
+	return dialog.Choose
 }
 
 // worktreesOf reads the working trees of the repository where is in, or is

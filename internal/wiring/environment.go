@@ -8,13 +8,15 @@ import (
 	"time"
 
 	"github.com/jacob-delgado/workflow/internal/config"
+	"github.com/jacob-delgado/workflow/internal/folderdialog"
 	"github.com/jacob-delgado/workflow/internal/keychain"
 	"github.com/jacob-delgado/workflow/internal/proc"
 )
 
 // Environment is what the wiring reads of the process it serves: the home
 // directory, the environment's variables, the directory the store keeps its
-// files in, where a program is found, and the keychain found on the machine.
+// files in, where a program is found, the keychain found on the machine, and
+// the desktop its folder dialog is found on.
 // The command line builds it from the operating system and hands it over,
 // so the wiring never reads the process's own, and a test hands each run one
 // of its own.
@@ -33,6 +35,10 @@ type Environment struct {
 	// first ask and remembered for the process; the zero Memo, which a
 	// test's environment has unless it sets one, finds none.
 	Keychain keychain.Memo
+	// FolderDialog is the desktop the folder dialog is found on, each time
+	// a directory is wired; the zero Desktop, which a test's environment
+	// has unless it sets one, finds none, so no test opens a dialog.
+	FolderDialog folderdialog.Desktop
 }
 
 // SaveLocks are the locks every save of the configuration holds, kept in the
