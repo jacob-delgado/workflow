@@ -14,6 +14,9 @@ Run your Jira, Git forge and messaging workflow, in the terminal or a browser
 workflow ties Jira, your Git forge and your team's messaging service into one
 workflow, in the terminal or a browser.
 
+A coding agent, or any program driving workflow: run "workflow help agents"
+first.
+
 CONFIGURATION
 
   workflow reads .workflow.json from the current directory or, in a
