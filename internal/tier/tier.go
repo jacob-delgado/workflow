@@ -79,14 +79,17 @@ func Parse(name string) (Tier, error) {
 // Write names a write a surface offers an agent.
 type Write string
 
-// The writes an agent is offered, each by the web API's operationId, and
-// NoWrite, which a read names.
+// NoWrite is what a read makes: nothing, at Read. A read names it rather than
+// naming no write, so a tool that names none reads as Credential.
+const NoWrite Write = "none"
+
+// The writes the web API makes, each spelled as its operationId, so the
+// boundary tiers a request by the operation the contract routes it to.
 const (
-	// NoWrite is what a read makes: nothing, at Read. A read names it rather
-	// than naming no write, so a tool that names none reads as Credential.
-	NoWrite Write = "none"
-	// CreateBranch starts work on an issue: a branch made and switched to.
-	CreateBranch Write = "createBranch"
+	// LinkPullRequest links the pull request to an issue in the tracker.
+	LinkPullRequest Write = "linkPullRequest"
+	// TransitionIssue moves an issue on as its pull request opens.
+	TransitionIssue Write = "transitionIssue"
 	// AddComment comments on an issue.
 	AddComment Write = "addComment"
 	// ChangeStatus changes an issue's status.
@@ -95,41 +98,138 @@ const (
 	AssignIssue Write = "assignIssue"
 	// LogWork logs time spent on an issue.
 	LogWork Write = "logWork"
+	// StartRun starts a git run: a hook, a rebase, an amend or a fixup.
+	StartRun Write = "startRun"
+	// SetUpHooks writes the repository's lefthook configuration.
+	SetUpHooks Write = "setUpHooks"
+	// StopRun stops the git run going.
+	StopRun Write = "stopRun"
+	// Stage stages a change.
+	Stage Write = "stage"
+	// Unstage takes a change out of the index.
+	Unstage Write = "unstage"
+	// Discard throws a change in the working tree away.
+	Discard Write = "discard"
+	// MergePullRequest merges the pull request.
+	MergePullRequest Write = "mergePullRequest"
+	// FinishBranch leaves a merged branch, deleting it.
+	FinishBranch Write = "finishBranch"
+	// RerunChecks runs the pull request's failed checks again.
+	RerunChecks Write = "rerunChecks"
+	// UpdateConfig saves the configuration file, credentials and all.
+	UpdateConfig Write = "updateConfig"
+	// SetUp writes a first configuration file.
+	SetUp Write = "setUp"
+	// RemoveLocalData removes the local databases.
+	RemoveLocalData Write = "removeLocalData"
+	// LinkPerson keeps whom a code owner is on Slack.
+	LinkPerson Write = "linkPerson"
+	// ForgetPerson forgets whom a code owner is on Slack.
+	ForgetPerson Write = "forgetPerson"
+	// SetRepoGroups keeps the Slack groups a repository may tag.
+	SetRepoGroups Write = "setRepoGroups"
+	// LinkBranchIssue links the branch to an issue.
+	LinkBranchIssue Write = "linkBranchIssue"
+	// UnlinkBranchIssue takes the branch's link to an issue away.
+	UnlinkBranchIssue Write = "unlinkBranchIssue"
+	// Checkout switches to a branch.
+	Checkout Write = "checkout"
+	// CreateBranch starts work on an issue: a branch made and switched to.
+	CreateBranch Write = "createBranch"
+	// CreateWorktree starts work on an issue in a worktree of its own.
+	CreateWorktree Write = "createWorktree"
+	// Announce posts the announcement to the channel.
+	Announce Write = "announce"
+	// CancelQueuedAnnouncement drops the announcement held for CI.
+	CancelQueuedAnnouncement Write = "cancelQueuedAnnouncement"
+	// Push publishes the branch to its remote.
+	Push Write = "push"
+	// Commit commits what is staged.
+	Commit Write = "commit"
+	// EditPullRequest changes the pull request's title, body or reviewers.
+	EditPullRequest Write = "editPullRequest"
 	// OpenPullRequest pushes the branch and opens its pull request.
 	OpenPullRequest Write = "openPullRequest"
+	// AddTask adds a Taskwarrior task.
+	AddTask Write = "addTask"
+	// TrackIssue adds a task for an issue.
+	TrackIssue Write = "trackIssue"
+	// UndoTasks undoes Taskwarrior's last change.
+	UndoTasks Write = "undoTasks"
+	// SyncTasks syncs Taskwarrior with its server.
+	SyncTasks Write = "syncTasks"
+	// StartTask starts a task.
+	StartTask Write = "startTask"
+	// StopTask stops a task.
+	StopTask Write = "stopTask"
+	// CompleteTask marks a task done.
+	CompleteTask Write = "completeTask"
+	// AnnotateTask annotates a task.
+	AnnotateTask Write = "annotateTask"
+	// ModifyTask changes a task.
+	ModifyTask Write = "modifyTask"
+	// PostActivity posts the Summary to the channel.
+	PostActivity Write = "postActivity"
+	// SwitchRepository moves the server to another directory.
+	SwitchRepository Write = "switchRepository"
+	// AddFavorite keeps a directory as a favorite.
+	AddFavorite Write = "addFavorite"
+	// RemoveFavorite forgets a favorite.
+	RemoveFavorite Write = "removeFavorite"
+	// ChooseFolder opens the desktop's folder dialog, for the person at it.
+	ChooseFolder Write = "chooseFolder"
 )
 
 // Writes is every write named here.
 func Writes() []Write {
-	return []Write{CreateBranch, AddComment, ChangeStatus, AssignIssue, LogWork, OpenPullRequest}
+	return []Write{
+		LinkPullRequest, TransitionIssue, AddComment, ChangeStatus, AssignIssue, LogWork,
+		StartRun, SetUpHooks, StopRun, Stage, Unstage, Discard, MergePullRequest, FinishBranch,
+		RerunChecks, UpdateConfig, SetUp, RemoveLocalData, LinkPerson, ForgetPerson, SetRepoGroups,
+		LinkBranchIssue, UnlinkBranchIssue, Checkout, CreateBranch, CreateWorktree, Announce,
+		CancelQueuedAnnouncement, Push, Commit, EditPullRequest, OpenPullRequest, AddTask,
+		TrackIssue, UndoTasks, SyncTasks, StartTask, StopTask, CompleteTask, AnnotateTask,
+		ModifyTask, PostActivity, SwitchRepository, AddFavorite, RemoveFavorite, ChooseFolder,
+	}
 }
 
 // Tier is how far w reaches: Read for NoWrite, and Credential for a write
 // named nowhere here, a blank one among them, so one added without a tier is
-// refused rather than allowed.
+// refused rather than allowed. A Taskwarrior task is this machine's alone
+// until it is synced, and a finish deletes only a branch whose work is
+// merged; a switch moves every later write, so it is the owner's.
 func (w Write) Tier() Tier {
 	switch w {
 	case NoWrite:
 		return Read
-	case CreateBranch:
+	case StartRun, SetUpHooks, StopRun, Stage, Unstage, FinishBranch, LinkPerson, ForgetPerson,
+		SetRepoGroups, LinkBranchIssue, UnlinkBranchIssue, Checkout, CreateBranch, CreateWorktree,
+		CancelQueuedAnnouncement, Commit, AddTask, TrackIssue, UndoTasks, StartTask, StopTask,
+		CompleteTask, AnnotateTask, ModifyTask, AddFavorite, RemoveFavorite:
 		return Local
-	case AddComment, ChangeStatus, AssignIssue, LogWork, OpenPullRequest:
+	case LinkPullRequest, TransitionIssue, AddComment, ChangeStatus, AssignIssue, LogWork,
+		RerunChecks, Push, EditPullRequest, OpenPullRequest, SyncTasks:
 		return Notify
+	case Announce, PostActivity:
+		return Broadcast
+	case Discard, MergePullRequest, RemoveLocalData:
+		return Irreversible
 	default:
 		return Credential
 	}
 }
 
-// Destructive reports whether w may replace what was there rather than only
-// add to it: a status or an assignee replaced, or an issue moved on as its
-// pull request opens. A write named nowhere here is, so one added without
-// saying is taken at its worst; NoWrite is not.
+// Destructive reports whether w may replace or remove what was there rather
+// than only add to it: a status or an assignee replaced, an issue moved on as
+// its pull request opens, history rewritten, a branch, a change, a link or a
+// task's state taken away. A write named nowhere here is, so one added
+// without saying is taken at its worst; NoWrite is not.
 func (w Write) Destructive() bool {
 	switch w {
-	case NoWrite, CreateBranch, AddComment, LogWork:
+	case NoWrite, LinkPullRequest, AddComment, LogWork, Stage, Unstage, RerunChecks, SetUp,
+		Checkout, CreateBranch, CreateWorktree, Announce, Push, Commit, AddTask, TrackIssue,
+		SyncTasks, StartTask, StopTask, AnnotateTask, PostActivity, AddFavorite, ChooseFolder:
 		return false
-	case ChangeStatus, AssignIssue, OpenPullRequest:
-		return true
 	default:
 		return true
 	}
