@@ -44,11 +44,13 @@ func reportCredentials(ctx context.Context, out io.Writer, run doctorRun, remote
 }
 
 // credentialLine is one service's check, as both reports give it: the
-// service, how the check went, and the already-masked detail.
+// service, how the check went, the already-masked detail, and the forge's
+// CLI whose own login carried it, where one did.
 type credentialLine struct {
 	Service string `json:"service"`
 	Status  string `json:"status"`
 	Detail  string `json:"detail"`
+	Through string `json:"through,omitempty"`
 }
 
 // checkCredentials makes each online check in turn, naming the service it is
@@ -216,7 +218,7 @@ func checkForge(ctx context.Context, run doctorRun, remote string) (credentialLi
 
 	client := forge.New(run.log.Wrap("forge", access.Doer), base, access.Token).On(repo.Kind)
 
-	return askForge(ctx, client, repo.Kind, access.Via)
+	return askForge(ctx, client, repo.Kind, access)
 }
 
 // noForgeToken is the forge's line when the lookup of a token for repo failed
@@ -240,17 +242,24 @@ func noForgeToken(
 }
 
 // askForge asks the forge who the credential belongs to, and says beside the
-// answer where that credential came from, or which CLI signed the request —
-// and, on GitLab, when the token can read but not write.
-func askForge(ctx context.Context, client forge.Client, kind forge.Kind, via string) (credentialLine, error) {
+// answer where that credential came from, or which CLI signed the request
+// with its own login — and, on GitLab, when the token can read but not write.
+func askForge(
+	ctx context.Context, client forge.Client, kind forge.Kind, access wiring.ForgeAccess,
+) (credentialLine, error) {
 	identity, err := client.Whoami(ctx)
 	if err != nil {
-		return credentialFailed("forge", fmt.Sprintf("%s (%s)", unansweredBecause(ctx, err), via), err)
+		line, outcome := credentialFailed("forge", fmt.Sprintf("%s (%s)", unansweredBecause(ctx, err), access.Via), err)
+		line.Through = access.Through
+
+		return line, outcome
 	}
 
 	return credentialLine{
 		Service: "forge",
-		Detail:  fmt.Sprintf("authenticates as %s (%s)%s", identity.Name(), via, writeScopeNote(ctx, client, kind)),
+		Detail: fmt.Sprintf("authenticates as %s (%s)%s",
+			identity.Name(), access.Via, writeScopeNote(ctx, client, kind)),
+		Through: access.Through,
 	}, nil
 }
 

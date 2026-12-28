@@ -439,7 +439,9 @@ readable credential, never a
 credential or a login, and `fix`, or `null` when there are none, which are
 warnings too; `checked`, and with `--online`,
 `results`: `service`, `status` — `ok`, `missing`, `rejected`, `unreachable` or
-`unchecked` — and `detail`). It exits as the prose report does: a field missing,
+`unchecked` — `detail`, and `through`, `gh` or `glab`, where the forge's check
+went through that tool's own login rather than with a token, left out
+otherwise). It exits as the prose report does: a field missing,
 a value filled in wrong or a file other users can reach exits 3. A `rejected`
 credential is one the service refused, or a Slack user token due a refresh
 whose store would not take the new pair, which `doctor` does not refresh, as
