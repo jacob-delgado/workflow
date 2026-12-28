@@ -2348,7 +2348,7 @@ type OpenedPullRequest struct {
 	// FollowUps What the browser can offer now that the pull request is open, in the order the terminal offers them — the link, then the move. Empty when the branch names no Jira issue, or neither applies.
 	FollowUps []FollowUp `json:"follow_ups"`
 
-	// NotArmed Why no announcement was armed where one would have been: a draft is not announced until it is ready, and one armed on its own never replaces another pull request's announcement that waits or is being posted. Left out otherwise.
+	// NotArmed Why no announcement was armed where one would have been: a pull request an agent session opened is not announced on its own, since an announcement is a broadcast only the owner makes; a draft is not announced until it is ready; and one armed on its own never replaces another pull request's announcement that waits or is being posted. Left out otherwise.
 	NotArmed *string     `json:"not_armed,omitempty"`
 	Pull     PullRequest `json:"pull"`
 

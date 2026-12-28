@@ -434,7 +434,9 @@ the line says which one still waits. It tags those
 against the base it opens into and the groups that start checked, and, as a post
 from the preview does, whom it can when the Slack token lacks a scope. A draft
 is never armed, and the line says to announce it once it is ready;
-`messaging.auto_announce: false` arms nothing. Should it be posted already,
+`messaging.auto_announce: false` arms nothing. Nor is one an agent session
+opens, since an announcement is yours alone to make: its answer's
+`not_armed` says to announce it from your page. Should it be posted already,
 its CI having passed, or be stopped, by **Stop waiting** or by another
 announcement asked for meanwhile, or be dropped or posted elsewhere, before
 the open answers, the line says so, and why, instead of where it goes. The

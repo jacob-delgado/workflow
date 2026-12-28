@@ -15,17 +15,25 @@ import (
 	"github.com/jacob-delgado/workflow/internal/gitrepo"
 	"github.com/jacob-delgado/workflow/internal/loop"
 	"github.com/jacob-delgado/workflow/internal/messaging"
+	"github.com/jacob-delgado/workflow/internal/webserver/edge"
 )
 
 // draftNotArmed is why a draft just opened has no announcement armed.
 const draftNotArmed = "a draft is not announced; announce it once it is ready"
 
+// agentNotArmed is why a pull request an agent session opened has no
+// announcement armed: an announcement is a broadcast, which no agent session
+// makes, on its own or otherwise.
+const agentNotArmed = "an agent session opened this pull request, and only its owner announces one: " +
+	"announce it from the owner's page"
+
 // armOnOpen arms the announcement of pull, just opened from branch, to post
 // once its CI passes, as asking to announce when CI passes holds one, reads
 // it at once under ctx, and answers the hold it armed as it stands, which
-// another ask may have replaced meanwhile, or why it was not armed:
-// a draft is not announced, and one armed on its own never replaces another
-// pull request's announcement that waits or is being posted. Nothing is
+// another ask may have replaced meanwhile, or why it was not armed: a pull
+// request an agent session opened, as ctx's caller says, is not announced,
+// a draft is not, and one armed on its own never replaces another pull
+// request's announcement that waits or is being posted. Nothing is
 // armed, and nothing said, with messaging.auto_announce off in the
 // configuration in effect, nothing to post with, or for a pull request
 // announced already. Whom it tags is read as it posts, as workflow announce
@@ -37,6 +45,10 @@ func (s *server) armOnOpen(
 	cfg := s.config()
 	if !cfg.Messaging.AutoAnnounce || cfg.Messaging.Mode() == config.MessagingNone || s.deps.Messaging.Post == nil {
 		return nil, nil
+	}
+
+	if _, isAgent := edge.CallerOf(ctx).Agent(); isAgent {
+		return nil, new(agentNotArmed)
 	}
 
 	if pull.Draft {
