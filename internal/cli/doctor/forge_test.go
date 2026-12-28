@@ -221,8 +221,8 @@ func TestDoctorJSONOnlineCallsAForgeItsSignedOutCLIUnreachable(t *testing.T) {
 			got, output)
 	}
 
-	if !strings.Contains(output, "through gh") {
-		t.Errorf("the forge's detail does not say it was asked through gh:\n%s", output)
+	if through := credentialResultIn(decodeReport(t, output), "forge")["through"]; through != "gh" {
+		t.Errorf("the forge's result went through %v, want gh:\n%s", through, output)
 	}
 }
 

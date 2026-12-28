@@ -80,6 +80,44 @@ func credentialStatusIn(report map[string]any, service string) string {
 	return ""
 }
 
+// credentialResultIn is the online result for service in a decoded doctor
+// --json report, or nil when there is none.
+func credentialResultIn(report map[string]any, service string) map[string]any {
+	credentials, _ := report["credentials"].(map[string]any)
+	results, _ := credentials["results"].([]any)
+
+	for _, result := range results {
+		line, _ := result.(map[string]any)
+		if line["service"] == service {
+			return line
+		}
+	}
+
+	return nil
+}
+
+func TestDoctorJSONOnlineNamesTheCLIAForgeCheckWentThrough(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	// The forge is asked through gh's own login; Jira, with a token.
+	dir := forgeCLIRepository(t, githubSSHRemote)
+	ghSignedOutButAnswering(t)
+
+	// Act
+	output, _ := clitest.Run(t, dir, "doctor", "--json", "--online")
+
+	// Assert
+	report := decodeReport(t, output)
+	if through := credentialResultIn(report, "forge")["through"]; through != "gh" {
+		t.Errorf("the forge's result went through %v, want gh:\n%s", through, output)
+	}
+
+	if jira, said := credentialResultIn(report, jiraService)["through"]; said {
+		t.Errorf("Jira's result went through %v, want no through for a token's check:\n%s", jira, output)
+	}
+}
+
 func TestDoctorJSONOnlineReportsARedirectAsUnreachable(t *testing.T) {
 	t.Parallel()
 
