@@ -11,6 +11,8 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -411,7 +413,8 @@ func Interactive(program Command) (*exec.Cmd, error) {
 	return build(context.Background(), program)
 }
 
-// build resolves and assembles a command.
+// build resolves and assembles a command, in this process's environment
+// without the HTTP/2 header logging childEnvironment drops.
 func build(ctx context.Context, program Command) (*exec.Cmd, error) {
 	path := program.Path
 	if path == "" {
@@ -426,7 +429,39 @@ func build(ctx context.Context, program Command) (*exec.Cmd, error) {
 	//nolint:gosec // the program is this module's own choice or the user's $EDITOR, never remote input
 	command := exec.CommandContext(ctx, path, program.Args...)
 	command.Dir = program.Dir
-	command.Env = append(os.Environ(), program.Env...)
+	command.Env = append(childEnvironment(os.Environ()), program.Env...)
 
 	return command, nil
+}
+
+// childEnvironment is environ with http2debug taken out of GODEBUG, and
+// GODEBUG left out where nothing else is in it. gh and glab are Go programs,
+// which under http2debug log every header they send, a token among them, to
+// the stderr a failure carries, so a child is never handed it.
+func childEnvironment(environ []string) []string {
+	child := make([]string, 0, len(environ))
+
+	for _, variable := range environ {
+		settings, isGODEBUG := strings.CutPrefix(variable, "GODEBUG=")
+		if isGODEBUG {
+			settings = withoutHTTP2Debug(settings)
+			if settings == "" {
+				continue
+			}
+
+			variable = "GODEBUG=" + settings
+		}
+
+		child = append(child, variable)
+	}
+
+	return child
+}
+
+// withoutHTTP2Debug is settings, GODEBUG's comma-separated list, without its
+// http2debug setting.
+func withoutHTTP2Debug(settings string) string {
+	return strings.Join(slices.DeleteFunc(strings.Split(settings, ","), func(setting string) bool {
+		return strings.HasPrefix(setting, "http2debug=")
+	}), ",")
 }
