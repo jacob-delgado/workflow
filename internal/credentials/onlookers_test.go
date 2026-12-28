@@ -391,6 +391,38 @@ func TestOnlookersComeInTheOrderOfHowTheyWatch(t *testing.T) {
 	}
 }
 
+func TestAnOnlookerBesideItsNameIsSetOffByCommas(t *testing.T) {
+	t.Parallel()
+
+	cases := map[string]struct {
+		onlooker credentials.Onlooker
+		want     string
+	}{
+		"a proxy": {
+			onlooker: proxyAt("$"+proxyName, proxyHost),
+			want:     "$HTTPS_PROXY, the proxy proxy.example.com, carries each request",
+		},
+		"a readable credential": {
+			onlooker: readable(credentials.WhereHomeFile, config.KeyJiraToken),
+			want:     "jira.token in ~/.workflow.json can be read",
+		},
+	}
+
+	for name, given := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			// Act
+			seen := given.onlooker.Seen(config.Files{Home: anasFile}, anasHome)
+
+			// Assert
+			if !strings.HasPrefix(seen, given.want) || !strings.HasSuffix(seen, ".") {
+				t.Errorf("Seen = %q, want a sentence beginning %q", seen, given.want)
+			}
+		})
+	}
+}
+
 func TestEveryOnlookerIsNamedWithWhatToDo(t *testing.T) {
 	t.Parallel()
 
@@ -401,15 +433,15 @@ func TestEveryOnlookerIsNamedWithWhatToDo(t *testing.T) {
 	}{
 		credentials.WatchProxy: {
 			onlooker: proxyAt("$"+proxyName, proxyHost+":3128"),
-			named:    "$HTTPS_PROXY, the proxy proxy.example.com:3128,", fix: "NO_PROXY",
+			named:    "$HTTPS_PROXY, the proxy proxy.example.com:3128", fix: "NO_PROXY",
 		},
 		credentials.WatchCertificates: {
 			onlooker: certificatesAt("$"+certFileName, certFile),
-			named:    "$SSL_CERT_FILE, the certificates at /etc/certs.pem,", fix: "system's own certificates",
+			named:    "$SSL_CERT_FILE, the certificates at /etc/certs.pem", fix: "system's own certificates",
 		},
 		credentials.WatchSlackAddress: {
 			onlooker: slackAt("slack.example.net"),
-			named:    "$WORKFLOW_SLACK_API, the Slack address slack.example.net,", fix: "Point it at this machine",
+			named:    "$WORKFLOW_SLACK_API, the Slack address slack.example.net", fix: "Point it at this machine",
 		},
 		credentials.WatchReadable: {
 			onlooker: readable(credentials.WhereHomeFile, config.KeyJiraToken),
@@ -425,10 +457,11 @@ func TestEveryOnlookerIsNamedWithWhatToDo(t *testing.T) {
 			said := given.onlooker.Sentence(files, anasHome)
 
 			// Assert
-			if !strings.HasPrefix(said, given.named+" ") || !strings.Contains(given.onlooker.Fix(), given.fix) ||
-				!strings.HasSuffix(said, given.onlooker.Fix()) {
-				t.Errorf("watch %d: Sentence = %q, want it to begin %q and end with a fix saying %q",
-					watch, said, given.named, given.fix)
+			named := given.onlooker.Named(files, anasHome)
+			if named != given.named || !strings.HasPrefix(said, named) ||
+				!strings.Contains(given.onlooker.Fix(), given.fix) || !strings.HasSuffix(said, given.onlooker.Fix()) {
+				t.Errorf("watch %d: Named = %q, Sentence = %q; want %q, beginning it, and a fix saying %q",
+					watch, named, said, given.named, given.fix)
 			}
 		})
 	}

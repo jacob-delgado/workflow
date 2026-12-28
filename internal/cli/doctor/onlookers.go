@@ -52,8 +52,7 @@ func reportOnlookers(out io.Writer, run doctorRun) {
 
 	label := "Seen by:"
 	for _, onlooker := range run.onlookers {
-		fmt.Fprintf(out, "%-*s %s %s\n", labelWidth, label, onlooker.Named(run.cfg.Layers(), run.env.Process.Home),
-			onlooker.Sees())
+		fmt.Fprintf(out, "%-*s %s\n", labelWidth, label, onlooker.Seen(run.cfg.Layers(), run.env.Process.Home))
 		fmt.Fprintf(out, "%-*s   %s\n", labelWidth, "", onlooker.Fix())
 
 		label = ""

@@ -204,10 +204,22 @@ func readableVariables(cfg config.Config, getenv func(string) string) Onlookers 
 	return readable
 }
 
-// Sentence is the onlooker in a person's words: what it is, what it sees,
-// and what to do about it, as Named names it and Fix says.
+// Sentence is the onlooker in a person's words: what it is and what it
+// sees, as Seen says, and what to do about it, as Fix says.
 func (o Onlooker) Sentence(files config.Files, home string) string {
-	return o.Named(files, home) + " " + o.Sees() + " " + o.Fix()
+	return o.Seen(files, home) + " " + o.Fix()
+}
+
+// Seen is the onlooker as Named names it and what it sees, a sentence of its
+// own: a readable credential's name is its subject, and any other's stands
+// beside it, set off by commas.
+func (o Onlooker) Seen(files config.Files, home string) string {
+	joint := ", "
+	if o.Watch == WatchReadable {
+		joint = " "
+	}
+
+	return o.Named(files, home) + joint + o.sees()
 }
 
 // Named is the onlooker in a few words, free of control characters: the
@@ -217,24 +229,11 @@ func (o Onlooker) Named(files config.Files, home string) string {
 	what := sanitize.Line(o.What)
 
 	return map[Watch]func() string{
-		WatchProxy:        func() string { return what + ", the proxy " + o.At + "," },
-		WatchCertificates: func() string { return what + ", the certificates at " + o.At + "," },
-		WatchSlackAddress: func() string { return what + ", the Slack address " + o.At + "," },
+		WatchProxy:        func() string { return what + ", the proxy " + o.At },
+		WatchCertificates: func() string { return what + ", the certificates at " + o.At },
+		WatchSlackAddress: func() string { return what + ", the Slack address " + o.At },
 		WatchReadable:     func() string { return what + " in " + o.Where.Place(files, home) },
 	}[o.Watch]()
-}
-
-// Sees is what the onlooker sees, a sentence that follows its Named, the
-// middle of its Sentence.
-func (o Onlooker) Sees() string {
-	return map[Watch]string{
-		WatchProxy: "carries each request workflow sends with a credential to a host NO_PROXY does not name, " +
-			"and can read the credential where this machine trusts a certificate the proxy holds.",
-		WatchCertificates: "decides whom workflow trusts with a credential: whoever holds the key to one of " +
-			"them, or can change them, can read every request that carries one.",
-		WatchSlackAddress: "is sent the Slack secrets the files keep, off this machine.",
-		WatchReadable:     "can be read by every program you run as yourself, an agent among them.",
-	}[o.Watch]
 }
 
 // Fix is what to do about the onlooker, a sentence of its own, which every
@@ -247,5 +246,17 @@ func (o Onlooker) Fix() string {
 		WatchSlackAddress: "Point it at this machine, or unset it.",
 		WatchReadable: "workflow keeps credentials in a keychain where it finds one; with none here, " +
 			"run a program you do not trust as another user, or in a container.",
+	}[o.Watch]
+}
+
+// sees is what the onlooker sees, the end of the sentence Seen begins.
+func (o Onlooker) sees() string {
+	return map[Watch]string{
+		WatchProxy: "carries each request workflow sends with a credential to a host NO_PROXY does not name, " +
+			"and can read the credential where this machine trusts a certificate the proxy holds.",
+		WatchCertificates: "decides whom workflow trusts with a credential: whoever holds the key to one of " +
+			"them, or can change them, can read every request that carries one.",
+		WatchSlackAddress: "is sent the Slack secrets the files keep, off this machine.",
+		WatchReadable:     "can be read by every program you run as yourself, an agent among them.",
 	}[o.Watch]
 }
