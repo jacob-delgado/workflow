@@ -4,8 +4,9 @@
 package doctor_test
 
 // Where a keychain keeps credentials, doctor --online reaches the forge with
-// the keychain item for its host alone: GitHub's variables, gh's login,
-// forge.token and forge.cli are never read or run.
+// the keychain item for its host alone: GitHub's variables, `gh auth token`
+// and forge.token are never read or run. With no item for the host, gh or
+// glab carries the check with its own login where it is installed.
 
 import (
 	"context"
@@ -17,7 +18,6 @@ import (
 	"testing"
 
 	"github.com/jacob-delgado/workflow/internal/cli/clitest"
-	"github.com/jacob-delgado/workflow/internal/forge"
 	"github.com/jacob-delgado/workflow/internal/keychain"
 	"github.com/jacob-delgado/workflow/internal/proc"
 )
@@ -70,13 +70,36 @@ func ghSignedIn(t *testing.T) string {
 	return ran
 }
 
-func TestDoctorOnlineUnderTheKeychainReadsTheForgesItemAlone(t *testing.T) {
+func TestDoctorOnlineUnderTheKeychainWithNoItemAsksThroughGhsOwnLogin(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
 	dir := clitest.RepoWithRemote(t, githubSSHRemote)
-	clitest.WriteFile(t, dir, `{"forge": {"token": "file-forge-token-2222", "cli": true}}`)
+	clitest.WriteFile(t, dir, `{"forge": {"token": "file-forge-token-2222"}}`)
 	clitest.SetVariable(t, "GITHUB_TOKEN", "variable-forge-token-1111")
+	clitest.FakeGh(t, clitest.GhResponses{})
+	where := clitest.Place{Dir: dir, Home: t.TempDir(), Keychain: keepingProbesAlone()}
+
+	// Act
+	printed, _ := clitest.RunStreamsAt(t, where, clitest.UnusedPrompt(t), "doctor", "--online")
+
+	// Assert
+	if row := credentialRow(printed.Stdout, "forge"); row != octoThroughGh {
+		t.Errorf("doctor's forge row = %q, want it asked through gh's own login:\n%s", row, printed.Stdout)
+	}
+
+	if strings.Contains(printed.Stdout+printed.Stderr, "forge-token-") {
+		t.Errorf("doctor showed a token:\n%s", printed.Stdout+printed.Stderr)
+	}
+}
+
+func TestDoctorOnlineUnderTheKeychainShowsNothingGhPrinted(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	// A gh that answers with a token rather than an HTTP response.
+	dir := clitest.RepoWithRemote(t, githubSSHRemote)
+	clitest.WriteFile(t, dir, `{"messaging": {"kind": "slack"}}`)
 	ran := ghSignedIn(t)
 	where := clitest.Place{Dir: dir, Home: t.TempDir(), Keychain: keepingProbesAlone()}
 
@@ -84,19 +107,13 @@ func TestDoctorOnlineUnderTheKeychainReadsTheForgesItemAlone(t *testing.T) {
 	printed, _ := clitest.RunStreamsAt(t, where, clitest.UnusedPrompt(t), "doctor", "--online")
 
 	// Assert
-	want := "none in the keychain — " + forge.KeychainSource("github.com") +
-		"; gh is installed, but where a keychain keeps credentials its login is never asked"
-	if row := credentialRow(printed.Stdout, "forge"); row != want {
-		t.Errorf("doctor's forge row = %q, want %q:\n%s", row, want, printed.Stdout)
-	}
-
 	_, statErr := os.Stat(ran)
-	if statErr == nil {
-		t.Error("doctor ran gh")
+	if statErr != nil {
+		t.Errorf("doctor never asked gh (%v)", statErr)
 	}
 
 	if strings.Contains(printed.Stdout+printed.Stderr, "forge-token") {
-		t.Errorf("doctor showed a token:\n%s", printed.Stdout+printed.Stderr)
+		t.Errorf("doctor showed what gh printed:\n%s", printed.Stdout+printed.Stderr)
 	}
 }
 
@@ -113,7 +130,8 @@ func TestDoctorOnlineUnderTheKeychainWithNoForgeCLISaysHowToKeepAToken(t *testin
 	printed, _ := clitest.RunStreamsAt(t, where, clitest.UnusedPrompt(t), "doctor", "--online")
 
 	// Assert
-	want := "none in the keychain — " + forge.KeychainSource("gitlab.com")
+	want := "none in the keychain — keep one with `workflow secret set forge gitlab.com`, " +
+		"or install glab and run `glab auth login`"
 	if row := credentialRow(printed.Stdout, "forge"); row != want {
 		t.Errorf("doctor's forge row = %q, want %q:\n%s", row, want, printed.Stdout)
 	}

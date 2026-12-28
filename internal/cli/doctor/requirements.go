@@ -142,12 +142,14 @@ func externalTools(ctx context.Context, run doctorRun, kind forge.Kind) []tool {
 			name:     "gh",
 			required: false,
 			effect: forgeCLIEffect(cfg.Forge, kind, forge.KindGitHub,
-				"supplies a GitHub token, and carries GitHub calls when forge.cli is on"),
+				"supplies a GitHub token where there is no keychain, and carries GitHub calls with its own "+
+					"login where no token is found, or forge.cli is on"),
 		},
 		{
 			name:     "glab",
 			required: false,
-			effect:   forgeCLIEffect(cfg.Forge, kind, forge.KindGitLab, "carries GitLab calls when forge.cli is on"),
+			effect: forgeCLIEffect(cfg.Forge, kind, forge.KindGitLab,
+				"carries GitLab calls with its own login where no token is found, or forge.cli is on"),
 		},
 		{
 			name:     "taskwarrior",

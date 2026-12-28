@@ -1744,7 +1744,7 @@ type FollowUpAction string
 
 // ForgeConfig defines model for ForgeConfig.
 type ForgeConfig struct {
-	// Cli Route forge requests through gh or glab, where there is no keychain; where there is one it is ignored, and requests carry the keychain's token.
+	// Cli Route forge requests through gh or glab, carrying their own login, even where a token is found, keychain or not; off, they go through gh or glab only where no token is found. Ignored where the tool is not installed.
 	Cli  *bool   `json:"cli,omitempty"`
 	Host *string `json:"host,omitempty"`
 

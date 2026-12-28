@@ -90,7 +90,7 @@ func TestEverySettingReadsTheValueItsPathHolds(t *testing.T) {
 		{"Kind", "GitLab"},
 		{"Host", "git.every.example"},
 		{"Token", "****6666"},
-		{toggledOn, "Use the forge CLI"},
+		{toggledOn, "Always reach the forge through gh or glab"},
 		{"Default scope", "every-scope"},
 		{"Types", "every"},
 		{"Subject limit", "99"},

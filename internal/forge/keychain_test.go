@@ -60,14 +60,44 @@ func TestAHostIsNamedAsItIsCompared(t *testing.T) {
 	}
 }
 
-func TestAKeychainSourceSaysHowToKeepOne(t *testing.T) {
+func TestAKeychainSourceSaysHowToKeepOneOrSignTheForgesCLIIn(t *testing.T) {
 	t.Parallel()
 
-	// Act
-	said := forge.KeychainSource("Git.Example.com:2222")
+	cases := map[string]struct {
+		kind forge.Kind
+		host string
+		want string
+	}{
+		"GitHub's own host": {
+			kind: forge.KindGitHub, host: githubHost,
+			want: "keep one with `workflow secret set forge github.com`, or install gh and run `gh auth login`",
+		},
+		"GitLab's own host": {
+			kind: forge.KindGitLab, host: "GitLab.com",
+			want: "keep one with `workflow secret set forge gitlab.com`, or install glab and run `glab auth login`",
+		},
+		"a host of its own": {
+			kind: forge.KindGitLab, host: "Git.Example.com:2222",
+			want: "keep one with `workflow secret set forge git.example.com`, or install glab and run " +
+				"`glab auth login --hostname git.example.com`",
+		},
+		"a forge with no CLI": {
+			kind: forge.KindUnknown, host: "Git.Example.com",
+			want: "keep one with `workflow secret set forge git.example.com`",
+		},
+	}
 
-	// Assert
-	if want := "keep one with `workflow secret set forge git.example.com`"; said != want {
-		t.Errorf("KeychainSource = %q, want %q", said, want)
+	for name, tt := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			// Act
+			said := forge.KeychainSource(tt.kind, tt.host)
+
+			// Assert
+			if said != tt.want {
+				t.Errorf("KeychainSource = %q, want %q", said, tt.want)
+			}
+		})
 	}
 }

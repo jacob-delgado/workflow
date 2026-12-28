@@ -13,20 +13,21 @@ import (
 	"github.com/jacob-delgado/workflow/internal/forge"
 )
 
-func TestDoctorOnlineSaysWhereAGitLabTokenIsReadWhenOnlyGlabIsSignedIn(t *testing.T) {
+func TestDoctorOnlineSaysWhereAGitLabTokenIsReadOrGlabSignedIn(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
+	// Neither a token nor glab: glab's login is named among the sources, a
+	// way in once it is installed.
 	dir := clitest.RepoWithRemote(t, gitlabSSHRemote)
 	clitest.WriteConfigFor(t, dir, clitest.WorkingJira(t))
-	gitAndGlab(t)
+	pathWithOnlyGit(t)
 
 	// Act
 	output, _ := clitest.Run(t, dir, "doctor", "--online")
 
 	// Assert
-	want := "none — glab is installed, but its login is not read: set $GITLAB_TOKEN, or set forge.token, " +
-		"or turn on forge.cli to go through glab"
+	want := "none — set $GITLAB_TOKEN, run `glab auth login`, or set forge.token"
 	if row := credentialRow(output, "forge"); row != want {
 		t.Errorf("doctor's forge row = %q, want %q:\n%s", row, want, output)
 	}

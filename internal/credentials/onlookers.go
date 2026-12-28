@@ -174,10 +174,10 @@ func (l Lookout) slackAddress(cfg config.Config) Onlookers {
 
 // readableIn is every credential the files cfg was read from hold: the keys
 // that hold a credential's value, not those that name where one is read
-// from, nor forge.cli, a switch. Every program run as you can read them
-// where the files keep credentials.
+// from. Every program run as you can read them where the files keep
+// credentials.
 func readableIn(cfg config.Config) Onlookers {
-	sources := []string{config.KeyJiraTokenEnv, config.KeyJiraTokenCommand, config.KeyForgeCLI}
+	sources := []string{config.KeyJiraTokenEnv, config.KeyJiraTokenCommand}
 	readable := make(Onlookers, 0, len(cfg.Held))
 
 	for _, held := range listed(cfg) {

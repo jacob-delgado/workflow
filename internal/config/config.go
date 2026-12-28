@@ -162,7 +162,8 @@ type Forge struct {
 	// git.example.com.
 	Host string `json:"host"`
 	// Token is a GitHub or GitLab personal access token, consulted only when
-	// neither the environment nor the forge's own CLI supplies one.
+	// neither the environment nor gh supplies one, and only where no keychain
+	// keeps credentials.
 	//
 	// It is deliberately absent from Missing(). Reporting it as missing would
 	// fail `workflow doctor` for everyone correctly relying on `gh auth login`,
@@ -170,9 +171,10 @@ type Forge struct {
 	Token Secret `json:"token"`
 	// CLI routes forge API calls through the forge's own command-line tool — gh
 	// for GitHub, glab for GitLab — instead of over HTTP directly, so the login
-	// those tools already hold carries the request. This is what reaches a forge
-	// behind an SSO gateway a bare token cannot. It falls back to HTTP when the
-	// tool is not installed.
+	// those tools already hold carries the request, even where a token is
+	// found. This is what reaches a forge behind an SSO gateway a bare token
+	// cannot. It falls back to HTTP when the tool is not installed. Off, the
+	// tool still carries the calls where no token is found.
 	CLI bool `json:"cli"`
 }
 

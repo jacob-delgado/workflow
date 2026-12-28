@@ -65,8 +65,10 @@ func reportHead(dir, store string) string {
 		"Tooling:\n" +
 		"  git        found\n" +
 		"  lefthook   not found — the hook keys are not offered without it\n" +
-		"  gh         not found — supplies a GitHub token, and carries GitHub calls when forge.cli is on\n" +
-		"  glab       not found — carries GitLab calls when forge.cli is on\n" +
+		"  gh         not found — supplies a GitHub token where there is no keychain, and carries GitHub " +
+		"calls with its own login where no token is found, or forge.cli is on\n" +
+		"  glab       not found — carries GitLab calls with its own login where no token is found, " +
+		"or forge.cli is on\n" +
 		"  taskwarrior not found — the Tasks pane and section are not offered without it\n\n" +
 		"Store:         " + store + "\n\n"
 }

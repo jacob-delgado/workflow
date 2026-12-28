@@ -165,6 +165,21 @@ test("the terminal's drawing is saved as chosen", async () => {
   expect(sent.ui).toMatchObject({ ascii: true, color: 'never', motion: 'reduce', accessible: true })
 })
 
+test('sending every forge call through gh or glab is saved as chosen', async () => {
+  // Arrange
+  const requests = await opened()
+  await inSection('Forge and pull requests')
+  await userEvent.click(
+    screen.getByRole('checkbox', { name: 'Always reach the forge through gh or glab' }),
+  )
+
+  // Act
+  const sent = await saved(requests)
+
+  // Assert
+  expect(sent.forge.cli).toBe(true)
+})
+
 test('a key typed for an action is saved in ui.keys, and an empty one is left out', async () => {
   // Arrange
   useKeysStore.setState({

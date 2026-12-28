@@ -119,7 +119,6 @@ const (
 	KeyRefreshToken     = "messaging.refresh_token" //nolint:gosec // a setting's key, not a credential
 	KeyAccessToken      = "messaging.access_token"  //nolint:gosec // a setting's key, not a credential
 	KeyForgeToken       = "forge.token"
-	KeyForgeCLI         = "forge.cli"
 	KeyWebhookURL       = "messaging.webhook_url"
 	// KeyWebhook names the webhook a keychain keeps: a name, not a
 	// credential.
@@ -138,8 +137,7 @@ func heldIn(layer Layer, cfg Config) []HeldCredential {
 		KeyJiraToken: cfg.Jira.Token.Reveal(), KeyJiraTokenEnv: cfg.Jira.TokenEnv,
 		KeyJiraTokenCommand: cfg.Jira.TokenCommand, KeyClientSecret: cfg.Messaging.ClientSecret.Reveal(),
 		KeyRefreshToken: cfg.Messaging.RefreshToken.Reveal(), KeyAccessToken: cfg.Messaging.AccessToken.Reveal(),
-		KeyForgeToken: cfg.Forge.Token.Reveal(), KeyForgeCLI: turnedOn(cfg.Forge.CLI),
-		KeyWebhookURL: cfg.Messaging.WebhookURL.Reveal(),
+		KeyForgeToken: cfg.Forge.Token.Reveal(), KeyWebhookURL: cfg.Messaging.WebhookURL.Reveal(),
 	} {
 		if value != "" {
 			held = append(held, HeldCredential{Layer: layer, Key: key})
@@ -153,16 +151,6 @@ func heldIn(layer Layer, cfg Config) []HeldCredential {
 	}
 
 	return held
-}
-
-// turnedOn is a switch as heldIn reads it: a word where it is on, and empty
-// where it is off, as an unset key is.
-func turnedOn(on bool) string {
-	if on {
-		return "on"
-	}
-
-	return ""
 }
 
 // keptCredential is a credential an editor may type that a keychain keeps,

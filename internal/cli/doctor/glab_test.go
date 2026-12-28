@@ -13,9 +13,13 @@ import (
 // gitlabSSHRemote is a GitLab origin written as an SSH remote.
 const gitlabSSHRemote = "git@gitlab.com:group/proj.git"
 
-// tanukiThroughGlab is the forge row of the token the fake glab answers for,
-// with no word of its scopes.
-const tanukiThroughGlab = "authenticates as tanuki (through glab)"
+// tanukiThroughGlab and octoThroughGh are the forge rows of the users the
+// fake glab and gh answer for, each carrying the check with its own login,
+// with no word of a token's scopes.
+const (
+	tanukiThroughGlab = "authenticates as tanuki (through glab's own login)"
+	octoThroughGh     = "authenticates as octo (through gh's own login)"
+)
 
 // toolingRow is the Tooling section's line for a program, or empty.
 func toolingRow(output, program string) string {
@@ -95,22 +99,22 @@ func TestDoctorSaysForgeCLIHasNoGlabToGoThrough(t *testing.T) {
 	}
 }
 
-func TestDoctorOnlineSaysGlabsLoginIsNotRead(t *testing.T) {
+func TestDoctorOnlineWithNoGitLabTokenAsksThroughGlabsOwnLogin(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
+	// No token is set anywhere, and forge.cli is off: glab, installed, carries
+	// the check all the same.
 	dir := clitest.RepoWithRemote(t, gitlabSSHRemote)
 	clitest.WriteConfigFor(t, dir, clitest.WorkingJira(t))
 	gitAndGlab(t)
 
 	// Act
-	output, _ := clitest.Run(t, dir, "doctor", "--online")
+	output, err := clitest.Run(t, dir, "doctor", "--online")
 
 	// Assert
-	for _, want := range []string{"glab is installed", "$GITLAB_TOKEN", "forge.cli"} {
-		if !strings.Contains(output, want) {
-			t.Errorf("doctor --online does not say %q about glab's login:\n%s", want, output)
-		}
+	if row := credentialRow(output, "forge"); err != nil || row != tanukiThroughGlab {
+		t.Errorf("doctor --online = %v, the forge's row %q; want %q:\n%s", err, row, tanukiThroughGlab, output)
 	}
 }
 
@@ -204,7 +208,7 @@ func TestDoctorSaysWhatGlabCarriesWhenForgeCLIIsOff(t *testing.T) {
 
 	// Arrange
 	// The repository is on GitLab with forge.cli off, so a missing glab costs
-	// only what it would carry were forge.cli on.
+	// only what it would carry with no token found, or were forge.cli on.
 	dir := clitest.RepoWithRemote(t, gitlabSSHRemote)
 	clitest.WriteFile(t, dir, completeConfig)
 	pathWithOnlyGit(t)
@@ -214,8 +218,8 @@ func TestDoctorSaysWhatGlabCarriesWhenForgeCLIIsOff(t *testing.T) {
 
 	// Assert
 	row := toolingRow(output, "glab")
-	if !strings.Contains(row, "carries GitLab calls when forge.cli is on") ||
+	if !strings.Contains(row, "carries GitLab calls with its own login where no token is found, or forge.cli is on") ||
 		strings.Contains(row, "forge.cli is on, so") {
-		t.Errorf("the glab row = %q, want what glab carries when forge.cli is on:\n%s", row, output)
+		t.Errorf("the glab row = %q, want what glab carries with no token or forge.cli on:\n%s", row, output)
 	}
 }

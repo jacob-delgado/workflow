@@ -227,7 +227,7 @@ func forgeSettings() []setting {
 			section: section, label: "Token", path: "forge.token", kind: settingSecret,
 			hint: "Leave empty to keep the stored token.",
 		},
-		{section: section, label: "Use the forge CLI for authentication", path: "forge.cli", kind: settingToggle},
+		{section: section, label: "Always reach the forge through gh or glab", path: "forge.cli", kind: settingToggle},
 	}
 }
 

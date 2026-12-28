@@ -64,8 +64,8 @@ On the command line, one that takes longer fails with
 `the server took too long to answer (waited 10s)` and exit status 5; the
 terminal interface says `the service was too slow`. For a host that is slow to
 answer, raise `timing.request_timeout`, as in
-`"timing": { "request_timeout": "30s" }`. It also bounds the calls `forge.cli`
-hands to `gh` or `glab`, and how long quitting the terminal waits for writes
+`"timing": { "request_timeout": "30s" }`. It also bounds the calls handed to
+`gh` or `glab`, and how long quitting the terminal waits for writes
 still in flight. A service that is limiting requests says
 `rate limited; wait and try again` instead, also with status 5. See
 [Configuration: Timing]({{< relref "/docs/configuration#timing" >}}).
@@ -92,8 +92,8 @@ macOS alike, if you would rather name certificates for workflow alone. On
 macOS either takes the place of the system's trust store. On Linux
 `SSL_CERT_FILE` takes the place of the system's bundle and `SSL_CERT_DIR` of
 its directories, so setting one still trusts what the system keeps in the
-other. git's pushes, and forge calls routed through `gh` or `glab` with
-`forge.cli`, use those tools' own trust settings. `jira.base_url`
+other. git's pushes, and forge calls `gh` or `glab` carry, use those tools'
+own trust settings. `jira.base_url`
 must be `https` in any case; plain `http` is accepted only for `localhost` or a
 loopback address. See [Configuration:
 Fields]({{< relref "/docs/configuration#fields" >}}).
@@ -263,8 +263,10 @@ host alone (`workflow secret set forge`); where there is none, the
 order is the environment (`$GITHUB_TOKEN` or `$GH_TOKEN` for github.com,
 `$GITLAB_TOKEN` or `$GLAB_TOKEN` for gitlab.com or the host `$GITLAB_HOST` (or
 `$GL_HOST`) names), then `gh auth token` for that host (GitHub only; there is no
-`glab` step), then `forge.token`. So if you already use `gh auth login`, there
-is nothing to set; if workflow says `no forge token found`, see [Where does
+`glab` step), then `forge.token`. With no token found, keychain or not, `gh` or
+`glab`, where it is installed, carries the forge's requests with its own login.
+So if you already use `gh auth login` or `glab auth login`, there is nothing to
+set; if workflow says `no forge token found`, see [Where does
 workflow get my GitHub or GitLab
 token](#where-does-workflow-get-my-github-or-gitlab-token-when-it-says-no-forge-token-found).
 A **Slack** user token is set up by `workflow slack login` ([Where is my Slack
@@ -550,21 +552,26 @@ workflow: Existing git hooks]({{< relref "/docs/usage#existing-git-hooks" >}}).
 ### Where does workflow get my GitHub or GitLab token, when it says "no forge token found"?
 
 Where there is a keychain, it reads the keychain item for the forge's host
-alone, and the message says ``keep one with `workflow secret set forge
-HOST` ``. Where there is none, it checks three places, in this order: an
+alone. Where there is none, it checks three places, in this order: an
 environment variable (`$GITHUB_TOKEN`
 or `$GH_TOKEN` for github.com, `$GITLAB_TOKEN` or `$GLAB_TOKEN` for gitlab.com),
 then `gh auth token` if `gh` is installed and signed in to that host, then
-`forge.token`. If you already ran `gh auth login`, there is nothing to set.
-Depending on where you meet it, the message reads `` no forge token found: set
-$GITHUB_TOKEN, run `gh auth login`, or set forge.token `` (for github.com) or
-`no forge token was found; for GitHub set $GITHUB_TOKEN or sign in with gh, for
-GitLab set $GITLAB_TOKEN, or set forge.token`. `workflow doctor --online` shows
+`forge.token`. With no token found either way, `gh` for GitHub or `glab` for
+GitLab, where it is installed, carries the forge's requests with the login it
+holds, and workflow reads no token from it. So the message means there is
+neither a token nor the forge's own tool: keep a token, or install `gh` or
+`glab` and run `gh auth login` or `glab auth login`. Where there is a keychain,
+the command line says ``keep one with `workflow secret set forge HOST`, or
+install gh and run `gh auth login` ``; where there is none, `` no forge token
+found: set $GITHUB_TOKEN, run `gh auth login`, or set forge.token `` (for
+github.com). Elsewhere, keychain or not, it may read `no forge token was
+found, nor gh or glab to go through; …`. `workflow doctor --online` shows
 where the token came from (`token from the environment`,
-`token from the forge CLI` or `token from forge.token`), or what it would read
-for this repository's host. workflow never reads glab's login: set
-`$GITLAB_TOKEN` (with `$GITLAB_HOST`, or `$GL_HOST`, on a self-managed GitLab)
-or `forge.token`, or set `forge.cli: true` so requests go through glab itself.
+`token from the forge CLI` or `token from forge.token`), or
+`through gh's own login`, or what it would read for this repository's host.
+A `gh` or `glab` that is installed but not signed in is not a missing token:
+the forge could not be reached through it, and doctor says so with the tool's
+own words.
 See [Configuration: The forge token you probably do not
 need]({{< relref "/docs/configuration#the-forge-token-you-probably-do-not-need" >}}).
 

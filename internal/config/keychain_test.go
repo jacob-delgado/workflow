@@ -66,8 +66,9 @@ func TestHeldRecordsEachLayersKeys(t *testing.T) {
 	cfg, _, err := config.LoadLayersAt(files)
 
 	// Assert
+	// forge.cli is held by neither: it names no credential, and gh or glab
+	// carry their own login.
 	want := []config.HeldCredential{
-		{Layer: config.LayerHome, Key: config.KeyForgeCLI},
 		{Layer: config.LayerHome, Key: config.KeyForgeToken},
 		{Layer: config.LayerHome, Key: config.KeyJiraToken},
 		{Layer: config.LayerHome, Key: config.KeyJiraTokenEnv},

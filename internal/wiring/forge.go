@@ -397,13 +397,18 @@ func connectForge(ctx context.Context, setup forgeSetup, settings config.Forge) 
 // the token the client carries, and where the credential came from.
 type ForgeAccess struct {
 	// Doer carries each request: the forge's own CLI when forge.cli routes it
-	// there, otherwise the redirect-refusing HTTP client.
+	// there or no token was found, otherwise the redirect-refusing HTTP
+	// client.
 	Doer forge.Doer
 	// Token is the resolved credential, or a placeholder the CLI never reads.
 	Token forge.Token
-	// Via names the credential's source for a report — "through gh", or "token
-	// from the environment" — and never the credential itself.
+	// Via names the credential's source for a report — "through gh's own
+	// login", or "token from the environment" — and never the credential
+	// itself.
 	Via string
+	// Through is the forge's CLI whose own login carries every request, gh or
+	// glab, or empty where a token does.
+	Through string
 }
 
 // Requests is how a forge's requests travel and how long each may take: over
@@ -417,29 +422,45 @@ type Requests struct {
 }
 
 // ReachForge chooses how requests reach repo's forge at base, and finds the
-// credential they carry. Where a keychain keeps credentials, they travel over
-// requests' HTTP client with the keychain item for repo's host alone,
-// whatever settings say of a token or the CLI, and no variable or program is
-// read. Where there is none, they travel through the forge's CLI when
-// forge.cli routes them there, and otherwise over requests' HTTP client. A
-// forge reached through its CLI needs no token, since the CLI signs every
-// request with the login it already holds. The commands and doctor --online
-// both reach the forge through here, so the two cannot come to reach it
-// differently.
+// credential they carry. With forge.cli on, the forge's own CLI carries them,
+// signing each with the login it already holds, where it is installed, and no
+// token is looked for. Otherwise they travel over requests' HTTP client with
+// a token: where a keychain keeps credentials, the keychain item for repo's
+// host alone, no variable or program read; where there is none, the
+// resolver's. With no token found, the CLI carries them all the same where
+// it is installed. The commands and doctor --online both reach the forge
+// through here, so the two cannot come to reach it differently.
 func (e Environment) ReachForge(
 	ctx context.Context, settings config.Forge, repo forge.Repo, base string, requests Requests,
 ) (ForgeAccess, error) {
-	if e.keychainKeeps(ctx) {
-		return e.keptForgeAccess(ctx, repo, requests)
+	if settings.CLI {
+		access, installed := e.throughCLI(repo, base, requests)
+		if installed {
+			return access, nil
+		}
 	}
 
-	transport, usingCLI := e.forgeTransport(settings, repo, base, requests)
-	if usingCLI {
-		program, _ := forgeProgram(repo.Kind)
+	access, err := e.tokenAccess(ctx, settings, repo, requests)
+	if !errors.Is(err, forge.ErrNoToken) {
+		return access, err
+	}
 
-		// The CLI transport authenticates itself, so no credential is looked
-		// for; a placeholder satisfies the client's token guard.
-		return ForgeAccess{Doer: transport, Token: cliToken, Via: "through " + program}, nil
+	through, installed := e.throughCLI(repo, base, requests)
+	if !installed {
+		return access, err
+	}
+
+	return through, nil
+}
+
+// tokenAccess is how requests reach repo's forge over requests' HTTP client,
+// with the token the keychain keeps for repo's host where a keychain keeps
+// credentials, and otherwise the one the resolver finds.
+func (e Environment) tokenAccess(
+	ctx context.Context, settings config.Forge, repo forge.Repo, requests Requests,
+) (ForgeAccess, error) {
+	if e.keychainKeeps(ctx) {
+		return e.keptForgeAccess(ctx, repo, requests)
 	}
 
 	token, source, err := e.ForgeResolver(settings).Resolve(ctx, repo.Kind, repo.Host)
@@ -447,17 +468,17 @@ func (e Environment) ReachForge(
 		return ForgeAccess{}, err
 	}
 
-	return ForgeAccess{Doer: transport, Token: token, Via: "token from " + source.String()}, nil
+	return ForgeAccess{Doer: requests.HTTP, Token: token, Via: "token from " + source.String()}, nil
 }
 
 // keptForgeAccess is how requests reach repo's forge where a keychain keeps
 // credentials: over requests' HTTP client, with the token the keychain item
 // for repo's host keeps. None kept there is forge.ErrNoToken, saying how to
-// keep one.
+// keep one, or to sign in the forge's CLI.
 func (e Environment) keptForgeAccess(ctx context.Context, repo forge.Repo, requests Requests) (ForgeAccess, error) {
 	service := keychain.ForgeToken(forge.Hostname(repo.Host))
 
-	token, err := e.readKept(ctx, service, forge.KeychainSource(repo.Host))
+	token, err := e.readKept(ctx, service, forge.KeychainSource(repo.Kind, repo.Host))
 	if errors.Is(err, keychain.ErrNotStored) {
 		return ForgeAccess{}, fmt.Errorf("%w: %w", forge.ErrNoToken, err)
 	}

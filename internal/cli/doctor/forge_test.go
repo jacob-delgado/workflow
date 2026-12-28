@@ -64,11 +64,6 @@ func TestDoctorOnlineExplainsWhyNoForgeTokenResolved(t *testing.T) {
 		onPath func(*testing.T)
 		want   string
 	}{
-		"gh installed but signed out names the host": {
-			remote: githubSSHRemote,
-			onPath: ghSignedOut,
-			want:   "gh is installed but not signed in to github.com; run `gh auth login`",
-		},
 		"gh absent lists the sources instead": {
 			remote: githubSSHRemote,
 			onPath: pathWithOnlyGit,
@@ -157,12 +152,12 @@ func TestDoctorOnlineAsksTheForgeThroughItsCLI(t *testing.T) {
 		"a GitHub remote asks through gh": {
 			remote: githubSSHRemote,
 			onPath: ghSignedOutButAnswering,
-			want:   "authenticates as octo (through gh)",
+			want:   octoThroughGh,
 		},
 		"a GitLab remote asks through glab": {
 			remote: "git@gitlab.com:group/proj.git",
 			onPath: clitest.FakeGlab,
-			want:   "authenticates as tanuki (through glab)",
+			want:   tanukiThroughGlab,
 		},
 	}
 
@@ -259,7 +254,7 @@ func TestDoctorOnlineGivesUpOnAForgeCLIThatNeverAnswers(t *testing.T) {
 
 	// gh is stopped at the time limit, so the forge's row gives the limit
 	// doctor gave up at, and none of the client's or gh's words around it.
-	want := "could not reach the forge: gave up after " + onlineRequestTimeout + " (through gh)"
+	want := "could not reach the forge: gave up after " + onlineRequestTimeout + " (through gh's own login)"
 	if row := credentialRow(output, "forge"); row != want {
 		t.Errorf("doctor's forge row = %q, want %q:\n%s", row, want, output)
 	}

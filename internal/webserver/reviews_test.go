@@ -254,7 +254,7 @@ func TestListReviewsDetailOmitsTheForgeHost(t *testing.T) {
 		},
 		"a token not accepted": {
 			cause:      fmt.Errorf("searching https://%s: %w", forgeHost, forge.ErrUnauthorized),
-			wantStatus: http.StatusUnprocessableEntity, want: "did not accept the token",
+			wantStatus: http.StatusUnprocessableEntity, want: "did not accept the credential",
 		},
 	}
 

@@ -11,13 +11,14 @@ weight: 10
 - **[lefthook](https://lefthook.dev)**, for running hooks on demand and for
   turning existing `.git/hooks` into a `lefthook.yml`. Without it those two
   actions are not offered; commits still run whatever hooks git has.
-- **`gh`**, optionally, as a place to find a GitHub token, and as the tool
-  `forge.cli` routes GitHub calls through. See
-  [Configuration]({{< relref "/docs/configuration" >}}).
-- **`glab`**, only with `forge.cli` on GitLab, as the tool it routes GitLab
-  calls through. Without it those calls go over HTTP. workflow does not read
-  glab's own login: over HTTP it takes `$GITLAB_TOKEN`, `$GLAB_TOKEN` or
-  `forge.token`, which needs the `api` scope to write.
+- **`gh`**, optionally, as a place to find a GitHub token where there is no
+  keychain, and as the tool that carries GitHub calls with its own login where
+  no token is found, or `forge.cli` is on. See
+  [Configuration]({{< relref "/docs/configuration#the-forge-token-you-probably-do-not-need" >}}).
+- **`glab`**, optionally, as the tool that carries GitLab calls with its own
+  login where no token is found, or `forge.cli` is on. workflow never reads a
+  token from it; without it, GitLab calls go over HTTP with a token, which
+  needs the `api` scope to write.
 - **[Taskwarrior](https://taskwarrior.org) 3.5.0 or newer**, optionally, for
   the Tasks pane and the `--web` Tasks section; without it they say so and
   nothing else changes. On macOS, `brew install task`. On Linux, your

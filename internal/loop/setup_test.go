@@ -25,6 +25,8 @@ func TestEveryNotSetUpCauseSaysWhatToSet(t *testing.T) {
 	}{
 		"no Jira token":           {cause: jira.ErrNoCredential, names: "jira.token"},
 		"no forge token":          {cause: forge.ErrNoToken, names: "forge.token"},
+		"no forge token, kept":    {cause: forge.ErrNoToken, names: "workflow secret set forge"},
+		"no forge CLI to sign in": {cause: forge.ErrNoToken, names: "glab"},
 		"origin on no forge":      {cause: forge.ErrNotARemote, names: "origin"},
 		"an unknown forge":        {cause: forge.ErrUnknownForge, names: "forge.kind and forge.host"},
 		"no git identity":         {cause: gitrepo.ErrNoIdentity, names: "git config user.email"},

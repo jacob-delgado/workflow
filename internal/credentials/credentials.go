@@ -41,9 +41,11 @@ type Ignored []IgnoredSource
 // (Shown) and listed by where it is: the Jira token, jira.token_env and
 // jira.token_command, the Slack user token's secrets, the forge token, a
 // webhook's URL and each jira.headers value; the keychain alone gives each.
-// forge.cli is listed and left in. Where it is the files, cfg is as it was,
-// and a repository's file naming jira.token_env or jira.token_command, which
-// only the home file may, is refused, naming each.
+// forge.cli is no source of a credential, gh or glab carrying the forge's
+// requests with their own login, and is left as the files set it. Where it
+// is the files, cfg is as it was, and a repository's file naming
+// jira.token_env or jira.token_command, which only the home file may, is
+// refused, naming each.
 // A store not looked for is refused with ErrUnknownStore. A map keyed by
 // every store, not a switch, so exhaustive names a store added later until
 // it is placed here, as armed's afterPost is.
@@ -88,8 +90,6 @@ func Shown(cfg config.Config, store config.CredentialStore) config.Config {
 // withoutSources is cfg without a credential, or a source of one, a
 // keychain ignores: the Jira token's, the Slack user token's, the forge
 // token, a webhook's URL and each jira.headers value, its name kept.
-// forge.cli stays as the file sets it, a setting Settings turns off, which
-// the wiring never routes through where a keychain keeps the token.
 func withoutSources(cfg config.Config) config.Config {
 	cfg.Jira.Token, cfg.Jira.TokenEnv, cfg.Jira.TokenCommand = "", "", ""
 	cfg.Messaging.ClientSecret, cfg.Messaging.RefreshToken, cfg.Messaging.AccessToken = "", "", ""
@@ -178,28 +178,24 @@ func (s IgnoredSource) Place(files config.Files, home string) string {
 
 // Fix is what to do about the source, a sentence of its own, which every
 // surface that lists the source gives beside it: the Slack API's address
-// pointed here or unset; forge.cli, a switch, by a token kept and the switch
-// turned off; a jira.headers value by its own item, the value emptied and
-// the name kept; any other credential kept with the command that keeps its
-// kind, then taken out of where it is.
+// pointed here or unset; a jira.headers value by its own item, the value
+// emptied and the name kept; any other credential kept with the command that
+// keeps its kind, then taken out of where it is.
 func (s IgnoredSource) Fix() string {
 	if s.What == "$"+SlackAPIVariable {
 		return "Point it at this machine, or unset it."
 	}
 
-	kept, then := "it", map[Where]string{
+	then := map[Where]string{
 		WhereHomeFile:       "remove it from there.",
 		WhereRepositoryFile: "remove it from there.",
 		WhereEnvironment:    "unset it.",
 	}[s.Where]
-	switch {
-	case s.What == config.KeyForgeCLI:
-		kept, then = "a token", "turn it off there."
-	case strings.HasPrefix(s.What, config.KeyJiraHeaders+"."):
+	if strings.HasPrefix(s.What, config.KeyJiraHeaders+".") {
 		then = "empty its value there, keeping its name."
 	}
 
-	return "Keep " + kept + " with `" + keptWith(s.What) + "`, then " + then
+	return "Keep it with `" + keptWith(s.What) + "`, then " + then
 }
 
 // reason is why the source is ignored: the Slack API's address, for the
