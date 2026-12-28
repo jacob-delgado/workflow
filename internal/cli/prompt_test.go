@@ -136,3 +136,23 @@ func TestSlackLoginOverAPipeSaysToRunItAtATerminal(t *testing.T) {
 
 	unchanged(t, path, slackUserTokenFile)
 }
+
+func TestAYesPipedToAWriteConfirmsNothing(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	where, dir := storedHome(t)
+
+	// Act
+	printed, err := clitest.RunStreamsAt(t, where, pipedPrompt(t, "y\n"), "db-clean")
+
+	// Assert
+	if cli.ExitStatus(err) != 2 || err == nil || !strings.Contains(err.Error(), "pass --yes") {
+		t.Errorf("db-clean with y piped in = %v (exit %d), want no terminal to answer on, the --yes hint and exit 2",
+			err, cli.ExitStatus(err))
+	}
+
+	if !present(dir, "workflow.db") {
+		t.Errorf("db-clean with y piped in removed the cache:\n%s", printed.Stderr)
+	}
+}

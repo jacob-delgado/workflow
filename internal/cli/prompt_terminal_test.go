@@ -7,6 +7,7 @@ package cli_test
 // in for.
 
 import (
+	"bufio"
 	"io"
 	"os"
 	"strings"
@@ -164,5 +165,29 @@ func TestTerminalPromptCallsNoStreamThatCannotEraseALineATerminal(t *testing.T) 
 				t.Errorf("%s is a terminal, want none that erases a line", name)
 			}
 		})
+	}
+}
+
+func TestTerminalOnlyReadsTheLineTypedAtATerminal(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	typing, terminal := ptytest.Open(t)
+
+	_, err := typing.WriteString("y\n")
+	if err != nil {
+		t.Fatalf("typing the answer: %v", err)
+	}
+
+	var prompts strings.Builder
+
+	read := cli.TerminalOnly(terminal, cli.LineReader(bufio.NewReader(terminal), &prompts))
+
+	// Act
+	answer, err := read("Remove it? [y/N]: ")
+
+	// Assert
+	if err != nil || answer != "y" || prompts.String() != "Remove it? [y/N]: " {
+		t.Errorf("read = %q, %v, printing %q; want the question asked and the line typed", answer, err, prompts.String())
 	}
 }
