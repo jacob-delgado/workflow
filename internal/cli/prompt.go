@@ -21,8 +21,7 @@ import (
 // shared across prompts, so a confirmation is never answered by what a
 // script pipes in; a secret read without echo; each prompt printed to
 // prompts; and whether a stream is a terminal, by x/term, under the TERM
-// getenv reads. main wires it over the process's own stdin and stderr;
-// composing in the editor comes from its own package.
+// getenv reads. main wires it over the process's own stdin and stderr.
 func TerminalPrompt(stdin *os.File, prompts io.Writer, getenv func(name string) string) cmdkit.Prompt {
 	reader := bufio.NewReader(stdin)
 
