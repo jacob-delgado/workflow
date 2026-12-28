@@ -67,6 +67,10 @@ type worlds struct {
 	// then finds a file applies.
 	setups sync.Mutex
 
+	// access is who the run admits, and how it hands agent sessions over,
+	// which a switch keeps.
+	access Access
+
 	// landed wakes the event streams each time a write here is answered,
 	// and counts the writes, so the page shows what it did from the next
 	// frame and can tell that frame by its count. It is the worlds', not
@@ -75,11 +79,11 @@ type worlds struct {
 	landed landings
 }
 
-// newWorlds serves first, for as long as serving lasts, which is the
-// lifetime what the server detaches from a page, or starts by itself, ends
-// with.
-func newWorlds(serving context.Context, first World) (*worlds, error) {
-	held := &worlds{lifetime: lifetime.Within(serving, serving)}
+// newWorlds serves first under access, for as long as serving lasts, which
+// is the lifetime what the server detaches from a page, or starts by itself,
+// ends with.
+func newWorlds(serving context.Context, first World, access Access) (*worlds, error) {
+	held := &worlds{lifetime: lifetime.Within(serving, serving), access: access}
 
 	_, err := held.install(first)
 	if err != nil {

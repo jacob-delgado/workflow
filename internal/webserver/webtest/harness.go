@@ -51,13 +51,23 @@ func ServeWorld(t *testing.T, world webserver.World, assets fs.FS) http.Handler 
 	t.Helper()
 
 	session := edge.NewSession()
+	access := webserver.Access{Sessions: edge.NewSessions(t.Context(), session), URL: "", Files: nil}
 
-	handler, err := webserver.Handler(t.Context(), world, assets, edge.NewSessions(t.Context(), session))
+	return Presenting(t, session, Bare(t, world, assets, access))
+}
+
+// Bare builds the handler for world under access, with assets mounted,
+// presenting no session itself. Handler fails only on a spec that cannot
+// load, which is a build defect.
+func Bare(t *testing.T, world webserver.World, assets fs.FS, access webserver.Access) http.Handler {
+	t.Helper()
+
+	handler, err := webserver.Handler(t.Context(), world, assets, access)
 	if err != nil {
 		t.Fatalf("building the handler: %v", err)
 	}
 
-	return Presenting(t, session, handler)
+	return handler
 }
 
 // ServeAgent builds the handler for world as ServeWorld does, with no app,
@@ -68,18 +78,14 @@ func ServeAgent(t *testing.T, world webserver.World, grant edge.Grant) (http.Han
 	t.Helper()
 
 	sessions := edge.NewSessions(t.Context(), edge.NewSession())
-
-	handler, err := webserver.Handler(t.Context(), world, fstest.MapFS{}, sessions)
-	if err != nil {
-		t.Fatalf("building the handler: %v", err)
-	}
+	handler := Bare(t, world, fstest.MapFS{}, webserver.Access{Sessions: sessions, URL: "", Files: nil})
 
 	handed, err := sessions.HandOver(grant)
 	if err != nil {
 		t.Fatalf("handing over %+v: %v", grant, err)
 	}
 
-	return presentingToken(handed.Token, handler), sessions
+	return PresentingToken(handed.Token, handler), sessions
 }
 
 // Presenting hands handler each request with session presented as the page
@@ -88,12 +94,12 @@ func ServeAgent(t *testing.T, world webserver.World, grant edge.Grant) (http.Han
 func Presenting(t *testing.T, session edge.Session, handler http.Handler) http.Handler {
 	t.Helper()
 
-	return presentingToken(SessionToken(t, session), handler)
+	return PresentingToken(SessionToken(t, session), handler)
 }
 
-// presentingToken hands handler each request presenting token as a bearer,
+// PresentingToken hands handler each request presenting token as a bearer,
 // unless the request presents one itself.
-func presentingToken(token string, handler http.Handler) http.Handler {
+func PresentingToken(token string, handler http.Handler) http.Handler {
 	authorization := "Bearer " + token
 
 	return http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {

@@ -134,6 +134,12 @@ one served.
   (422), and the announcement and pull request drafts answer `conflict` (409)
   when the branch read or the pull request find is missing (the `Deps` doc
   comment says each case).
+- `Access` (`webserver.go`) is the run's, not a directory's, so a switch
+  keeps it: who it admits (`edge.Sessions`), where the API is served, and
+  the `handover.Run` an agent session's file is written to, only its
+  owner's to read, which the command line empties as the run stops. No
+  answer, log or frame carries an agent session's token; the file alone
+  does (`agentsessions.go`).
 - A read others share — the Slack directory, the stream's caches, the
   store's read of what was announced — detaches from its page through
   `worlds.outliving` (`world.go`) and ends with the server. The announcement
@@ -184,7 +190,9 @@ one served.
 - **The harness** (`internal/webserver/webtest`, which only tests import):
   `webtest.Serve`, `ServeWith` and `ServeWorld` build the handler under a
   session `Presenting` sends on every request, and `ServeAgent` under an
-  agent session of the grant it is given; `Get` and `Send` make a
+  agent session of the grant it is given; `Bare` builds it under the
+  `Access` a test gives, presenting nothing, for `PresentingToken` to
+  present a token the test holds; `Get` and `Send` make a
   loopback request; `Decode[T]` reads the answer. `FilledDeps()` is every seam
   with a canned answer, so a test nils or replaces only the one it exercises;
   `ErrSeam` fails a seam with no class, which the opaque 500 answers; the

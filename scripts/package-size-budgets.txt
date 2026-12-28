@@ -177,8 +177,11 @@ internal/tui 95
 # configuration save's reopen of the server with the file it wrote, out of
 # config.go, which it carried past 600 lines. 31 since folderdialog.go: a
 # new operation, opening the desktop's own folder dialog for the directory
-# picker, one file as each operation is.
-internal/webserver 31
+# picker, one file as each operation is. 32 since agentsessions.go: the
+# session read and the agent sessions handed over, listed and revoked, four
+# operations over one run's sessions in one file, as a pair of writes that
+# share their checks is.
+internal/webserver 32
 
 # internal/cli — the Cobra command tree, spelled one file per command, or per
 # family of commands over one seam that share their checks (or per section of a

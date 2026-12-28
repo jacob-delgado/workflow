@@ -118,6 +118,59 @@ export type Repositories = {
 };
 
 /**
+ * Who presented the session a request was admitted under: owner, the person who started the run, or agent, a program the owner handed an agent session over to, which agent describes.
+ */
+export type Caller = {
+    kind: 'owner' | 'agent';
+    /**
+     * The agent session presented; absent for the owner.
+     */
+    agent?: AgentSession | null;
+};
+
+/**
+ * An agent session as anyone may see it, never its token: an id its owner revokes it by, the name its owner gave it, the highest tier of write it may make, and when it expires.
+ */
+export type AgentSession = {
+    id: string;
+    name: string;
+    tier: GrantedTier;
+    expires: string;
+};
+
+/**
+ * The highest tier of write an agent session may make: read changes nothing, local only this machine, and notify the tracker or the forge too. No agent session is granted more.
+ */
+export type GrantedTier = 'read' | 'local' | 'notify';
+
+/**
+ * The live agent sessions this run has handed over.
+ */
+export type AgentSessions = {
+    sessions: Array<AgentSession>;
+};
+
+/**
+ * What an agent session is handed over with: a name to know it by, the highest tier of write it may make, and how many hours it lasts, 8 when none are named.
+ */
+export type AgentSessionGrant = {
+    name: string;
+    tier: GrantedTier;
+    hours?: number;
+};
+
+/**
+ * An agent session just handed over, and the file it was handed over in, which only you can read and which holds its token.
+ */
+export type HandedOverAgentSession = {
+    session: AgentSession;
+    /**
+     * The file's absolute path.
+     */
+    file: string;
+};
+
+/**
  * A directory, as an absolute path.
  */
 export type DirectoryChoice = {
@@ -5031,3 +5084,116 @@ export type ChooseFolderResponses = {
 };
 
 export type ChooseFolderResponse = ChooseFolderResponses[keyof ChooseFolderResponses];
+
+export type GetSessionData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/session';
+};
+
+export type GetSessionErrors = {
+    /**
+     * An RFC 9457 problem details object describing the failure.
+     */
+    default: Problem;
+};
+
+export type GetSessionError = GetSessionErrors[keyof GetSessionErrors];
+
+export type GetSessionResponses = {
+    /**
+     * Who asked.
+     */
+    200: Caller;
+};
+
+export type GetSessionResponse = GetSessionResponses[keyof GetSessionResponses];
+
+export type ListAgentSessionsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/agent-sessions';
+};
+
+export type ListAgentSessionsErrors = {
+    /**
+     * An RFC 9457 problem details object describing the failure.
+     */
+    default: Problem;
+};
+
+export type ListAgentSessionsError = ListAgentSessionsErrors[keyof ListAgentSessionsErrors];
+
+export type ListAgentSessionsResponses = {
+    /**
+     * The live agent sessions.
+     */
+    200: AgentSessions;
+};
+
+export type ListAgentSessionsResponse = ListAgentSessionsResponses[keyof ListAgentSessionsResponses];
+
+export type HandOverAgentSessionData = {
+    body: AgentSessionGrant;
+    path?: never;
+    query?: never;
+    url: '/api/agent-sessions';
+};
+
+export type HandOverAgentSessionErrors = {
+    /**
+     * There is nowhere to write the file, or it could not be written.
+     */
+    422: Problem;
+    /**
+     * An RFC 9457 problem details object describing the failure.
+     */
+    default: Problem;
+};
+
+export type HandOverAgentSessionError = HandOverAgentSessionErrors[keyof HandOverAgentSessionErrors];
+
+export type HandOverAgentSessionResponses = {
+    /**
+     * The agent session, and the file it was handed over in.
+     */
+    201: HandedOverAgentSession;
+};
+
+export type HandOverAgentSessionResponse = HandOverAgentSessionResponses[keyof HandOverAgentSessionResponses];
+
+export type RevokeAgentSessionData = {
+    body?: never;
+    path: {
+        /**
+         * The agent session's id, as the list gives it.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/agent-sessions/{id}';
+};
+
+export type RevokeAgentSessionErrors = {
+    /**
+     * No live agent session of this run has that id.
+     */
+    404: Problem;
+    /**
+     * An RFC 9457 problem details object describing the failure.
+     */
+    default: Problem;
+};
+
+export type RevokeAgentSessionError = RevokeAgentSessionErrors[keyof RevokeAgentSessionErrors];
+
+export type RevokeAgentSessionResponses = {
+    /**
+     * The agent session has ended, and its file is gone.
+     */
+    204: void;
+};
+
+export type RevokeAgentSessionResponse = RevokeAgentSessionResponses[keyof RevokeAgentSessionResponses];

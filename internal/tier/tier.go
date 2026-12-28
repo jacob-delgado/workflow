@@ -179,6 +179,10 @@ const (
 	RemoveFavorite Write = "removeFavorite"
 	// ChooseFolder opens the desktop's folder dialog, for the person at it.
 	ChooseFolder Write = "chooseFolder"
+	// HandOverAgentSession hands an agent session over to a program.
+	HandOverAgentSession Write = "handOverAgentSession"
+	// RevokeAgentSession ends an agent session.
+	RevokeAgentSession Write = "revokeAgentSession"
 )
 
 // Writes is every write named here.
@@ -191,6 +195,7 @@ func Writes() []Write {
 		CancelQueuedAnnouncement, Push, Commit, EditPullRequest, OpenPullRequest, AddTask,
 		TrackIssue, UndoTasks, SyncTasks, StartTask, StopTask, CompleteTask, AnnotateTask,
 		ModifyTask, PostActivity, SwitchRepository, AddFavorite, RemoveFavorite, ChooseFolder,
+		HandOverAgentSession, RevokeAgentSession,
 	}
 }
 
@@ -215,7 +220,7 @@ func (w Write) Tier() Tier {
 		return Broadcast
 	case Discard, MergePullRequest, RemoveLocalData:
 		return Irreversible
-	case UpdateConfig, SetUp, SwitchRepository, ChooseFolder:
+	case UpdateConfig, SetUp, SwitchRepository, ChooseFolder, HandOverAgentSession, RevokeAgentSession:
 		return Credential
 	default:
 		return Credential
@@ -231,12 +236,14 @@ func (w Write) Destructive() bool {
 	switch w {
 	case NoWrite, LinkPullRequest, AddComment, LogWork, Stage, Unstage, RerunChecks, SetUp,
 		Checkout, CreateBranch, CreateWorktree, Announce, Push, Commit, AddTask, TrackIssue,
-		SyncTasks, StartTask, StopTask, AnnotateTask, PostActivity, AddFavorite, ChooseFolder:
+		SyncTasks, StartTask, StopTask, AnnotateTask, PostActivity, AddFavorite, ChooseFolder,
+		HandOverAgentSession:
 		return false
 	case TransitionIssue, ChangeStatus, AssignIssue, StartRun, SetUpHooks, StopRun, Discard,
 		MergePullRequest, FinishBranch, UpdateConfig, RemoveLocalData, LinkPerson, ForgetPerson,
 		SetRepoGroups, LinkBranchIssue, UnlinkBranchIssue, CancelQueuedAnnouncement, EditPullRequest,
-		OpenPullRequest, UndoTasks, CompleteTask, ModifyTask, SwitchRepository, RemoveFavorite:
+		OpenPullRequest, UndoTasks, CompleteTask, ModifyTask, SwitchRepository, RemoveFavorite,
+		RevokeAgentSession:
 		return true
 	default:
 		return true

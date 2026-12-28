@@ -23,6 +23,15 @@ type ServerInterface interface {
 	// PostActivity Post the Summary to the configured messaging service.
 	// (POST /api/activity/post)
 	PostActivity(w http.ResponseWriter, r *http.Request)
+	// ListAgentSessions The agent sessions this run has handed over that are still live.
+	// (GET /api/agent-sessions)
+	ListAgentSessions(w http.ResponseWriter, r *http.Request)
+	// HandOverAgentSession Hand an agent session over, in a file only you can read.
+	// (POST /api/agent-sessions)
+	HandOverAgentSession(w http.ResponseWriter, r *http.Request)
+	// RevokeAgentSession Revoke an agent session.
+	// (DELETE /api/agent-sessions/{id})
+	RevokeAgentSession(w http.ResponseWriter, r *http.Request, id string)
 	// Announce Post the pull request announcement to the configured service.
 	// (POST /api/announce)
 	Announce(w http.ResponseWriter, r *http.Request)
@@ -197,6 +206,9 @@ type ServerInterface interface {
 	// StopRun Stop the run that is going.
 	// (DELETE /api/runs/current)
 	StopRun(w http.ResponseWriter, r *http.Request)
+	// GetSession Who presented the session this request was admitted under.
+	// (GET /api/session)
+	GetSession(w http.ResponseWriter, r *http.Request)
 	// GetSlackGroups The Slack workspace's user groups, to tag or to link a team to.
 	// (GET /api/slack/groups)
 	GetSlackGroups(w http.ResponseWriter, r *http.Request)
@@ -307,6 +319,60 @@ func (siw *ServerInterfaceWrapper) PostActivity(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.PostActivity(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAgentSessions operation middleware
+func (siw *ServerInterfaceWrapper) ListAgentSessions(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAgentSessions(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// HandOverAgentSession operation middleware
+func (siw *ServerInterfaceWrapper) HandOverAgentSession(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.HandOverAgentSession(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RevokeAgentSession operation middleware
+func (siw *ServerInterfaceWrapper) RevokeAgentSession(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RevokeAgentSession(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1473,6 +1539,20 @@ func (siw *ServerInterfaceWrapper) StopRun(w http.ResponseWriter, r *http.Reques
 	handler.ServeHTTP(w, r)
 }
 
+// GetSession operation middleware
+func (siw *ServerInterfaceWrapper) GetSession(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSession(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetSlackGroups operation middleware
 func (siw *ServerInterfaceWrapper) GetSlackGroups(w http.ResponseWriter, r *http.Request) {
 
@@ -1972,6 +2052,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/repositories/favorites", wrapper.AddFavorite)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/directories", wrapper.GetDirectories)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/directories/choose", wrapper.ChooseFolder)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/session", wrapper.GetSession)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/agent-sessions", wrapper.ListAgentSessions)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/agent-sessions", wrapper.HandOverAgentSession)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/agent-sessions/{id}", wrapper.RevokeAgentSession)
 
 	return m
 }
@@ -2091,6 +2175,174 @@ type PostActivitydefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response PostActivitydefaultApplicationProblemPlusJSONResponse) VisitPostActivityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAgentSessionsRequestObject struct {
+}
+
+type ListAgentSessionsResponseObject interface {
+	VisitListAgentSessionsResponse(w http.ResponseWriter) error
+}
+
+type ListAgentSessions200JSONResponse AgentSessions
+
+func (response ListAgentSessions200JSONResponse) VisitListAgentSessionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAgentSessionsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ListAgentSessionsdefaultApplicationProblemPlusJSONResponse) VisitListAgentSessionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type HandOverAgentSessionRequestObject struct {
+	Body *HandOverAgentSessionJSONRequestBody
+}
+
+type HandOverAgentSessionResponseObject interface {
+	VisitHandOverAgentSessionResponse(w http.ResponseWriter) error
+}
+
+type HandOverAgentSession201JSONResponse HandedOverAgentSession
+
+func (response HandOverAgentSession201JSONResponse) VisitHandOverAgentSessionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type HandOverAgentSession422ApplicationProblemPlusJSONResponse Problem
+
+func (response HandOverAgentSession422ApplicationProblemPlusJSONResponse) VisitHandOverAgentSessionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type HandOverAgentSessiondefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response HandOverAgentSessiondefaultApplicationProblemPlusJSONResponse) VisitHandOverAgentSessionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeAgentSessionRequestObject struct {
+	ID string `json:"id"`
+}
+
+type RevokeAgentSessionResponseObject interface {
+	VisitRevokeAgentSessionResponse(w http.ResponseWriter) error
+}
+
+type RevokeAgentSession204Response struct {
+}
+
+func (response RevokeAgentSession204Response) VisitRevokeAgentSessionResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RevokeAgentSession404ApplicationProblemPlusJSONResponse Problem
+
+func (response RevokeAgentSession404ApplicationProblemPlusJSONResponse) VisitRevokeAgentSessionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeAgentSessiondefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response RevokeAgentSessiondefaultApplicationProblemPlusJSONResponse) VisitRevokeAgentSessionResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -6170,6 +6422,54 @@ func (response StopRundefaultApplicationProblemPlusJSONResponse) VisitStopRunRes
 	return err
 }
 
+type GetSessionRequestObject struct {
+}
+
+type GetSessionResponseObject interface {
+	VisitGetSessionResponse(w http.ResponseWriter) error
+}
+
+type GetSession200JSONResponse Caller
+
+func (response GetSession200JSONResponse) VisitGetSessionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSessiondefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetSessiondefaultApplicationProblemPlusJSONResponse) VisitGetSessionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetSlackGroupsRequestObject struct {
 }
 
@@ -7295,6 +7595,15 @@ type StrictServerInterface interface {
 	// PostActivity Post the Summary to the configured messaging service.
 	// (POST /api/activity/post)
 	PostActivity(ctx context.Context, request PostActivityRequestObject) (PostActivityResponseObject, error)
+	// ListAgentSessions The agent sessions this run has handed over that are still live.
+	// (GET /api/agent-sessions)
+	ListAgentSessions(ctx context.Context, request ListAgentSessionsRequestObject) (ListAgentSessionsResponseObject, error)
+	// HandOverAgentSession Hand an agent session over, in a file only you can read.
+	// (POST /api/agent-sessions)
+	HandOverAgentSession(ctx context.Context, request HandOverAgentSessionRequestObject) (HandOverAgentSessionResponseObject, error)
+	// RevokeAgentSession Revoke an agent session.
+	// (DELETE /api/agent-sessions/{id})
+	RevokeAgentSession(ctx context.Context, request RevokeAgentSessionRequestObject) (RevokeAgentSessionResponseObject, error)
 	// Announce Post the pull request announcement to the configured service.
 	// (POST /api/announce)
 	Announce(ctx context.Context, request AnnounceRequestObject) (AnnounceResponseObject, error)
@@ -7469,6 +7778,9 @@ type StrictServerInterface interface {
 	// StopRun Stop the run that is going.
 	// (DELETE /api/runs/current)
 	StopRun(ctx context.Context, request StopRunRequestObject) (StopRunResponseObject, error)
+	// GetSession Who presented the session this request was admitted under.
+	// (GET /api/session)
+	GetSession(ctx context.Context, request GetSessionRequestObject) (GetSessionResponseObject, error)
 	// GetSlackGroups The Slack workspace's user groups, to tag or to link a team to.
 	// (GET /api/slack/groups)
 	GetSlackGroups(ctx context.Context, request GetSlackGroupsRequestObject) (GetSlackGroupsResponseObject, error)
@@ -7611,6 +7923,87 @@ func (sh *strictHandler) PostActivity(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(PostActivityResponseObject); ok {
 		if err := validResponse.VisitPostActivityResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListAgentSessions operation middleware
+func (sh *strictHandler) ListAgentSessions(w http.ResponseWriter, r *http.Request) {
+	var request ListAgentSessionsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListAgentSessions(ctx, request.(ListAgentSessionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAgentSessions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAgentSessionsResponseObject); ok {
+		if err := validResponse.VisitListAgentSessionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// HandOverAgentSession operation middleware
+func (sh *strictHandler) HandOverAgentSession(w http.ResponseWriter, r *http.Request) {
+	var request HandOverAgentSessionRequestObject
+
+	var body HandOverAgentSessionJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.HandOverAgentSession(ctx, request.(HandOverAgentSessionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "HandOverAgentSession")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(HandOverAgentSessionResponseObject); ok {
+		if err := validResponse.VisitHandOverAgentSessionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RevokeAgentSession operation middleware
+func (sh *strictHandler) RevokeAgentSession(w http.ResponseWriter, r *http.Request, id string) {
+	var request RevokeAgentSessionRequestObject
+
+	request.ID = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RevokeAgentSession(ctx, request.(RevokeAgentSessionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RevokeAgentSession")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RevokeAgentSessionResponseObject); ok {
+		if err := validResponse.VisitRevokeAgentSessionResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -9181,6 +9574,30 @@ func (sh *strictHandler) StopRun(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(StopRunResponseObject); ok {
 		if err := validResponse.VisitStopRunResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetSession operation middleware
+func (sh *strictHandler) GetSession(w http.ResponseWriter, r *http.Request) {
+	var request GetSessionRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetSession(ctx, request.(GetSessionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetSession")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetSessionResponseObject); ok {
+		if err := validResponse.VisitGetSessionResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

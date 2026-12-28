@@ -121,7 +121,8 @@ func webActivity(t *testing.T, repo, query string) api.Activity {
 
 	world := webserver.World{Deps: ran.deps, Config: ran.cfg, Info: ran.info}
 
-	handler, err := webserver.Handler(t.Context(), world, fstest.MapFS{}, edge.NewSessions(t.Context(), session))
+	handler, err := webserver.Handler(t.Context(), world, fstest.MapFS{},
+		webserver.Access{Sessions: edge.NewSessions(t.Context(), session)})
 	if err != nil {
 		t.Fatalf("webserver.Handler: %v", err)
 	}

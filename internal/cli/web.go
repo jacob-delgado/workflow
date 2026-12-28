@@ -16,6 +16,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/buildinfo"
 	"github.com/jacob-delgado/workflow/internal/cli/cmdkit"
 	"github.com/jacob-delgado/workflow/internal/config"
+	"github.com/jacob-delgado/workflow/internal/handover"
 	"github.com/jacob-delgado/workflow/internal/tui"
 	"github.com/jacob-delgado/workflow/internal/web"
 	"github.com/jacob-delgado/workflow/internal/webserver"
@@ -42,7 +43,9 @@ const defaultWebPort = webserver.DefaultPort
 // where it serves only once it holds the port, naming the port it bound, so a
 // port another program holds is a failure rather than a claim, and port 0
 // names the port the system chose; the address it prints carries the session,
-// which only a request that presents it gets past. Production serves only a
+// which only a request that presents it gets past. The agent sessions its
+// owner hands over are written to files handover.DefaultDir names, each
+// taken away as the server stops. Production serves only a
 // webserver.LoopbackAddr, through NewRootCmd; a test hands it port 0. The
 // handler reads the configuration file cfg came from once more, so it starts
 // from an edit made since, with that edit's revision. Building it fails when
@@ -59,23 +62,28 @@ func WebServerAt(addr string) RunWeb {
 			fmt.Fprintf(notes, "workflow web: %s\n", strings.Join(lines, "; "))
 		}
 
-		session := edge.NewSession()
-
-		world := webserver.World{Deps: deps, Config: cfg, Info: info}
-
-		handler, err := webserver.Handler(ctx, world, web.Assets(), edge.NewSessions(ctx, session))
-		if err != nil {
-			return fmt.Errorf("building the web server: %w", err)
-		}
-
 		listener, err := new(net.ListenConfig).Listen(ctx, "tcp", addr)
 		if err != nil {
 			return fmt.Errorf("serving the web API: %w", err)
 		}
 
+		session := edge.NewSession()
+		access := webserver.Access{
+			Sessions: edge.NewSessions(ctx, session), URL: "http://" + listener.Addr().String(),
+			Files: handover.NewRun(handover.DefaultDir),
+		}
+		world := webserver.World{Deps: deps, Config: cfg, Info: info}
+
+		handler, err := webserver.Handler(ctx, world, web.Assets(), access)
+		if err != nil {
+			return errors.Join(fmt.Errorf("building the web server: %w", err), listener.Close())
+		}
+
 		fmt.Fprintf(notes, "workflow web: serving %s — press Ctrl+C to stop\n", session.Address(listener.Addr().String()))
 
-		return webserver.Serve(ctx, listener, handler)
+		// An agent session ends with the run, so no file handed over
+		// outlives it carrying a token the next run never made.
+		return errors.Join(webserver.Serve(ctx, listener, handler), access.Files.RemoveAll())
 	}
 }
 
