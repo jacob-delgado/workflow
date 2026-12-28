@@ -207,6 +207,53 @@ func TestSnapshotSaysWhetherThePullWasAnnouncedAtItsMoment(t *testing.T) {
 	}
 }
 
+func TestReviewSaysWhetherThePullWasAnnouncedAsTheSnapshotDoes(t *testing.T) {
+	t.Parallel()
+
+	cases := map[string]struct {
+		held []loop.Announced
+		want api.ReviewAnnounced
+	}{
+		"announced as ready": {held: []loop.Announced{readyAt42()}, want: api.ReviewAnnouncedPosted},
+		"nothing announced":  {held: nil, want: api.ReviewAnnouncedNone},
+	}
+
+	for name, tt := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			// Arrange
+			memory := &announceMemory{held: tt.held}
+			handler := webtest.Serve(t, memory.wire(webtest.FilledDeps()), config.Default())
+
+			// Act
+			review := webtest.Decode[api.Review](t, webtest.Get(t, handler, "/api/review"))
+
+			// Assert
+			if review.Announced != tt.want {
+				t.Errorf("GET /api/review's announced = %q, want %q", review.Announced, tt.want)
+			}
+		})
+	}
+}
+
+func TestReviewWithNoForgeIsNotAnnounced(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	deps := webtest.FilledDeps()
+	deps.Forge.FindPullRequest = nil
+
+	// Act
+	review := webtest.Decode[api.Review](t, webtest.Get(t, webtest.Serve(t, deps, config.Default()), "/api/review"))
+
+	// Assert
+	if review.Found || review.Announced != api.ReviewAnnouncedNone {
+		t.Errorf("GET /api/review with no forge = found %v, announced %q; want none found, none announced",
+			review.Found, review.Announced)
+	}
+}
+
 func TestSnapshotReadsAPullRequestClosedWithoutMergingAsNotAnnounced(t *testing.T) {
 	t.Parallel()
 

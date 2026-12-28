@@ -78,11 +78,12 @@ type ReviewRead struct {
 }
 
 // Review is read in the API's shape: the pull request where one was found,
-// with its CI where that was read. What only the server knows of it — the
-// issue it is for, a CI read that failed, why its branch cannot be finished —
-// is the server's to add.
+// with its CI where that was read, announced none. What only the server knows
+// of it — whether the store holds an announcement of it, the issue it is for,
+// a CI read that failed, why its branch cannot be finished — is the server's
+// to add.
 func Review(read ReviewRead) api.Review {
-	review := api.Review{Found: read.Found}
+	review := api.Review{Found: read.Found, Announced: api.ReviewAnnouncedNone}
 	if !read.Found {
 		return review
 	}
