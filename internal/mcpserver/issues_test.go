@@ -36,7 +36,7 @@ func issueDetail() jira.IssueDetail {
 			Key: issueKey, Summary: "Redact tokens", Status: "To Do", StatusCategory: jira.CategoryNew, Type: "Story",
 		},
 		Reporter: "Ana", Assignee: "Bo", Description: "Redact them" + tagged + ".",
-		Comments:     []jira.Comment{{Author: "Bo", Body: "On it", Created: time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)}},
+		Comments:     []jira.Comment{{Author: "Bo", Body: onIt, Created: time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)}},
 		CommentTotal: 1,
 	}
 }
@@ -64,7 +64,7 @@ func TestMCPIssueAnswersInTheReportShape(t *testing.T) {
 	detail.Description = "Redact them\uFFFD\uFFFD\uFFFD\uFFFD\uFFFD\uFFFD\uFFFD."
 
 	// Act
-	result := call(t, session, "issue_read", map[string]any{keyArg: string(issueKey)})
+	result := call(t, session, toolIssueRead, map[string]any{keyArg: string(issueKey)})
 
 	// Assert
 	answer := structured[struct {
@@ -73,7 +73,7 @@ func TestMCPIssueAnswersInTheReportShape(t *testing.T) {
 	want := report.IssueDetail(detail, browseBase+string(issueKey))
 
 	if answer.Issue.Key != want.Key || answer.Issue.URL != want.URL || answer.Issue.Summary != want.Summary ||
-		len(answer.Issue.Comments) != 1 || answer.Issue.Comments[0].Body != "On it" {
+		len(answer.Issue.Comments) != 1 || answer.Issue.Comments[0].Body != onIt {
 		t.Errorf("issue_read = %+v (failure %q), want %+v", answer.Issue, failure(result), want)
 	}
 }
@@ -85,7 +85,7 @@ func TestMCPMarksTheIssuesThirdPartyTextUntrusted(t *testing.T) {
 	session := serve(t, readDeps(trackerSeams()))
 
 	// Act
-	result := call(t, session, "issue_read", map[string]any{keyArg: string(issueKey)})
+	result := call(t, session, toolIssueRead, map[string]any{keyArg: string(issueKey)})
 
 	// Assert
 	answer := structured[struct {
@@ -116,7 +116,7 @@ func TestMCPIssueWithNoPageToBrowseHasNoURL(t *testing.T) {
 	session := serve(t, readDeps(tracker))
 
 	// Act
-	result := call(t, session, "issue_read", map[string]any{keyArg: string(issueKey)})
+	result := call(t, session, toolIssueRead, map[string]any{keyArg: string(issueKey)})
 
 	// Assert
 	answer := structured[struct {
@@ -274,7 +274,7 @@ func TestMCPWithNoTrackerSaysSo(t *testing.T) {
 
 	cases := map[string]map[string]any{
 		"issue_list":           {},
-		"issue_read":           {keyArg: string(issueKey)},
+		toolIssueRead:          {keyArg: string(issueKey)},
 		"issue_status_changes": {keyArg: string(issueKey)},
 	}
 
@@ -301,7 +301,7 @@ func TestMCPATrackerThatFailsIsToldWithoutItsAddress(t *testing.T) {
 
 	cases := map[string]map[string]any{
 		"issue_list":           {},
-		"issue_read":           {keyArg: string(issueKey)},
+		toolIssueRead:          {keyArg: string(issueKey)},
 		"issue_status_changes": {keyArg: string(issueKey)},
 	}
 

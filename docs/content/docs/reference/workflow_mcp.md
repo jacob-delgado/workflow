@@ -14,12 +14,15 @@ Serve workflow to a coding agent over the Model Context Protocol, on standard in
 Serve workflow to a coding agent over the Model Context Protocol: the agent's
 client starts it, writes its requests on standard input and reads the answers
 on standard output, which carries the protocol and nothing else. It ends,
-exit 0, once standard input ends.
+exit 0, once standard input ends and every write it began has landed.
 
 Its tools read the issue tracker, the branch, its pull request and CI, the
-review queue and the Summary, each in the shapes workflow --json prints.
---tier is the highest tier of write a session is offered, read by default;
-announcing, posting and merging are never offered.
+review queue and the Summary, each in the shapes workflow --json prints. A
+write is offered only up to --tier: read offers none, local adds starting
+work on an issue, and notify adds the writes others are told of, a comment,
+a status change, an assignee and logged work. Announcing, posting and
+merging are never offered. Under --dry-run each write says what it would do
+and does none.
 
 ```
 workflow mcp [flags]
@@ -29,6 +32,7 @@ workflow mcp [flags]
 
 ```
   claude mcp add workflow -- workflow mcp                  # reads only, in Claude Code
+  claude mcp add workflow -- workflow mcp --tier notify    # and the writes others are told of
 ```
 
 ### Options

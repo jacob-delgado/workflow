@@ -34,13 +34,17 @@ func NewCmd() *cobra.Command {
 		Long: "Serve workflow to a coding agent over the Model Context Protocol: the agent's\n" +
 			"client starts it, writes its requests on standard input and reads the answers\n" +
 			"on standard output, which carries the protocol and nothing else. It ends,\n" +
-			"exit 0, once standard input ends.\n\n" +
+			"exit 0, once standard input ends and every write it began has landed.\n\n" +
 			"Its tools read the issue tracker, the branch, its pull request and CI, the\n" +
-			"review queue and the Summary, each in the shapes workflow --json prints.\n" +
-			"--tier is the highest tier of write a session is offered, read by default;\n" +
-			"announcing, posting and merging are never offered.",
+			"review queue and the Summary, each in the shapes workflow --json prints. A\n" +
+			"write is offered only up to --tier: read offers none, local adds starting\n" +
+			"work on an issue, and notify adds the writes others are told of, a comment,\n" +
+			"a status change, an assignee and logged work. Announcing, posting and\n" +
+			"merging are never offered. Under --dry-run each write says what it would do\n" +
+			"and does none.",
 		Example: cmdkit.Examples(
 			`claude mcp add workflow -- workflow mcp                  # reads only, in Claude Code`,
+			`claude mcp add workflow -- workflow mcp --tier notify    # and the writes others are told of`,
 		),
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error { return run(cmd, grant) },

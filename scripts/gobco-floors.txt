@@ -61,6 +61,10 @@ internal/httpx 98
 # internal/keychain keeps a token in the OS keychain and reads it back.
 internal/keychain 98
 
+# internal/mcpserver serves workflow to a coding agent: an arm it misses
+# offers a write past the session's tier, or makes one under --dry-run.
+internal/mcpserver 97
+
 # internal/proc/grace decides when a run stops waiting for its output once
 # the program has exited: an arm it misses ends a hook's run before a slow
 # reader has its lines, or never ends one a process left behind holds open.
