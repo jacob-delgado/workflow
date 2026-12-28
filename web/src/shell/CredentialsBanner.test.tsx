@@ -14,6 +14,7 @@ test('names each ignored source and where it is', () => {
     snapshot: makeSnapshot({
       credentials: {
         store: 'keychain',
+        onlookers: [],
         ignored: [
           { where: 'home_file', file: '~/.workflow.json', what: 'jira.token', fix: keepJira },
           {
@@ -48,6 +49,7 @@ test('says what to do about each source, its command as code', () => {
     snapshot: makeSnapshot({
       credentials: {
         store: 'secret_service',
+        onlookers: [],
         ignored: [
           { where: 'home_file', file: '~/.workflow.json', what: 'jira.token', fix: keepJira },
           {
@@ -100,6 +102,7 @@ test('names no keychain in particular where the server looked for none', () => {
   useSnapshotStore.setState({
     snapshot: makeSnapshot({
       credentials: {
+        onlookers: [],
         ignored: [
           { where: 'home_file', file: '~/.workflow.json', what: 'jira.token', fix: keepJira },
         ],
@@ -113,4 +116,93 @@ test('names no keychain in particular where the server looked for none', () => {
   // Assert
   const banner = screen.getByRole('status', { name: 'Ignored credentials' })
   expect(banner.textContent).toContain('from the keychain alone')
+})
+
+// proxySeen and proxyFix are what the server says a proxy sees, and what to
+// do about it.
+const proxySeen =
+  '$HTTPS_PROXY, the proxy proxy.example.com:3128, carries each request workflow sends with a ' +
+  'credential to a host NO_PROXY does not name, and can read the credential where this machine ' +
+  'trusts a certificate the proxy holds.'
+const proxyFix =
+  "Unset it, or name each service's host in NO_PROXY, with forge.host set to the forge's, unless " +
+  'you trust that proxy.'
+
+// aProxy and aReadableToken are a proxy and a Jira token in the home file,
+// as the server lists them.
+const aProxy = {
+  watch: 'proxy',
+  where: 'environment',
+  what: '$HTTPS_PROXY',
+  at: 'proxy.example.com:3128',
+  seen: proxySeen,
+  fix: proxyFix,
+} as const
+const aReadableToken = {
+  watch: 'readable',
+  where: 'home_file',
+  file: '~/.workflow.json',
+  what: 'jira.token',
+  seen: 'jira.token in ~/.workflow.json can be read by every program you run as yourself, an agent among them.',
+  fix: 'Keep it with `workflow secret set jira` once a keychain answers here.',
+} as const
+
+test('names who else can see a credential, and what to do about each', () => {
+  // Arrange
+  useSnapshotStore.setState({
+    snapshot: makeSnapshot({
+      credentials: { store: 'files', ignored: [], onlookers: [aProxy, aReadableToken] },
+    }),
+  })
+
+  // Act
+  render(<CredentialsBanner />)
+
+  // Assert
+  const banner = screen.getByRole('status', { name: 'Who else can see a credential' })
+  expect(banner.textContent).toContain('workflow doctor lists them too')
+  const onlookers = screen.getAllByRole('listitem').map((item) => item.textContent)
+  expect(onlookers).toEqual([
+    `${proxySeen} ${proxyFix}`,
+    `${aReadableToken.seen} Keep it with workflow secret set jira once a keychain answers here.`,
+  ])
+  expect(screen.getByText('workflow secret set jira').tagName).toBe('CODE')
+  expect(screen.queryByRole('status', { name: 'Ignored credentials' })).toBeNull()
+})
+
+test('draws the ignored credentials and who else can see one apart', () => {
+  // Arrange
+  useSnapshotStore.setState({
+    snapshot: makeSnapshot({
+      credentials: {
+        store: 'keychain',
+        ignored: [
+          { where: 'home_file', file: '~/.workflow.json', what: 'jira.token', fix: keepJira },
+        ],
+        onlookers: [aProxy],
+      },
+    }),
+  })
+
+  // Act
+  render(<CredentialsBanner />)
+
+  // Assert
+  const ignored = screen.getByRole('status', { name: 'Ignored credentials' })
+  const onlookers = screen.getByRole('status', { name: 'Who else can see a credential' })
+  expect(ignored.textContent).toContain('jira.token in ~/.workflow.json')
+  expect(ignored.textContent).not.toContain('HTTPS_PROXY')
+  expect(onlookers.textContent).toContain(proxySeen)
+  expect(onlookers.textContent).not.toContain('jira.token')
+})
+
+test('draws no onlooker while there is none', () => {
+  // Arrange
+  useSnapshotStore.setState({ snapshot: makeSnapshot() })
+
+  // Act
+  render(<CredentialsBanner />)
+
+  // Assert
+  expect(screen.queryByRole('status', { name: 'Who else can see a credential' })).toBeNull()
 })

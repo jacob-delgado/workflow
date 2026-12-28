@@ -374,28 +374,34 @@ func statusChangeFieldDTO(field jira.Field) api.StatusChangeField {
 	return api.StatusChangeField{ID: field.ID, Name: field.Name, Kind: kind, Options: options}
 }
 
-// credentialsDTO is where credentials are kept here and each source a
-// keychain leaves ignored in the configuration in effect, each file written
-// from your home.
+// credentialsDTO is where credentials are kept here, each source a keychain
+// leaves ignored in the configuration in effect and everyone besides its
+// services who can see a credential, each file written from your home.
 func (s *server) credentialsDTO() api.Credentials {
 	places := s.deps.Repositories
-	inEffect := s.ignoredInEffect()
-	ignored := make([]api.IgnoredCredential, 0, len(inEffect))
+	ignoredNow, onlookersNow := s.credentialsInEffect()
 
-	for _, source := range inEffect {
+	ignored := make([]api.IgnoredCredential, 0, len(ignoredNow))
+	for _, source := range ignoredNow {
 		ignored = append(ignored, ignoredCredentialDTO(source, places.Here.Config, places.Home))
 	}
 
-	return api.Credentials{Store: storeShown(s.deps.Credentials), Ignored: ignored}
+	onlookers := make([]api.Onlooker, 0, len(onlookersNow))
+	for _, onlooker := range onlookersNow {
+		onlookers = append(onlookers, onlookerDTO(onlooker, places.Here.Config, places.Home))
+	}
+
+	return api.Credentials{Store: storeShown(s.deps.Credentials), Ignored: ignored, Onlookers: onlookers}
 }
 
-// ignoredInEffect is every source a keychain leaves unread in the
-// configuration in effect.
-func (s *server) ignoredInEffect() credentials.Ignored {
+// credentialsInEffect is every source a keychain leaves unread in the
+// configuration in effect, and everyone besides its services who can see a
+// credential.
+func (s *server) credentialsInEffect() (credentials.Ignored, credentials.Onlookers) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
-	return s.ignored
+	return s.ignored, s.onlookers
 }
 
 // storeShown is store as the API spells it, or nil for one no one has looked
@@ -418,5 +424,20 @@ func ignoredCredentialDTO(source credentials.IgnoredSource, files config.Files, 
 		File:  optional(source.Where.File(files, home)),
 		What:  source.What,
 		Fix:   source.Fix(),
+	}
+}
+
+// onlookerDTO is onlooker as the API gives it: how it watches, where it is
+// set, its file written from home where it is one, what sets it, what it is
+// at where it is at something, what it sees and what to do about it.
+func onlookerDTO(onlooker credentials.Onlooker, files config.Files, home string) api.Onlooker {
+	return api.Onlooker{
+		Watch: api.OnlookerWatch(onlooker.Watch.Spelled()),
+		Where: api.OnlookerWhere(onlooker.Where.Spelled()),
+		File:  optional(onlooker.Where.File(files, home)),
+		What:  onlooker.What,
+		At:    optional(onlooker.At),
+		Seen:  onlooker.Seen(files, home),
+		Fix:   onlooker.Fix(),
 	}
 }

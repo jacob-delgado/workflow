@@ -1578,7 +1578,8 @@ trust store, unless `GODEBUG` sets `x509sslcertoverrideplatform=0`, which
 has Go ignore both, and doctor then lists neither.
 
 They are warnings, and leave doctor's verdict and exit status as they were.
-The terminal interface names them in its footer as it opens.
+The terminal interface names them in its footer as it opens, and the `--web`
+page in a banner under its header.
 SECURITY.md's *Programs you run as yourself* says what workflow cannot keep
 from a program run as you.
 

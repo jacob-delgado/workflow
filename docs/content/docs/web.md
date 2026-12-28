@@ -66,6 +66,19 @@ configuration in effect, so it changes with a switch, a setup, a save in
 Settings or an edit of the file, which the next frame takes up, and it is
 not drawn while nothing is ignored.
 
+**Who else can see a credential.** A second banner, *Who else can see a
+credential*, lists everyone besides its services who can see a credential
+workflow sends, or a request carrying one, as `workflow doctor`'s `Seen by`
+rows say it (see [Who else sees a
+credential]({{< relref "/docs/configuration#who-else-sees-a-credential" >}})):
+the proxy `HTTPS_PROXY` (or `https_proxy`) names, by its host alone, unless
+`NO_PROXY` names every host a credential is sent to, the certificates
+`SSL_CERT_FILE` or `SSL_CERT_DIR` names, and, where there is no keychain, a
+Slack address off this machine the Slack secrets go to and each credential a
+file or a variable holds, each with what to do about it. An edit of the file the next frame
+takes up lists the credentials the file holds then; it is not drawn while
+there is none.
+
 ## The page
 
 The header holds the version, where the server works, the theme and the

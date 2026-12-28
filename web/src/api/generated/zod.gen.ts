@@ -535,6 +535,28 @@ export const zIgnoredCredential = z.object({
 });
 
 /**
+ * Someone besides its services who can see a credential, or a request carrying one: how it watches, where it is set, the file written from your home where it is one, what sets it, a variable or a key of that file, what it is at, and what it sees and what to do about it, in sentences of their own. It carries no credential, and no login a proxy's or an address's URL may hold.
+ */
+export const zOnlooker = z.object({
+    watch: z.enum([
+        'proxy',
+        'certificates',
+        'slack_address',
+        'readable'
+    ]),
+    where: z.enum([
+        'home_file',
+        'repository_file',
+        'environment'
+    ]),
+    file: z.string().optional(),
+    what: z.string(),
+    at: z.string().optional(),
+    seen: z.string(),
+    fix: z.string()
+});
+
+/**
  * One stage of the loop for an issue's work: the checked-out branch's (Snapshot.stages), another branch's as the server knows it without checking it out (TaskBranch.stages), or an issue's not yet branched for (Snapshot.unstarted_stages).
  */
 export const zStage = z.object({
@@ -1112,11 +1134,12 @@ export const zCredentialStore = z.enum([
 ]);
 
 /**
- * Where workflow keeps credentials here, and each source of one the configuration files name that a keychain leaves ignored in the configuration in effect: a switch, a setup, a save in Settings, or an edit of the file the server takes up, reads it again.
+ * Where workflow keeps credentials here, each source of one the configuration files name that a keychain leaves ignored in the configuration in effect, and everyone besides its services who can see a credential here: a switch, a setup, a save in Settings, or an edit of the file the server takes up, reads them again.
  */
 export const zCredentials = z.object({
     store: zCredentialStore.optional(),
-    ignored: z.array(zIgnoredCredential)
+    ignored: z.array(zIgnoredCredential),
+    onlookers: z.array(zOnlooker)
 });
 
 /**

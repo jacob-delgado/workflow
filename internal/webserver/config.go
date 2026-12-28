@@ -76,6 +76,7 @@ func (s *server) reread() (config.Config, basis, error) {
 	default:
 		s.putInEffect(cfg, current)
 		s.ignored = append(credentials.IgnoredIn(cfg, s.deps.Credentials), s.ignored.FromEnvironment()...)
+		s.onlookers = s.deps.Settings.Lookout.Onlookers(cfg)
 	}
 
 	return s.cfg, basis{seen: s.seen, gone: s.gone}, nil
