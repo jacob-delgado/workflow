@@ -7,8 +7,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 
+	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"github.com/jacob-delgado/workflow/internal/lifetime"
 	"github.com/jacob-delgado/workflow/internal/report"
@@ -58,6 +61,7 @@ func offer[In, Out any](
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name: spec.name, Description: spec.about + untrustedNote, Annotations: spec.annotations(),
+		OutputSchema: outputSchema[Out](),
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, input In) (*mcp.CallToolResult, Out, error) {
 		ctx, release := session.lifetime(ctx, spec)
 		defer release()
@@ -91,11 +95,29 @@ func (t tools) lifetime(ctx context.Context, spec toolSpec) (context.Context, co
 	return t.outlive(ctx, spec.name)
 }
 
+// outputSchema is the schema of what a tool answers, read from Out as the SDK
+// would read it, but for a day, openapi_types.Date, which the API writes as
+// a YYYY-MM-DD string and the SDK cannot read from its type. A type it
+// cannot read at all is a tool written wrongly, which stops the server as it
+// starts, as the SDK's own AddTool does.
+func outputSchema[Out any]() *jsonschema.Schema {
+	schema, err := jsonschema.For[Out](&jsonschema.ForOptions{TypeSchemas: map[reflect.Type]*jsonschema.Schema{
+		reflect.TypeFor[openapi_types.Date](): {Type: "string", Format: "date"},
+	}})
+	if err != nil {
+		panic(fmt.Sprintf("the answer of a tool has no schema: %v", err))
+	}
+
+	return schema
+}
+
 // offerTools adds every tool the session's grant reaches to server.
 func offerTools(server *mcp.Server, session tools) {
 	session.offerIssueReads(server)
 	session.offerSearch(server)
 	session.offerPages(server)
+	session.offerReviewReads(server)
+	session.offerSummary(server)
 }
 
 var (

@@ -96,3 +96,10 @@ internal/config/layers.go readTrusted any 1 err == nil
 internal/tui/tui.go keysFrom any 1 term.IsTerminal(int(file.Fd()))
 internal/tui/tui.go keysFrom any 1 err != nil
 internal/tui/tui.go Run any 1 err != nil
+
+# The answer of an MCP tool is a struct of the program's own, of the API's
+# generated types, strings, slices and pointers, whose schema the schema
+# library always reads; a tool answering a func, a channel or a map keyed by
+# something other than a string is a tool written wrongly, which panics as
+# the server starts, as the SDK's own AddTool does, so no test reaches it.
+internal/mcpserver/tools.go outputSchema any 1 err != nil

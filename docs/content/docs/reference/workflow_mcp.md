@@ -16,7 +16,8 @@ client starts it, writes its requests on standard input and reads the answers
 on standard output, which carries the protocol and nothing else. It ends,
 exit 0, once standard input ends.
 
-Its tools read the issue tracker, each in the shapes workflow --json prints.
+Its tools read the issue tracker, the branch, its pull request and CI, the
+review queue and the Summary, each in the shapes workflow --json prints.
 --tier is the highest tier of write a session is offered, read by default;
 announcing, posting and merging are never offered.
 

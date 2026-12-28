@@ -219,7 +219,8 @@ linters:
         # internal/mcpserver is a surface beside the command line, the terminal
         # and the web, over the same seams, so it sits beside them. strict
         # mode allows the protocol's SDK and the schema library its tools are
-        # described with, the seams and the domain packages whose answers it
+        # described with, the API's date type, whose schema it gives the
+        # library, the seams and the domain packages whose answers it
         # reads, internal/loop and internal/report, whose flows and shapes it
         # shares with the other surfaces, internal/tier for how far a tool
         # reaches, internal/sanitize for the text a model reads, and
@@ -234,6 +235,8 @@ linters:
             - $gostd
             - github.com/modelcontextprotocol/go-sdk/mcp
             - github.com/google/jsonschema-go/jsonschema
+            - github.com/oapi-codegen/runtime/types
+            - github.com/jacob-delgado/workflow/internal/activity
             - github.com/jacob-delgado/workflow/internal/api
             - github.com/jacob-delgado/workflow/internal/config
             - github.com/jacob-delgado/workflow/internal/forge
