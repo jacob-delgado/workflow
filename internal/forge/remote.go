@@ -196,18 +196,31 @@ func gitlabAPIBase(host string) string {
 }
 
 // githubAPIBase picks between GitHub's three API shapes, which is the rule gh
-// itself applies.
+// itself applies: an API host of its own, or Enterprise Server's path.
 func githubAPIBase(host string) string {
+	api := APIHost(host)
+	if api != host {
+		return "https://" + api
+	}
+
+	return "https://" + host + "/api/v3"
+}
+
+// APIHost is the host a forge at host answers its REST API on, whichever
+// forge it is: api.github.com for github.com, api.<tenant> for an Enterprise
+// Cloud tenant on ghe.com, and host itself for every other, Enterprise Server
+// and GitLab alike.
+func APIHost(host string) string {
 	switch {
 	case strings.EqualFold(host, githubCom):
-		return "https://api.github.com"
+		return "api.github.com"
 	// Enterprise Cloud with data residency keeps github.com's shape rather than
 	// Enterprise Server's. Do not fold this into the case below: it would send
 	// every request to a path that does not exist there.
 	case strings.HasSuffix(strings.ToLower(host), ".ghe.com"):
-		return "https://api." + host
+		return "api." + host
 	default:
-		return "https://" + host + "/api/v3"
+		return host
 	}
 }
 
