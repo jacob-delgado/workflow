@@ -111,8 +111,8 @@ is the whole contract a script relies on.
 WHAT TO RUN
 
   Run the commands, never bare workflow: it opens the terminal interface,
-  which needs a person at a terminal. Never run workflow --web either: the
-  session it prints acts as its owner, in full.
+  which needs a person at a terminal, and exits 2 without one. Never run
+  workflow --web either: the session it prints acts as its owner, in full.
 
   Read with --json, and parse stdout alone:
 

@@ -7,10 +7,12 @@ package tui_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
 	"os/exec"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -25,6 +27,10 @@ import (
 // test binary is how a test gets a process with no terminal at all, which this
 // one, run from a developer's shell, may well have.
 const pipedKeysMode = "WORKFLOW_TUI_PIPED_KEYS"
+
+// noTerminalMode turns this test binary into the child
+// TestRunWithNoTerminalAtAllSaysSo starts, which says how its run ended.
+const noTerminalMode = "WORKFLOW_TUI_NO_TERMINAL"
 
 // childPatience bounds the child's run, so an interface that waits for keys
 // it will never get fails the test rather than hanging it.
@@ -44,10 +50,15 @@ func TestMain(m *testing.M) {
 		panic(err)
 	}
 
+	// Each child exits by itself: gobco rewrites an os.Exit written in
+	// TestMain to save its counters, which the child would otherwise race to
+	// overwrite.
 	if os.Getenv(pipedKeysMode) != "" {
-		// Exits by itself: gobco rewrites an os.Exit written in TestMain to save
-		// its counters, which the child would otherwise race to overwrite.
 		runOverAPipedQ()
+	}
+
+	if os.Getenv(noTerminalMode) != "" {
+		runWithNoTerminal()
 	}
 
 	os.Exit(m.Run())
@@ -63,6 +74,28 @@ func runOverAPipedQ() {
 	}
 
 	fmt.Fprint(os.Stdout, left)
+	os.Exit(0)
+}
+
+// runWithNoTerminal is the child: it runs the interface over a pipe, with no
+// terminal to open in its place, and prints whether the run said there was
+// none, then the error it ended with.
+func runWithNoTerminal() {
+	keys, typing, err := os.Pipe()
+	if err == nil {
+		err = typing.Close()
+	}
+
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), childPatience)
+	_, err = tui.Run(ctx, tui.New(config.Config{}, nil, tui.Deps{}), keys, io.Discard)
+
+	cancel()
+	fmt.Fprintf(os.Stdout, "%t: %v", errors.Is(err, tui.ErrNoTerminal), err)
 	os.Exit(0)
 }
 
@@ -120,5 +153,28 @@ func TestRunReadsNoKeysFromAFileThatIsNoTerminal(t *testing.T) {
 
 	if string(left) != "q" {
 		t.Errorf("Run left %q of a pipe's keys unread, want %q: a file that is no terminal gives no keys", left, "q")
+	}
+}
+
+func TestRunWithNoTerminalAtAllSaysSo(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	// A session of its own gives the child no terminal to open in place of
+	// the pipe its keys would come from.
+	child := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^$")
+
+	child.Env = append(os.Environ(), noTerminalMode+"=1")
+	child.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+
+	// Act
+	said, err := child.Output()
+	// Assert
+	if err != nil {
+		t.Fatalf("the child running the interface with no terminal failed: %v", err)
+	}
+
+	if !strings.HasPrefix(string(said), "true: ") {
+		t.Errorf("Run with no terminal at all ended %q, want tui.ErrNoTerminal", said)
 	}
 }
