@@ -7,13 +7,16 @@
 package httpx
 
 import (
+	"cmp"
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
 	"net/url"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -117,21 +120,52 @@ type Doer func(*http.Request) (*http.Response, error)
 // the connections it keeps: anything may call CloseIdleConnections on the
 // shared default, as every httptest server's Close does, which breaks a request
 // about to reuse one. So a caller builds one Client per connection it keeps,
-// not one per request. Were http.DefaultTransport replaced by something other
-// than an *http.Transport, which workflow never does, Client would send
-// through that replacement itself.
+// not one per request. It speaks as Transport says under this process's
+// GODEBUG.
 func Client(timeout time.Duration) *http.Client {
-	return ClientOver(ownTransport(), timeout)
+	return ClientOver(Transport(os.Getenv), timeout)
 }
 
-// ownTransport is a copy of http.DefaultTransport no other client shares.
-func ownTransport() http.RoundTripper {
+// Transport is a copy of http.DefaultTransport no other client shares,
+// speaking HTTP/1.1 alone while the GODEBUG getenv reads asks net/http to log
+// HTTP/2: under http2debug=1 or 2 its HTTP/2 client logs every header it
+// sends, the Authorization header among them, to stderr, where a credential
+// must never go. Were http.DefaultTransport replaced by something other than
+// an *http.Transport, which workflow never does, it would be that replacement
+// itself.
+func Transport(getenv func(string) string) http.RoundTripper {
 	shared, ok := http.DefaultTransport.(*http.Transport)
 	if !ok {
 		return http.DefaultTransport
 	}
 
-	return shared.Clone()
+	own := shared.Clone()
+
+	if logsHTTP2Headers(getenv("GODEBUG")) {
+		inHTTP1(own)
+	}
+
+	return own
+}
+
+// inHTTP1 has transport speak HTTP/1.1 alone, and offer nothing else in its
+// TLS handshake: Clone sets the default up for HTTP/2 before it copies it,
+// so the copy's TLS settings offer h2, and a server that picks it would be
+// answered in HTTP/1.1.
+func inHTTP1(transport *http.Transport) {
+	transport.Protocols = new(http.Protocols)
+	transport.Protocols.SetHTTP1(true)
+
+	// Under GODEBUG=http2client=0 net/http sets nothing up, and the copy has
+	// no TLS settings, which are then the zero tls.Config's.
+	transport.TLSClientConfig = cmp.Or(transport.TLSClientConfig, new(tls.Config))
+	transport.TLSClientConfig.NextProtos = nil
+}
+
+// logsHTTP2Headers reports a GODEBUG under which net/http logs each HTTP/2
+// header, read as net/http reads it: by the settings it holds anywhere in it.
+func logsHTTP2Headers(godebug string) bool {
+	return strings.Contains(godebug, "http2debug=1") || strings.Contains(godebug, "http2debug=2")
 }
 
 // ClientOver is Client sending through next, for a caller that sends some
