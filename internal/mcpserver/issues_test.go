@@ -212,7 +212,7 @@ func TestMCPIssueListReadsThePageAfterTheCursorGiven(t *testing.T) {
 	cursor := jira.Cursor{After: issueKey, At: 49}.String()
 
 	// Act
-	result := call(t, session, "issue_list", map[string]any{"after": cursor})
+	result := call(t, session, "issue_list", map[string]any{afterArg: cursor})
 
 	// Assert
 	if failure(result) != "" || asked.String() != cursor {
@@ -242,7 +242,7 @@ func TestMCPIssueListRefusesACursorItNeverGave(t *testing.T) {
 	session := serve(t, readDeps(trackerSeams()))
 
 	// Act
-	result := call(t, session, "issue_list", map[string]any{"after": "not a cursor"})
+	result := call(t, session, "issue_list", map[string]any{afterArg: "not a cursor"})
 
 	// Assert
 	if !strings.Contains(failure(result), "after") {
