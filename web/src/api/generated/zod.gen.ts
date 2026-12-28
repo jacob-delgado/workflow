@@ -1518,6 +1518,11 @@ export const zTaskUuid = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-
 export const zGetHealthResponse = zHealth;
 
 /**
+ * The contract.
+ */
+export const zGetContractResponse = z.string();
+
+/**
  * The views, which may be empty.
  */
 export const zListViewsResponse = zViewList;

@@ -15,7 +15,8 @@ a new word comes from that table.
   fail when either generated side drifts from the spec.
 - `server` implements `api.StrictServerInterface` (`webserver.go`); every
   operation the spec names is a method on it, its own or one of the
-  `tasks.Handlers` or the `runs.Runner` it embeds. An operation whose
+  `tasks.Handlers` or the `runs.Runner` it embeds, but `getContract`, the
+  contract itself, which the boundary answers (`edge/contract.go`). An operation whose
   `x-switch` extension is set wires the directory again (`switchExtension`,
   `edge/validator.go`): a switch, a setup, and a configuration save, which
   reopens the server with the file it wrote. An operation whose
