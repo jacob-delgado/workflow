@@ -93,7 +93,7 @@ func ConnectLeniently(cmd *cobra.Command) (Connection, error) {
 	// on the screen; stderr is behind the one and beside the point of the
 	// other.
 	if cmd.HasParent() {
-		WarnIgnored(cmd, conn.Config.Layers(), conn.Deps.Settings.Ignored)
+		WarnCredentials(cmd, conn.Config.Layers(), conn.Deps.Settings.Ignored, conn.Deps.Settings.Onlookers)
 	}
 
 	return conn, nil

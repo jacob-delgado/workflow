@@ -63,17 +63,33 @@ func newWarned() *warnedSources {
 	return &warnedSources{said: map[string]bool{}}
 }
 
-// WarnIgnored warns, on stderr, of each source of a credential in ignored,
-// read from files, that this run has not warned of yet: one warning a source,
-// never its value, which --quiet keeps.
-func WarnIgnored(cmd *cobra.Command, files config.Files, ignored credentials.Ignored) {
-	env, notes := EnvironmentOf(cmd), NotesOf(cmd)
+// WarnCredentials warns, on stderr, of each source of a credential in
+// ignored, read from files, and of each address off this machine in
+// onlookers the files send a secret to, that this run has not warned of
+// yet: one warning each, never a value or a login, which --quiet keeps. The
+// other onlookers, a proxy, certificates and the credentials every program
+// can read, hold for every command a machine runs, so doctor, the terminal's
+// footer and the web's banner name them instead.
+func WarnCredentials(
+	cmd *cobra.Command, files config.Files, ignored credentials.Ignored, onlookers credentials.Onlookers,
+) {
+	env := EnvironmentOf(cmd)
 
 	for _, source := range ignored {
-		sentence := source.Sentence(files, env.Process.Home)
-		if env.warned.first(sentence) {
-			notes.Warn(sentence)
+		warnOnce(cmd, source.Sentence(files, env.Process.Home))
+	}
+
+	for _, onlooker := range onlookers {
+		if onlooker.Watch == credentials.WatchSlackAddress {
+			warnOnce(cmd, onlooker.Sentence(files, env.Process.Home))
 		}
+	}
+}
+
+// warnOnce warns of sentence, on stderr, unless this run has already.
+func warnOnce(cmd *cobra.Command, sentence string) {
+	if EnvironmentOf(cmd).warned.first(sentence) {
+		NotesOf(cmd).Warn(sentence)
 	}
 }
 
@@ -169,7 +185,7 @@ func relativeToWorkingDir(path string) bool {
 // LoadFromEnvironment loads the configuration that applies where cmd runs,
 // searching up from its working directory to the repository root and then
 // the home directory, as it is shown where credentials are kept here, and
-// warns of each source of a credential the keychain leaves unread. A missing
+// warns as WarnCredentials does. A missing
 // or unreadable file, or a working directory that cannot be named, is
 // reported through the error.
 func LoadFromEnvironment(cmd *cobra.Command) (config.Config, error) {
@@ -179,7 +195,7 @@ func LoadFromEnvironment(cmd *cobra.Command) (config.Config, error) {
 	}
 
 	loaded, err := LoadCredentialed(cmd.Context(), EnvironmentOf(cmd).Process, workDir)
-	WarnIgnored(cmd, loaded.Read.Layers(), loaded.Ignored)
+	WarnCredentials(cmd, loaded.Read.Layers(), loaded.Ignored, loaded.Onlookers)
 
 	return loaded.Shown, err
 }

@@ -161,9 +161,12 @@ What a command says on standard error is a log of entries, each a level:
 - A **warning** — something asked for that did not happen, while the command
   goes on: a post sent untagged, a pull request opened without every reviewer,
   assignee or label asked, a link or a move after it that failed, a request
-  log not fully written, a credential in a file that a keychain leaves unread
-  (once a run for each, naming the key and the file, never the value; not
-  from `doctor` or bare `workflow`) — starts with the tag `WARN`.
+  log not fully written, a credential in a file that a keychain leaves unread,
+  or, where there is no keychain and messaging posts to Slack with a user
+  token, a `WORKFLOW_SLACK_API` naming an address off this machine that the
+  Slack secrets are sent to (once a run for each,
+  naming the key, the file or the host, never a value or a login; not from
+  `doctor` or bare `workflow`) — starts with the tag `WARN`.
 - The **error** a command ends with starts with `ERROR`, and is said once.
 - A **debug** line, only with `--verbose`, starts with `DEBUG`.
 

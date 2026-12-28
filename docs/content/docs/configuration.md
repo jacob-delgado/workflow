@@ -651,8 +651,12 @@ anywhere. It takes an `https://` address, or `http://` only to this machine
 naming the variable, and nothing is sent. Where a keychain keeps the token, it
 is honored only for an address on this machine: one anywhere else is ignored,
 with a warning, and Slack itself is asked, so the secrets the keychain keeps
-never leave for an address a shell's environment chose. A webhook carries its
-own address and is not affected.
+never leave for an address a shell's environment chose. Where there is no
+keychain, an address off this machine is honored, and where messaging posts
+to Slack with a user token, each command that loads the configuration warns
+once on stderr that the Slack secrets the files keep are sent there, naming
+its host, never a login it carries. A webhook
+carries its own address and is not affected.
 
 ##### Creating the app from a manifest
 
