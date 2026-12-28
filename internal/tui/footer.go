@@ -208,3 +208,24 @@ func (m Model) noticedIgnored() Model {
 	return m.noticedUnrepeated(fmt.Sprintf("Ignoring %s outside the keychain (workflow doctor lists them): %s",
 		plural(len(ignored), "credential"), strings.Join(named, "; ")))
 }
+
+// noticedOnlookers says, once, who besides its services can see a credential
+// here, by variable, key and host, as the directory's configuration and the
+// environment named them when it was wired: words no pane repeats, which
+// wait behind the ignored credentials' rather than be dropped. Derived from
+// Deps, as noticedIgnored is, so a switch says the new directory's alone.
+// With no onlooker it says nothing.
+func (m Model) noticedOnlookers() Model {
+	onlookers := m.deps.Settings.Onlookers
+	if len(onlookers) == 0 {
+		return m
+	}
+
+	named := make([]string, 0, len(onlookers))
+	for _, onlooker := range onlookers {
+		named = append(named, onlooker.Named(m.deps.Repositories.Here.Config, m.deps.Repositories.Home))
+	}
+
+	return m.noticedUnrepeated(fmt.Sprintf("%s can see a credential here (workflow doctor lists them): %s",
+		plural(len(onlookers), "other"), strings.Join(named, "; ")))
+}
