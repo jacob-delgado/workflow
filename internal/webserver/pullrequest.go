@@ -15,6 +15,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/forge"
 	"github.com/jacob-delgado/workflow/internal/gitrepo"
 	"github.com/jacob-delgado/workflow/internal/loop"
+	"github.com/jacob-delgado/workflow/internal/report"
 	"github.com/jacob-delgado/workflow/internal/webserver/problem"
 )
 
@@ -113,7 +114,7 @@ func (s *server) OpenPullRequest(
 
 	// A pull that opened but whose reviewers, assignees or labels could not all
 	// be added is reported open, with a warning, rather than lost to a failure.
-	opened := api.OpenedPullRequest{Pull: pullDTO(pull), FollowUps: s.followUps(ctx, branch)}
+	opened := api.OpenedPullRequest{Pull: report.Pull(pull), FollowUps: s.followUps(ctx, branch)}
 	opened.Announcement, opened.NotArmed = s.armOnOpen(ctx, branch, pull)
 
 	if created.Shortfall != nil {

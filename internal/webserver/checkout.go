@@ -11,6 +11,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/api"
 	"github.com/jacob-delgado/workflow/internal/gitrepo"
 	"github.com/jacob-delgado/workflow/internal/loop"
+	"github.com/jacob-delgado/workflow/internal/report"
 	"github.com/jacob-delgado/workflow/internal/webserver/problem"
 )
 
@@ -37,7 +38,7 @@ func (s *server) Checkout(
 
 	switch {
 	case err == nil:
-		return api.Checkout200JSONResponse(branchDTO(branch)), nil
+		return api.Checkout200JSONResponse(report.Branch(branch)), nil
 	case errors.Is(err, loop.ErrDirtyTree):
 		return api.Checkout409ApplicationProblemPlusJSONResponse(
 			problem.New(api.ProblemCodeConflict, loop.ErrDirtyTree.Error())), nil

@@ -126,7 +126,7 @@ func (s *server) GetBranch(ctx context.Context, _ api.GetBranchRequestObject) (a
 		return problem.Answer[api.GetBranchdefaultApplicationProblemPlusJSONResponse](s.fault(err)), nil
 	}
 
-	return api.GetBranch200JSONResponse(branchDTO(branch)), nil
+	return api.GetBranch200JSONResponse(report.Branch(branch)), nil
 }
 
 // readBranch is the checked-out branch, or an empty one when no repository is
@@ -272,19 +272,21 @@ func (s *server) readForge(ctx context.Context, branch gitrepo.Branch) (forgeRea
 // request with the issue it is for, its CI when it was read, the problem of a
 // CI read that failed, and why a merged one's branch cannot be finished.
 func (s *server) reviewDTO(branch gitrepo.Branch, read forgeRead) api.Review {
-	result := api.Review{Found: read.found}
+	shaped := report.ReviewRead{Found: read.found, Pull: read.pull}
+	if read.ciRead {
+		shaped.CI = &read.ci
+	}
+
+	result := report.Review(shaped)
 	if !read.found {
 		return result
 	}
 
-	pull := pullDTO(read.pull)
-	result.Pull, result.Issue, result.CiError = &pull, s.linkedIssue(branch, read.pull), panelProblem(read.ciErr)
+	result.Issue, result.CiError = s.linkedIssue(branch, read.pull), panelProblem(read.ciErr)
 	result.FinishRefusal = finishRefusal(read, branch)
 
-	if read.ciRead {
-		ci := ciDTO(read.ci)
-		ci.NoCi = read.noCI
-		result.Ci = &ci
+	if result.Ci != nil {
+		result.Ci.NoCi = read.noCI
 	}
 
 	return result
@@ -352,19 +354,19 @@ func (s *server) ListReviews(
 	ctx context.Context, _ api.ListReviewsRequestObject,
 ) (api.ListReviewsResponseObject, error) {
 	if s.deps.Forge.ReviewRequests == nil {
-		return api.ListReviews200JSONResponse(noReviewQueue()), nil
+		return api.ListReviews200JSONResponse(report.NoReviewQueue()), nil
 	}
 
 	queue, err := s.deps.Forge.ReviewRequests(ctx)
 	if noForgeToAsk(err) {
-		return api.ListReviews200JSONResponse(noReviewQueue()), nil
+		return api.ListReviews200JSONResponse(report.NoReviewQueue()), nil
 	}
 
 	if err != nil {
 		return problem.Answer[api.ListReviewsdefaultApplicationProblemPlusJSONResponse](s.fault(err)), nil
 	}
 
-	return api.ListReviews200JSONResponse(reviewQueueDTO(queue)), nil
+	return api.ListReviews200JSONResponse(report.ReviewQueue(queue)), nil
 }
 
 // noForgeToAsk reports a review read that found no forge to ask: no remote —

@@ -10,6 +10,25 @@ import (
 	"github.com/jacob-delgado/workflow/internal/forge"
 )
 
+// ReviewQueue maps the review queue onto the wire, the longest-waiting
+// first, with the values its filter offers, in order.
+func ReviewQueue(queue forge.ReviewQueue) api.ReviewQueue {
+	requests := forge.OldestFirst(queue.Requests)
+
+	return api.ReviewQueue{
+		Available: true, Requests: ReviewRequests(requests), Truncated: queue.Truncated,
+		FacetOrder: ReviewFacets(forge.OfferedReviewFacets(requests)),
+	}
+}
+
+// NoReviewQueue is the answer where there is no forge to ask: not available,
+// and empty, with nothing for its filter to offer.
+func NoReviewQueue() api.ReviewQueue {
+	return api.ReviewQueue{
+		Available: false, Requests: []api.ReviewRequest{}, Truncated: false, FacetOrder: []api.ReviewFacet{},
+	}
+}
+
 // ReviewRequests maps the requests waiting on your review onto the wire, each
 // with its facets, an empty list rather than null when none waits: the
 // requests GET /api/reviews answers, and what `workflow reviews --json`

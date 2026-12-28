@@ -17,6 +17,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/forge"
 	"github.com/jacob-delgado/workflow/internal/gitrepo"
 	"github.com/jacob-delgado/workflow/internal/loop"
+	"github.com/jacob-delgado/workflow/internal/report"
 	"github.com/jacob-delgado/workflow/internal/webserver/problem"
 )
 
@@ -126,7 +127,7 @@ func (s *server) EditPullRequest(
 		return problem.Answer[api.EditPullRequestdefaultApplicationProblemPlusJSONResponse](s.refusal(err)), nil
 	}
 
-	return api.EditPullRequest200JSONResponse(pullDTO(edited)), nil
+	return api.EditPullRequest200JSONResponse(report.Pull(edited)), nil
 }
 
 // editPull checks the edit and makes it on the branch's open pull request.
@@ -280,7 +281,7 @@ func (s *server) GetMergeMethods(
 	}
 
 	return api.GetMergeMethods200JSONResponse(api.MergeOffer{
-		Pull: pullDTO(pull), Methods: offered, NoCiWaitMinutes: int(armed.NoCIPatience.Minutes()),
+		Pull: report.Pull(pull), Methods: offered, NoCiWaitMinutes: int(armed.NoCIPatience.Minutes()),
 	}), nil
 }
 
@@ -294,7 +295,7 @@ func (s *server) MergePullRequest(
 		return problem.Answer[api.MergePullRequestdefaultApplicationProblemPlusJSONResponse](s.refusal(err)), nil
 	}
 
-	return api.MergePullRequest200JSONResponse(pullDTO(pull)), nil
+	return api.MergePullRequest200JSONResponse(report.Pull(pull)), nil
 }
 
 // merge merges the branch's pull request by method, and answers it merged.
@@ -336,7 +337,7 @@ func (s *server) FinishBranch(
 		return problem.Answer[api.FinishBranchdefaultApplicationProblemPlusJSONResponse](s.refusal(err)), nil
 	}
 
-	return api.FinishBranch200JSONResponse(branchDTO(branch)), nil
+	return api.FinishBranch200JSONResponse(report.Branch(branch)), nil
 }
 
 // errFinishRefused is git declining a step of the finish.

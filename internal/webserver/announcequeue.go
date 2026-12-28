@@ -15,6 +15,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/forge"
 	"github.com/jacob-delgado/workflow/internal/loop"
 	"github.com/jacob-delgado/workflow/internal/messaging"
+	"github.com/jacob-delgado/workflow/internal/report"
 	"github.com/jacob-delgado/workflow/internal/webserver/problem"
 )
 
@@ -424,8 +425,8 @@ func (s *server) queuedOf(hold armed.Hold) api.QueuedAnnouncement {
 
 	return api.QueuedAnnouncement{
 		ID: hold.Round(), State: queuedState(stage), WaitingOn: waitingOn(stage), Ci: heardCI(hold),
-		Channel: hold.Delivery().Channel, Pull: hold.Pull(), Reason: optional(s.heldReason(hold)),
-		Automatic: optionalTrue(hold.Automatic()), Warning: heldWarning(hold),
+		Channel: hold.Delivery().Channel, Pull: hold.Pull(), Reason: report.Optional(s.heldReason(hold)),
+		Automatic: report.OptionalTrue(hold.Automatic()), Warning: heldWarning(hold),
 	}
 }
 
@@ -477,7 +478,7 @@ func heardCI(hold armed.Hold) *api.CIState {
 		return nil
 	}
 
-	return new(ciState(hold.CI().State))
+	return new(report.CIState(hold.CI().State))
 }
 
 // heldWarning is what is said of a hold whose last post went out but the

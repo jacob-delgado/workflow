@@ -228,7 +228,7 @@ func (s *server) snapshot(ctx context.Context, view string) api.Snapshot {
 
 	frame := api.Snapshot{
 		Issues:  issues,
-		Branch:  branchDTO(branch),
+		Branch:  report.Branch(branch),
 		Changes: changes,
 		Review:  review,
 		Problems: panelProblems(api.PanelProblems{

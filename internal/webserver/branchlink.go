@@ -13,6 +13,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/forge"
 	"github.com/jacob-delgado/workflow/internal/gitrepo"
 	"github.com/jacob-delgado/workflow/internal/jira"
+	"github.com/jacob-delgado/workflow/internal/report"
 	"github.com/jacob-delgado/workflow/internal/webserver/problem"
 )
 
@@ -49,7 +50,7 @@ func (s *server) LinkBranchIssue(
 		return problem.Answer[api.LinkBranchIssuedefaultApplicationProblemPlusJSONResponse](s.fault(err)), nil
 	}
 
-	return api.LinkBranchIssue200JSONResponse(branchDTO(s.branchAfter(ctx, branch))), nil
+	return api.LinkBranchIssue200JSONResponse(report.Branch(s.branchAfter(ctx, branch))), nil
 }
 
 // UnlinkBranchIssue forgets the issue the checked-out branch was linked to.
@@ -75,7 +76,7 @@ func (s *server) UnlinkBranchIssue(
 		return problem.Answer[api.UnlinkBranchIssuedefaultApplicationProblemPlusJSONResponse](s.fault(err)), nil
 	}
 
-	return api.UnlinkBranchIssue200JSONResponse(branchDTO(s.branchAfter(ctx, branch))), nil
+	return api.UnlinkBranchIssue200JSONResponse(report.Branch(s.branchAfter(ctx, branch))), nil
 }
 
 // PreviewBranchIssue is what linking the checked-out branch to an issue would
