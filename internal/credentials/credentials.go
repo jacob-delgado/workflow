@@ -16,24 +16,11 @@ import (
 
 	"github.com/jacob-delgado/workflow/internal/config"
 	"github.com/jacob-delgado/workflow/internal/sanitize"
-	"github.com/jacob-delgado/workflow/internal/workdirs"
 )
 
 // ErrUnknownStore is a store no one has looked for, which no credential is
 // read under: neither a keychain's nor the files'.
 var ErrUnknownStore = errors.New("where credentials are kept has not been looked for")
-
-// Where is where an ignored source is.
-type Where int
-
-const (
-	// WhereHomeFile is the home directory's configuration file.
-	WhereHomeFile Where = iota
-	// WhereRepositoryFile is the repository's configuration file.
-	WhereRepositoryFile
-	// WhereEnvironment is the environment workflow runs in.
-	WhereEnvironment
-)
 
 // IgnoredSource is a source of a credential a keychain leaves unread: where
 // it is, and what it is, a key of a file or a variable. It holds no value, so
@@ -183,15 +170,9 @@ func (s IgnoredSource) Named(files config.Files, home string) string {
 	return sanitize.Line(s.What) + " in " + s.Place(files, home)
 }
 
-// Place is where the source is, for a person: its file written from home, or
-// the environment, free of control characters, so a directory's name
-// reaches no terminal as a sequence.
+// Place is where the source is, for a person, as its Where's Place says.
 func (s IgnoredSource) Place(files config.Files, home string) string {
-	return sanitize.Line(map[Where]string{
-		WhereHomeFile:       workdirs.Shown(files.Home, home),
-		WhereRepositoryFile: workdirs.Shown(files.Repo, home),
-		WhereEnvironment:    "the environment",
-	}[s.Where])
+	return s.Where.Place(files, home)
 }
 
 // Fix is what to do about the source, a sentence of its own, which every

@@ -77,20 +77,9 @@ func ignoredAsData(ignored credentials.Ignored, files config.Files, home string)
 
 	facts := make([]ignoredFacts, 0, len(ignored))
 	for _, source := range ignored {
-		place := source.Place(files, home)
 		facts = append(facts, ignoredFacts{
-			Where: map[credentials.Where]string{
-				credentials.WhereHomeFile:       "home_file",
-				credentials.WhereRepositoryFile: "repository_file",
-				credentials.WhereEnvironment:    "environment",
-			}[source.Where],
-			File: map[credentials.Where]string{
-				credentials.WhereHomeFile:       place,
-				credentials.WhereRepositoryFile: place,
-				credentials.WhereEnvironment:    "",
-			}[source.Where],
-			What: sanitize.Line(source.What),
-			Fix:  source.Fix(),
+			Where: source.Where.Spelled(), File: source.Where.File(files, home),
+			What: sanitize.Line(source.What), Fix: source.Fix(),
 		})
 	}
 

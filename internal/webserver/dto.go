@@ -413,20 +413,10 @@ func storeShown(store config.CredentialStore) *api.CredentialStore {
 // written from home where it is one, its key or variable, and what to do
 // about it.
 func ignoredCredentialDTO(source credentials.IgnoredSource, files config.Files, home string) api.IgnoredCredential {
-	place := source.Place(files, home)
-
 	return api.IgnoredCredential{
-		Where: map[credentials.Where]api.IgnoredCredentialWhere{
-			credentials.WhereHomeFile:       api.IgnoredCredentialWhereHomeFile,
-			credentials.WhereRepositoryFile: api.IgnoredCredentialWhereRepositoryFile,
-			credentials.WhereEnvironment:    api.IgnoredCredentialWhereEnvironment,
-		}[source.Where],
-		File: map[credentials.Where]*string{
-			credentials.WhereHomeFile:       &place,
-			credentials.WhereRepositoryFile: &place,
-			credentials.WhereEnvironment:    nil,
-		}[source.Where],
-		What: source.What,
-		Fix:  source.Fix(),
+		Where: api.IgnoredCredentialWhere(source.Where.Spelled()),
+		File:  optional(source.Where.File(files, home)),
+		What:  source.What,
+		Fix:   source.Fix(),
 	}
 }
