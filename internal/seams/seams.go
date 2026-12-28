@@ -349,6 +349,16 @@ type Settings struct {
 	// directory was wired, by key and file, never value; none where there
 	// is no keychain. A switch, a setup or a save reads them again.
 	Ignored credentials.Ignored
+	// Onlookers is everyone other than the service a credential is for who
+	// can see it, or a request carrying it, here: a proxy, a bundle of
+	// certificates, a Slack address and, where the files keep credentials,
+	// each one they hold, by variable, key and host, never a credential; as
+	// the directory's configuration and the environment named them when it
+	// was wired. A switch, a setup or a save reads them again.
+	Onlookers credentials.Onlookers
+	// Lookout is where Onlookers were looked for, which a hand edit of the
+	// files taken up looks at again; none where no keychain was looked for.
+	Lookout credentials.Lookout
 }
 
 // Setup is what a surface asks to set up a first configuration file where

@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"runtime"
 	"strings"
 	"time"
 
@@ -111,7 +112,8 @@ func ConnectAt(ctx context.Context, cmd *cobra.Command, dir string, requestLog *
 	where := process.Locate(ctx, dir)
 	deps, controls := process.Deps(ctx, cfg, where, requestLog)
 
-	deps.Settings.Ignored = loaded.Ignored
+	deps.Settings.Ignored, deps.Settings.Onlookers = loaded.Ignored, loaded.Onlookers
+	deps.Settings.Lookout = loaded.Lookout
 
 	if DryRunRequested(cmd) {
 		deps.Store = process.ReadOnlyStore(cfg, where)
@@ -126,12 +128,15 @@ func ConnectAt(ctx context.Context, cmd *cobra.Command, dir string, requestLog *
 // Credentialed is the configuration that applies in a directory as the
 // files hold it, Read, which a save writes back so; as every surface shows
 // it where credentials are kept here, Shown; every source of a credential a
-// keychain leaves unread there, Ignored, which the wiring never reads; and
-// what was found of the machine's keychain, Keychain, which says where
-// credentials are kept.
+// keychain leaves unread there, Ignored, which the wiring never reads;
+// everyone else who can see a credential there, Onlookers, as Lookout looks
+// for them; and what was found of the machine's keychain, Keychain, which
+// says where credentials are kept.
 type Credentialed struct {
 	Read, Shown config.Config
 	Ignored     credentials.Ignored
+	Onlookers   credentials.Onlookers
+	Lookout     credentials.Lookout
 	Keychain    keychain.Finding
 }
 
@@ -161,7 +166,12 @@ func LoadCredentialed(ctx context.Context, process wiring.Environment, dir strin
 	shown, ignored, err := credentials.Apply(cfg, store)
 	ignored = append(ignored, credentials.InEnvironment(store, process.Getenv)...)
 
-	return Credentialed{Read: cfg, Shown: shown, Ignored: ignored, Keychain: found}, err
+	lookout := credentials.Lookout{Store: store, Getenv: process.Getenv, GOOS: runtime.GOOS}
+
+	return Credentialed{
+		Read: cfg, Shown: shown, Ignored: ignored, Keychain: found,
+		Onlookers: lookout.Onlookers(cfg), Lookout: lookout,
+	}, err
 }
 
 // WithSetup is the connection offering a first run where it works, with the
