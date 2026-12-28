@@ -22,6 +22,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/setup"
 	"github.com/jacob-delgado/workflow/internal/slackauth"
 	"github.com/jacob-delgado/workflow/internal/store"
+	"github.com/jacob-delgado/workflow/internal/tui"
 )
 
 // Exit statuses, so a script can tell one kind of failure from another
@@ -87,7 +88,7 @@ func (f exitFamily) holds(err error) bool {
 func exitFamilies() []exitFamily {
 	return []exitFamily{
 		{status: exitUsage, members: []error{
-			cmdkit.ErrUsage, cmdkit.ErrNoTerminal, errLoginBlank,
+			cmdkit.ErrUsage, cmdkit.ErrNoTerminal, tui.ErrNoTerminal, errLoginBlank,
 			issues.ErrCommentBlank, issues.ErrStatusBlank, issues.ErrAssigneeBlank,
 			issues.ErrDurationBlank, issues.ErrWorklogOnForge,
 		}},

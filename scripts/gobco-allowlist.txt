@@ -84,3 +84,15 @@ internal/proc/proc.go recordStop any 1 err == nil
 # of a descriptor the process holds fails only for a fault no test can cause
 # without a seam to fake the file.
 internal/config/layers.go readTrusted any 1 err == nil
+
+# The interface with no terminal to take keys from: standard input is a file
+# that is none, and the process has no terminal of its own to open in its
+# place. Only a process with no controlling terminal reaches it, which a test
+# makes as a child in a session of its own (TestRunWithNoTerminalAtAllSaysSo),
+# since in-process the open would take over the terminal the tests run in,
+# where there is one; and gobco counts no child process. So the file that is
+# no terminal is seen there alone, the open's failure with it, and Run's arm
+# that passes that failure on.
+internal/tui/tui.go keysFrom any 1 term.IsTerminal(int(file.Fd()))
+internal/tui/tui.go keysFrom any 1 err != nil
+internal/tui/tui.go Run any 1 err != nil

@@ -8,6 +8,7 @@ package tui
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -161,6 +162,11 @@ func New(cfg config.Config, loadErr error, deps Deps) Model {
 	return model
 }
 
+// ErrNoTerminal reports an interface with no terminal to take keys from: its
+// input is a file that is none, a pipe or /dev/null, and the process has no
+// terminal of its own to open in its place.
+var ErrNoTerminal = errors.New("no terminal to take keys from")
+
 // Run starts the interface, reading keys from in — or from the terminal the
 // process runs on, when in is a file that is not one — and drawing on out, and
 // blocks until the user quits, or switches directory, which Next says. The
@@ -174,10 +180,16 @@ func New(cfg config.Config, loadErr error, deps Deps) Model {
 // or SIGTERM through the context, and ctrl+c reaches it as a key. The
 // alternate screen and mouse mode are set declaratively in View, as v2 asks.
 func Run(ctx context.Context, model Model, in io.Reader, out io.Writer) (Next, error) {
+	keys, closeKeys, err := keysFrom(in)
+	if err != nil {
+		return Next{}, err
+	}
+	defer closeKeys()
+
 	session, end := context.WithCancel(ctx)
 	defer end()
 
-	options := append(keysFrom(in), tea.WithOutput(out), tea.WithContext(ctx), tea.WithoutSignalHandler())
+	options := append([]tea.ProgramOption{keys}, tea.WithOutput(out), tea.WithContext(ctx), tea.WithoutSignalHandler())
 	options = append(options, model.programOptions...)
 
 	ended, err := tea.NewProgram(model.WithLifetime(ctx).WithContext(session), options...).Run()
@@ -194,22 +206,33 @@ func Run(ctx context.Context, model Model, in io.Reader, out io.Writer) (Next, e
 	return final.next, nil
 }
 
-// keysFrom is where the program reads keys: from input, unless input is a
-// file that is not a terminal — the pipe or /dev/null standard input may be —
-// which holds no keys. Then it names no input, and Bubble Tea opens the
-// terminal the process runs on, as it does by default: `workflow < /dev/null`
-// still takes keys from the person at it, and an editor the interface hands
-// off to gets that terminal rather than the pipe.
-func keysFrom(input io.Reader) []tea.ProgramOption {
+// keysFrom is where the program reads keys, and how to close what it opened
+// for them: from input, unless input is a file that is not a terminal — the
+// pipe or /dev/null standard input may be — which holds no keys. Then it is
+// the terminal the process runs on, opened here as Bubble Tea would open it
+// by default: `workflow < /dev/null` still takes keys from the person at it,
+// and an editor the interface hands off to gets that terminal rather than the
+// pipe. A process with no terminal to open is ErrNoTerminal, said before the
+// program starts rather than as Bubble Tea's failure to open one.
+func keysFrom(input io.Reader) (tea.ProgramOption, func(), error) {
 	// Only a child process with no terminal reaches a file that is none, and
 	// gobco counts no child process, so its report lists this check as never
-	// false though a test fails when either arm breaks.
+	// false, and the open below as never run, though a test fails when either
+	// arm breaks.
 	file, isFile := input.(*os.File)
-	if isFile && !term.IsTerminal(int(file.Fd())) {
-		return nil
+	if !isFile || term.IsTerminal(int(file.Fd())) {
+		return tea.WithInput(input), func() {}, nil
 	}
 
-	return []tea.ProgramOption{tea.WithInput(input)}
+	keys, screen, err := tea.OpenTTY()
+	if err != nil {
+		return nil, nil, fmt.Errorf("%w: %w", ErrNoTerminal, err)
+	}
+
+	return tea.WithInput(keys), func() {
+		_ = keys.Close()
+		_ = screen.Close()
+	}, nil
 }
 
 // Init implements tea.Model: it starts every load the panes need. Each runs

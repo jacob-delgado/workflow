@@ -230,7 +230,19 @@ func (s surfaces) open(cmd *cobra.Command, flags cmdkit.RootFlags) error {
 		return serveWeb(cmd, conn, s.serveAt, flags)
 	}
 
-	return runInterfaces(cmd, s.run, conn, flags.DryRun)
+	return withoutATerminal(runInterfaces(cmd, s.run, conn, flags.DryRun))
+}
+
+// withoutATerminal is err with what to run instead where the interface had no
+// terminal to take keys from, as a program running bare workflow meets: a
+// command, which the guide for a program names.
+func withoutATerminal(err error) error {
+	if !errors.Is(err, tui.ErrNoTerminal) {
+		return err
+	}
+
+	return fmt.Errorf("%w; bare workflow opens the terminal interface, so run it at a terminal, or run one of "+
+		"its commands instead: workflow help agents says which", err)
 }
 
 // interfaceInput bundles what opening the terminal interface needs, so the
