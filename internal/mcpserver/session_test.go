@@ -92,6 +92,9 @@ const (
 	onIt             = "On it"
 	statusDone       = "Done"
 	mainBranch       = "main"
+	startedBranch    = "feat/PROJ-7-redact-tokens"
+	originRemote     = "origin"
+	originMain       = "origin/main"
 )
 
 // readDeps are deps granting reads alone, over seams, with the default

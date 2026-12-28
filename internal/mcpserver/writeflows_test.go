@@ -71,7 +71,7 @@ func writingDeps(made *writes) mcpserver.Deps {
 func startingGit(made *writes) seams.Git {
 	return seams.Git{
 		Branch: func(context.Context) (gitrepo.Branch, error) {
-			return gitrepo.Branch{Name: mainBranch, Base: "origin/main", BaseRemote: "origin"}, nil
+			return gitrepo.Branch{Name: mainBranch, Base: originMain, BaseRemote: originRemote}, nil
 		},
 		Branches: func(context.Context) ([]string, error) { return []string{mainBranch}, nil },
 		CreateBranch: func(_ context.Context, name, start string) error {
