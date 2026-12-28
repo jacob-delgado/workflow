@@ -187,12 +187,14 @@ func (s *server) GetReview(ctx context.Context, _ api.GetReviewRequestObject) (a
 	return api.GetReview200JSONResponse(review), nil
 }
 
-// readReview is the checked-out branch's pull request and its CI, or none found
-// when no repository or forge is configured: the read behind GET /api/review.
-// Without a forge the branch is not read, since nothing would ask about it.
+// readReview is the checked-out branch's pull request and its CI, and whether
+// it was announced at the moment it is at, as the event stream reads it, or
+// none found when no repository or forge is configured: the read behind GET
+// /api/review. Without a forge the branch is not read, since nothing would
+// ask about it.
 func (s *server) readReview(ctx context.Context) (api.Review, error) {
 	if s.deps.Git.Branch == nil || s.deps.Forge.FindPullRequest == nil {
-		return api.Review{Found: false}, nil
+		return report.Review(report.ReviewRead{}), nil
 	}
 
 	branch, err := s.deps.Git.Branch(ctx)
@@ -201,8 +203,14 @@ func (s *server) readReview(ctx context.Context) (api.Review, error) {
 	}
 
 	read, err := s.readForge(ctx, branch)
+	if err != nil {
+		return api.Review{}, err
+	}
 
-	return s.reviewDTO(branch, read), err
+	review := s.reviewDTO(branch, read)
+	review.Announced = s.reviewAnnounced(ctx, read)
+
+	return review, nil
 }
 
 // forgeRead is what one read of the forge found for a branch, in the forge's
