@@ -57,7 +57,10 @@ MESSAGING — SLACK, TEAMS, DISCORD OR A PLAIN WEBHOOK
   1. Go to https://api.slack.com/apps and create an app in your workspace.
   2. Turn on Incoming Webhooks, then "Add New Webhook to Workspace" and pick
      the channel it will post to.
-  3. Put the URL in ` + config.FileName + ` as messaging.webhook_url.
+  3. Where there is a keychain (macOS, or Linux with secret-tool and a Secret
+     Service), keep the URL there with "workflow secret set webhook <name>"
+     and set messaging.webhook to that name; where there is none, put it in
+     ` + config.FileName + ` as messaging.webhook_url.
 
   The webhook is bound to the channel you picked, so messaging.channel does not
   apply. Treat the URL like a password: anyone holding it can post there.
