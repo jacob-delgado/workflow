@@ -238,5 +238,5 @@ export const mockSnapshot: Snapshot = {
   // so the header, the Issues rows and the issue's Tasks card each show one.
   tasks: mockTasksSummary,
   // A Mac whose keychain keeps the credentials, with nothing left outside it.
-  credentials: { store: 'keychain', ignored: [] },
+  credentials: { store: 'keychain', ignored: [], onlookers: [] },
 }

@@ -4363,11 +4363,12 @@ components:
     Credentials:
       type: object
       description: >-
-        Where workflow keeps credentials here, and each source of one the
+        Where workflow keeps credentials here, each source of one the
         configuration files name that a keychain leaves ignored in the
-        configuration in effect: a switch, a setup, a save in Settings, or
-        an edit of the file the server takes up, reads it again.
-      required: [ignored]
+        configuration in effect, and everyone besides its services who can
+        see a credential here: a switch, a setup, a save in Settings, or an
+        edit of the file the server takes up, reads them again.
+      required: [ignored, onlookers]
       properties:
         store:
           description: >-
@@ -4381,6 +4382,13 @@ components:
             by where it is, then what it is, each once; empty where there is
             no keychain, or nothing for one to ignore.
           items: {$ref: "#/components/schemas/IgnoredCredential"}
+        onlookers:
+          type: array
+          description: >-
+            Everyone besides its services who can see a credential, or a
+            request carrying one, here: by how each watches, then where it
+            is set, then what sets it, each once; empty where there is none.
+          items: {$ref: "#/components/schemas/Onlooker"}
       additionalProperties: false
 
     IgnoredCredential:
@@ -4416,6 +4424,71 @@ components:
             sentence closes the warning a command prints, and doctor prints it
             under the source.
           example: "Keep it with `workflow secret set jira`, then remove it from there."
+      additionalProperties: false
+
+    Onlooker:
+      type: object
+      description: >-
+        Someone besides its services who can see a credential, or a request
+        carrying one: how it watches, where it is set, the file written from
+        your home where it is one, what sets it, a variable or a key of that
+        file, what it is at, and what it sees and what to do about it, in
+        sentences of their own. It carries no credential, and no login a
+        proxy's or an address's URL may hold.
+      required: [watch, where, what, seen, fix]
+      properties:
+        watch:
+          type: string
+          description: >-
+            proxy is a proxy every request with a credential goes through to
+            a host NO_PROXY does not name; certificates, a bundle of
+            certificates workflow trusts in place of, or beside, the
+            system's; slack_address, an address off this machine the files
+            send the Slack secrets to, where messaging posts to Slack with a
+            user token; readable, a credential a file or a variable holds
+            where there is no keychain, which every program you run can read.
+          enum: [proxy, certificates, slack_address, readable]
+        where:
+          type: string
+          description: >-
+            home_file is the home directory's .workflow.json, repository_file
+            the repository's, environment the environment workflow runs in.
+          enum: [home_file, repository_file, environment]
+        file:
+          type: string
+          description: >-
+            The file it is set in, written from your home with ~ where it is
+            under it; absent for the environment.
+          example: "~/.workflow.json"
+        what:
+          type: string
+          description: The variable or the key that sets it, never its value.
+          example: $HTTPS_PROXY
+        at:
+          type: string
+          description: >-
+            The host and port of a proxy or an address, without the login it
+            may carry, or the path of a bundle of certificates; absent for a
+            readable credential.
+          example: proxy.example.com:3128
+        seen:
+          type: string
+          description: >-
+            What it is and what it sees, in a sentence of its own, as doctor's
+            Seen by row says it.
+          example: >-
+            $HTTPS_PROXY, the proxy proxy.example.com:3128, carries each
+            request workflow sends with a credential to a host NO_PROXY does
+            not name, and can read the credential where this machine trusts a
+            certificate the proxy holds.
+        fix:
+          type: string
+          description: >-
+            What to do about it, in a sentence of its own, as doctor prints
+            it under the row.
+          example: >-
+            Unset it, or name each service's host in NO_PROXY, with forge.host
+            set to the forge's, unless you trust that proxy.
       additionalProperties: false
 
     Seed:

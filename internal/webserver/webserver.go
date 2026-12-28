@@ -203,6 +203,11 @@ type server struct {
 	// save leaves it standing, since it reopens the server, which the wiring
 	// lists afresh.
 	ignored credentials.Ignored
+	// onlookers is everyone besides its services who can see a credential
+	// here, under mu with cfg, as ignored is: the wiring's list until a hand
+	// edit taken up reads the file's credentials again, beside what the
+	// environment set.
+	onlookers credentials.Onlookers
 
 	// indexWrites queues the page's index writes (a stage, a commit, a new
 	// branch, a checkout): git lets one process write the index at a time,

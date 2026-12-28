@@ -411,6 +411,51 @@ func (e MessagingDestinationKind) Valid() bool {
 	}
 }
 
+// Defines values for OnlookerWatch.
+const (
+	OnlookerWatchCertificates OnlookerWatch = "certificates"
+	OnlookerWatchProxy        OnlookerWatch = "proxy"
+	OnlookerWatchReadable     OnlookerWatch = "readable"
+	OnlookerWatchSlackAddress OnlookerWatch = "slack_address"
+)
+
+// Valid indicates whether the value is a known member of the OnlookerWatch enum.
+func (e OnlookerWatch) Valid() bool {
+	switch e {
+	case OnlookerWatchCertificates:
+		return true
+	case OnlookerWatchProxy:
+		return true
+	case OnlookerWatchReadable:
+		return true
+	case OnlookerWatchSlackAddress:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OnlookerWhere.
+const (
+	OnlookerWhereEnvironment    OnlookerWhere = "environment"
+	OnlookerWhereHomeFile       OnlookerWhere = "home_file"
+	OnlookerWhereRepositoryFile OnlookerWhere = "repository_file"
+)
+
+// Valid indicates whether the value is a known member of the OnlookerWhere enum.
+func (e OnlookerWhere) Valid() bool {
+	switch e {
+	case OnlookerWhereEnvironment:
+		return true
+	case OnlookerWhereHomeFile:
+		return true
+	case OnlookerWhereRepositoryFile:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for OwnerTagKind.
 const (
 	OwnerTagKindTeam OwnerTagKind = "team"
@@ -1581,10 +1626,13 @@ type CreatedWorktree struct {
 // CredentialStore Where workflow keeps credentials here: keychain is the macOS keychain, secret_service a Linux desktop's Secret Service, which a source the files, the environment or a program would give is ignored beside; files is the configuration files, the environment and programs, where there is no keychain.
 type CredentialStore string
 
-// Credentials Where workflow keeps credentials here, and each source of one the configuration files name that a keychain leaves ignored in the configuration in effect: a switch, a setup, a save in Settings, or an edit of the file the server takes up, reads it again.
+// Credentials Where workflow keeps credentials here, each source of one the configuration files name that a keychain leaves ignored in the configuration in effect, and everyone besides its services who can see a credential here: a switch, a setup, a save in Settings, or an edit of the file the server takes up, reads them again.
 type Credentials struct {
 	// Ignored Each source a keychain leaves unread, never read, run or moved, by where it is, then what it is, each once; empty where there is no keychain, or nothing for one to ignore.
 	Ignored []IgnoredCredential `json:"ignored"`
+
+	// Onlookers Everyone besides its services who can see a credential, or a request carrying one, here: by how each watches, then where it is set, then what sets it, each once; empty where there is none.
+	Onlookers []Onlooker `json:"onlookers"`
 
 	// Store Where credentials are kept; absent where no one has looked for a keychain, as for a session cut short before it could.
 	Store *CredentialStore `json:"store,omitempty"`
@@ -2138,6 +2186,46 @@ type MovedIssue struct {
 	// Status Example: In Review
 	Status string `json:"status"`
 }
+
+// Onlooker Someone besides its services who can see a credential, or a request carrying one: how it watches, where it is set, the file written from your home where it is one, what sets it, a variable or a key of that file, what it is at, and what it sees and what to do about it, in sentences of their own. It carries no credential, and no login a proxy's or an address's URL may hold.
+type Onlooker struct {
+	// At The host and port of a proxy or an address, without the login it may carry, or the path of a bundle of certificates; absent for a readable credential.
+	//
+	// Example: proxy.example.com:3128
+	At *string `json:"at,omitempty"`
+
+	// File The file it is set in, written from your home with ~ where it is under it; absent for the environment.
+	//
+	// Example: ~/.workflow.json
+	File *string `json:"file,omitempty"`
+
+	// Fix What to do about it, in a sentence of its own, as doctor prints it under the row.
+	//
+	// Example: Unset it, or name each service's host in NO_PROXY, with forge.host set to the forge's, unless you trust that proxy.
+	Fix string `json:"fix"`
+
+	// Seen What it is and what it sees, in a sentence of its own, as doctor's Seen by row says it.
+	//
+	// Example: $HTTPS_PROXY, the proxy proxy.example.com:3128, carries each request workflow sends with a credential to a host NO_PROXY does not name, and can read the credential where this machine trusts a certificate the proxy holds.
+	Seen string `json:"seen"`
+
+	// Watch proxy is a proxy every request with a credential goes through to a host NO_PROXY does not name; certificates, a bundle of certificates workflow trusts in place of, or beside, the system's; slack_address, an address off this machine the files send the Slack secrets to, where messaging posts to Slack with a user token; readable, a credential a file or a variable holds where there is no keychain, which every program you run can read.
+	Watch OnlookerWatch `json:"watch"`
+
+	// What The variable or the key that sets it, never its value.
+	//
+	// Example: $HTTPS_PROXY
+	What string `json:"what"`
+
+	// Where home_file is the home directory's .workflow.json, repository_file the repository's, environment the environment workflow runs in.
+	Where OnlookerWhere `json:"where"`
+}
+
+// OnlookerWatch proxy is a proxy every request with a credential goes through to a host NO_PROXY does not name; certificates, a bundle of certificates workflow trusts in place of, or beside, the system's; slack_address, an address off this machine the files send the Slack secrets to, where messaging posts to Slack with a user token; readable, a credential a file or a variable holds where there is no keychain, which every program you run can read.
+type OnlookerWatch string
+
+// OnlookerWhere home_file is the home directory's .workflow.json, repository_file the repository's, environment the environment workflow runs in.
+type OnlookerWhere string
 
 // OpenPullRequestRequest The pull request to open for the checked-out branch.
 type OpenPullRequestRequest struct {
@@ -2720,7 +2808,7 @@ type Snapshot struct {
 	// Example: ["feat","fix","docs"]
 	CommitTypes []string `json:"commit_types"`
 
-	// Credentials Where workflow keeps credentials here, and each source of one the configuration files name that a keychain leaves ignored in the configuration in effect: a switch, a setup, a save in Settings, or an edit of the file the server takes up, reads it again.
+	// Credentials Where workflow keeps credentials here, each source of one the configuration files name that a keychain leaves ignored in the configuration in effect, and everyone besides its services who can see a credential here: a switch, a setup, a save in Settings, or an edit of the file the server takes up, reads them again.
 	Credentials Credentials `json:"credentials"`
 
 	// Here The directory the server works in, as an absolute path, so a page notices a switch made elsewhere and reads again.

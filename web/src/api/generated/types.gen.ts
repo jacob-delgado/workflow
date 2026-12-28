@@ -1020,7 +1020,7 @@ export type Snapshot = {
 };
 
 /**
- * Where workflow keeps credentials here, and each source of one the configuration files name that a keychain leaves ignored in the configuration in effect: a switch, a setup, a save in Settings, or an edit of the file the server takes up, reads it again.
+ * Where workflow keeps credentials here, each source of one the configuration files name that a keychain leaves ignored in the configuration in effect, and everyone besides its services who can see a credential here: a switch, a setup, a save in Settings, or an edit of the file the server takes up, reads them again.
  */
 export type Credentials = {
     /**
@@ -1031,6 +1031,10 @@ export type Credentials = {
      * Each source a keychain leaves unread, never read, run or moved, by where it is, then what it is, each once; empty where there is no keychain, or nothing for one to ignore.
      */
     ignored: Array<IgnoredCredential>;
+    /**
+     * Everyone besides its services who can see a credential, or a request carrying one, here: by how each watches, then where it is set, then what sets it, each once; empty where there is none.
+     */
+    onlookers: Array<Onlooker>;
 };
 
 /**
@@ -1051,6 +1055,40 @@ export type IgnoredCredential = {
     what: string;
     /**
      * What to do about the source, in a sentence of its own: keep the credential with the command that keeps its kind, then take it out of where it is. A command it names is between backticks. The same sentence closes the warning a command prints, and doctor prints it under the source.
+     */
+    fix: string;
+};
+
+/**
+ * Someone besides its services who can see a credential, or a request carrying one: how it watches, where it is set, the file written from your home where it is one, what sets it, a variable or a key of that file, what it is at, and what it sees and what to do about it, in sentences of their own. It carries no credential, and no login a proxy's or an address's URL may hold.
+ */
+export type Onlooker = {
+    /**
+     * proxy is a proxy every request with a credential goes through to a host NO_PROXY does not name; certificates, a bundle of certificates workflow trusts in place of, or beside, the system's; slack_address, an address off this machine the files send the Slack secrets to, where messaging posts to Slack with a user token; readable, a credential a file or a variable holds where there is no keychain, which every program you run can read.
+     */
+    watch: 'proxy' | 'certificates' | 'slack_address' | 'readable';
+    /**
+     * home_file is the home directory's .workflow.json, repository_file the repository's, environment the environment workflow runs in.
+     */
+    where: 'home_file' | 'repository_file' | 'environment';
+    /**
+     * The file it is set in, written from your home with ~ where it is under it; absent for the environment.
+     */
+    file?: string;
+    /**
+     * The variable or the key that sets it, never its value.
+     */
+    what: string;
+    /**
+     * The host and port of a proxy or an address, without the login it may carry, or the path of a bundle of certificates; absent for a readable credential.
+     */
+    at?: string;
+    /**
+     * What it is and what it sees, in a sentence of its own, as doctor's Seen by row says it.
+     */
+    seen: string;
+    /**
+     * What to do about it, in a sentence of its own, as doctor prints it under the row.
      */
     fix: string;
 };
