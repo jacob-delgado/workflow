@@ -150,7 +150,13 @@ focused again:
   a save that reopens it: where a keychain keeps credentials, which sources of
   one the files name that it ignores, by key and file, never by value —
   *Ignoring 2 credentials outside the keychain (workflow doctor lists them):
-  jira.token in ~/.workflow.json; …* — the directory's own, never one left.
+  jira.token in ~/.workflow.json; …* — the directory's own, never one left;
+  then who besides its services can see a credential here, a proxy, a bundle
+  of certificates, a Slack address off this machine or, where there is no
+  keychain, each credential a file or a variable holds, by variable, key and
+  host, never by value or login — *2 others can see a credential here
+  (workflow doctor lists them): $HTTPS_PROXY, the proxy
+  proxy.example.com:3128; …*.
   Where that row would leave the focused pane fewer than four rows, as at 80
   by 24, the result takes the bottom row instead, and a search being typed
   shares it with its keys.
