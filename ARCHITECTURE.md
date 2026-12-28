@@ -485,7 +485,8 @@ exist only to hold a line:
   port and scheme — so an HTTPS→HTTP redirect on the same host would leak the
   token to a plaintext hop.
 - **The web server is loopback-only and guarded.** It binds `127.0.0.1` alone,
-  on port 13579 unless `--port` names another, and its request boundary
+  on port 13579 unless `--port` names another, and with `--socket` a Unix
+  socket beside it in a directory only its user can open; its request boundary
   (`internal/webserver/edge`) rejects any request whose `Host` is not a loopback
   host (closing DNS-rebinding), requires a state-changing request that carries
   an `Origin` to be same-origin (closing cross-origin CSRF from a co-resident

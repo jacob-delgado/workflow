@@ -976,7 +976,7 @@ takes a name, a tier, `read`, `local` or `notify`, and the hours it lasts,
 went to, which only you can read, and the page never holds the session's
 token. Each live session is listed with its tier and when it ends, and
 **Revoke…** asks first, below the list. Under `--dry-run` handing over is
-held back.
+held back. [Agent sessions](#agent-sessions) says what one may do.
 
 ## What stays in the terminal
 
@@ -1123,3 +1123,70 @@ or stopping it is a `409` too, and a stop refused changes nothing.
 The issue writes sit under `/api/issues/{key}/`: `GET` and `POST transitions`
 list the status changes with the fields each needs and make one,
 `PUT assignee` assigns it, and `POST worklog` logs work on a Jira issue.
+
+## Agent sessions
+
+The session `workflow --web` prints acts as you in full: whoever holds it
+can make every write, credentials and all. An **agent session** is a
+narrower one, for a program you hand it to, such as a coding agent. Hand
+one over in Settings' **Agent sessions**, or as the owner with `POST
+/api/agent-sessions`:
+
+```sh
+curl -s -H "Authorization: Bearer $session" -H 'Content-Type: application/json' \
+  -d '{"name":"claude","tier":"notify","hours":4}' http://127.0.0.1:13579/api/agent-sessions
+```
+
+The answer names the session and the file it was written to, never its
+token. The file, only you can read, holds what the program needs: the
+session's `id`, `name`, `tier` and `expires`, the `url` the API is served
+at, the `socket` where `--socket` serves one, and the `token` it presents
+as `Authorization: Bearer <token>`. It is
+`agent-<id>.json` in `~/Library/Application Support/workflow` on macOS and
+in `$XDG_RUNTIME_DIR/workflow` on Linux. Point the program at the file, not
+at the token:
+
+```sh
+file=$XDG_RUNTIME_DIR/workflow/agent-K7QF2M9XWA.json
+curl -s -H "Authorization: Bearer $(jq -r .token "$file")" "$(jq -r .url "$file")/api/session"
+```
+
+**What it may do.** An agent session reads everything, the event stream
+and `GET /api/openapi.yaml` included, and makes a write only up to the tier
+it was granted. Each operation's `x-tier` in the contract says how far it
+reaches: `read` changes nothing; `local` changes only this machine, the
+repository, its branches and commits, the store and Taskwarrior; `notify`
+writes to the tracker or the forge as well, a comment, a push, a pull
+request. A write past the session's tier is refused `403` with code
+`not_granted`, whose detail says the ceiling is why. An announcement and
+the Summary's post (`broadcast`), a merge, a discard and the local data's
+removal (`irreversible`), and a change to the configuration, a setup, a
+switch of directory, the desktop's folder dialog and handing over or
+revoking an agent session (`credential`) are the owner's alone: no agent
+session is granted them, and the detail says only the owner makes them. A
+pull request an agent session opens is never announced on its own, even
+with `messaging.auto_announce` on: you announce it from your page.
+
+**When it ends.** An agent session ends when it expires, when you revoke
+it, or when the run stops, whichever comes first, and its file is taken
+away as it is revoked or the run stops. A request presenting it after that
+is answered `401`, saying the agent session has ended, and a read it holds
+open, the event stream among them, ends with it. A write it made before
+goes on to its end, as one a closed page made does.
+
+**What it does not do.** An agent session bounds what a program does
+through `workflow --web`, and keeps your own session from it. It keeps
+nothing from a program that runs as you on this machine: such a program
+can read the file, the address the server printed and every credential
+workflow keeps, as the security policy's [Programs you run as
+yourself](https://github.com/jacob-delgado/workflow/blob/main/SECURITY.md#programs-you-run-as-yourself)
+says. It bounds the program only where the socket is its one way in: an
+agent in a container or a virtual machine with no keychain and no
+`~/.workflow.json` of yours, reaching the API through the socket mounted
+into it, with the file's token. Even there, it bounds the program only
+while it cannot write the repository the server works in: workflow runs
+that repository's git configuration, its hooks and its `lefthook.yml` as
+you, on a read such as the changes' as on a commit or a hook's run, so an
+agent with the repository mounted to write in runs what it likes as you,
+whatever its tier. Where it should be bounded, mount the repository into
+its container read-only.
