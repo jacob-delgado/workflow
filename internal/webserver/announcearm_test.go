@@ -18,12 +18,19 @@ import (
 	"github.com/jacob-delgado/workflow/internal/forge"
 	"github.com/jacob-delgado/workflow/internal/loop"
 	"github.com/jacob-delgado/workflow/internal/proc"
+	"github.com/jacob-delgado/workflow/internal/tier"
 	"github.com/jacob-delgado/workflow/internal/webserver"
+	"github.com/jacob-delgado/workflow/internal/webserver/edge"
 	"github.com/jacob-delgado/workflow/internal/webserver/webtest"
 )
 
 // draftNotArmed is what an opened draft's answer says of its announcement.
 const draftNotArmed = "a draft is not announced; announce it once it is ready"
+
+// agentNotArmed is what a pull request an agent session opened says of its
+// announcement.
+const agentNotArmed = "an agent session opened this pull request, and only its owner announces one: " +
+	"announce it from the owner's page"
 
 // openingDeps are the forge world's deps with no pull request yet for the
 // branch, which opening one makes the one found; draft opens it as a draft.
@@ -228,6 +235,25 @@ func TestOpeningAPullRequestAnnouncedAlreadyArmsNothing(t *testing.T) {
 	if answer.Announcement != nil || answer.NotArmed != nil || heldAnnouncement(t, handler) != nil {
 		t.Errorf("announcement = %+v, not armed %q; want none armed and nothing said",
 			answer.Announcement, orEmpty(answer.NotArmed))
+	}
+}
+
+func TestAnAgentSessionsOpenedPullRequestArmsNothing(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	world := newForgeWorld()
+	handler, _ := webtest.ServeAgent(t,
+		webserver.World{Deps: openingDeps(world, false), Config: webhookConfig(), Info: webserver.Info{}},
+		edge.Grant{Name: "agent", Tier: tier.Notify})
+
+	// Act
+	answer := opened(t, handler)
+
+	// Assert
+	if answer.Announcement != nil || orEmpty(answer.NotArmed) != agentNotArmed || heldAnnouncement(t, handler) != nil {
+		t.Errorf("announcement = %+v, not armed %q; want none armed, saying %q",
+			answer.Announcement, orEmpty(answer.NotArmed), agentNotArmed)
 	}
 }
 
