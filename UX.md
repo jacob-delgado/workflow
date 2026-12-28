@@ -118,6 +118,7 @@ concept that needs a new word adds a row.
 | Finishing a Taskwarrior task | **Mark done** … **Marked done** |
 | The local stores | **Local data**, **Remove** … **Removed** |
 | A credential put in the keychain, and one outside it the keychain leaves unread | **Keep** … **kept in** the keychain; **ignored** |
+| Anyone besides its services who can see a credential, or a request carrying one: a proxy, certificates, a Slack address, a readable credential | **Seen by** (`doctor`'s rows); **can see a credential** (the footer's notice, the banner *Who else can see a credential*); **onlookers** (the JSON and the API) |
 | Reading again after a failure | **Try again** |
 | Reading | **Reading …** |
 | `esc` | **discard** when it drops work, **close** when it keeps it, **cancel** for an unsent form, **back** for a step inside a flow, **stay** at a guard, **skip** for an offer after a done act (the constants beside `everyPaneKeys`, `internal/tui/keys.go`) |
@@ -189,6 +190,7 @@ them.
 | Read the configuration | `config show` | Settings: `S` on the Repositories pane | Settings |
 | Keep a credential in the keychain | `secret set jira`, `secret set jira-header`, `secret set forge` or `secret set webhook`, the value at a hidden prompt, at a terminal alone; `secret remove` of the same, once confirmed there | Settings | Settings |
 | See which credentials the keychain ignores | a warning on stderr, once a run for each; `doctor` lists them | the footer's notice as it opens | a banner under the header |
+| See who else can see a credential | `doctor` lists them; a warning on stderr, once a run, for a Slack address off this machine alone | the footer's notice as it opens | a banner under the header |
 | Remove a stored credential or header | edit the file | Settings: `D`, after a last look | Settings: Remove…, after a confirm |
 | Change it, every section and list | edit the file | Settings, `ctrl+s` | Settings, Save changes |
 | Check the setup | `doctor [--online]` | a failure names `workflow doctor` | a failure names `workflow doctor` |
