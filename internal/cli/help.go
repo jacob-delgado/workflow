@@ -172,8 +172,10 @@ CREDENTIALS
   workflow slack login and workflow config init need one, and take no --yes.
   Never run them, never ask the person for a token, and never read the
   keychain (security, secret-tool) or a credential file. workflow doctor
-  says what is set up and what is missing; workflow doctor --online checks
-  each credential with its service.
+  says what is set up and what is missing, and on its Seen by rows who else
+  can see a credential: a proxy, certificates, a Slack address, a credential
+  any program can read; workflow doctor --online checks each credential with
+  its service.
 
   These rules, and the permissions a coding agent is given to keep them,
   limit what an agent does through workflow. They do not stop a program

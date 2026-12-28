@@ -51,14 +51,15 @@ type configFacts struct {
 }
 
 // credentialsFacts is where credentials are kept here, and why, every source
-// a keychain leaves unread, and the outcome of the online checks, or that
-// none were run.
+// a keychain leaves unread, everyone else who can see a credential, and the
+// outcome of the online checks, or that none were run.
 type credentialsFacts struct {
-	Store   string           `json:"store,omitempty"`
-	Why     string           `json:"why,omitempty"`
-	Ignored []ignoredFacts   `json:"ignored"`
-	Checked bool             `json:"checked"`
-	Results []credentialLine `json:"results,omitempty"`
+	Store     string           `json:"store,omitempty"`
+	Why       string           `json:"why,omitempty"`
+	Ignored   []ignoredFacts   `json:"ignored"`
+	Onlookers []onlookerFacts  `json:"onlookers"`
+	Checked   bool             `json:"checked"`
+	Results   []credentialLine `json:"results,omitempty"`
 }
 
 // runDoctorJSON writes the report as JSON and returns the same aggregate error
@@ -117,7 +118,8 @@ func credentialFacts(ctx context.Context, run doctorRun, remote string) (credent
 	store, _ := run.store.Spelled()
 	facts := credentialsFacts{
 		Store: store, Why: whyKept(run.keychain),
-		Ignored: ignoredAsData(run.ignored, run.cfg.Layers(), run.env.Process.Home),
+		Ignored:   ignoredAsData(run.ignored, run.cfg.Layers(), run.env.Process.Home),
+		Onlookers: onlookersAsData(run.onlookers, run.cfg.Layers(), run.env.Process.Home),
 	}
 
 	if !run.online {

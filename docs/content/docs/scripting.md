@@ -424,7 +424,14 @@ each source of a credential the keychain leaves unread, `where` —
 from your home, left out for the environment, `what`, its key or
 variable, never its value, and `fix`, what to do about it, the sentence the
 prose report prints under it, or `null` when there are none, which are warnings
-that leave the exit status alone; `checked`, and with `--online`,
+that leave the exit status alone; `onlookers`, everyone else who can see a
+credential, or a request carrying one, `watch` — `proxy`, `certificates`,
+`slack_address` or `readable` — `where` and `file`, as for `ignored`,
+`what`, the variable or key that sets it, `at`, the proxy's or the address's
+host, with its port where it names one, or the bundle's path, left out for a
+readable credential, never a
+credential or a login, and `fix`, or `null` when there are none, which are
+warnings too; `checked`, and with `--online`,
 `results`: `service`, `status` — `ok`, `missing`, `rejected`, `unreachable` or
 `unchecked` — and `detail`). It exits as the prose report does: a field missing,
 a value filled in wrong or a file other users can reach exits 3. A `rejected`

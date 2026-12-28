@@ -34,7 +34,26 @@ func webhookJira(path string) string {
 		"Tracker:       Jira at https://jira.example.com\n" +
 		"Jira:          https://jira.example.com (bearer token)\n" +
 		"Slack:         the channel its webhook is bound to (incoming webhook)\n" +
-		keptInFiles
+		keptInFiles +
+		seenBy(path, config.KeyJiraToken, config.KeyWebhookURL)
+}
+
+// seenBy is the report's Seen by row where the file at path holds each
+// credential keys names, and nothing else watches.
+func seenBy(path string, keys ...string) string {
+	var rows strings.Builder
+
+	label := "Seen by:      "
+	for _, key := range keys {
+		rows.WriteString(label + " " + key + " in " + path +
+			" can be read by every program you run as yourself, an agent among them.\n" +
+			"                 workflow keeps credentials in a keychain where it finds one; with none here, run a " +
+			"program you do not trust as another user, or in a container.\n")
+		label = "              "
+	}
+
+	return rows.String() +
+		"\nEach above can see a credential, or a request carrying one; what to do about one is under it.\n"
 }
 
 // reportHead is every section the report gives before the configuration's,
@@ -93,7 +112,8 @@ func TestDoctorReportsWhatIsMissingAndWrongWordForWord(t *testing.T) {
 		"Tracker:       Jira at https://jira.example.com\n"+
 		"Jira:          https://jira.example.com (bearer token)\n"+
 		"Slack:         (not set) (none)\n"+
-		keptInFiles+"\n"+
+		keptInFiles+
+		seenBy(path, config.KeyJiraToken)+"\n"+
 		"Missing:\n"+
 		"  - messaging.client_id (workflow slack login) or messaging.webhook_url\n\n"+
 		"Problems:\n"+
