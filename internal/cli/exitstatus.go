@@ -136,7 +136,7 @@ func refusalErrors() []error {
 		loop.ErrOperationStopped, loop.ErrNotOnFeatureBranch, loop.ErrNotMerged, loop.ErrNoBase,
 		loop.ErrUnpushedWork, loop.ErrMadeAfterMerge,
 		pr.ErrPullAlreadyOpen, pr.ErrNoCommitsToOpen, pr.ErrNoPullRequest,
-		errBranchExists, errFinishMoved, gitrepo.ErrNotFetched,
+		loop.ErrBranchExists, errFinishMoved, gitrepo.ErrNotFetched,
 		setup.ErrExists, gitrepo.ErrNotARepository, store.ErrNotCleaned,
 		messaging.ErrTooLong, loop.ErrNoTransition, loop.ErrNeedsFields,
 		loop.ErrCIFailed, armed.ErrNoCI, armed.ErrRunningTooLong, armed.ErrPullChanged, armed.ErrMergedFirst,

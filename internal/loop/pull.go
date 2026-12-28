@@ -25,6 +25,10 @@ var (
 	// has an open one. The error returned is a PullAlreadyOpenError, which carries
 	// that pull request.
 	ErrPullAlreadyOpen = errors.New("a pull request is already open for this branch")
+	// ErrNoSuchCheck is a check asked for by an id no check of the current
+	// pull request has, which is never read: the id is the asker's, and only
+	// a check the forge lists now is the forge's to answer for.
+	ErrNoSuchCheck = errors.New("no check of the current pull request has that id")
 )
 
 // PullAlreadyOpenError is ErrPullAlreadyOpen with the pull request that is
@@ -247,4 +251,48 @@ func JiraIssue(branch gitrepo.Branch, project string) (jira.Key, bool) {
 	}
 
 	return jira.Key(key.Key), true
+}
+
+// CheckSeams are what finding a check of the current pull request reads: the
+// checked-out branch, its pull request and that pull request's CI. A nil one
+// means there is none to read.
+type CheckSeams struct {
+	Branch          func(ctx context.Context) (gitrepo.Branch, error)
+	FindPullRequest func(ctx context.Context, branch string) (forge.PullRequest, bool, error)
+	CheckStatus     func(ctx context.Context, pull forge.PullRequest, head string) (forge.CI, error)
+}
+
+// CurrentCheck is the check with checkID among the current pull request's CI,
+// read afresh, or ErrNoSuchCheck where none has it, or there is no pull
+// request or no CI to read.
+func CurrentCheck(ctx context.Context, seams CheckSeams, checkID string) (forge.Check, error) {
+	if seams.Branch == nil || seams.FindPullRequest == nil || seams.CheckStatus == nil {
+		return forge.Check{}, ErrNoSuchCheck
+	}
+
+	branch, err := seams.Branch(ctx)
+	if err != nil {
+		return forge.Check{}, err
+	}
+
+	pull, found, err := seams.FindPullRequest(ctx, branch.Name)
+	if err != nil {
+		return forge.Check{}, err
+	}
+
+	if !found {
+		return forge.Check{}, ErrNoSuchCheck
+	}
+
+	status, err := seams.CheckStatus(ctx, pull, branch.Head)
+	if err != nil {
+		return forge.Check{}, err
+	}
+
+	index := slices.IndexFunc(status.Checks, func(check forge.Check) bool { return check.ID != "" && check.ID == checkID })
+	if index < 0 {
+		return forge.Check{}, ErrNoSuchCheck
+	}
+
+	return status.Checks[index], nil
 }
