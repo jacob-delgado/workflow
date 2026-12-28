@@ -216,20 +216,15 @@ func cutShort(ctx context.Context, program string, err error) error {
 }
 
 // environmentNames lists the variables that may hold a token for a host, in
-// order.
+// order: none on a forge workflow cannot name.
 func (r Resolver) environmentNames(kind Kind, host string) []string {
-	//nolint:exhaustive // KindUnknown has no variables on purpose; its lookup miss is the nil below.
 	namers := map[Kind]func(host string) []string{
-		KindGitHub: r.githubNames,
-		KindGitLab: r.gitlabNames,
+		KindGitHub:  r.githubNames,
+		KindGitLab:  r.gitlabNames,
+		KindUnknown: func(string) []string { return nil },
 	}
 
-	names, ok := namers[kind]
-	if !ok {
-		return nil
-	}
-
-	return names(host)
+	return namers[kind](host)
 }
 
 // githubNames reads GitHub's variables as gh does: its own two are for the
