@@ -46,7 +46,12 @@
 # workflow keeps or removes a credential only for the person at a terminal,
 # so those runs have one: script(1) makes it, for stdin alone, and what is
 # typed is written only once the terminal's echo is off, so it never echoes
-# back; stdout and stderr stay files, as every other run's do. script's own
+# back; stdout and stderr stay files, as every other run's do. The terminal
+# is set to read a line at a time, as a person's does, and its input stays
+# open until workflow exits: on macOS a question asked at the terminal
+# script made read the end of its input, not the "y" typed there, while a
+# hidden read, which sets line reading itself, took its line, and script
+# ends the terminal's input once its own runs out. script's own
 # flavor follows the system it runs on (util-linux's takes the command as one
 # line, BSD's, macOS's, as its arguments), whatever CANARY_SYSTEM says.
 #
@@ -174,8 +179,8 @@ at_terminal() {
     shift
   done
   shift
-  printf -v child 'stty -echo && : >%q && %q "$@" >%q 2>%q; printf %%s "$?" >%q' "${ready}" "${workflow}" \
-    "${out}/${name}.out" "${out}/${name}.err" "${out}/${name}.status"
+  printf -v child 'stty icanon -echo && : >%q && %q "$@" >%q 2>%q; printf %%s "$?" >%q' "${ready}" \
+    "${workflow}" "${out}/${name}.out" "${out}/${name}.err" "${out}/${name}.status"
   printf 'none' >"${out}/${name}.status"
   local terminal=(script -q /dev/null sh -c "${child}" sh "$@")
   if [[ "$(uname -s)" != Darwin ]]; then
@@ -187,6 +192,8 @@ at_terminal() {
     {
       while [[ ! -e "${ready}" ]] && ((waited++ < 300)); do sleep 0.1; done
       printf '%s' "${typed}"
+      waited=0
+      while [[ "$(<"${out}/${name}.status")" == none ]] && ((waited++ < 600)); do sleep 0.1; done
     } | env "${settings[@]}" HOME="${home}" TMPDIR="${tmp}" PATH="${stubs}:${PATH}" "${terminal[@]}"
   ) >/dev/null 2>&1 || true
 }
