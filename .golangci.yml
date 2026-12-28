@@ -41,6 +41,18 @@ linters:
           deny:
             - pkg: os/exec
               desc: run programs through internal/proc, the one place exec lives
+        # The Model Context Protocol's SDK is called from internal/mcpserver
+        # and nowhere else, its tests included: workflow mcp's command wires
+        # the seams to it without importing it, so the protocol's library,
+        # and every module it links, stays behind the one package that
+        # serves it.
+        go-sdk-only-in-mcpserver:
+          files:
+            - "$all"
+            - "!**/internal/mcpserver/**"
+          deny:
+            - pkg: github.com/modelcontextprotocol/go-sdk
+              desc: the protocol is served from internal/mcpserver alone; hand it the seams
         # internal/rlimit lowers a resource limit that holds for the whole
         # process, which is only safe around one call in a test that runs alone.
         # It also imports testing. So only tests may import it; a production path
@@ -204,6 +216,35 @@ linters:
             - github.com/jacob-delgado/workflow/internal/store
             - github.com/jacob-delgado/workflow/internal/taskwarrior
             - github.com/jacob-delgado/workflow/internal/workdirs
+        # internal/mcpserver is a surface beside the command line, the terminal
+        # and the web, over the same seams, so it sits beside them. strict
+        # mode allows the protocol's SDK and the schema library its tools are
+        # described with, the seams and the domain packages whose answers it
+        # reads, internal/loop and internal/report, whose flows and shapes it
+        # shares with the other surfaces, internal/tier for how far a tool
+        # reaches, internal/sanitize for the text a model reads, and
+        # internal/lifetime for the writes that outlast their call, so no
+        # terminal or web library drifts into it.
+        mcpserver-beside-the-surfaces:
+          list-mode: strict
+          files:
+            - "**/internal/mcpserver/**"
+            - "!$test"
+          allow:
+            - $gostd
+            - github.com/modelcontextprotocol/go-sdk/mcp
+            - github.com/google/jsonschema-go/jsonschema
+            - github.com/jacob-delgado/workflow/internal/api
+            - github.com/jacob-delgado/workflow/internal/config
+            - github.com/jacob-delgado/workflow/internal/forge
+            - github.com/jacob-delgado/workflow/internal/gitrepo
+            - github.com/jacob-delgado/workflow/internal/jira
+            - github.com/jacob-delgado/workflow/internal/lifetime
+            - github.com/jacob-delgado/workflow/internal/loop
+            - github.com/jacob-delgado/workflow/internal/report
+            - github.com/jacob-delgado/workflow/internal/sanitize
+            - github.com/jacob-delgado/workflow/internal/seams
+            - github.com/jacob-delgado/workflow/internal/tier
         # internal/setup is the first run all three surfaces ask for — the
         # command line at a prompt, the terminal and the web in a form — so it
         # sits below them, beside the domain packages it composes. strict mode

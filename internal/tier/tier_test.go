@@ -128,6 +128,7 @@ func TestEveryWriteHasItsTier(t *testing.T) {
 	t.Parallel()
 
 	want := map[tier.Write]tier.Tier{
+		tier.NoWrite:         tier.Read,
 		tier.CreateBranch:    tier.Local,
 		tier.AddComment:      tier.Notify,
 		tier.ChangeStatus:    tier.Notify,
@@ -148,5 +149,87 @@ func TestEveryWriteHasItsTier(t *testing.T) {
 				t.Errorf("%s's tier = %v, want %v (listed here: %v)", write, got, tiered, listed)
 			}
 		})
+	}
+}
+
+func TestOnlyReadChangesNothing(t *testing.T) {
+	t.Parallel()
+
+	for _, each := range rising() {
+		t.Run(each.String(), func(t *testing.T) {
+			t.Parallel()
+
+			// Act
+			readOnly := each.ReadOnly()
+
+			// Assert
+			if want := each == tier.Read; readOnly != want {
+				t.Errorf("%v read-only = %v, want %v", each, readOnly, want)
+			}
+		})
+	}
+}
+
+func TestNoWriteReadsAndDestroysNothing(t *testing.T) {
+	t.Parallel()
+
+	// Act
+	reach, destructive := tier.NoWrite.Tier(), tier.NoWrite.Destructive()
+
+	// Assert
+	if reach != tier.Read || destructive {
+		t.Errorf("NoWrite = tier %v, destructive %v; want read, not destructive", reach, destructive)
+	}
+}
+
+func TestABlankWriteIsCredential(t *testing.T) {
+	t.Parallel()
+
+	// Act
+	reach := tier.Write("").Tier()
+
+	// Assert
+	if reach != tier.Credential {
+		t.Errorf("a blank write's tier = %v, want credential: a tool that names no write is no read", reach)
+	}
+}
+
+func TestEveryWriteThatReplacesWhatWasThereIsDestructive(t *testing.T) {
+	t.Parallel()
+
+	want := map[tier.Write]bool{
+		tier.NoWrite:         false,
+		tier.CreateBranch:    false,
+		tier.AddComment:      false,
+		tier.LogWork:         false,
+		tier.ChangeStatus:    true,
+		tier.AssignIssue:     true,
+		tier.OpenPullRequest: true,
+	}
+
+	for _, write := range tier.Writes() {
+		t.Run(string(write), func(t *testing.T) {
+			t.Parallel()
+
+			// Act
+			destructive := write.Destructive()
+
+			// Assert
+			if replaces, listed := want[write]; !listed || destructive != replaces {
+				t.Errorf("%s destructive = %v, want %v (listed here: %v)", write, destructive, replaces, listed)
+			}
+		})
+	}
+}
+
+func TestAnUnknownWriteIsDestructive(t *testing.T) {
+	t.Parallel()
+
+	// Act
+	destructive := tier.Write("rewriteHistory").Destructive()
+
+	// Assert
+	if !destructive {
+		t.Error("an unknown write is not destructive, want it taken at its worst")
 	}
 }

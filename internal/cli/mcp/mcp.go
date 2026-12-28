@@ -1,0 +1,86 @@
+// Copyright 2026 Jacob Delgado
+// SPDX-License-Identifier: Apache-2.0
+
+// Package mcp is `workflow mcp`: workflow served to a coding agent over the
+// Model Context Protocol, on standard input and output, until the input ends.
+// The tools are internal/mcpserver's; this wires them to the directory the
+// command runs in, and holds the session to the tier it was granted. It never
+// imports the protocol's SDK, which only internal/mcpserver calls.
+package mcp
+
+import (
+	"errors"
+	"fmt"
+
+	"github.com/spf13/cobra"
+
+	"github.com/jacob-delgado/workflow/internal/buildinfo"
+	"github.com/jacob-delgado/workflow/internal/cli/cmdkit"
+	"github.com/jacob-delgado/workflow/internal/mcpserver"
+	"github.com/jacob-delgado/workflow/internal/tier"
+)
+
+// errNotGrantable is a --tier past notify, which no agent is granted.
+var errNotGrantable = errors.New("an agent is never granted broadcast, irreversible or credential writes")
+
+// NewCmd builds `workflow mcp`.
+func NewCmd() *cobra.Command {
+	var grant string
+
+	cmd := &cobra.Command{
+		Use:   "mcp",
+		Short: "Serve workflow to a coding agent over the Model Context Protocol, on standard input and output",
+		Long: "Serve workflow to a coding agent over the Model Context Protocol: the agent's\n" +
+			"client starts it, writes its requests on standard input and reads the answers\n" +
+			"on standard output, which carries the protocol and nothing else. It ends,\n" +
+			"exit 0, once standard input ends.\n\n" +
+			"Its tools read the issue tracker, each in the shapes workflow --json prints.\n" +
+			"--tier is the highest tier of write a session is offered, read by default;\n" +
+			"announcing, posting and merging are never offered.",
+		Example: cmdkit.Examples(
+			`claude mcp add workflow -- workflow mcp                  # reads only, in Claude Code`,
+		),
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error { return run(cmd, grant) },
+	}
+
+	cmd.Flags().StringVar(&grant, "tier", tier.Read.String(),
+		"the highest tier of write to offer: read, local or notify")
+
+	return cmd
+}
+
+// run serves the tools the grant named reaches, wired to the directory cmd
+// runs in, until standard input ends.
+func run(cmd *cobra.Command, grantName string) error {
+	grant, err := granted(grantName)
+	if err != nil {
+		return err
+	}
+
+	conn, err := cmdkit.Connect(cmd)
+	if err != nil {
+		return err
+	}
+	defer conn.CloseLog()
+
+	return mcpserver.Serve(cmd.Context(), cmdkit.InputOf(cmd), cmd.OutOrStdout(), mcpserver.Deps{
+		Jira: conn.Deps.Jira, Git: conn.Deps.Git, Forge: conn.Deps.Forge, Config: conn.Config,
+		Grant: grant, DryRun: cmdkit.DryRunRequested(cmd), Version: buildinfo.Current(),
+	})
+}
+
+// granted is the tier name names, refused as a usage error where it is no
+// tier, or one no agent is granted.
+func granted(name string) (tier.Tier, error) {
+	grant, err := tier.Parse(name)
+	if err != nil {
+		return tier.Read, fmt.Errorf("%w: --tier: %w", cmdkit.ErrUsage, err)
+	}
+
+	if !grant.Grantable() {
+		return tier.Read, fmt.Errorf("%w: --tier %s: %w; use read, local or notify", cmdkit.ErrUsage, name, errNotGrantable)
+	}
+
+	return grant, nil
+}

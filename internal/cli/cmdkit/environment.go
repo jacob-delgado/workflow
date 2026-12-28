@@ -7,7 +7,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"path/filepath"
+	"strings"
 	"sync"
 
 	"github.com/spf13/cobra"
@@ -36,6 +38,9 @@ type Environment struct {
 	Chdir func(dir string) error
 	// Process is what the wiring reads of the process.
 	Process wiring.Environment
+	// Input is the process's standard input, which workflow mcp reads its
+	// requests from; nil reads as an input already at its end.
+	Input io.Reader
 	// warned are the ignored sources a run has warned of, so each is said
 	// once however often the run loads; HandOver gives it one.
 	warned *warnedSources
@@ -91,6 +96,17 @@ func warnOnce(cmd *cobra.Command, sentence string) {
 	if EnvironmentOf(cmd).warned.first(sentence) {
 		NotesOf(cmd).Warn(sentence)
 	}
+}
+
+// InputOf is the standard input the command cmd runs with, or, where its
+// Environment names none, an input already at its end.
+func InputOf(cmd *cobra.Command) io.Reader {
+	input := EnvironmentOf(cmd).Input
+	if input == nil {
+		return strings.NewReader("")
+	}
+
+	return input
 }
 
 // environmentKey is what a command's context keeps its Environment under.

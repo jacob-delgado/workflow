@@ -1,0 +1,130 @@
+// Copyright 2026 Jacob Delgado
+// SPDX-License-Identifier: Apache-2.0
+
+package mcpserver_test
+
+import (
+	"encoding/json"
+	"io"
+	"testing"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/jacob-delgado/workflow/internal/config"
+	"github.com/jacob-delgado/workflow/internal/mcpserver"
+	"github.com/jacob-delgado/workflow/internal/seams"
+	"github.com/jacob-delgado/workflow/internal/tier"
+)
+
+// served is a session with a server Serve runs: the client's end, and the
+// end of the server's run once its input has closed.
+type served struct {
+	client *mcp.ClientSession
+	// toServer is the server's input, which closing ends.
+	toServer *io.PipeWriter
+	ended    chan error
+}
+
+// serve runs Serve over deps in the background, and connects a client to
+// it, which the test's cleanup closes.
+func serve(t *testing.T, deps mcpserver.Deps) served {
+	t.Helper()
+
+	ctx := t.Context()
+
+	serverIn, toServer := io.Pipe()
+	fromServer, serverOut := io.Pipe()
+	ended := make(chan error, 1)
+
+	go func() {
+		ended <- mcpserver.Serve(ctx, serverIn, serverOut, deps)
+
+		_ = serverOut.Close()
+	}()
+
+	client := mcp.NewClient(&mcp.Implementation{Name: testName, Version: "0"}, nil)
+
+	session, err := client.Connect(ctx, &mcp.IOTransport{Reader: fromServer, Writer: toServer}, nil)
+	if err != nil {
+		t.Fatalf("connecting to the server: %v", err)
+	}
+
+	t.Cleanup(func() { _ = session.Close() })
+
+	return served{client: session, toServer: toServer, ended: ended}
+}
+
+// testName names the client, and the build serving it.
+const testName = "test"
+
+// keyArg is the argument a tool asked about one issue takes.
+const keyArg = "key"
+
+// readDeps are deps granting reads alone, over seams, with the default
+// configuration.
+func readDeps(jira seams.Jira) mcpserver.Deps {
+	return mcpserver.Deps{Jira: jira, Config: config.Default(), Grant: tier.Read, Version: testName}
+}
+
+// call calls the tool named with args, failing the test on a protocol
+// error; a tool's own failure comes back as a result marked an error.
+func call(t *testing.T, session served, name string, args map[string]any) *mcp.CallToolResult {
+	t.Helper()
+
+	result, err := session.client.CallTool(t.Context(), &mcp.CallToolParams{Name: name, Arguments: args})
+	if err != nil {
+		t.Fatalf("calling %s: %v", name, err)
+	}
+
+	return result
+}
+
+// structured is result's structured content decoded into T.
+func structured[T any](t *testing.T, result *mcp.CallToolResult) T {
+	t.Helper()
+
+	var answer T
+
+	encoded, err := json.Marshal(result.StructuredContent)
+	if err == nil {
+		err = json.Unmarshal(encoded, &answer)
+	}
+
+	if err != nil {
+		t.Fatalf("reading the answer %v: %v", result.StructuredContent, err)
+	}
+
+	return answer
+}
+
+// failure is the text of a result the tool failed with, or "" for one that
+// did not fail.
+func failure(result *mcp.CallToolResult) string {
+	if !result.IsError || len(result.Content) == 0 {
+		return ""
+	}
+
+	text, _ := result.Content[0].(*mcp.TextContent)
+	if text == nil {
+		return ""
+	}
+
+	return text.Text
+}
+
+// toolNames are the tools a session offers, by name, with their hints.
+func toolNames(t *testing.T, session served) map[string]*mcp.ToolAnnotations {
+	t.Helper()
+
+	listed, err := session.client.ListTools(t.Context(), nil)
+	if err != nil {
+		t.Fatalf("listing the tools: %v", err)
+	}
+
+	names := map[string]*mcp.ToolAnnotations{}
+	for _, tool := range listed.Tools {
+		names[tool.Name] = tool.Annotations
+	}
+
+	return names
+}

@@ -36,6 +36,7 @@ internal/cli/clitest/ running the command line for a test in a world of its own,
 internal/cli/status/  workflow status: where the work stands, gathered from each service and printed
 internal/cli/issues/  the commands over the issue tracker: issues and issue read, transition, assign, worklog and comment write
 internal/cli/pr/      the pull or merge request's flow: workflow pr, and workflow announce, which tells the team
+internal/cli/mcp/     workflow mcp: the tools served to a coding agent, wired to where it runs and held to its tier
 internal/cli/secret/  workflow secret: keeping a credential in the keychain, and removing it
 internal/config/      .workflow.json loading, saving, redaction, validation
 internal/keychain/    storing a token in the OS keychain and reading it back
@@ -57,6 +58,7 @@ internal/tui/listsearch/ the search a list is narrowed by as it is typed, and on
 internal/tui/notice/  the footer's one-line notice, and what waits for it: what no pane repeats, and a failure a search hid
 internal/tui/quietinput/ the Huh field typed text goes through, whose cursor never blinks
 internal/tui/send/    the one write an overlay has out, and the refusal it came back with
+internal/mcpserver/   the Model Context Protocol served on stdio: a tool per read or write, in report's shapes
 internal/webserver/   the --web REST API and event stream, bound to 127.0.0.1
 internal/webserver/edge/ the request boundary of --web: the guards, the session, the contract check and the app
 internal/webserver/problem/ the RFC 9457 problem details the --web API answers a failure with
