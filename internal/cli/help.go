@@ -130,7 +130,9 @@ WHAT TO RUN
 
   A client that speaks the Model Context Protocol, as Claude Code does, can
   start workflow mcp instead and call its tools, which answer in the shapes
-  --json prints, and never announce, post or merge.
+  --json prints. It offers reads alone; writes only up to the --tier the
+  person started it with, local or notify, and never an announcement, a
+  post or a merge.
 
 EXIT STATUS
 

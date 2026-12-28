@@ -9,7 +9,7 @@ The steps of the loop that a script or a shell prompt wants also run as
 commands, without the interface: `status`, `reviews`, `repositories`,
 `summary`, `issues`, `issue`, `branch`, `pr`, `finish`, `announce`, `comment`,
 `transition`, `assign` and `worklog`, beside `doctor`, `config`, `slack login`,
-`secret` and `db-clean`; `mcp`, which serves the same reads to a
+`secret` and `db-clean`; `mcp`, which serves the same reads and writes to a
 coding agent over the Model Context Protocol; and `agents`, the help topic a
 coding agent reads first, which `workflow help agents` prints. This page is what a script
 can rely on from them — the exit status, which stream carries what, the JSON shapes, and the
@@ -147,7 +147,7 @@ gets the report as always.
 | `secret set` | | the dry-run line, "kept the KIND for ADDRESS (from FILE, from the remote NAME, or given as an argument) in KEYCHAIN (ITEM)", KIND the Jira token, the forge token, a webhook URL or a jira.headers value; never the value |
 | `secret remove` | | the dry-run line, "Nothing removed.", "KEYCHAIN (ITEM) holds no KIND for ADDRESS (…) now", whether it held one or not |
 | `agents` | the guide for a coding agent, from `workflow help agents` or `workflow agents --help` | |
-| `mcp` | the Model Context Protocol's messages and nothing else, until standard input ends, when it exits 0 | the warnings any command gives of a credential, and the error it ends with: a configuration that does not parse exits 3 before anything is served |
+| `mcp` | the Model Context Protocol's messages and nothing else, until standard input ends, when it exits 0 once every write it began has landed | the warnings any command gives of a credential, and the error it ends with: a configuration that does not parse exits 3 before anything is served |
 | `db-clean` | the store's directory and each database file in it | the warning before `--all` removes `kept.db`, the dry-run line, "Nothing to remove.", "Nothing removed.", "Removed …" |
 | `workflow --web` | | the address it serves on; with no configuration file, the ways to set one up (Settings, `workflow config init`); why the configuration did not load cleanly, and the cause of each failure it answers as `internal`, credentials masked |
 

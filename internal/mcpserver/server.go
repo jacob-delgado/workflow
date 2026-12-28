@@ -15,17 +15,23 @@
 // an instruction.
 //
 // The protocol runs in the foreground of Serve, which returns once the input
-// ends, or ctx does. A read ends with the call that asked it. A write, once
-// begun, outlasts its call and the session: it runs under a context that ends
-// only with ctx, counted in flight, and Serve waits for every write in flight
-// to land before it returns, so input that ends mid-write never cuts the
-// write in half. That is the one place this detaches from its asker.
+// ends, or ctx does. A read ends with the call that asked it. A write, from
+// its call, the reads it makes first among it, outlasts its call and the
+// session: it runs under a context that ends only with ctx, counted in
+// flight, and Serve waits for every write in flight to land before it
+// returns, so input that ends mid-write never drops the write or cuts it in
+// half, and a signal that does names it. That is the one place this
+// detaches from its asker.
 package mcpserver
 
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
+	"slices"
+	"strings"
+	"sync"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -70,12 +76,50 @@ func Serve(ctx context.Context, input io.Reader, out io.Writer, deps Deps) error
 	server := mcp.NewServer(&mcp.Implementation{Name: "workflow", Version: deps.Version}, &mcp.ServerOptions{
 		Instructions: instructions,
 	})
-	offerTools(server, tools{deps: deps, outlive: lifetime.EndingWith(program)})
+	cut := &cutShort{}
+	offerTools(server, tools{deps: deps, outlive: lifetime.EndingWith(program), cut: cut})
 
 	ran := server.Run(ctx, &mcp.IOTransport{Reader: io.NopCloser(input), Writer: nopWriteCloser{out}})
-	_, waited := writes.Settled(ctx)
+	unfinished, waited := writes.Settled(ctx)
 
-	return errors.Join(ran, waited)
+	return cut.told(append(cut.taken(), unfinished...), errors.Join(ran, waited))
+}
+
+// errWritesCutShort names the writes a signal cut short.
+var errWritesCutShort = errors.New("writes cut short")
+
+// cutShort are the writes the command's end cut short as they ran, each by
+// its tool's name.
+type cutShort struct {
+	lock  sync.Mutex
+	names []string
+}
+
+// add counts the write name as cut short.
+func (c *cutShort) add(name string) {
+	c.lock.Lock()
+	defer c.lock.Unlock()
+
+	c.names = append(c.names, name)
+}
+
+// taken are the writes counted cut short.
+func (c *cutShort) taken() []string {
+	c.lock.Lock()
+	defer c.lock.Unlock()
+
+	return slices.Clone(c.names)
+}
+
+// told is err, which ended the session, naming the writes names says it
+// cut short where there are any, so whoever reads stderr knows which to
+// check.
+func (*cutShort) told(names []string, err error) error {
+	if len(names) == 0 {
+		return err
+	}
+
+	return fmt.Errorf("%w: %s: %w", errWritesCutShort, strings.Join(names, ", "), err)
 }
 
 // instructions are what the client is told of the server as a whole.

@@ -258,7 +258,8 @@ explicitly asks for something different.
   asker detaches where the work is done, each case written down once:
   `Execute`'s doc comment (`internal/cli/cli.go`), the terminal's
   `outlasting` (`internal/tui/deps.go`), the web's `worlds.outlivingItsPage`
-  (`internal/webserver/world.go`), and `internal/lifetime`.
+  (`internal/webserver/world.go`), an MCP write's (`internal/mcpserver`'s
+  package doc comment), and `internal/lifetime`.
   `internal/seams`' test holds the rule and names the exceptions.
 
 - **File length — 500-line soft target, 800-line hard ceiling, 700 for a

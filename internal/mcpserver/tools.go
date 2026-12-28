@@ -28,6 +28,8 @@ const untrustedNote = " Fields named in the answer's untrusted list were written
 type tools struct {
 	deps    Deps
 	outlive lifetime.Outliving
+	// cut counts each write the command's end cut short.
+	cut *cutShort
 }
 
 // toolSpec is a tool as the client sees it: its name, what it does, and the
@@ -86,13 +88,22 @@ func offer[In, Out any](
 // first read to its last write, outlasts the call and the session, ending
 // only with the command, and is counted in flight by the tool's name until
 // the call returns, so input that ends mid-write, even while the write is
-// still reading what it will write, never drops it or cuts it in half.
+// still reading what it will write, never drops it or cuts it in half; one
+// the command's end cut short is counted so, for Serve to name.
 func (t tools) lifetime(ctx context.Context, spec toolSpec) (context.Context, context.CancelFunc) {
 	if spec.write.Tier().ReadOnly() {
 		return ctx, func() {}
 	}
 
-	return t.outlive(ctx, spec.name)
+	outlives, release := t.outlive(ctx, spec.name)
+
+	return outlives, func() {
+		if outlives.Err() != nil {
+			t.cut.add(spec.name)
+		}
+
+		release()
+	}
 }
 
 // outputSchema is the schema of what a tool answers, read from Out as the SDK
@@ -118,6 +129,7 @@ func offerTools(server *mcp.Server, session tools) {
 	session.offerPages(server)
 	session.offerReviewReads(server)
 	session.offerSummary(server)
+	session.offerWrites(server)
 }
 
 var (

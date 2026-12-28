@@ -5,6 +5,7 @@ package mcp_test
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/jacob-delgado/workflow/internal/cli/clitest"
@@ -136,5 +137,20 @@ func TestTheTierOfferedByDefaultIsRead(t *testing.T) {
 	// Assert
 	if flag == nil || flag.DefValue != "read" {
 		t.Errorf("--tier = %+v, want a flag that defaults to read", flag)
+	}
+}
+
+func TestMCPAtLocalOffersStartingWorkAndNoWriteOthersAreToldOf(t *testing.T) {
+	t.Parallel()
+
+	// Act
+	printed, err := converse(t, []string{initialize, initialized, listTools}, "--tier", "local")
+
+	// Assert
+	wantExit(t, err, 0)
+
+	listed := string(answerTo(messages(t, printed.Stdout), 2))
+	if !strings.Contains(listed, `"branch_start"`) || strings.Contains(listed, `"issue_comment"`) {
+		t.Errorf("tools/list at local = %s, want branch_start and no issue_comment", listed)
 	}
 }

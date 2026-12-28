@@ -4,6 +4,7 @@
 package mcpserver_test
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"testing"
@@ -30,7 +31,17 @@ type served struct {
 func serve(t *testing.T, deps mcpserver.Deps) served {
 	t.Helper()
 
-	ctx := t.Context()
+	session, _ := serveSignaled(t, deps)
+
+	return session
+}
+
+// serveSignaled is serve with a signal to end Serve's context with.
+func serveSignaled(t *testing.T, deps mcpserver.Deps) (served, context.CancelFunc) {
+	t.Helper()
+
+	ctx, signal := context.WithCancel(t.Context())
+	t.Cleanup(signal)
 
 	serverIn, toServer := io.Pipe()
 	fromServer, serverOut := io.Pipe()
@@ -51,7 +62,7 @@ func serve(t *testing.T, deps mcpserver.Deps) served {
 
 	t.Cleanup(func() { _ = session.Close() })
 
-	return served{client: session, toServer: toServer, ended: ended}
+	return served{client: session, toServer: toServer, ended: ended}, signal
 }
 
 // testName names the client, and the build serving it.
@@ -62,6 +73,25 @@ const testName = "test"
 const (
 	keyArg   = "key"
 	afterArg = "after"
+)
+
+// The tools the tests call more than once, by name, the arguments they take,
+// and the values the tests give them.
+const (
+	toolIssueRead    = "issue_read"
+	toolBranchStart  = "branch_start"
+	toolComment      = "issue_comment"
+	toolStatusChange = "issue_status_change"
+	toolAssign       = "issue_assign"
+	toolWorklog      = "issue_worklog"
+	textArg          = "text"
+	statusArg        = "status"
+	usernameArg      = "username"
+	durationArg      = "duration"
+	fetchArg         = "fetch"
+	onIt             = "On it"
+	statusDone       = "Done"
+	mainBranch       = "main"
 )
 
 // readDeps are deps granting reads alone, over seams, with the default
