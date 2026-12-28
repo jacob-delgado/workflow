@@ -561,6 +561,7 @@ const (
 	ProblemCodeMethodNotAllowed     ProblemCode = "method_not_allowed"
 	ProblemCodeNotClaimed           ProblemCode = "not_claimed"
 	ProblemCodeNotFound             ProblemCode = "not_found"
+	ProblemCodeNotGranted           ProblemCode = "not_granted"
 	ProblemCodeNotSetUp             ProblemCode = "not_set_up"
 	ProblemCodePreconditionRequired ProblemCode = "precondition_required"
 	ProblemCodeRateLimited          ProblemCode = "rate_limited"
@@ -592,6 +593,8 @@ func (e ProblemCode) Valid() bool {
 	case ProblemCodeNotClaimed:
 		return true
 	case ProblemCodeNotFound:
+		return true
+	case ProblemCodeNotGranted:
 		return true
 	case ProblemCodeNotSetUp:
 		return true
@@ -2380,7 +2383,7 @@ type PostLengthUnit string
 
 // Problem An RFC 9457 problem details object. The detail is safe to show and never carries a secret; code is a stable, machine-readable reason.
 type Problem struct {
-	// Code A stable, machine-readable reason. not_set_up is a service with nothing set up to ask — no credential, no forge the base remote names, no Taskwarrior installed, no git user.email — whose detail says how to set it up; unprocessable is a request or a setting that cannot be used as it is; rate_limited is an upstream asking to be asked again later, unreachable one that could not be reached at all; unauthorized is a request that presented no session, or another run's; ci_failed is an announcement refused because a check failed on its pull request; announced_unconfirmed is an announcement whose post began, here or elsewhere, and was never confirmed, so it may have gone out and is not posted again unasked; not_claimed is an announcement the store could not claim, so nothing was posted.
+	// Code A stable, machine-readable reason. not_set_up is a service with nothing set up to ask — no credential, no forge the base remote names, no Taskwarrior installed, no git user.email — whose detail says how to set it up; unprocessable is a request or a setting that cannot be used as it is; rate_limited is an upstream asking to be asked again later, unreachable one that could not be reached at all; unauthorized is a request that presented no session, another run's, or an agent session that has ended; not_granted is a write an agent session presented is not granted, whose detail says whether its tier's ceiling or the owner alone is why; ci_failed is an announcement refused because a check failed on its pull request; announced_unconfirmed is an announcement whose post began, here or elsewhere, and was never confirmed, so it may have gone out and is not posted again unasked; not_claimed is an announcement the store could not claim, so nothing was posted.
 	Code ProblemCode `json:"code"`
 
 	// Detail A human-readable explanation specific to this occurrence.
@@ -2404,7 +2407,7 @@ type Problem struct {
 	Type string `json:"type"`
 }
 
-// ProblemCode A stable, machine-readable reason. not_set_up is a service with nothing set up to ask — no credential, no forge the base remote names, no Taskwarrior installed, no git user.email — whose detail says how to set it up; unprocessable is a request or a setting that cannot be used as it is; rate_limited is an upstream asking to be asked again later, unreachable one that could not be reached at all; unauthorized is a request that presented no session, or another run's; ci_failed is an announcement refused because a check failed on its pull request; announced_unconfirmed is an announcement whose post began, here or elsewhere, and was never confirmed, so it may have gone out and is not posted again unasked; not_claimed is an announcement the store could not claim, so nothing was posted.
+// ProblemCode A stable, machine-readable reason. not_set_up is a service with nothing set up to ask — no credential, no forge the base remote names, no Taskwarrior installed, no git user.email — whose detail says how to set it up; unprocessable is a request or a setting that cannot be used as it is; rate_limited is an upstream asking to be asked again later, unreachable one that could not be reached at all; unauthorized is a request that presented no session, another run's, or an agent session that has ended; not_granted is a write an agent session presented is not granted, whose detail says whether its tier's ceiling or the owner alone is why; ci_failed is an announcement refused because a check failed on its pull request; announced_unconfirmed is an announcement whose post began, here or elsewhere, and was never confirmed, so it may have gone out and is not posted again unasked; not_claimed is an announcement the store could not claim, so nothing was posted.
 type ProblemCode string
 
 // PullRequest defines model for PullRequest.

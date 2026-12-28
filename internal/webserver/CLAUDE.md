@@ -64,13 +64,20 @@ outside:
 3. `refuseWritesInDryRun`: every write is refused under `--dry-run`, one
    gate over every write rather than a simulation of each.
 4. Under `/api/`, the contract validator (`edge/validator.go`), admitting
-   only a request that presents the session, then the `edge.OperationServer`
-   it was handed, `worlds.serve`. Every other path is the embedded app
+   only a request that presents the owner's session or a live agent session
+   (`edge.Sessions`, `edge/agents.go`), and an agent session's write only up
+   to the tier it was granted, by `tier.Write` of the operationId, checked
+   with the session, before the request's parameters and body; then the
+   `edge.OperationServer` it was handed, `worlds.serve`, under a context
+   carrying who asked (`edge.CallerOf`), which for an agent session ends
+   when the session does. Every other path is the embedded app
    (`edge/static.go`), which answers GET and HEAD alone.
 
 The guards in 2 and 3, and the app's refusal of any other method, answer in
 plain text; that boundary stays. The validator answers as problem details,
-through `problem.Write`: `unauthorized` without the session, `not_found` and
+through `problem.Write`: `unauthorized` without the session or with an
+agent session that has ended, `not_granted` for a write past an agent
+session's tier, `not_found` and
 `method_not_allowed` for a route the spec lacks, `bad_request` for a request
 that does not match it. The session (`edge.Session`, `edge/session.go`) rides
 the fragment of the address the server prints, which no browser sends to a
@@ -176,7 +183,8 @@ one served.
   it, that the run's dry-run, session and app reach it.
 - **The harness** (`internal/webserver/webtest`, which only tests import):
   `webtest.Serve`, `ServeWith` and `ServeWorld` build the handler under a
-  session `Presenting` sends on every request; `Get` and `Send` make a
+  session `Presenting` sends on every request, and `ServeAgent` under an
+  agent session of the grant it is given; `Get` and `Send` make a
   loopback request; `Decode[T]` reads the answer. `FilledDeps()` is every seam
   with a canned answer, so a test nils or replaces only the one it exercises;
   `ErrSeam` fails a seam with no class, which the opaque 500 answers; the

@@ -119,6 +119,8 @@ concept that needs a new word adds a row.
 | The local stores | **Local data**, **Remove** … **Removed** |
 | A credential put in the keychain, and one outside it the keychain leaves unread | **Keep** … **kept in** the keychain; **ignored** |
 | Anyone besides its services who can see a credential, or a request carrying one: a proxy, certificates, a Slack address, a readable credential | **Seen by** (`doctor`'s rows); **can see a credential** (the footer's notice, the banner *Who else can see a credential*); **onlookers** (the JSON and the API) |
+| A narrower session of `--web`, expiring and revocable, handed to a program in a file only you can read | **Agent session**; **Hand over** … **Handed over**; **Revoke** … **Revoked** |
+| How far a write reaches, and the most an agent session or `workflow mcp` is granted | **Tier**: `read`, `local` and `notify`, which can be granted; `broadcast`, `irreversible` and `credential`, the owner's alone |
 | Reading again after a failure | **Try again** |
 | Reading | **Reading …** |
 | `esc` | **discard** when it drops work, **close** when it keeps it, **cancel** for an unsent form, **back** for a step inside a flow, **stay** at a guard, **skip** for an offer after a done act (the constants beside `everyPaneKeys`, `internal/tui/keys.go`) |

@@ -17,11 +17,13 @@ import (
 // tierExtension is where the contract names an operation's tier.
 const tierExtension = "x-tier"
 
-// contractOperation is one operation of the contract: its method, its id and
-// the tier it names.
+// contractOperation is one operation of the contract: its method, its id,
+// the tier it names, and the security requirements it asks a request to
+// meet, its own or the contract's.
 type contractOperation struct {
 	method, id string
 	named      any
+	security   openapi3.SecurityRequirements
 }
 
 // contractOperations is every operation of the embedded contract.
@@ -37,8 +39,14 @@ func contractOperations(t *testing.T) []contractOperation {
 
 	for _, item := range doc.Paths.Map() {
 		for method, operation := range item.Operations() {
+			security := doc.Security
+			if operation.Security != nil {
+				security = *operation.Security
+			}
+
 			operations = append(operations, contractOperation{
 				method: method, id: operation.OperationID, named: operation.Extensions[tierExtension],
+				security: security,
 			})
 		}
 	}
@@ -97,6 +105,24 @@ func TestAReadAloneIsTieredRead(t *testing.T) {
 		if read := operation.named == tier.Read.String(); read != (operation.method == http.MethodGet) {
 			t.Errorf("%s %s names x-tier %v: a read, and a read alone, is tiered read",
 				operation.method, operation.id, operation.named)
+		}
+	}
+}
+
+func TestEveryOperationOfTheContractAsksForASession(t *testing.T) {
+	t.Parallel()
+
+	// Act
+	operations := contractOperations(t)
+
+	// Assert
+	for _, operation := range operations {
+		// An empty requirement admits a request that presents nothing: one
+		// no grant would be checked against.
+		if len(operation.security) == 0 || slices.ContainsFunc(operation.security,
+			func(requirement openapi3.SecurityRequirement) bool { return len(requirement) == 0 }) {
+			t.Errorf("%s %s admits a request that presents no session, want every operation to ask for one",
+				operation.method, operation.id)
 		}
 	}
 }

@@ -60,9 +60,10 @@ func (t Tier) ReadOnly() bool {
 	return t == Read
 }
 
-// Grantable reports whether an agent can be granted t: Notify and below.
+// Grantable reports whether an agent can be granted t: Read through Notify,
+// and no number no tier has.
 func (t Tier) Grantable() bool {
-	return t <= Notify
+	return Read <= t && t <= Notify
 }
 
 // Parse is the tier name names, or ErrUnknownTier.
@@ -214,6 +215,8 @@ func (w Write) Tier() Tier {
 		return Broadcast
 	case Discard, MergePullRequest, RemoveLocalData:
 		return Irreversible
+	case UpdateConfig, SetUp, SwitchRepository, ChooseFolder:
+		return Credential
 	default:
 		return Credential
 	}
@@ -230,6 +233,11 @@ func (w Write) Destructive() bool {
 		Checkout, CreateBranch, CreateWorktree, Announce, Push, Commit, AddTask, TrackIssue,
 		SyncTasks, StartTask, StopTask, AnnotateTask, PostActivity, AddFavorite, ChooseFolder:
 		return false
+	case TransitionIssue, ChangeStatus, AssignIssue, StartRun, SetUpHooks, StopRun, Discard,
+		MergePullRequest, FinishBranch, UpdateConfig, RemoveLocalData, LinkPerson, ForgetPerson,
+		SetRepoGroups, LinkBranchIssue, UnlinkBranchIssue, CancelQueuedAnnouncement, EditPullRequest,
+		OpenPullRequest, UndoTasks, CompleteTask, ModifyTask, SwitchRepository, RemoveFavorite:
+		return true
 	default:
 		return true
 	}

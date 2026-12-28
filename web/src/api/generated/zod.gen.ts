@@ -112,6 +112,7 @@ export const zProblem = z.object({
     code: z.enum([
         'bad_request',
         'unauthorized',
+        'not_granted',
         'not_found',
         'method_not_allowed',
         'conflict',

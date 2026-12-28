@@ -52,12 +52,34 @@ func ServeWorld(t *testing.T, world webserver.World, assets fs.FS) http.Handler 
 
 	session := edge.NewSession()
 
-	handler, err := webserver.Handler(t.Context(), world, assets, session)
+	handler, err := webserver.Handler(t.Context(), world, assets, edge.NewSessions(t.Context(), session))
 	if err != nil {
 		t.Fatalf("building the handler: %v", err)
 	}
 
 	return Presenting(t, session, handler)
+}
+
+// ServeAgent builds the handler for world as ServeWorld does, with no app,
+// and hands over an agent session of grant under the run's sessions: it
+// answers the handler presenting the agent session, as a program it was
+// handed to would, and the sessions, which can revoke it.
+func ServeAgent(t *testing.T, world webserver.World, grant edge.Grant) (http.Handler, *edge.Sessions) {
+	t.Helper()
+
+	sessions := edge.NewSessions(t.Context(), edge.NewSession())
+
+	handler, err := webserver.Handler(t.Context(), world, fstest.MapFS{}, sessions)
+	if err != nil {
+		t.Fatalf("building the handler: %v", err)
+	}
+
+	handed, err := sessions.HandOver(grant)
+	if err != nil {
+		t.Fatalf("handing over %+v: %v", grant, err)
+	}
+
+	return presentingToken(handed.Token, handler), sessions
 }
 
 // Presenting hands handler each request with session presented as the page
@@ -66,7 +88,13 @@ func ServeWorld(t *testing.T, world webserver.World, assets fs.FS) http.Handler 
 func Presenting(t *testing.T, session edge.Session, handler http.Handler) http.Handler {
 	t.Helper()
 
-	authorization := "Bearer " + SessionToken(t, session)
+	return presentingToken(SessionToken(t, session), handler)
+}
+
+// presentingToken hands handler each request presenting token as a bearer,
+// unless the request presents one itself.
+func presentingToken(token string, handler http.Handler) http.Handler {
+	authorization := "Bearer " + token
 
 	return http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
 		if request.Header.Get("Authorization") == "" {

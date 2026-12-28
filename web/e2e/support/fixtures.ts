@@ -231,6 +231,7 @@ const problemBase = 'https://jacob-delgado.github.io/workflow/docs/errors/'
 const meanings: Record<Problem['code'], { status: number; title: string }> = {
   bad_request: { status: 400, title: 'Bad request' },
   unauthorized: { status: 401, title: 'Unauthorized' },
+  not_granted: { status: 403, title: 'Not granted' },
   not_found: { status: 404, title: 'Not found' },
   method_not_allowed: { status: 405, title: 'Method not allowed' },
   conflict: { status: 409, title: 'Conflict' },

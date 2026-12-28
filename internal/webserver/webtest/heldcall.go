@@ -138,7 +138,7 @@ func ServeForALifetime(
 	session := edge.NewSession()
 	world := webserver.World{Deps: deps, Config: cfg, Info: webserver.Info{Taskwarrior: cfg.Taskwarrior}}
 
-	handler, err := webserver.Handler(lifetime, world, fstest.MapFS{}, session)
+	handler, err := webserver.Handler(lifetime, world, fstest.MapFS{}, edge.NewSessions(lifetime, session))
 	if err != nil {
 		t.Fatalf("building the handler: %v", err)
 	}

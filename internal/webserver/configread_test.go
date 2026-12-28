@@ -169,7 +169,8 @@ func TestHandlerRefusesAConfigurationPathItCannotRead(t *testing.T) {
 	cfg.Path = t.TempDir()
 
 	// Act
-	_, err := webserver.Handler(t.Context(), webserver.World{Config: cfg}, fstest.MapFS{}, edge.NewSession())
+	_, err := webserver.Handler(t.Context(), webserver.World{Config: cfg}, fstest.MapFS{},
+		edge.NewSessions(t.Context(), edge.NewSession()))
 
 	// Assert
 	if err == nil {
@@ -228,7 +229,8 @@ func TestHandlerStartsFromWhatTheProcessReadWhenTheFileHasTurnedInvalid(t *testi
 	session := edge.NewSession()
 
 	// Act
-	handler, err := webserver.Handler(t.Context(), webserver.World{Config: cfg}, fstest.MapFS{}, session)
+	handler, err := webserver.Handler(t.Context(), webserver.World{Config: cfg}, fstest.MapFS{},
+		edge.NewSessions(t.Context(), session))
 	// Assert
 	if err != nil {
 		t.Fatalf("Handler over a file that is not valid = %v, want it served anyway", err)
