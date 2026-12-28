@@ -58,7 +58,7 @@ func TestIsGroupAsksGitLabOnceSettingsSavedWhileRunningSwitchToIt(t *testing.T) 
 	where := onOrigin(t.TempDir(), onPremisesRemote)
 	deps, controls := processEnvironment().Deps(t.Context(), config.Config{Forge: throughCLIOnPremises()}, where, nil)
 
-	controls.UseForgeSettings(config.Forge{CLI: true, Kind: "gitlab", Host: onPremisesHost})
+	controls.UseForgeSettings(config.Forge{CLI: true, Kind: gitlabKind, Host: onPremisesHost})
 
 	isGroup := deps.Forge.IsGroup
 	if isGroup == nil {
@@ -135,7 +135,7 @@ func TestALookupThatFailedIsAskedAgain(t *testing.T) {
 func TestIsGroupWithNoRemoteToReadTakesEveryBareNameForAPersonWithoutAsking(t *testing.T) {
 	// Arrange
 	glab := installForgeCLI(t, "glab", forgeReplies{})
-	cfg := config.Config{Forge: config.Forge{CLI: true, Kind: "gitlab"}}
+	cfg := config.Config{Forge: config.Forge{CLI: true, Kind: gitlabKind}}
 	forgeSeams := wired(t, cfg, onOrigin(t.TempDir(), ""), nil).Forge
 
 	// Act

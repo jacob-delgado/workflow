@@ -33,8 +33,11 @@ const (
 	unnamedHost     = "git@" + unnamedHostName + ":a/b.git"
 )
 
-// githubKind is forge.kind naming GitHub.
-const githubKind = "github"
+// githubKind and gitlabKind are forge.kind naming GitHub and GitLab.
+const (
+	githubKind = "github"
+	gitlabKind = "gitlab"
+)
 
 // featureBranch is the branch the git tests start.
 const featureBranch = "feat/PROJ-1-x"

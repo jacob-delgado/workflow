@@ -125,9 +125,17 @@ func cliFailure(program string, runErr, parseErr error) error {
 
 // cliArgs builds the `api` invocation for a request: the method, the body on
 // standard input when there is one, the response headers included so the status
-// survives, and the endpoint the CLI understands.
+// survives, the host for glab, and the endpoint the CLI understands.
 func cliArgs(request *http.Request, base string, kind forge.Kind, hasBody bool) []string {
 	args := []string{"api", "--include"}
+
+	// glab otherwise asks the host the working directory's remote names, which
+	// need not be the repository's: the web serves several from one directory.
+	// It refuses a port there, keeping a GitLab's port in its login's api_host,
+	// so the name goes alone. gh takes the full URL, its host with it.
+	if kind == forge.KindGitLab {
+		args = append(args, "--hostname", request.URL.Hostname())
+	}
 
 	if request.Method != http.MethodGet {
 		args = append(args, "-X", request.Method)

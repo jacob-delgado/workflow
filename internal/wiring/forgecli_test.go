@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -94,6 +95,29 @@ func TestTheForgeCLITrimsTheBaseForGitLab(t *testing.T) {
 	underRoot := strings.HasPrefix(last, "projects/") && strings.Contains(last, "merge_requests")
 	if strings.HasPrefix(last, "https://") || !underRoot {
 		t.Errorf("glab endpoint = %q, want the path under its API root with the base trimmed off", last)
+	}
+}
+
+func TestTheForgeCLINamesTheHostOfTheRepositoryToGlab(t *testing.T) {
+	// Arrange
+	// glab otherwise asks the host its working directory's remote names, which
+	// need not be the repository's: the web serves several, from one directory.
+	// glab refuses a port in --hostname; the port is its login's api_host.
+	glab := installForgeCLI(t, "glab", forgeReplies{})
+	cfg := config.Config{Forge: config.Forge{CLI: true, Kind: gitlabKind, Host: "gitlab.example.com:8443"}}
+	where := onOrigin(t.TempDir(), "https://gitlab.example.com:8443/owner/repo.git")
+
+	seams := wired(t, cfg, where, nil).Forge
+
+	// Act
+	_, _, err := seams.FindPullRequest(t.Context(), "feat/x")
+
+	// Assert
+	args := glab.args()
+	if err != nil || !slices.Contains(args, "--hostname") ||
+		args[slices.Index(args, "--hostname")+1] != "gitlab.example.com" {
+		t.Errorf("FindPullRequest = %v, glab called as %v; want --hostname naming the repository's host alone",
+			err, args)
 	}
 }
 
