@@ -8,7 +8,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 
 	"github.com/jacob-delgado/workflow/internal/api"
 	"github.com/jacob-delgado/workflow/internal/config"
@@ -431,18 +430,15 @@ func unknownView(name string) string {
 	return fmt.Sprintf("no view is named %q", name)
 }
 
-// errNoSuchCheck is a log asked for by an id no check of the current pull
-// request has, which is never read: the id is the client's, and only a check
-// the forge lists now is the forge's to answer for.
-var errNoSuchCheck = errors.New("no check of the current pull request has that id")
-
 // GetCheckLog reads the end of a failed check's log, for a check the current
 // pull request's CI lists now, on demand rather than as CI is polled.
 func (s *server) GetCheckLog(
 	ctx context.Context, request api.GetCheckLogRequestObject,
 ) (api.GetCheckLogResponseObject, error) {
-	check, err := s.currentCheck(ctx, request.ID)
-	if errors.Is(err, errNoSuchCheck) {
+	check, err := loop.CurrentCheck(ctx, loop.CheckSeams{
+		Branch: s.deps.Git.Branch, FindPullRequest: s.deps.Forge.FindPullRequest, CheckStatus: s.deps.Forge.CheckStatus,
+	}, request.ID)
+	if errors.Is(err, loop.ErrNoSuchCheck) {
 		return api.GetCheckLog404ApplicationProblemPlusJSONResponse(problem.New(api.ProblemCodeNotFound, err.Error())), nil
 	}
 
@@ -465,38 +461,4 @@ func (s *server) GetCheckLog(
 	}
 
 	return api.GetCheckLog200JSONResponse(api.JobLog{Text: log.Text, Truncated: log.Truncated}), nil
-}
-
-// currentCheck is the check with checkID among the current pull request's CI,
-// read afresh, or errNoSuchCheck.
-func (s *server) currentCheck(ctx context.Context, checkID string) (forge.Check, error) {
-	if s.deps.Git.Branch == nil || s.deps.Forge.FindPullRequest == nil || s.deps.Forge.CheckStatus == nil {
-		return forge.Check{}, errNoSuchCheck
-	}
-
-	branch, err := s.deps.Git.Branch(ctx)
-	if err != nil {
-		return forge.Check{}, err
-	}
-
-	pull, found, err := s.deps.Forge.FindPullRequest(ctx, branch.Name)
-	if err != nil {
-		return forge.Check{}, err
-	}
-
-	if !found {
-		return forge.Check{}, errNoSuchCheck
-	}
-
-	status, err := s.deps.Forge.CheckStatus(ctx, pull, branch.Head)
-	if err != nil {
-		return forge.Check{}, err
-	}
-
-	index := slices.IndexFunc(status.Checks, func(check forge.Check) bool { return check.ID != "" && check.ID == checkID })
-	if index < 0 {
-		return forge.Check{}, errNoSuchCheck
-	}
-
-	return status.Checks[index], nil
 }
