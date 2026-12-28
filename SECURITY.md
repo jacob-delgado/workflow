@@ -185,6 +185,19 @@ tier is a guardrail, not a boundary: an agent that can edit `.mcp.json`, as
 one working in the repository can, can raise its own `--tier` for its next
 session. A way past `notify` from within `workflow mcp` is a security bug.
 
+An agent session of `workflow --web` keeps the session it prints from the
+program it is handed to, and refuses that program a write past the tier it
+was granted, until it expires, is revoked or the run stops; its token goes
+only to a file only you can read. That bounds a program only where the
+socket `--web --socket` serves is its one way in, as for an agent in a
+container or a virtual machine, and only while it cannot write the
+repository `--web` works in. workflow runs that repository's git
+configuration, its hooks and its `lefthook.yml` as you, on a read as on a
+write, so a program that can change them runs what it likes as you,
+whatever tier it holds. One that runs as you can read the file, the printed
+address and the keychain alike. A way past an agent session's tier through
+the API, but by what the repository it can write runs, is a security bug.
+
 A way for another user to reach a credential is in scope. A program that runs
 as you reaching one by these means is not a vulnerability, though a way
 workflow could make that harder, at no cost to you, is welcome as an issue.

@@ -19,7 +19,9 @@ workflow help agents
 - **The commands, never the interfaces.** Bare `workflow` opens the terminal
   interface, which needs a person at a terminal: with none it exits 2 and
   says to run a command instead. `workflow --web` prints a session that acts
-  as you in full, so an agent never runs it.
+  as you in full, so an agent never runs it; you can hand it an [agent
+  session]({{< relref "/docs/web#agent-sessions" >}}) of its own instead,
+  which writes only up to the tier you grant and ends when you say.
 - **Reads as JSON.** `status`, `issues`, `issue`, `reviews`, `repositories`,
   `summary` and `doctor` take `--json`, and stdout carries the artifact alone;
   notes and errors go to stderr. [Scripting]({{< relref "/docs/scripting" >}})

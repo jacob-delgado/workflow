@@ -120,6 +120,10 @@ WHAT TO RUN
   Run the commands, never bare workflow: it opens the terminal interface,
   which needs a person at a terminal, and exits 2 without one. Never run
   workflow --web either: the session it prints acts as its owner, in full.
+  Its owner may hand you an agent session of your own instead: a file
+  naming the API's address and a token that writes only up to the tier
+  granted, until it ends. Read the file's path from the person, and the
+  token from the file; never ask for the session --web printed.
 
   Read with --json, and parse stdout alone:
 
