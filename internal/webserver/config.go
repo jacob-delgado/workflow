@@ -254,7 +254,7 @@ func unsavable(err error) (string, bool) {
 	case errors.Is(err, errHeldSetting), errors.Is(err, config.ErrNoAddress):
 		return err.Error(), true
 	case errors.Is(err, errSlackRefused):
-		return "Slack refused the client ID, client secret or refresh token; check them, then save again", true
+		return "Slack refused the client ID or the refresh token; check them, then save again", true
 	case errors.Is(err, config.ErrTokenNotKept):
 		return "the keychain did not keep the token typed, so nothing was saved; unlock it, then save again", true
 	case errors.Is(err, keychain.ErrNotRead):
@@ -554,7 +554,6 @@ func removedIn(posted api.Config) []config.Credential {
 		config.CredentialJiraToken:    posted.Jira.Token,
 		config.CredentialForgeToken:   posted.Forge.Token,
 		config.CredentialWebhookURL:   posted.Messaging.WebhookURL,
-		config.CredentialClientSecret: posted.Messaging.ClientSecret,
 		config.CredentialRefreshToken: posted.Messaging.RefreshToken,
 	} {
 		if value == nil {

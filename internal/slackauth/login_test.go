@@ -166,7 +166,7 @@ func TestAKeychainLoginTheKeychainRefusesLeavesTheAppNamedBefore(t *testing.T) {
 func TestALoginIsRefusedOnlyWhereTheRepositoryNamesAnotherApp(t *testing.T) {
 	t.Parallel()
 
-	held := `{"messaging": {"client_secret": "s", "refresh_token": "r"}}`
+	held := `{"messaging": {"refresh_token": "r"}}`
 	cases := map[string]struct {
 		home, repository string
 		refused          bool

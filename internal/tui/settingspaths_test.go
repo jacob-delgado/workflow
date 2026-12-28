@@ -25,7 +25,7 @@ func everySettingSet() config.Config {
 	}
 	cfg.Issues.Forge = true
 	cfg.Messaging = config.Messaging{
-		Kind: config.KindTeams, ClientID: "every-client", ClientSecret: "secret-every-3333",
+		Kind: config.KindTeams, ClientID: "every-client",
 		RefreshToken: "xoxe-1-every-4444", WebhookURL: "https://hooks.every.example/5555", Channel: "#every",
 		Channels: []string{"#more-every"}, Announcement: "every {title}", AutoAnnounce: true,
 	}
@@ -80,7 +80,6 @@ func TestEverySettingReadsTheValueItsPathHolds(t *testing.T) {
 		{toggledOn, "List this repository's GitHub or GitLab issues"},
 		{"Service", "Microsoft Teams"},
 		{"Client ID", "every-client"},
-		{"Client secret", "****3333"},
 		{"Refresh token", "****4444"},
 		{"Webhook URL", "****5555"},
 		{"Channel", "#every"},

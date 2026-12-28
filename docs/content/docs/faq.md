@@ -701,43 +701,75 @@ so it reports the webhook as unchecked, not as failed. See [Configuration:
 Teams, Discord or a plain
 webhook]({{< relref "/docs/configuration#teams-discord-or-a-plain-webhook" >}}).
 
-### What does `workflow slack login` ask for, and where do I find each answer?
+### What does `workflow slack login` ask for, and where do I find it?
 
-It asks three questions, in this order:
+One question:
 
 ```text
 Slack app client ID (Basic Information):
-Slack app client secret (not shown):
-Refresh token, xoxe-1-… (not shown):
 ```
 
-The client ID and secret are on your app's **Basic Information** page. No app
-yet? See [I have an app configuration
-token](#i-have-an-app-configuration-token-from-your-app-configuration-tokens-can-workflow-use-it)
-for the manifest route. The refresh token (`xoxe-1-…`) appears under **OAuth &
-Permissions** once the app is installed with token rotation on. workflow
-refreshes the token once to check what you typed, keeps the new pair with
-`messaging.client_id` beside it, in the file that holds the secrets or else
-your home directory's, and prints `Logged in to Slack as <you> in <workspace>.
-The token is kept in … and refreshed before it expires.` It needs a terminal,
-and it needs a `.workflow.json` to exist first (`workflow config init`). See
-[Configuration: Slack: a user token or a
+The client ID is on your app's **Basic Information** page, and it is not a
+secret: one teammate creates the app, and everyone logs in with its client
+ID. Where `messaging.client_id` already names one, the question offers it,
+`Slack app client ID [<id>]:`, and Enter keeps it. There is no client secret
+and no token to paste: the login opens your browser at
+`http://localhost:8794/slack/login`, which sends it on to Slack, where you
+sign in to your workspace, through its single sign-on where it has one, and
+allow the app. Slack sends the browser back to
+`http://localhost:8794/slack/callback`, and workflow keeps the token with
+`messaging.client_id` beside it, in the keychain where there is one, or else
+in the file that holds the secrets or your home directory's, and prints
+`Logged in to Slack as <you> in <workspace>. The token is kept in … and
+refreshed before it expires.` It needs a terminal, a `.workflow.json` to exist
+first (`workflow config init`), and a browser that reaches port 8794 of the
+machine it runs on. No app yet? See [Configuration: Slack: a user token or a
 webhook]({{< relref "/docs/configuration#slack-a-user-token-or-a-webhook" >}}),
-which says where each piece is kept.
+which also says where each piece is kept.
+
+### Does a Slack admin have to approve the app?
+
+It depends on your workspace. Where its administrators approve apps before
+they are installed (**Manage apps** → **App Management Settings** →
+**Require App Approval**), installing the app is a request to them, and
+`workflow slack login` cannot finish until they approve it. Where they don't,
+anyone who may install apps installs it themselves. Either way it is needed
+once: one approved app serves the whole team, each person logging in with its
+client ID. PKCE and the redirect to `localhost` change nothing here; they are
+settings of the app, not of the workspace. See [Configuration: Slack: a user
+token or a
+webhook]({{< relref "/docs/configuration#slack-a-user-token-or-a-webhook" >}}).
 
 ### I have an app configuration token (from "Your App Configuration Tokens"). Can workflow use it?
 
 Not to log in or post. An app configuration token only manages apps, through
-Slack's App Manifest API, and it lasts twelve hours. The refresh token generated
-with it starts `xoxe-1-` too, but it isn't the one `workflow slack login` asks
-for either. What the configuration token can do is create the app from a
-manifest, in place of creating the app, adding its scopes and turning on token
-rotation by hand. That app then gives you the client ID, client secret and
-refresh token `workflow slack login` asks for. It acts as you, with no more
-right than you have: if your workspace approves apps before they are installed,
-installing it is still a request to your administrators. The steps are in
-[Configuration: Creating the app from a
+Slack's App Manifest API, and it lasts twelve hours; the refresh token
+generated with it starts `xoxe-1-` too, and only manages apps as well. What
+the configuration token can do is create the app from a manifest, in place of
+creating it by hand. It acts as you, with no more right than you have: if your
+workspace approves apps before they are installed, installing it is still a
+request to your administrators. The manifest is in [Configuration: Creating
+the app from a
 manifest]({{< relref "/docs/configuration#creating-the-app-from-a-manifest" >}}).
+
+### `workflow slack login` says the browser never came back, or a port is in use. What do I do?
+
+The login waits five minutes for Slack to send the browser back to
+`http://localhost:8794/slack/callback`. `no browser came back` means it did
+not: open the address the login showed yourself, in a browser on the same
+machine, or, over SSH, forward the port first with
+`ssh -L 8794:localhost:8794 <host>`, then run the login again. Where the app
+still waits for your workspace's administrators to approve it, Slack may not
+send the browser back at all: the login can finish once they have. A Slack page
+that says the redirect URL does not match means the app does not list
+`http://localhost:8794/slack/callback` exactly, under **OAuth & Permissions**,
+or does not have PKCE on. `another program on this machine is listening on the
+port: 8794` (exit status 4) means something else holds the port: stop it,
+then log in again. `the browser came back without this login's state, so it
+was refused` means a redirect arrived that this login did not start, such as
+one from an older login's tab: close it and log in again. See
+[Configuration: Slack: a user token or a
+webhook]({{< relref "/docs/configuration#slack-a-user-token-or-a-webhook" >}}).
 
 ### `workflow slack login` refuses because of a webhook or `messaging.kind`. What do I do?
 
@@ -754,11 +786,11 @@ the file first. All three exit with status 3, the configuration family. See
 
 ### `workflow slack login` says it answered a "bot" token. What did I do wrong?
 
-`` slack gave no user token: it answered a "bot" token `` means the
-refresh token you typed belongs to the app's **bot** token, not its user token.
-workflow only posts with a user token. Add the `chat:write` scope under **User
-Token Scopes** (not Bot Token Scopes), reinstall the app, and give
-`workflow slack login` the user refresh token. See [Configuration: Slack: a user
+`` slack gave no user token: it answered a "bot" token `` means Slack gave
+the app's **bot** token, not a user token, which is the only kind workflow
+posts with: the app's scopes are bot scopes. Add the `chat:write` scope under
+**User Token Scopes** (not Bot Token Scopes), reinstall the app, and run
+`workflow slack login` again. See [Configuration: Slack: a user
 token or a
 webhook]({{< relref "/docs/configuration#slack-a-user-token-or-a-webhook" >}}).
 
@@ -771,21 +803,25 @@ checks the token. If it has less than ten minutes left, workflow refreshes it,
 and it refreshes once more if Slack still calls it expired. Each new pair is
 kept where the first one was. `workflow doctor --online` refreshes the token if
 it is due, and says whose it is, where it is kept and when it expires. You only
-log in again if the chain breaks ([Posting fails with
+log in again when a refresh token passes its 30 days unused, which the app's
+PKCE sets, or if the chain breaks ([Posting fails with
 invalid_refresh_token](#posting-fails-with-refreshing-the-slack-user-token-was-refused-invalid_refresh_token-how-do-i-recover)).
 See [Configuration: Slack: a user token or a
 webhook]({{< relref "/docs/configuration#slack-a-user-token-or-a-webhook" >}}).
 
 ### Posting fails with `refreshing the Slack user token was refused: invalid_refresh_token`. How do I recover?
 
-A Slack refresh token works only once. If it was spent somewhere else, the copy
-workflow holds is dead. That happens when the same `.workflow.json` or keychain
-entry is used on two machines, when you tried the refresh token yourself (with
-`curl`, say) before logging in, or when a new pair couldn't be saved (`` slack
-gave a new token that could not be kept, and the refresh token it replaced is
-spent; reinstall the app for a fresh refresh token, then run `workflow slack
-login` ``). To recover, reinstall the app under **OAuth & Permissions** to get
-a fresh refresh token, then run `workflow slack login` again. Don't copy the
+A Slack refresh token works only once, and, with PKCE on, for 30 days. One
+past its 30 days says so: `` a refresh token lasts 30 days, so run `workflow
+slack login` again ``. If it was spent somewhere else, the copy workflow holds
+is dead too. That happens when the same `.workflow.json` or keychain entry is
+used on two machines, when you tried the refresh token yourself (with `curl`,
+say), or when a new pair couldn't be saved (`` slack gave a new token that
+could not be kept, and the refresh token it replaced is spent; run `workflow
+slack login` again ``). Either way,
+run `workflow slack login` again, which gets a fresh pair through the browser.
+A token issued before the app had PKCE on is refused too, perhaps in other
+words, since workflow refreshes without a client secret: log in again. Don't copy the
 token's file or keychain entry to another machine, because each refresh spends
 the token the other copy holds. A refusal like this exits with status 3.
 

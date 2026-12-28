@@ -41,7 +41,7 @@ func TestSaveEditWritesNoTypedCredentialIntoTheRepositoryFile(t *testing.T) {
 		"a forge token":  func(cfg *config.Config) { cfg.Forge.Token = typedToken },
 		"a webhook":      func(cfg *config.Config) { cfg.Messaging.WebhookURL = "https://hooks.slack.example/" + typedToken },
 		"a Jira header":  func(cfg *config.Config) { cfg.Jira.Headers = map[string]config.Secret{"X-Gateway": typedToken} },
-		"a Slack secret": func(cfg *config.Config) { cfg.Messaging.ClientSecret = typedToken },
+		"a Slack secret": func(cfg *config.Config) { cfg.Messaging.RefreshToken = typedToken },
 	}
 
 	for name, typeIn := range cases {

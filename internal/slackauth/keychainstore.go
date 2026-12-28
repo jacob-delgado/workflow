@@ -16,7 +16,6 @@ import (
 
 // stored is the credentials as the keychain holds them: one line of JSON.
 type stored struct {
-	ClientSecret string `json:"client_secret"`
 	RefreshToken string `json:"refresh_token"`
 	AccessToken  string `json:"access_token"`
 	ExpiresAt    string `json:"expires_at"`
@@ -105,7 +104,7 @@ func loadKeychain(ctx context.Context, item keychain.Item) (Credentials, error) 
 	var held stored
 
 	err = json.Unmarshal([]byte(line), &held)
-	if err != nil || held.RefreshToken == "" || held.ClientSecret == "" {
+	if err != nil || held.RefreshToken == "" {
 		return Credentials{}, fmt.Errorf("the keychain's %s entry is not workflow's: %w", keychain.Slack, ErrNotLoggedIn)
 	}
 
@@ -115,16 +114,15 @@ func loadKeychain(ctx context.Context, item keychain.Item) (Credentials, error) 
 	}
 
 	return Credentials{
-		ClientSecret: config.Secret(held.ClientSecret), RefreshToken: config.Secret(held.RefreshToken),
-		AccessToken: config.Secret(held.AccessToken), ExpiresAt: expires,
+		RefreshToken: config.Secret(held.RefreshToken), AccessToken: config.Secret(held.AccessToken), ExpiresAt: expires,
 	}, nil
 }
 
 // saveKeychain keeps credentials in item.
 func saveKeychain(ctx context.Context, item keychain.Item, credentials Credentials) error {
 	line, err := json.Marshal(stored{
-		ClientSecret: credentials.ClientSecret.Reveal(), RefreshToken: credentials.RefreshToken.Reveal(),
-		AccessToken: credentials.AccessToken.Reveal(), ExpiresAt: stamp(credentials.ExpiresAt),
+		RefreshToken: credentials.RefreshToken.Reveal(), AccessToken: credentials.AccessToken.Reveal(),
+		ExpiresAt: stamp(credentials.ExpiresAt),
 	})
 	if err != nil {
 		return fmt.Errorf("encoding the credentials: %w", err)

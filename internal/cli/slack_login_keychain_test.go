@@ -20,7 +20,8 @@ func TestSlackLoginRunsSecurityFromUsrBin(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	clitest.FakeSlack(t, map[string]clitest.SlackAnswer{slackRefresh: {Status: http.StatusOK, Body: slackRenewed}})
+	clitest.FakeSlack(t, map[string]clitest.SlackAnswer{slackRefresh: {Status: http.StatusOK, Body: slackInstalled}})
+	person := browserOpening(t, 0, approving(theCode))
 
 	security := &securityAt{kept: map[string]string{}}
 	where := clitest.Place{Dir: t.TempDir(), Home: t.TempDir(), Keychain: onMacOS(security)}
@@ -28,12 +29,14 @@ func TestSlackLoginRunsSecurityFromUsrBin(t *testing.T) {
 
 	var askedLine, askedSecret []string
 
-	prompt := asking([]string{clitest.SlackClientID}, typedLogin(), &askedLine, &askedSecret)
+	prompt := asking([]string{clitest.SlackClientID}, &askedLine, &askedSecret)
 
 	// Act
 	printed, err := clitest.RunStreamsAt(t, where, prompt, "slack", "login")
 
 	// Assert
+	awaitBrowsed(t, person)
+
 	if err != nil || len(security.ran) == 0 || !strings.Contains(security.kept[string(keychain.Slack)], renewedRefresh) {
 		t.Fatalf("slack login = %v after %d runs of security, %+v; want the pair Slack gave kept in the keychain",
 			err, len(security.ran), printed)

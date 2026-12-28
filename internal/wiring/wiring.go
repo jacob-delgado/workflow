@@ -112,7 +112,7 @@ func (e Environment) Deps(
 		CIInterval:   cfg.CIInterval(),
 		Credentials:  credentialStore,
 		Notify:       ringTerminal,
-		OpenURL:      e.openInBrowser,
+		OpenURL:      e.OpenInBrowser,
 		Copy:         tea.SetClipboard,
 	}
 	// Favorites are read from the store as it is, never made, so a dry run's
@@ -176,12 +176,13 @@ func ringTerminal() {
 // rather than handed to a browser.
 var errUnsafeBrowserURL = errors.New("refusing to open a non-http(s) URL")
 
-// openInBrowser opens a URL through the platform's own opener, so a check's page
-// on the forge is one keypress away from its line in the interface.
+// OpenInBrowser opens a URL through the platform's own opener: a check's page
+// on the forge, one keypress away from its line in the interface, or the
+// address a Slack login starts at.
 //
 // It does not wait on the browser the opener starts, nor on an opener that
 // runs one in the foreground: only on an opener that fails at once.
-func (e Environment) openInBrowser(ctx context.Context, raw string) error {
+func (e Environment) OpenInBrowser(ctx context.Context, raw string) error {
 	target, err := safeBrowserURL(raw)
 	if err != nil {
 		return err

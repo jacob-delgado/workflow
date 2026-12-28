@@ -2120,7 +2120,7 @@ type MergeRequest struct {
 
 // MessagingConfig defines model for MessagingConfig.
 type MessagingConfig struct {
-	// AccessToken The user token's current access token (xoxe.xoxp-…), where there is no keychain; where there is one, one a file holds is ignored, read as empty. workflow replaces it on every refresh. Masked on read; empty or masked on write keeps the stored value. It goes when the client secret or the refresh token is removed.
+	// AccessToken The user token's current access token (xoxe.xoxp-…), where there is no keychain; where there is one, one a file holds is ignored, read as empty. workflow replaces it on every refresh. Masked on read; empty or masked on write keeps the stored value. It goes when the refresh token is removed.
 	AccessToken  *string `json:"access_token,omitempty"`
 	Announcement *string `json:"announcement,omitempty"`
 
@@ -2129,11 +2129,8 @@ type MessagingConfig struct {
 	Channel      *string   `json:"channel,omitempty"`
 	Channels     *[]string `json:"channels,omitempty"`
 
-	// ClientID The Slack app's client ID, which its rotating user token is refreshed with. Slack only; set together with webhook_url it is refused. Not a secret.
+	// ClientID The Slack app's client ID, which its rotating user token is logged in and refreshed with: the app has PKCE on, so there is no client secret. Slack only; set together with webhook_url it is refused. Not a secret.
 	ClientID *string `json:"client_id,omitempty"`
-
-	// ClientSecret The Slack app's client secret, where there is no keychain to keep the user token's credentials; where there is one, the keychain alone keeps it, and one a file holds is ignored, read as empty. Masked on read, or empty when none is stored; on write, empty or masked keeps the stored value, and null removes it with the access token.
-	ClientSecret *string `json:"client_secret"`
 
 	// ExpiresAt When the access token expires, RFC 3339 UTC; written by workflow.
 	ExpiresAt *string `json:"expires_at,omitempty"`

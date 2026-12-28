@@ -12,11 +12,10 @@ import (
 	"github.com/jacob-delgado/workflow/internal/config"
 )
 
-// A Slack app's rotating user token: the app's client ID and secret, and the
-// access and refresh tokens workflow keeps swapping.
+// A Slack app's rotating user token: the app's client ID, and the access and
+// refresh tokens workflow keeps swapping.
 const (
 	slackClientID     = "1234.5678"
-	slackClientSecret = "client-secret-9999"
 	slackRefreshToken = "xoxe-1-refresh-8888"
 	slackAccessToken  = "xoxe.xoxp-1-access-7777"
 )
@@ -76,6 +75,23 @@ func TestTheUserTokenSettingsBelongToSlackAlone(t *testing.T) {
 	}
 }
 
+func TestMessagingClientSecretIsRefused(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	dir := t.TempDir()
+	write(t, dir, `{"messaging": {"kind": "slack", "client_id": "1234.5678", "client_secret": "client-secret-9999"}}`)
+
+	// Act
+	_, err := config.Load(dir, t.TempDir())
+
+	// Assert
+	if !errors.Is(err, config.ErrInvalid) || !strings.Contains(err.Error(), `"client_secret"`) ||
+		strings.Contains(err.Error(), "client-secret-9999") {
+		t.Errorf("Load = %v, want messaging.client_secret refused as an unknown key, naming it and not its value", err)
+	}
+}
+
 func TestAnExpiryThatIsNotATimeIsRefused(t *testing.T) {
 	t.Parallel()
 
@@ -128,8 +144,7 @@ func TestMissingNamesTheSlackLoginOrTheWebhook(t *testing.T) {
 // secret.
 func userTokenConfig() config.Config {
 	return config.Config{Messaging: config.Messaging{
-		Kind: config.KindSlack, ClientID: slackClientID, ClientSecret: slackClientSecret,
-		RefreshToken: slackRefreshToken, AccessToken: slackAccessToken,
+		Kind: config.KindSlack, ClientID: slackClientID, RefreshToken: slackRefreshToken, AccessToken: slackAccessToken,
 	}}
 }
 
@@ -144,7 +159,7 @@ func TestRedactedMasksTheSlackUserTokensSecrets(t *testing.T) {
 
 	// Assert
 	for name, secret := range map[string]config.Secret{
-		"client_secret": redacted.ClientSecret, "refresh_token": redacted.RefreshToken, "access_token": redacted.AccessToken,
+		"refresh_token": redacted.RefreshToken, "access_token": redacted.AccessToken,
 	} {
 		if !strings.HasPrefix(secret.Reveal(), "****") {
 			t.Errorf("Redacted %s = %q, want it masked", name, secret.Reveal())
@@ -160,13 +175,13 @@ func TestRedactTextMasksTheSlackUserTokensSecrets(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	text := "refreshed " + slackRefreshToken + " with " + slackClientSecret + " for " + slackAccessToken
+	text := "refreshed " + slackRefreshToken + " for " + slackAccessToken
 
 	// Act
 	masked := userTokenConfig().RedactText(text)
 
 	// Assert
-	for _, secret := range []string{slackRefreshToken, slackClientSecret, slackAccessToken} {
+	for _, secret := range []string{slackRefreshToken, slackAccessToken} {
 		if strings.Contains(masked, secret) {
 			t.Errorf("RedactText left %q in %q", secret, masked)
 		}

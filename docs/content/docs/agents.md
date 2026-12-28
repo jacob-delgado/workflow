@@ -43,8 +43,9 @@ workflow help agents
   below deny.
 - **Credentials are yours, set by you, in a terminal.** `workflow secret set`
   reads a value only at its hidden prompt, never from a piped stdin;
-  `workflow secret remove` asks first; `workflow slack login` and `workflow
-  config init` ask for secrets. None of them takes `--yes`, and with no
+  `workflow secret remove` asks first; `workflow slack login` logs in through
+  a browser a person uses, and `workflow config init` asks for secrets. None
+  of them takes `--yes`, and with no
   terminal each refuses with exit 2, so neither a pipe nor `--yes` keeps or
   removes a credential in your name. `workflow doctor` tells the agent what
   is set up and what is missing, without a secret.

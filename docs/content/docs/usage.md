@@ -1145,10 +1145,10 @@ every action the interface binds, each with the key it is moved to, or the
 default it keeps; `enter` types a key, and `D` puts its default back.
 
 `D` on a credential the file holds — the Jira token, the forge token,
-Slack's client secret and refresh token, the webhook URL, or a Jira header —
+Slack's refresh token, the webhook URL, or a Jira header —
 asks first, then writes the file as Settings read it without that credential,
-at once: it cannot be undone, and removing the client secret or the refresh
-token takes the access token made from them too. With no other edits,
+at once: it cannot be undone, and removing the refresh token takes the access
+token made from it too. With no other edits,
 workflow then reopens as after a save; otherwise Settings stays open, says
 what was removed, and keeps your edits for `ctrl+s`.
 

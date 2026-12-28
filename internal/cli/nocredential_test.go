@@ -45,7 +45,7 @@ func TestASlackUserTokenNotLoggedInNamesTheLogin(t *testing.T) {
 
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
 	clitest.WriteFile(t, repo, `{"forge":{"cli":true,"kind":"github","host":"github.com"},`+
-		`"messaging":{"client_id":"1234.5678","client_secret":"client-secret-9999","channel":"#dev"}}`)
+		`"messaging":{"client_id":"1234.5678","channel":"#dev"}}`)
 
 	// Act
 	_, err := clitest.Run(t, repo, "announce", "--yes")

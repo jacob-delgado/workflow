@@ -57,10 +57,11 @@ import (
 //
 // A little work detaches from its asker's context, bounded, since stopping it
 // halfway would lose what it was for: each refresh of a Slack user token's
-// secrets and the keeping of the pair Slack gives, as Slack spends the old
-// pair when it answers, within timing.request_timeout and security's 30
-// seconds (Settings' wiring.PlaceSlackCredentials, a post's renewal in
-// slackauth.Source, and slack login's first refresh); and a post's record
+// secrets, or slack login's exchange of its code, and the keeping of the pair
+// Slack gives, as Slack spends the old pair or the code when it answers,
+// within timing.request_timeout and security's 30 seconds (Settings'
+// wiring.PlaceSlackCredentials, a post's renewal in slackauth.Source, and
+// slack login's exchange); and a post's record
 // (loop.Deliver) and the store's open, local SQLite writes that wait at most
 // five seconds for its lock. It runs to its end only where something waits for
 // it, as a command's own call does, so a Ctrl+C during a command's refresh ends

@@ -39,6 +39,16 @@ type Environment struct {
 	// a directory is wired; the zero Desktop, which a test's environment
 	// has unless it sets one, finds none, so no test opens a dialog.
 	FolderDialog folderdialog.Desktop
+	// SlackLoginPort is the port `workflow slack login` listens on for the
+	// browser Slack sends back: slackauth.RedirectPort, the one the Slack
+	// app registers, as the command line sets it. Zero, which a test's
+	// environment has unless it sets one, is a free port, so logins in
+	// tests run side by side.
+	SlackLoginPort int
+	// SlackLoginWait is how long `workflow slack login` waits for Slack to
+	// send the browser back. Zero, which every environment has unless a
+	// test sets one, is the five minutes the command line gives a person.
+	SlackLoginWait time.Duration
 }
 
 // SaveLocks are the locks every save of the configuration holds, kept in the

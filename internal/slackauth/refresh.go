@@ -24,7 +24,7 @@ import (
 
 var (
 	// ErrRefreshRefused reports Slack turning a refresh down, in its own code —
-	// invalid_refresh_token, bad_client_secret and the like.
+	// invalid_refresh_token, invalid_client_id and the like.
 	ErrRefreshRefused = errors.New("refreshing the Slack user token was refused")
 	// ErrNotAUserToken reports a refresh or a login that answered with a token
 	// other than a user token, which is the only kind workflow posts with.
@@ -38,6 +38,10 @@ var (
 	ErrUnexpectedStatus = errors.New("slack answered with an unexpected status for the user token")
 )
 
+// clientIDField is the form field, and the authorize page's parameter, the
+// app's client ID is sent in.
+const clientIDField = "client_id"
+
 // accessPath is Slack's method that swaps a refresh token, or a login's code,
 // for a new pair.
 const accessPath = "/oauth.v2.access"
@@ -45,11 +49,11 @@ const accessPath = "/oauth.v2.access"
 // answerLimit bounds how much of Slack's answer is read.
 const answerLimit = 64 << 10
 
-// Credentials are a Slack user token's rotating credentials: the app's client
-// secret, which every refresh is made with, and the access and refresh tokens
-// each refresh replaces, with when the access token expires.
+// Credentials are a Slack user token's rotating credentials: the access and
+// refresh tokens each refresh replaces, with when the access token expires.
+// No client secret is among them: the app has PKCE on, so Slack refreshes
+// for its client ID alone.
 type Credentials struct {
-	ClientSecret config.Secret
 	RefreshToken config.Secret
 	AccessToken  config.Secret
 	ExpiresAt    time.Time
@@ -77,19 +81,19 @@ type tokenAnswer struct {
 	AuthedUser   *tokenAnswer `json:"authed_user"`
 }
 
-// Refresh swaps credentials' refresh token for a new pair, sending the client
-// ID and secret as Basic authentication, as Slack asks, rather than in the
-// form. The refresh token it used is spent, so the pair it returns is the one
-// to keep. No credential reaches an error it returns.
+// Refresh swaps credentials' refresh token for a new pair, for the app's
+// client ID alone, which is all Slack asks of an app with PKCE on. The
+// refresh token it used is spent, so the pair it returns is the one to keep.
+// No credential reaches an error it returns.
 func (r Refresher) Refresh(ctx context.Context, credentials Credentials) (Credentials, error) {
-	form := url.Values{"grant_type": {"refresh_token"}, "refresh_token": {credentials.RefreshToken.Reveal()}}
+	form := url.Values{
+		"grant_type": {"refresh_token"}, "refresh_token": {credentials.RefreshToken.Reveal()}, clientIDField: {r.ClientID},
+	}
 
 	request, err := accessRequest(ctx, r.Base, form)
 	if err != nil {
 		return Credentials{}, err
 	}
-
-	request.SetBasicAuth(r.ClientID, credentials.ClientSecret.Reveal())
 
 	answer, err := ask(r.Do, r.Base, request)
 	if err != nil {
@@ -97,17 +101,22 @@ func (r Refresher) Refresh(ctx context.Context, credentials Credentials) (Creden
 	}
 
 	if !answer.OK {
-		return Credentials{}, fmt.Errorf("%w: %s", ErrRefreshRefused, slackCode(answer.Error))
+		return Credentials{}, refreshRefused(answer.Error)
 	}
 
-	renewed, err := userPair(answer, r.Now, ErrRefreshRefused)
-	if err != nil {
-		return Credentials{}, err
+	return userPair(answer, r.Now, ErrRefreshRefused)
+}
+
+// refreshRefused is ErrRefreshRefused in Slack's own code. A refresh token
+// Slack no longer takes, which with PKCE on is one past its 30 days, says
+// to log in again.
+func refreshRefused(code string) error {
+	if code == "invalid_refresh_token" {
+		return fmt.Errorf("%w: %s; a refresh token lasts 30 days, so run `workflow slack login` again",
+			ErrRefreshRefused, code)
 	}
 
-	renewed.ClientSecret = credentials.ClientSecret
-
-	return renewed, nil
+	return fmt.Errorf("%w: %s", ErrRefreshRefused, slackCode(code))
 }
 
 // accessRequest is a POST of form to oauth.v2.access at base.

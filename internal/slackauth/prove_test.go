@@ -24,7 +24,7 @@ import (
 )
 
 // keptPair is the pair the keychain holds, as it holds it, due a refresh.
-const keptPair = `{"client_secret":"` + clientSecret + `","refresh_token":"` + oldRefresh +
+const keptPair = `{"refresh_token":"` + oldRefresh +
 	`","access_token":"` + oldAccess + `","expires_at":""}`
 
 // keychainRefusal is the status a locked keychain's security exits with.

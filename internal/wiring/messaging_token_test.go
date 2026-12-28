@@ -35,13 +35,12 @@ import (
 const slackChannel = "#dev"
 
 // halfLoggedIn is a configuration file that keeps the user token's credentials
-// itself, holding the app's client secret and nothing to post with yet.
+// itself, naming the app and holding nothing to post with yet.
 func halfLoggedIn(t *testing.T) config.Config {
 	t.Helper()
 
 	path := filepath.Join(t.TempDir(), config.FileName)
-	contents := `{"messaging": {"kind": "slack", "client_id": "1234.5678", "client_secret": "client-secret-9999",` +
-		` "channel": "` + slackChannel + `"}}`
+	contents := `{"messaging": {"kind": "slack", "client_id": "1234.5678", "channel": "` + slackChannel + `"}}`
 
 	err := os.WriteFile(path, []byte(contents), config.FileMode)
 	if err != nil {
@@ -96,7 +95,7 @@ func runOut(t *testing.T) config.Config {
 	t.Helper()
 
 	path := filepath.Join(t.TempDir(), config.FileName)
-	contents := `{"messaging": {"kind": "slack", "client_id": "1234.5678", "client_secret": "client-secret-9999",` +
+	contents := `{"messaging": {"kind": "slack", "client_id": "1234.5678", ` +
 		` "refresh_token": "xoxe-1-refresh", "access_token": "xoxe.xoxp-1-run-out",` +
 		` "expires_at": "` + time.Now().Add(-time.Hour).UTC().Format(time.RFC3339) + `", "channel": "#dev"}}`
 

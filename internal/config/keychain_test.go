@@ -60,7 +60,7 @@ func TestHeldRecordsEachLayersKeys(t *testing.T) {
 		"token_env": "JIRA_TOKEN"}, "messaging": {"Refresh_Token": "xoxe-1-home", "access_token": ""},
 		"forge": {"token": "forge-token-home", "cli": true}}`,
 		`{"jira": {"token_command": "pass show jira", "token": ""},
-		"messaging": {"client_secret": "secret-repo-5678", "access_token": "xoxe.xoxp-repo"}, "forge": {"cli": false}}`)
+		"messaging": {"access_token": "xoxe.xoxp-repo"}, "forge": {"cli": false}}`)
 
 	// Act
 	cfg, _, err := config.LoadLayersAt(files)
@@ -75,7 +75,6 @@ func TestHeldRecordsEachLayersKeys(t *testing.T) {
 		{Layer: config.LayerHome, Key: config.KeyRefreshToken},
 		{Layer: config.LayerRepository, Key: config.KeyJiraTokenCommand},
 		{Layer: config.LayerRepository, Key: config.KeyAccessToken},
-		{Layer: config.LayerRepository, Key: config.KeyClientSecret},
 	}
 
 	held := slices.SortedFunc(slices.Values(cfg.Held), func(a, b config.HeldCredential) int {

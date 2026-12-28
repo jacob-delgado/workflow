@@ -22,13 +22,14 @@ import (
 // slackSecretsAtHome is a home file keeping a Slack user token's secrets
 // beside the app they are for, which a keychain ignores.
 const slackSecretsAtHome = `{"messaging": {"kind": "slack", "client_id": "` + clitest.SlackClientID + `",` +
-	` "client_secret": "client-secret-file-7777", "refresh_token": "xoxe-1-file-7777", "channel": "#dev"}}`
+	` "refresh_token": "xoxe-1-file-7777", "channel": "#dev"}}`
 
 func TestSlackLoginUnderTheKeychainNeverWritesASecretToTheFile(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	clitest.FakeSlack(t, map[string]clitest.SlackAnswer{slackRefresh: {Status: http.StatusOK, Body: slackRenewed}})
+	clitest.FakeSlack(t, map[string]clitest.SlackAnswer{slackRefresh: {Status: http.StatusOK, Body: slackInstalled}})
+	person := browserOpening(t, 0, approving(theCode))
 
 	security := newSecurity()
 	where := clitest.Place{Dir: t.TempDir(), Home: t.TempDir(), Keychain: onMacOS(security)}
@@ -38,6 +39,8 @@ func TestSlackLoginUnderTheKeychainNeverWritesASecretToTheFile(t *testing.T) {
 	printed, err := clitest.RunStreamsAt(t, where, loginTyped(), "slack", "login")
 
 	// Assert
+	awaitBrowsed(t, person)
+
 	if err != nil || !strings.Contains(security.keptIn(string(keychain.Slack)), renewedRefresh) {
 		t.Fatalf("slack login = %v (%+v); want the pair Slack gave kept in the keychain", err, printed)
 	}
@@ -47,7 +50,7 @@ func TestSlackLoginUnderTheKeychainNeverWritesASecretToTheFile(t *testing.T) {
 		t.Errorf("the file holds %s (%v); want no secret Slack gave written there", held, err)
 	}
 
-	if warning := "messaging.client_secret in ~/.workflow.json is ignored"; strings.Count(printed.Stderr, warning) != 1 {
+	if warning := "messaging.refresh_token in ~/.workflow.json is ignored"; strings.Count(printed.Stderr, warning) != 1 {
 		t.Errorf("stderr said %q; want %q once", printed.Stderr, warning)
 	}
 }

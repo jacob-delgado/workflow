@@ -39,7 +39,6 @@ var errKeychainLocked = errors.New("the keychain is locked")
 // refresh.
 const (
 	placedClientID = "9999.1111"
-	typedSecret    = "client-secret-typed-7777"
 	typedRefresh   = "xoxe-1-typed-refresh"
 	keptRefresh    = "xoxe-1-kept-refresh"
 	renewedRefresh = "xoxe-1-renewed-refresh"
@@ -190,11 +189,11 @@ func (s *slackRefreshes) do(request *http.Request) (*http.Response, error) {
 const renewedPair = `{"ok":true,"access_token":"` + renewedAccess + `","token_type":"user","expires_in":43200,` +
 	`"refresh_token":"` + renewedRefresh + `"}`
 
-// typedInto is a Slack configuration with secret and refresh typed into it.
-func typedInto(secret, refresh config.Secret) config.Config {
+// typedIn is a Slack configuration with typedRefresh typed into it.
+func typedIn() config.Config {
 	cfg := config.Default()
 	cfg.Messaging = config.Messaging{
-		Kind: config.KindSlack, ClientID: placedClientID, Channel: "#dev", ClientSecret: secret, RefreshToken: refresh,
+		Kind: config.KindSlack, ClientID: placedClientID, Channel: "#dev", RefreshToken: typedRefresh,
 	}
 
 	return cfg
@@ -212,7 +211,7 @@ const (
 const linuxOS = "linux"
 
 // keptPair is the user token's secrets the keychain already keeps.
-const keptPair = `{"client_secret":"client-secret-kept","refresh_token":"` + keptRefresh + `"}`
+const keptPair = `{"refresh_token":"` + keptRefresh + `"}`
 
 // keychainAccount is the login name every test's keychain keeps a secret
 // under, whatever account the machine running the tests has, or none: the
@@ -263,36 +262,17 @@ func TestPlacingTypedSlackSecretsKeepsTheRenewedPairInTheKeychain(t *testing.T) 
 	place := keeping(placing(t), onMacOS(security)).PlaceSlackCredentials(t.Context(), slack.do)
 
 	// Act
-	err := place(t.Context(), typedInto(typedSecret, typedRefresh))
+	err := place(t.Context(), typedIn())
 
 	// Assert
 	if err != nil || !strings.Contains(security.held(), renewedRefresh) ||
-		!strings.Contains(security.held(), typedSecret) || len(slack.spent) != 1 || slack.spent[0] != typedRefresh {
+		strings.Contains(security.held(), "client_secret") || len(slack.spent) != 1 || slack.spent[0] != typedRefresh {
 		t.Errorf("Place = %v, the keychain holds %q after refreshing with %q; want the typed refresh token "+
-			"spent and the renewed pair kept with the client secret", err, security.held(), slack.spent)
+			"spent and the renewed pair kept alone", err, security.held(), slack.spent)
 	}
 
 	if left := security.probesLeft(); left != 0 {
 		t.Errorf("the keychain keeps %d probe items, want none left behind", left)
-	}
-}
-
-func TestPlacingABlankTypedRefreshTokenTakesTheOneTheKeychainKeeps(t *testing.T) {
-	t.Parallel()
-
-	// Arrange
-	slack := &slackRefreshes{answer: renewedPair}
-	security := &fakeSecurity{kept: keptPair}
-	place := keeping(placing(t), onMacOS(security)).PlaceSlackCredentials(t.Context(), slack.do)
-
-	// Act
-	err := place(t.Context(), typedInto(typedSecret, ""))
-
-	// Assert
-	if err != nil || len(slack.spent) != 1 || slack.spent[0] != keptRefresh ||
-		!strings.Contains(security.held(), typedSecret) {
-		t.Errorf("Place = %v after refreshing with %q, keychain %q; want the kept refresh token spent beside "+
-			"the typed client secret", err, slack.spent, security.held())
 	}
 }
 
@@ -305,10 +285,10 @@ func TestPlacingSecretsSlackRefusesIsARejectionWithNoSecretInIt(t *testing.T) {
 	place := keeping(placing(t), onMacOS(security)).PlaceSlackCredentials(t.Context(), slack.do)
 
 	// Act
-	err := place(t.Context(), typedInto(typedSecret, typedRefresh))
+	err := place(t.Context(), typedIn())
 
 	// Assert
-	if !errors.Is(err, messaging.ErrRejected) || strings.Contains(err.Error(), typedSecret) ||
+	if !errors.Is(err, messaging.ErrRejected) ||
 		strings.Contains(err.Error(), typedRefresh) || security.held() != "" {
 		t.Errorf("Place = %v, keychain %q; want a rejection naming no secret, and nothing kept", err, security.held())
 	}
@@ -331,25 +311,6 @@ func TestPlacingSlackSecretsWhereThereIsNoKeychainIsLeftToTheFile(t *testing.T) 
 	}
 }
 
-func TestPlacingABlankTypedClientSecretTakesTheOneTheKeychainKeeps(t *testing.T) {
-	t.Parallel()
-
-	// Arrange
-	slack := &slackRefreshes{answer: renewedPair}
-	security := &fakeSecurity{kept: keptPair}
-	place := keeping(placing(t), onMacOS(security)).PlaceSlackCredentials(t.Context(), slack.do)
-
-	// Act
-	err := place(t.Context(), typedInto("", typedRefresh))
-
-	// Assert
-	if err != nil || !strings.Contains(security.held(), "client-secret-kept") ||
-		!strings.Contains(security.held(), renewedRefresh) {
-		t.Errorf("Place = %v, keychain %q; want the kept client secret kept with the renewed pair",
-			err, security.held())
-	}
-}
-
 func TestPlacingIntoAKeychainThatWillNotStoreAsksSlackNothing(t *testing.T) {
 	t.Parallel()
 
@@ -366,11 +327,10 @@ func TestPlacingIntoAKeychainThatWillNotStoreAsksSlackNothing(t *testing.T) {
 	place := keeping(placing(t), onMacOSRunning(refusingStores)).PlaceSlackCredentials(t.Context(), slack.do)
 
 	// Act
-	err := place(t.Context(), typedInto(typedSecret, typedRefresh))
+	err := place(t.Context(), typedIn())
 
 	// Assert
-	if !errors.Is(err, slackauth.ErrKeepRefused) || len(slack.spent) != 0 ||
-		strings.Contains(err.Error(), typedSecret) || strings.Contains(err.Error(), typedRefresh) {
+	if !errors.Is(err, slackauth.ErrKeepRefused) || len(slack.spent) != 0 || strings.Contains(err.Error(), typedRefresh) {
 		t.Errorf("Place = %v after refreshing with %q; want %v, naming no secret, and the typed refresh token "+
 			"not spent", err, slack.spent, slackauth.ErrKeepRefused)
 	}
@@ -386,10 +346,10 @@ func TestPlacingAPairTheKeychainWillNotKeepIsReported(t *testing.T) {
 	place := keeping(placing(t), onMacOS(security)).PlaceSlackCredentials(t.Context(), slack.do)
 
 	// Act
-	err := place(t.Context(), typedInto(typedSecret, typedRefresh))
+	err := place(t.Context(), typedIn())
 
 	// Assert
-	if !errors.Is(err, slackauth.ErrNotKept) || len(slack.spent) != 1 || strings.Contains(err.Error(), typedSecret) {
+	if !errors.Is(err, slackauth.ErrNotKept) || len(slack.spent) != 1 {
 		t.Errorf("Place = %v after refreshing with %q; want ErrNotKept after one refresh, with no secret in it",
 			err, slack.spent)
 	}
@@ -407,11 +367,10 @@ func TestPlacingAPairTheKeychainCannotReadBackIsNotKeptRatherThanUnreadable(t *t
 	place := keeping(placing(t), onMacOS(security)).PlaceSlackCredentials(t.Context(), slack.do)
 
 	// Act
-	err := place(t.Context(), typedInto(typedSecret, typedRefresh))
+	err := place(t.Context(), typedIn())
 
 	// Assert
-	if !errors.Is(err, slackauth.ErrNotKept) || errors.Is(err, keychain.ErrNotRead) ||
-		strings.Contains(err.Error(), typedSecret) {
+	if !errors.Is(err, slackauth.ErrNotKept) || errors.Is(err, keychain.ErrNotRead) {
 		t.Errorf("Place = %v; want ErrNotKept, not ErrNotRead, with no secret in it", err)
 	}
 }
@@ -426,11 +385,11 @@ func TestPlacingSecretsIntoAKeychainThatCannotBeReadSpendsNothing(t *testing.T) 
 	place := keeping(placing(t), onMacOSRunning(refusing)).PlaceSlackCredentials(t.Context(), slack.do)
 
 	// Act
-	err := place(t.Context(), typedInto(typedSecret, typedRefresh))
+	err := place(t.Context(), typedIn())
 
 	// Assert
 	if !errors.Is(err, errKeychainLocked) || errors.Is(err, slackauth.ErrNotKept) || len(slack.spent) != 0 ||
-		strings.Contains(err.Error(), typedSecret) || strings.Contains(err.Error(), typedRefresh) {
+		strings.Contains(err.Error(), typedRefresh) {
 		t.Errorf("Place = %v after refreshing with %q; want the keychain's refusal, naming no secret, "+
 			"before the typed refresh token is spent", err, slack.spent)
 	}
@@ -458,7 +417,7 @@ func TestPlacingSecretsKeepsTheRenewedPairThoughItsAskerLeavesOnceSlackAnswers(t
 	place := keeping(placing(t), onMacOS(security)).PlaceSlackCredentials(t.Context(), answeredThenLeft)
 
 	// Act
-	_ = place(asking, typedInto(typedSecret, typedRefresh))
+	_ = place(asking, typedIn())
 
 	// Assert
 	if !strings.Contains(security.held(), renewedRefresh) {
@@ -488,7 +447,7 @@ func TestPlacingSecretsWaitsForARefreshAnotherWorkflowIsMaking(t *testing.T) {
 	place := keeping(stateIn(stateDirAt(dir)), onMacOS(security)).PlaceSlackCredentials(t.Context(), slack.do)
 
 	// Act
-	err = place(ctx, typedInto(typedSecret, ""))
+	err = place(ctx, typedIn())
 
 	// Assert
 	if !errors.Is(err, slackauth.ErrLocked) || len(slack.spent) != 0 || security.held() != keptPair {

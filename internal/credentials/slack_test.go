@@ -14,7 +14,7 @@ import (
 
 // slackSecretsHome is a home file keeping a Slack user token's secrets
 // beside the app they are for.
-const slackSecretsHome = `{"messaging": {"client_id": "1234.5678", "client_secret": "client-secret-1234",
+const slackSecretsHome = `{"messaging": {"client_id": "1234.5678", 
   "refresh_token": "xoxe-1-refresh-1234", "access_token": "xoxe.xoxp-1-access-1234",
   "expires_at": "2030-01-01T00:00:00Z", "channel": "#dev"}}`
 
@@ -34,7 +34,6 @@ func TestApplyUnderTheKeychainIgnoresSlacksSecretsInAFile(t *testing.T) {
 			// Assert
 			want := credentials.Ignored{
 				{Where: credentials.WhereHomeFile, What: config.KeyAccessToken},
-				{Where: credentials.WhereHomeFile, What: config.KeyClientSecret},
 				{Where: credentials.WhereHomeFile, What: config.KeyRefreshToken},
 			}
 			if err != nil || !reflect.DeepEqual(ignored, want) {
@@ -52,7 +51,7 @@ func TestApplyWithoutAKeychainKeepsSlacksSecretsInAFile(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	cfg := layered(t, slackSecretsHome, `{"messaging": {"client_secret": "client-secret-repo-5678"}}`)
+	cfg := layered(t, slackSecretsHome, `{"messaging": {"refresh_token": "xoxe-1-repo-5678"}}`)
 
 	// Act
 	applied, ignored, err := credentials.Apply(cfg, config.CredentialStoreFiles)

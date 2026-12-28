@@ -13,6 +13,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/folderdialog"
 	"github.com/jacob-delgado/workflow/internal/keychain"
 	"github.com/jacob-delgado/workflow/internal/proc"
+	"github.com/jacob-delgado/workflow/internal/slackauth"
 	"github.com/jacob-delgado/workflow/internal/store"
 	"github.com/jacob-delgado/workflow/internal/wiring"
 )
@@ -28,7 +29,7 @@ func main() {
 // processEnvironment is the process workflow runs in, as the operating system
 // tells it: the one place a command's working directory, home, variables,
 // store, programs, keychain, folder dialog and standard input are read from
-// it.
+// it, and the port a Slack login listens on is set.
 func processEnvironment() cmdkit.Environment {
 	// A machine without a home directory is unusual but not a failure: the
 	// working directory alone is still a valid place to find a configuration.
@@ -40,6 +41,7 @@ func processEnvironment() cmdkit.Environment {
 		Process: wiring.Environment{
 			Home: home, Getenv: os.Getenv, StateDir: store.DefaultDir, LookPath: proc.LookPath,
 			Keychain: keychain.Remembered(keychain.System()), FolderDialog: folderdialog.System(),
+			SlackLoginPort: slackauth.RedirectPort,
 		},
 		Input: os.Stdin,
 	}

@@ -4,7 +4,6 @@
 package config_test
 
 import (
-	"cmp"
 	"errors"
 	"os"
 	"strings"
@@ -131,61 +130,39 @@ func TestSaveEditHandsTypedSlackSecretsToBePlaced(t *testing.T) {
 	}
 }
 
-// typedClientSecret is a Slack client secret typed into the editor.
-const typedClientSecret = "typed-client-secret"
-
-func TestSaveEditPlacesSlackSecretsTypedOverAFileHoldingThem(t *testing.T) {
+func TestSaveEditPlacesASlackRefreshTokenTypedOverAFileHoldingOne(t *testing.T) {
 	t.Parallel()
 
-	// Each secret not typed is handed on empty, for the keychain's own to
-	// stand for it, never the file's.
-	cases := map[string]struct {
-		typed config.Messaging
-	}{
-		"the refresh token alone": {typed: config.Messaging{RefreshToken: typedRefresh}},
-		"the client secret alone": {typed: config.Messaging{ClientSecret: typedClientSecret}},
-		"both of them":            {typed: config.Messaging{ClientSecret: typedClientSecret, RefreshToken: typedRefresh}},
+	// Arrange
+	files := config.Files{Home: write(t, t.TempDir(), slackUserHome)}
+
+	read, revision, err := config.LoadLayersAt(files)
+	if err != nil {
+		t.Fatalf("reading the home file: %v", err)
 	}
 
-	for name, tt := range cases {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
+	edited := read.Redacted()
+	edited.Messaging.RefreshToken = typedRefresh
 
-			// Arrange
-			files := config.Files{Home: write(t, t.TempDir(), slackUserHome)}
+	var handed config.Messaging
 
-			read, revision, err := config.LoadLayersAt(files)
-			if err != nil {
-				t.Fatalf("reading the home file: %v", err)
-			}
+	place := func(cfg config.Config) error {
+		handed = cfg.Messaging
 
-			edited := read.Redacted()
-			edited.Messaging.ClientSecret = cmp.Or(tt.typed.ClientSecret, edited.Messaging.ClientSecret)
-			edited.Messaging.RefreshToken = cmp.Or(tt.typed.RefreshToken, edited.Messaging.RefreshToken)
+		return nil
+	}
 
-			var handed config.Messaging
+	// Act
+	_, _, err = config.SaveEdit(config.Edit{
+		Files: files, Read: read, Over: revision, Edited: edited, PlaceSlackCredentials: place,
+	})
 
-			place := func(cfg config.Config) error {
-				handed = cfg.Messaging
-
-				return nil
-			}
-
-			// Act
-			_, _, err = config.SaveEdit(config.Edit{
-				Files: files, Read: read, Over: revision, Edited: edited, PlaceSlackCredentials: place,
-			})
-
-			// Assert
-			saved := reread(t, files).Messaging
-
-			typedInFile := saved.ClientSecret.Reveal() == typedClientSecret || saved.RefreshToken.Reveal() == typedRefresh
-			if err != nil || handed.ClientSecret != tt.typed.ClientSecret || handed.RefreshToken != tt.typed.RefreshToken ||
-				handed.AccessToken != "" || typedInFile {
-				t.Errorf("SaveEdit = %v, handed %+v, the file keeps what was typed: %t; want the typed alone placed, "+
-					"none of the file's, and nothing typed in the file", err, handed, typedInFile)
-			}
-		})
+	// Assert
+	saved := reread(t, files).Messaging
+	if err != nil || handed.RefreshToken != typedRefresh || handed.AccessToken != "" ||
+		saved.RefreshToken.Reveal() == typedRefresh {
+		t.Errorf("SaveEdit = %v, handed %+v, the file keeps what was typed: %t; want the typed token alone placed, "+
+			"and not in the file", err, handed, saved.RefreshToken.Reveal() == typedRefresh)
 	}
 }
 
@@ -195,7 +172,7 @@ func TestSaveEditWithNowhereToPlaceSlackSecretsKeepsThemInTheFile(t *testing.T) 
 	// Arrange
 	files, read, revision := readHome(t)
 	edited := read.Redacted()
-	edited.Messaging.ClientSecret = typedClientSecret
+	edited.Messaging.RefreshToken = typedRefresh
 	edited.Messaging.AccessToken = "xoxe.xoxp-stale"
 
 	// Act
@@ -203,7 +180,7 @@ func TestSaveEditWithNowhereToPlaceSlackSecretsKeepsThemInTheFile(t *testing.T) 
 
 	// Assert
 	saved, readErr := os.ReadFile(files.Home)
-	if err != nil || readErr != nil || !strings.Contains(string(saved), typedClientSecret) ||
+	if err != nil || readErr != nil || !strings.Contains(string(saved), typedRefresh) ||
 		strings.Contains(string(saved), "xoxe.xoxp-stale") {
 		t.Errorf("saved %v, %v; want the typed secret in the file and no access token", err, readErr)
 	}
@@ -319,7 +296,6 @@ func TestKeepStoredClearsEachRemovedCredential(t *testing.T) {
 			config.CredentialJiraToken:    cfg.Jira.Token,
 			config.CredentialForgeToken:   cfg.Forge.Token,
 			config.CredentialWebhookURL:   cfg.Messaging.WebhookURL,
-			config.CredentialClientSecret: cfg.Messaging.ClientSecret,
 			config.CredentialRefreshToken: cfg.Messaging.RefreshToken,
 		}
 	}
@@ -327,7 +303,7 @@ func TestKeepStoredClearsEachRemovedCredential(t *testing.T) {
 	stored := config.Default()
 	stored.Jira.Token, stored.Forge.Token = "jira-token-1111", "forge-token-2222"
 	stored.Messaging.WebhookURL = "https://hooks.example.com/3333"
-	stored.Messaging.ClientSecret, stored.Messaging.RefreshToken = "client-secret-4444", "xoxe-1-5555"
+	stored.Messaging.RefreshToken = "xoxe-1-5555"
 
 	for removed := range held(stored) {
 		t.Run(string(removed), func(t *testing.T) {
@@ -347,36 +323,21 @@ func TestKeepStoredClearsEachRemovedCredential(t *testing.T) {
 	}
 }
 
-func TestKeepStoredRemovingASlackSecretTakesTheAccessTokenWithIt(t *testing.T) {
+func TestKeepStoredRemovingTheRefreshTokenTakesTheAccessTokenWithIt(t *testing.T) {
 	t.Parallel()
 
-	tests := []struct {
-		removed config.Credential
-		other   func(config.Config) config.Secret
-	}{
-		{config.CredentialRefreshToken, func(cfg config.Config) config.Secret { return cfg.Messaging.ClientSecret }},
-		{config.CredentialClientSecret, func(cfg config.Config) config.Secret { return cfg.Messaging.RefreshToken }},
-	}
+	// Arrange
+	stored := config.Default()
+	stored.Messaging.RefreshToken = "xoxe-1-5555"
+	stored.Messaging.AccessToken, stored.Messaging.ExpiresAt = "xoxe.xoxp-6666", "2026-01-01T00:00:00Z"
 
-	for _, test := range tests {
-		t.Run(string(test.removed), func(t *testing.T) {
-			t.Parallel()
+	// Act
+	kept := config.KeepStored(stored.Redacted(), stored, []config.Credential{config.CredentialRefreshToken})
 
-			// Arrange
-			stored := config.Default()
-			stored.Messaging.ClientSecret, stored.Messaging.RefreshToken = "client-secret-4444", "xoxe-1-5555"
-			stored.Messaging.AccessToken, stored.Messaging.ExpiresAt = "xoxe.xoxp-6666", "2026-01-01T00:00:00Z"
-
-			// Act
-			kept := config.KeepStored(stored.Redacted(), stored, []config.Credential{test.removed})
-
-			// Assert
-			if kept.Messaging.AccessToken != "" || kept.Messaging.ExpiresAt != "" || test.other(kept) != test.other(stored) {
-				t.Errorf("access token kept %t, expiry %q, the other secret kept %t; want the access token and "+
-					"its expiry gone with %s, the other secret kept", kept.Messaging.AccessToken != "",
-					kept.Messaging.ExpiresAt, test.other(kept) == test.other(stored), test.removed)
-			}
-		})
+	// Assert
+	if kept.Messaging.RefreshToken != "" || kept.Messaging.AccessToken != "" || kept.Messaging.ExpiresAt != "" {
+		t.Errorf("refresh token kept %t, access token kept %t, expiry %q; want all three gone",
+			kept.Messaging.RefreshToken != "", kept.Messaging.AccessToken != "", kept.Messaging.ExpiresAt)
 	}
 }
 
@@ -396,7 +357,7 @@ func TestSaveEditRemovingTheSlackSecretsPlacesNothing(t *testing.T) {
 	// Act
 	_, _, err = config.SaveEdit(config.Edit{
 		Files: files, Read: read, Over: revision, Edited: read.Redacted(),
-		Removed: []config.Credential{config.CredentialClientSecret, config.CredentialRefreshToken},
+		Removed: []config.Credential{config.CredentialRefreshToken},
 		PlaceSlackCredentials: func(config.Config) error {
 			placed = true
 

@@ -24,8 +24,8 @@ func TestASecretMasksUnderEveryVerbAndWhenNested(t *testing.T) {
 			Headers: map[string]config.Secret{"X-Gateway-Secret": config.Secret(plaintext)},
 		},
 		Messaging: config.Messaging{
-			ClientSecret: config.Secret(plaintext), RefreshToken: config.Secret(plaintext),
-			AccessToken: config.Secret(plaintext), WebhookURL: config.Secret(plaintext),
+			RefreshToken: config.Secret(plaintext), AccessToken: config.Secret(plaintext),
+			WebhookURL: config.Secret(plaintext),
 		},
 		Forge: config.Forge{Token: config.Secret(plaintext)},
 	}

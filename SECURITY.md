@@ -71,6 +71,22 @@ In scope:
   a security bug. `.workflow.json` is written `0600`, `workflow config init`
   and the first run warn when git would not ignore it, and every code path
   that surfaces a token passes it through `config.Redact` first.
+- The Slack login. `workflow slack login` signs in with OAuth and PKCE
+  (RFC 7636), so the Slack app is a public client and no client secret exists
+  to be kept: the configuration has no key for one, and the keychain item
+  holds the user token's pair alone. The login listens on port 8794 of this
+  machine alone, at `127.0.0.1` and `::1`, for one redirect, with no
+  goroutine and no server left behind, for no longer than five minutes. It
+  takes only a redirect that carries the random `state` it sent to Slack,
+  compared in constant time, refuses a request naming any host but
+  `localhost`, `127.0.0.1` or `::1`, and exchanges the code with a
+  `code_verifier` of 256 random bits that only that exchange carries. The
+  code, the verifier, the state and the tokens never reach the output, the
+  request log, an error or the page the browser is answered with; the address
+  the login shows and opens, `http://localhost:8794/slack/login`, carries
+  none of them, and sends the browser on to Slack's authorize page from this
+  machine. A way for another page or program to have the login keep a token
+  it did not ask Slack for is a security bug.
 - The configuration's trust boundary. A `.workflow.json` in a repository, or in
   the current directory outside one, may have come from anyone, so it may not
   set what runs a program or reads the environment (`jira.token_command`,

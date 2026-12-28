@@ -65,7 +65,7 @@ func credentialSections() []credentialSection {
 			name:    "messaging",
 			address: func(cfg Config) string { return cfg.Messaging.Kind.Service() },
 			credentials: []string{
-				"client_id", "client_secret", "refresh_token", "access_token", "expires_at", "webhook_url",
+				"client_id", "refresh_token", "access_token", "expires_at", "webhook_url",
 			},
 		},
 	}
@@ -246,7 +246,6 @@ type secretField struct {
 // may hand to be kept outside the file.
 func slackSecretFields() []secretField {
 	return []secretField{
-		{path: "messaging.client_secret", value: func(cfg Config) Secret { return cfg.Messaging.ClientSecret }},
 		{path: "messaging.refresh_token", value: func(cfg Config) Secret { return cfg.Messaging.RefreshToken }},
 		{path: "messaging.access_token", value: func(cfg Config) Secret { return cfg.Messaging.AccessToken }},
 	}

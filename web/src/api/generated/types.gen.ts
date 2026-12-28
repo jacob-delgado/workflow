@@ -2074,19 +2074,15 @@ export type MessagingConfig = {
      */
     kind?: '' | 'slack' | 'teams' | 'discord' | 'webhook';
     /**
-     * The Slack app's client ID, which its rotating user token is refreshed with. Slack only; set together with webhook_url it is refused. Not a secret.
+     * The Slack app's client ID, which its rotating user token is logged in and refreshed with: the app has PKCE on, so there is no client secret. Slack only; set together with webhook_url it is refused. Not a secret.
      */
     client_id?: string;
-    /**
-     * The Slack app's client secret, where there is no keychain to keep the user token's credentials; where there is one, the keychain alone keeps it, and one a file holds is ignored, read as empty. Masked on read, or empty when none is stored; on write, empty or masked keeps the stored value, and null removes it with the access token.
-     */
-    client_secret: string | null;
     /**
      * The user token's current refresh token (xoxe-1-…), where there is no keychain; where there is one, the keychain alone keeps it, and one a file holds is ignored, read as empty. workflow replaces it on every refresh. Masked on read, or empty when none is stored; on write, empty or masked keeps the stored value, and null removes it with the access token.
      */
     refresh_token: string | null;
     /**
-     * The user token's current access token (xoxe.xoxp-…), where there is no keychain; where there is one, one a file holds is ignored, read as empty. workflow replaces it on every refresh. Masked on read; empty or masked on write keeps the stored value. It goes when the client secret or the refresh token is removed.
+     * The user token's current access token (xoxe.xoxp-…), where there is no keychain; where there is one, one a file holds is ignored, read as empty. workflow replaces it on every refresh. Masked on read; empty or masked on write keeps the stored value. It goes when the refresh token is removed.
      */
     access_token?: string;
     /**

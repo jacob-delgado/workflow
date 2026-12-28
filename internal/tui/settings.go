@@ -28,7 +28,7 @@ var (
 		"or saved from the web — so nothing was saved; reload reads it again in place of your edits here, " +
 		"then make your change again")
 	errSlackSecretsRefused = errors.New(
-		"slack refused the client ID, client secret or refresh token; check them, then save again")
+		"slack refused the client ID or the refresh token; check them, then save again")
 )
 
 // settingsTitle heads the form.

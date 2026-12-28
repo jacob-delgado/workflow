@@ -819,7 +819,7 @@ Jira token, where there is no keychain, *Read from $JIRA_TOKEN* (the variable
 keychain, the token is its item for the Jira address alone, and Settings shows
 no token, variable or command the file holds, which it keeps as the file holds
 them when you save; for Slack's
-client secret and refresh token, that your keychain keeps it, where there is
+refresh token, that your keychain keeps it, where there is
 one; for the forge token, that your keychain keeps it, where there is one,
 else that the environment or the forge's CLI gives it when either has one —
 both come before a token the file keeps; a forge token typed is kept in the
@@ -829,11 +829,10 @@ nothing, with neither, as a webhook URL typed is kept in the item for
 **Webhook name** (`messaging.webhook`), refused with none;
 or *Not set*. Once you type one, it says it replaces the stored one when you
 save. Beside each one the file holds — the Jira token, the forge token, Slack's
-client secret and refresh token, the webhook URL and each Jira header —
+refresh token, the webhook URL and each Jira header —
 **Remove…** asks, then writes the file as it was read without it, leaving your
 other edits in the form for **Save changes**; it cannot be undone, and removing
-the client secret or the refresh token takes the access token made from them
-too. Once saved, workflow reopens with the file, wiring the directory again as
+the refresh token takes the access token made from it too. Once saved, workflow reopens with the file, wiring the directory again as
 a switch to it does, so every change applies at once: the event stream
 reconnects, and every section is read again. Reopening drops an announcement
 waiting for CI, unposted, so while one waits, **Save changes** asks first,
@@ -842,10 +841,10 @@ write is in flight, such as a git run started in another tab, or one after
 which the directory cannot be wired again, is written all the same; the save
 bar then says workflow could not reopen with it, naming both reasons, and that
 it applies at the next save, a switch or a restart. Slack's user token is
-three fields — Client ID, Client secret and Refresh token; where there is a
+two fields — Client ID and Refresh token, a token you already hold, since
+`workflow slack login` is the way to a first one; where there is a
 keychain, a save
-refreshes the token with them — a field left blank takes the keychain's own,
-never one a file holds — and keeps the secrets in the keychain alone, so
+refreshes the token with them and keeps the pair in the keychain alone, so
 Settings shows none a file holds, which it keeps as the file holds them when
 you save; a keychain that cannot be read or will not store refuses the save
 first, with nothing saved and nothing spent, saying to unlock it. Where there

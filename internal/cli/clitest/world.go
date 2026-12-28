@@ -171,8 +171,10 @@ func EnvironmentFor(t *testing.T, where Place) cmdkit.Environment {
 					return lookupVariable(t, where, name)
 				})
 			},
-			LookPath: func(name string) (string, error) { return lookPathIn(getenv("PATH"), name) },
-			Keychain: keychain.Remembered(where.Keychain),
+			LookPath:       func(name string) (string, error) { return lookPathIn(getenv("PATH"), name) },
+			Keychain:       keychain.Remembered(where.Keychain),
+			SlackLoginPort: where.LoginPort,
+			SlackLoginWait: where.LoginWait,
 		},
 		Input: where.Input,
 	}

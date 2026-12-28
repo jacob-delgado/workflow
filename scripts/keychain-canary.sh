@@ -340,9 +340,9 @@ prove_keychain() {
 
   prove_round webhook '"webhook": "'"${webhook}"'", "webhook_url": "https://'"${forge_host}"'/services/PLANTED"' \
     messaging.webhook_url
-  prove_round slack '"kind": "slack", "client_id": "1234.5678", "channel": "#dev", "client_secret": "PLANTED",
+  prove_round slack '"kind": "slack", "client_id": "1234.5678", "channel": "#dev",
     "refresh_token": "PLANTED", "access_token": "PLANTED"' \
-    messaging.client_secret messaging.refresh_token messaging.access_token
+    messaging.refresh_token messaging.access_token
 
   remove_each "${keeping}"
 }

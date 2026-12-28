@@ -245,7 +245,7 @@ func TestDoctorJSONOnlineCallsAnAbsentCredentialMissing(t *testing.T) {
 			t.Helper()
 
 			return configuredWith(t, `"jira": {"base_url": "`+clitest.WorkingJira(t)+`", "token": "t"}, `+
-				`"messaging": {"client_id": "1234.5678", "client_secret": "client-secret-9999", "channel": "#dev"}`)
+				`"messaging": {"client_id": "1234.5678", "channel": "#dev"}`)
 		}},
 		"no forge token": {service: "forge", setup: func(t *testing.T) string {
 			t.Helper()

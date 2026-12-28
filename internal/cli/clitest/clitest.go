@@ -20,6 +20,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/jacob-delgado/workflow/internal/cli"
 	"github.com/jacob-delgado/workflow/internal/cli/cmdkit"
@@ -87,6 +88,12 @@ type Place struct {
 	// Output, when set, is handed standard output as it is written, beside
 	// what the run returns, for a test that answers what it reads.
 	Output io.Writer
+	// LoginPort, when set, is the port a Slack login listens on; otherwise
+	// it listens on a free one.
+	LoginPort int
+	// LoginWait, when set, is how long a Slack login waits for the browser;
+	// otherwise it waits the five minutes a person has.
+	LoginWait time.Duration
 }
 
 // RunStreamsAt is RunStreams in the home directory the test chose.

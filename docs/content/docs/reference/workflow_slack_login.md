@@ -7,30 +7,34 @@ weight: 30
 
 ## workflow slack login
 
-Set up the Slack user token workflow posts with
+Log in to Slack in the browser for the user token workflow posts with
 
 ### Synopsis
 
-Ask for your Slack app's client ID, its client secret and a refresh token
-(xoxe-1-…), refresh the token once to prove them, and keep what Slack gives
-back: in the keychain alone where there is one (macOS, or Linux with
-secret-tool and a Secret Service), where a secret .workflow.json holds is
-ignored, or in .workflow.json where there is none. The client ID is
+Ask for your Slack app's client ID, offering the one .workflow.json names, and
+open Slack in your browser to authorize it: your workspace's own sign-in,
+single sign-on included, happens there. Slack sends the browser back to
+http://localhost:8794/slack/callback, where the login waits for it, for no
+longer than five minutes; the code it brings is exchanged with PKCE, so the
+app has no client secret to give. What Slack gives back is kept: in the
+keychain alone where there is one (macOS, or Linux with secret-tool and a
+Secret Service), or in .workflow.json where there is none. The client ID is
 written to .workflow.json.
 
-The app needs token rotation turned on and the chat:write user token scope.
+The address the browser is sent to is shown as well, to open by hand where
+no browser opens. The browser must reach this machine's port 8794 at
+localhost: over SSH, forward it first (ssh -L 8794:localhost:8794).
+
+The app needs PKCE and token rotation turned on, the redirect URL
+http://localhost:8794/slack/callback, and the chat:write user token scope.
 Tagging people and user groups in an announcement is optional and also needs
 users:read, channels:read, groups:read and usergroups:read; without them the
-announcement posts untagged and says which scope to add. workflow refreshes the
-token before its twelve hours run out, and keeps each new one where this put
-the first.
-
-An app configuration token is not one this takes, nor is the refresh token
-that comes with it, though it too starts xoxe-1-: both only manage apps. A
-configuration token can create the app from a manifest, as you and with no
-more right than you have, and that app gives the three answers this asks for;
-the configuration page says how, under its Slack user token:
-https://jacob-delgado.github.io/workflow/docs/configuration/
+announcement posts untagged and says which scope to add. workflow refreshes
+the token before its twelve hours run out, and keeps each new one where this
+put the first. A refresh token left unused for 30 days expires; run this
+again then.
+The configuration page says how to create the app, from a manifest or by
+hand: https://jacob-delgado.github.io/workflow/docs/configuration/
 
 ```
 workflow slack login [flags]
@@ -39,7 +43,7 @@ workflow slack login [flags]
 ### Examples
 
 ```
-  workflow slack login             # set up the user token, at a terminal
+  workflow slack login             # log in through the browser, at a terminal
   workflow --dry-run slack login   # where it would keep the token, asking nothing
 ```
 

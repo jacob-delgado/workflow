@@ -144,7 +144,7 @@ func TestMissingNamesWhatTheConfigurationStillNeeds(t *testing.T) {
 			cfg: config.Config{
 				Jira: config.Jira{BaseURL: jiraURL, Token: "t", User: ""},
 				Messaging: config.Messaging{
-					ClientID: "", ClientSecret: "client-secret-unnamed", RefreshToken: "xoxe-1-unnamed", Channel: devChannel,
+					ClientID: "", RefreshToken: "xoxe-1-unnamed", Channel: devChannel,
 				},
 				Path: "",
 			},

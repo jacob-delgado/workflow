@@ -8,7 +8,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"strings"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -16,6 +18,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/cli/console"
 	"github.com/jacob-delgado/workflow/internal/config"
 	"github.com/jacob-delgado/workflow/internal/httpx"
+	"github.com/jacob-delgado/workflow/internal/loopback"
 	"github.com/jacob-delgado/workflow/internal/messaging"
 	"github.com/jacob-delgado/workflow/internal/slackauth"
 	"github.com/jacob-delgado/workflow/internal/wiring"
@@ -37,6 +40,25 @@ var (
 	errLoginBlank = errors.New("no answer given")
 )
 
+// loginWait is how long a login waits for the browser to come back: long
+// enough to log in to a workspace through its SSO, and short of the ten
+// minutes Slack's code lasts.
+const loginWait = 5 * time.Minute
+
+// loginWaitOf is how long a login over process waits for the browser to
+// come back: what process says, or loginWait where it says nothing.
+func loginWaitOf(process wiring.Environment) time.Duration {
+	if process.SlackLoginWait > 0 {
+		return process.SlackLoginWait
+	}
+
+	return loginWait
+}
+
+// loginStart is the path on this machine a login's browser is first sent to,
+// which sends it on to Slack's authorize page.
+const loginStart = "/slack/login"
+
 // newSlackCmd builds `workflow slack`, under which the Slack user token is set
 // up.
 func newSlackCmd(prompt cmdkit.Prompt) *cobra.Command {
@@ -56,29 +78,33 @@ func newSlackCmd(prompt cmdkit.Prompt) *cobra.Command {
 func newSlackLoginCmd(prompt cmdkit.Prompt) *cobra.Command {
 	return &cobra.Command{
 		Use:   "login",
-		Short: "Set up the Slack user token workflow posts with",
-		Long: `Ask for your Slack app's client ID, its client secret and a refresh token
-(xoxe-1-…), refresh the token once to prove them, and keep what Slack gives
-back: in the keychain alone where there is one (macOS, or Linux with
-secret-tool and a Secret Service), where a secret ` + config.FileName + ` holds is
-ignored, or in ` + config.FileName + ` where there is none. The client ID is
+		Short: "Log in to Slack in the browser for the user token workflow posts with",
+		Long: `Ask for your Slack app's client ID, offering the one ` + config.FileName + ` names, and
+open Slack in your browser to authorize it: your workspace's own sign-in,
+single sign-on included, happens there. Slack sends the browser back to
+http://localhost:8794/slack/callback, where the login waits for it, for no
+longer than five minutes; the code it brings is exchanged with PKCE, so the
+app has no client secret to give. What Slack gives back is kept: in the
+keychain alone where there is one (macOS, or Linux with secret-tool and a
+Secret Service), or in ` + config.FileName + ` where there is none. The client ID is
 written to ` + config.FileName + `.
 
-The app needs token rotation turned on and the chat:write user token scope.
+The address the browser is sent to is shown as well, to open by hand where
+no browser opens. The browser must reach this machine's port 8794 at
+localhost: over SSH, forward it first (ssh -L 8794:localhost:8794).
+
+The app needs PKCE and token rotation turned on, the redirect URL
+http://localhost:8794/slack/callback, and the chat:write user token scope.
 Tagging people and user groups in an announcement is optional and also needs
 users:read, channels:read, groups:read and usergroups:read; without them the
-announcement posts untagged and says which scope to add. workflow refreshes the
-token before its twelve hours run out, and keeps each new one where this put
-the first.
-
-An app configuration token is not one this takes, nor is the refresh token
-that comes with it, though it too starts xoxe-1-: both only manage apps. A
-configuration token can create the app from a manifest, as you and with no
-more right than you have, and that app gives the three answers this asks for;
-the configuration page says how, under its Slack user token:
-https://jacob-delgado.github.io/workflow/docs/configuration/`,
+announcement posts untagged and says which scope to add. workflow refreshes
+the token before its twelve hours run out, and keeps each new one where this
+put the first. A refresh token left unused for 30 days expires; run this
+again then.
+The configuration page says how to create the app, from a manifest or by
+hand: https://jacob-delgado.github.io/workflow/docs/configuration/`,
 		Example: cmdkit.Examples(
-			`workflow slack login             # set up the user token, at a terminal`,
+			`workflow slack login             # log in through the browser, at a terminal`,
 			`workflow --dry-run slack login   # where it would keep the token, asking nothing`,
 		),
 		Args: cobra.NoArgs,
@@ -106,19 +132,19 @@ func slackLogin(cmd *cobra.Command, prompt cmdkit.Prompt, conn cmdkit.Connection
 	}
 
 	if cmdkit.DryRunRequested(cmd) {
-		notes.Note("dry run: would ask for the Slack app's client ID and secret and a refresh token, " +
-			"refresh it once, and keep it in " + conn.Process.SlackStore(cmd.Context(), conn.Config).Where() +
-			"; nothing was asked or written")
+		notes.Note("dry run: would ask for the Slack app's client ID, open Slack in your browser to authorize it, " +
+			"wait for Slack to send the browser back to this machine, and keep the token in " +
+			conn.Process.SlackStore(cmd.Context(), conn.Config).Where() + "; nothing was asked, opened or written")
 
 		return nil
 	}
 
-	answers, err := askForLogin(prompt)
+	clientID, err := askForClientID(prompt, conn.Config.Messaging.ClientID)
 	if err != nil {
 		return err
 	}
 
-	return keepFirstToken(cmd.Context(), notes, conn, answers)
+	return logIn(cmd.Context(), notes, conn, clientID)
 }
 
 // loginAllowed refuses a login the configuration cannot take.
@@ -135,70 +161,60 @@ func loginAllowed(cfg config.Config) error {
 	}
 }
 
-// loginAnswers are what a login is typed: the app's client ID, and the
-// credentials its first refresh starts from.
-type loginAnswers struct {
-	clientID string
-	starting slackauth.Credentials
-}
-
-// askForLogin asks for the app's client ID on screen, then its secret and the
-// refresh token off it.
-func askForLogin(prompt cmdkit.Prompt) (loginAnswers, error) {
-	clientID, err := askFor(prompt.Line, "Slack app client ID (Basic Information): ", "client ID")
-	if err != nil {
-		return loginAnswers{}, err
+// askForClientID asks for the app's client ID on screen, offering named, the
+// one the configuration names, which a blank answer keeps.
+func askForClientID(prompt cmdkit.Prompt, named string) (string, error) {
+	question := "Slack app client ID (Basic Information): "
+	if named != "" {
+		question = "Slack app client ID [" + named + "]: "
 	}
 
-	secret, err := askFor(prompt.Secret, "Slack app client secret (not shown): ", "client secret")
-	if err != nil {
-		return loginAnswers{}, err
-	}
-
-	refresh, err := askFor(prompt.Secret, "Refresh token, xoxe-1-… (not shown): ", "refresh token")
-	if err != nil {
-		return loginAnswers{}, err
-	}
-
-	starting := slackauth.Credentials{ClientSecret: config.Secret(secret), RefreshToken: config.Secret(refresh)}
-
-	return loginAnswers{clientID: clientID, starting: starting}, nil
-}
-
-// askFor asks question through ask and refuses a blank answer, naming what.
-func askFor(ask func(string) (string, error), question, what string) (string, error) {
-	answer, err := ask(question)
+	answer, err := prompt.Line(question)
 	if errors.Is(err, io.EOF) {
-		return "", fmt.Errorf("%w; run it at a terminal, since it asks for secrets", cmdkit.ErrNoTerminal)
+		return "", fmt.Errorf("%w; run it at a terminal, since it logs in through your browser", cmdkit.ErrNoTerminal)
 	}
 
 	if err != nil {
 		return "", err
 	}
 
-	answer = strings.TrimSpace(answer)
-	if answer == "" {
-		return "", fmt.Errorf("%w for the %s", errLoginBlank, what)
+	clientID := strings.TrimSpace(answer)
+	if clientID == "" {
+		clientID = named
 	}
 
-	return answer, nil
+	if clientID == "" {
+		return "", fmt.Errorf("%w for the client ID", errLoginBlank)
+	}
+
+	return clientID, nil
 }
 
-// keepFirstToken refreshes the starting credentials once, as the app typed
-// names, and keeps what Slack gives back where the configuration keeps a user
-// token with the app named beside it, so a refresh Slack refuses changes
-// nothing; then it says whose token it is. A repository's own file naming
-// another app is refused before the refresh, since its app would win there.
-// Each request is outlined in conn's request log.
-func keepFirstToken(ctx context.Context, notes console.Notes, conn cmdkit.Connection, answers loginAnswers) error {
-	err := slackauth.RefuseAppOverride(conn.Config.Layers(), answers.clientID)
+// logIn logs in to the app clientID names through the browser and keeps the
+// token Slack gives where the configuration keeps a user token, with the app
+// named beside it; then it says whose token it is. A repository's own file
+// naming another app, and a place the token would not be kept, are refused
+// before the browser opens. Each request to Slack is outlined in conn's
+// request log.
+func logIn(ctx context.Context, notes console.Notes, conn cmdkit.Connection, clientID string) error {
+	err := slackauth.RefuseAppOverride(conn.Config.Layers(), clientID)
+	if err != nil {
+		return err
+	}
+
+	err = conn.Process.SlackStore(ctx, conn.Config).ProveLogin(ctx)
+	if err != nil {
+		return err
+	}
+
+	approved, err := authorize(ctx, notes, conn.Process, clientID)
 	if err != nil {
 		return err
 	}
 
 	transport := conn.RequestLog.Wrap("slack", cmdkit.OnlineDoer(conn.Config))
 
-	err = refreshAndKeep(ctx, conn, answers, transport)
+	err = exchangeAndKeep(ctx, conn, approved, transport)
 	if err != nil {
 		return err
 	}
@@ -211,37 +227,96 @@ func keepFirstToken(ctx context.Context, notes console.Notes, conn cmdkit.Connec
 	return sayWhoseToken(ctx, notes, conn.Process, kept, transport)
 }
 
-// refreshAndKeep refreshes the starting credentials through transport and
-// keeps what Slack gives back with the app named, under the refresh lock a
-// post's refresh takes, so a post refreshing the pair this replaces never
-// keeps its own over this one. Slack spends the refresh token typed as it
-// answers, so where the pair and the app would be kept is proved to take a
-// write first: one that would not is slackauth.ErrKeepRefused, with the
-// token typed still unspent. The refresh and the keep then run to their end
-// through a Ctrl+C, bounded by timing.request_timeout and the store's own
-// bound, since stopping between the two would lose the only pair that works.
-func refreshAndKeep(ctx context.Context, conn cmdkit.Connection, answers loginAnswers, transport httpx.Doer) error {
+// approval is what a person's authorizing the app in the browser gives a
+// login: the app, the proof the login made, the redirect Slack sent the
+// browser back to, and the code it brought.
+type approval struct {
+	clientID string
+	proof    slackauth.Proof
+	redirect string
+	code     string
+}
+
+// authorize sends the browser to Slack to authorize the app clientID names,
+// through process's opener, and waits on this machine, for no longer than
+// loginWait or ctx allows, for Slack to send it back with a code. It shows
+// the address on this machine the browser is sent to first, which carries
+// nothing of the proof, for a person to open where no browser opens.
+func authorize(
+	ctx context.Context, notes console.Notes, process wiring.Environment, clientID string,
+) (approval, error) {
+	receiver, err := loopback.Open(net.ListenTCP, process.SlackLoginPort)
+	if err != nil {
+		return approval{}, err
+	}
+	defer func() { _ = receiver.Close() }()
+
+	proof := slackauth.NewProof()
+	redirect := receiver.URL(slackauth.RedirectPath)
+	start := receiver.URL(loginStart)
+
+	notes.Note("Opening Slack in your browser to log in: " + start)
+
+	err = process.OpenInBrowser(ctx, start)
+	if err != nil {
+		notes.Warn(fmt.Sprintf("could not open a browser (%v); open %s in one yourself", err, start))
+	}
+
+	notes.Note("Waiting for Slack to send the browser back to " + redirect + "; Ctrl+C stops.")
+
+	flow := loopback.Flow{Start: loginStart, Onward: proof.AuthorizeURL(clientID, redirect), Back: slackauth.RedirectPath}
+
+	wait := loginWaitOf(process)
+
+	query, err := receiver.Await(ctx, flow, wait, proof.Check)
+	if errors.Is(err, loopback.ErrTimedOut) {
+		return approval{}, unanswered(err, wait, receiver)
+	}
+
+	if err != nil {
+		return approval{}, err
+	}
+
+	return approval{clientID: clientID, proof: proof, redirect: redirect, code: query.Get("code")}, nil
+}
+
+// unanswered is timedOut, a wait of wait on receiver no browser came back
+// to, with what a person does about it: open the start address in a browser
+// that reaches this machine, and check the app's PKCE and Redirect URL.
+func unanswered(timedOut error, wait time.Duration, receiver *loopback.Receiver) error {
+	port := receiver.Port()
+
+	return fmt.Errorf("%w in %s: open %s in a browser on this machine (over SSH, forward the port first: "+
+		"ssh -L %d:localhost:%d), and check that the Slack app has PKCE on and the Redirect URL %s; "+
+		"then run `workflow slack login` again",
+		timedOut, wait, receiver.URL(loginStart), port, port, receiver.URL(slackauth.RedirectPath))
+}
+
+// exchangeAndKeep exchanges approved's code through transport and keeps the
+// pair Slack gives with the app named, under the refresh lock a post's
+// refresh takes, so a post refreshing the pair this replaces never keeps its
+// own over this one. Slack spends the code as it answers, so the exchange
+// and the keep run to their end through a Ctrl+C, bounded by
+// timing.request_timeout and the store's own bound.
+func exchangeAndKeep(ctx context.Context, conn cmdkit.Connection, approved approval, transport httpx.Doer) error {
 	unlock, err := conn.Process.SlackRefreshLock(conn.Config.Path)(ctx)
 	if err != nil {
 		return err
 	}
 	defer unlock()
 
+	// Both are found while ctx lives: once the exchange begins, a Ctrl+C
+	// must not leave the pair Slack gives with nowhere found to keep it.
 	store := conn.Process.SlackStore(ctx, conn.Config)
-
-	err = store.ProveLogin(ctx)
-	if err != nil {
-		return err
-	}
-
+	exchanger := conn.Process.SlackExchanger(ctx, approved.clientID, transport)
 	unstoppable := context.WithoutCancel(ctx)
 
-	renewed, err := conn.Process.SlackRefresher(ctx, answers.clientID, transport).Refresh(unstoppable, answers.starting)
+	given, err := exchanger.Exchange(unstoppable, approved.proof, approved.code, approved.redirect)
 	if err != nil {
 		return err
 	}
 
-	return store.KeepLogin(unstoppable, answers.clientID, renewed)
+	return store.KeepLogin(unstoppable, approved.clientID, given)
 }
 
 // sayWhoseToken asks Slack whose the token cfg keeps is, and says so, and

@@ -17,7 +17,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/config"
 )
 
-// renewedRefresh is the refresh token slackRefreshing's Slack gives back.
+// renewedRefresh is the refresh token slackExchanging's Slack gives back.
 const renewedRefresh = "xoxe-1-next"
 
 // homeMessaging is the messaging block of the home file alone, as a directory
@@ -40,12 +40,15 @@ func TestSlackLoginInARepositoryNamesTheAppBesideItsSecretsAtHome(t *testing.T) 
 	where := clitest.Place{Dir: t.TempDir(), Home: t.TempDir()}
 	clitest.WriteFile(t, where.Home, `{}`)
 	repository := clitest.WriteFile(t, where.Dir, slackUserTokenFile)
-	slackRefreshing(t, func() {})
+	slackExchanging(t, func() {})
+	person := browserOpening(t, 0, approving(theCode))
 
 	// Act
 	printed, err := clitest.RunStreamsAt(t, where, loginTyped(), "slack", "login")
 
 	// Assert
+	awaitBrowsed(t, person)
+
 	held := homeMessaging(t, where.Home)
 	if err != nil || held.ClientID != clitest.SlackClientID || held.RefreshToken.Reveal() != renewedRefresh {
 		t.Errorf("slack login = %v (%+v); the home file names the app %q beside its refresh token %t; want the "+
@@ -59,16 +62,19 @@ func TestSlackLoginNeverKeepsTheSecretsWithoutTheApp(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	// The repository's file stops parsing while Slack answers the refresh.
+	// The repository's file stops parsing while Slack answers the exchange.
 	where := clitest.Place{Dir: t.TempDir(), Home: t.TempDir()}
 	clitest.WriteFile(t, where.Home, `{}`)
 	repository := clitest.WriteFile(t, where.Dir, slackUserTokenFile)
-	slackRefreshing(t, clitest.BreakFile(t, repository))
+	slackExchanging(t, clitest.BreakFile(t, repository))
+	person := browserOpening(t, 0, approving(theCode))
 
 	// Act
 	_, err := clitest.RunStreamsAt(t, where, loginTyped(), "slack", "login")
 
 	// Assert
+	awaitBrowsed(t, person)
+
 	if err == nil || !strings.Contains(err.Error(), repository) {
 		t.Errorf("slack login = %v, want it to name the file it could not read back, %s", err, repository)
 	}
@@ -92,19 +98,22 @@ func TestSlackLoginRefusesARepositoryNamingAnotherApp(t *testing.T) {
 	home := clitest.WriteFile(t, where.Home, `{}`)
 	repository := clitest.WriteFile(t, where.Dir, otherApp)
 
-	var refreshed atomic.Bool
+	var exchanged atomic.Bool
 
-	slackRefreshing(t, func() { refreshed.Store(true) })
+	slackExchanging(t, func() { exchanged.Store(true) })
+
+	opened := browserRecording(t)
 
 	// Act
 	_, err := clitest.RunStreamsAt(t, where, loginTyped(), "slack", "login")
 
 	// Assert
-	if err == nil || !strings.Contains(err.Error(), repository) || refreshed.Load() {
-		t.Errorf("slack login = %v, refreshing the token typed %t; want it refused before any refresh, "+
-			"naming %s, whose client ID would win over the one logged in to", err, refreshed.Load(), repository)
+	if err == nil || !strings.Contains(err.Error(), repository) || exchanged.Load() {
+		t.Errorf("slack login = %v, exchanging a code %t; want it refused before the browser opens, "+
+			"naming %s, whose client ID would win over the one logged in to", err, exchanged.Load(), repository)
 	}
 
 	wantExit(t, err, 3)
 	unchanged(t, home, `{}`)
+	nothingOpened(t, opened)
 }

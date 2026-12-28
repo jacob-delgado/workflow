@@ -54,8 +54,7 @@ func (edit Edit) handOff(incoming Config) error {
 // typedSlackSecrets reports Slack user-token secrets that differ from the
 // ones read: typed into the editor, not sent back as they were shown.
 func (edit Edit) typedSlackSecrets(incoming Config) bool {
-	return incoming.Messaging.ClientSecret != edit.Read.Messaging.ClientSecret ||
-		incoming.Messaging.RefreshToken != edit.Read.Messaging.RefreshToken
+	return incoming.Messaging.RefreshToken != edit.Read.Messaging.RefreshToken
 }
 
 // placesSlackCredentials reports Slack secrets typed that are placed outside
@@ -71,10 +70,6 @@ func (edit Edit) placesSlackCredentials(incoming Config) bool {
 // and no access token, which a refresh replaces.
 func (edit Edit) slackTyped(incoming Config) Config {
 	typed := incoming
-	if typed.Messaging.ClientSecret == edit.Read.Messaging.ClientSecret {
-		typed.Messaging.ClientSecret = ""
-	}
-
 	if typed.Messaging.RefreshToken == edit.Read.Messaging.RefreshToken {
 		typed.Messaging.RefreshToken = ""
 	}

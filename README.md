@@ -134,15 +134,20 @@ so `messaging.channel` does not apply. Treat the URL as a password.
 
 **User token**, to post as you and choose the channel at runtime:
 
-1. Create an app at <https://api.slack.com/apps> in your workspace.
-2. Under **OAuth & Permissions**, add the `chat:write` user token scope and turn
-   on token rotation. Tagging reviewers and user groups in an announcement is
-   optional and also needs `users:read`, `channels:read`, `groups:read` and
-   `usergroups:read`; without them the announcement posts untagged.
-3. Install the app, and note the refresh token (`xoxe-1-…`) and the app's
-   client ID and secret.
+1. Create an app at <https://api.slack.com/apps> in your workspace, or have one
+   teammate create it once: everyone logs in with its client ID, which is not
+   a secret.
+2. Under **OAuth & Permissions**, add the redirect URL
+   `http://localhost:8794/slack/callback` and the `chat:write` user token
+   scope, and turn on token rotation and **PKCE**, which is one-way. Tagging
+   reviewers and user groups in an announcement is optional and also needs
+   `users:read`, `channels:read`, `groups:read` and `usergroups:read`; without
+   them the announcement posts untagged.
+3. Install the app; where your workspace approves apps, that is a request to
+   its administrators.
 4. Set `messaging.channel` to a channel you are in, then run
-   `workflow slack login`.
+   `workflow slack login`, which asks for the app's client ID and logs you in
+   through your browser, your workspace's single sign-on included.
 
 workflow refreshes the token before its twelve hours run out, and keeps it in the
 keychain where there is one (macOS, or Linux with `secret-tool` and a Secret

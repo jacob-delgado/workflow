@@ -35,7 +35,7 @@ const patientTiming = `"timing":{"request_timeout":"2m"}`
 // the first Slack request refreshes it.
 func slackExpiredConfig() string {
 	return `{"forge":{"cli":true,"kind":"github","host":"github.com"},` + patientTiming + `,` +
-		`"messaging":{"client_id":"1234.5678","client_secret":"client-secret-9999",` +
+		`"messaging":{"client_id":"1234.5678",` +
 		`"refresh_token":"xoxe-1-refresh","access_token":"xoxe.xoxp-1-held",` +
 		`"expires_at":"` + time.Now().Add(-time.Hour).UTC().Format(time.RFC3339) + `","channel":"#dev"}}`
 }
@@ -98,10 +98,12 @@ func (h *heldRequest) awaitAsked(t *testing.T) {
 }
 
 // interruptingThenAnsweringSlack is interruptingSlack, but for the request it
-// holds: once a command that let it go would have ended it, it answers with a
-// pair Slack gives on a refresh, as a Slack that took the refresh token before
-// the Ctrl+C would.
-func interruptingThenAnsweringSlack(t *testing.T, path string, interrupt context.CancelFunc) *heldRequest {
+// holds: once a command that let it go would have ended it, it answers with
+// pair, as a Slack that took the refresh token or the code before the Ctrl+C
+// would.
+func interruptingThenAnsweringSlack(
+	t *testing.T, path, pair string, interrupt context.CancelFunc,
+) *heldRequest {
 	t.Helper()
 
 	held := &heldRequest{asked: make(chan struct{}), ended: make(chan struct{})}
@@ -128,7 +130,7 @@ func interruptingThenAnsweringSlack(t *testing.T, path string, interrupt context
 		case <-time.After(time.Second):
 		}
 
-		_, _ = writer.Write([]byte(slackRenewed))
+		_, _ = writer.Write([]byte(pair))
 	}))
 	t.Cleanup(server.Close)
 	clitest.SetVariable(t, credentials.SlackAPIVariable, server.URL)
@@ -193,7 +195,7 @@ func TestACtrlCDuringARenewalStillKeepsThePair(t *testing.T) {
 	command, interrupt := context.WithCancel(t.Context())
 	defer interrupt()
 
-	slack := interruptingThenAnsweringSlack(t, slackRefresh, interrupt)
+	slack := interruptingThenAnsweringSlack(t, slackRefresh, slackRenewed, interrupt)
 	root, path := announceOver(t, slackExpiredConfig())
 
 	var err error
@@ -223,7 +225,7 @@ func TestACtrlCDuringARenewalStillKeepsThePair(t *testing.T) {
 }
 
 // holdsTheNewPair fails the test when the file at path does not hold the pair
-// slackRenewed gives.
+// slackRenewed and slackInstalled give.
 func holdsTheNewPair(t *testing.T, path string) {
 	t.Helper()
 
@@ -233,21 +235,22 @@ func holdsTheNewPair(t *testing.T, path string) {
 	}
 }
 
-func TestACtrlCDuringASlackLoginsRefreshStillKeepsThePair(t *testing.T) {
+func TestACtrlCDuringASlackLoginsExchangeStillKeepsThePair(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
 	command, interrupt := context.WithCancel(t.Context())
 	defer interrupt()
 
-	slack := interruptingThenAnsweringSlack(t, slackRefresh, interrupt)
+	slack := interruptingThenAnsweringSlack(t, slackRefresh, slackInstalled, interrupt)
+	person := browserOpening(t, 0, approving(theCode))
 	dir := t.TempDir()
 	contents := `{` + patientTiming + `,"messaging": {"kind": "slack", "client_id": "` + clitest.SlackClientID +
-		`", "client_secret": "client-secret-old", "channel": "#dev"}}`
+		`", "channel": "#dev"}}`
 	path := clitest.WriteFile(t, dir, contents)
 	env := clitest.EnvironmentFor(t, clitest.Place{Dir: dir, Home: t.TempDir()})
 	root := cli.NewRootCmdOver(loginTyped(), nil, nil, env)
-	root.SetArgs([]string{"slack", "login"})
+	root.SetArgs(slackLoginArgs())
 	root.SetOut(io.Discard)
 	root.SetErr(io.Discard)
 
@@ -265,6 +268,7 @@ func TestACtrlCDuringASlackLoginsRefreshStillKeepsThePair(t *testing.T) {
 	}()
 
 	// Assert
+	awaitBrowsed(t, person)
 	slack.awaitAsked(t)
 
 	select {

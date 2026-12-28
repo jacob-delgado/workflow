@@ -33,7 +33,6 @@ func (r credentialRemoval) words() string {
 	return map[config.Credential]string{
 		config.CredentialJiraToken:    "the Jira token",
 		config.CredentialForgeToken:   "the forge token",
-		config.CredentialClientSecret: "the client secret",
 		config.CredentialRefreshToken: "the refresh token",
 		config.CredentialWebhookURL:   "the webhook URL",
 	}[r.credential]
@@ -89,7 +88,7 @@ func (f settingsForm) remove(m Model) (Model, tea.Cmd) {
 // without the form's other edits, and cannot be undone.
 func (f settingsForm) askToRemove(removal credentialRemoval) lastLook {
 	consequence := ""
-	if removal.credential == config.CredentialClientSecret || removal.credential == config.CredentialRefreshToken {
+	if removal.credential == config.CredentialRefreshToken {
 		consequence = "The access token made from it goes too. "
 	}
 

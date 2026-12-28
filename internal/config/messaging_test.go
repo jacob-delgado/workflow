@@ -72,10 +72,6 @@ func TestMessagingModeReflectsTheKind(t *testing.T) {
 			messaging: config.Messaging{Kind: config.KindSlack, AccessToken: "xoxe.xoxp-held"},
 			want:      config.MessagingUser,
 		},
-		"slack holding only a client secret": {
-			messaging: config.Messaging{Kind: config.KindSlack, ClientSecret: "client-secret-held"},
-			want:      config.MessagingUser,
-		},
 	}
 
 	for name, tt := range cases {
@@ -99,7 +95,6 @@ func TestHoldsUserTokenSecretsNamesAFileKeepingAnyOfThem(t *testing.T) {
 	}{
 		"nothing held":           {messaging: config.Messaging{}, want: false},
 		"the app's client ID":    {messaging: config.Messaging{ClientID: slackClientID}, want: false},
-		"a client secret":        {messaging: config.Messaging{ClientSecret: "client-secret-held"}, want: true},
 		"a refresh token":        {messaging: config.Messaging{RefreshToken: "xoxe-1-held"}, want: true},
 		"an access token":        {messaging: config.Messaging{AccessToken: "xoxe.xoxp-held"}, want: true},
 		"a webhook is no secret": {messaging: config.Messaging{WebhookURL: webhookURL}, want: false},

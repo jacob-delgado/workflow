@@ -32,5 +32,5 @@ workflow slack [flags]
 ### SEE ALSO
 
 * [workflow](../workflow/)	 - Run your Jira, Git forge and messaging workflow, in the terminal or a browser
-* [workflow slack login](../workflow_slack_login/)	 - Set up the Slack user token workflow posts with
+* [workflow slack login](../workflow_slack_login/)	 - Log in to Slack in the browser for the user token workflow posts with
 

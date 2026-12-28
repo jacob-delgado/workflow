@@ -3,11 +3,7 @@ import type { Config } from '@/api/generated/types.gen.ts'
 
 // CredentialPath is a credential a save removes by sending it as null.
 export type CredentialPath =
-  | 'jira.token'
-  | 'forge.token'
-  | 'messaging.client_secret'
-  | 'messaging.refresh_token'
-  | 'messaging.webhook_url'
+  'jira.token' | 'forge.token' | 'messaging.refresh_token' | 'messaging.webhook_url'
 
 // Removal is what Remove takes out of the file: a credential, or a Jira
 // header, whose value is a credential too and which goes whole.
@@ -18,7 +14,6 @@ export type Removal = { credential: CredentialPath } | { header: string }
 const credentialWords: Record<CredentialPath, string> = {
   'jira.token': 'the Jira token',
   'forge.token': 'the forge token',
-  'messaging.client_secret': 'the client secret',
   'messaging.refresh_token': 'the refresh token',
   'messaging.webhook_url': 'the webhook URL',
 }
@@ -30,8 +25,7 @@ export function removalWords(removal: Removal): string {
 }
 
 // removalConsequence is what goes with a removal beyond what it names: a Slack
-// access token was made from the client secret and the refresh token, and
-// goes with either.
+// access token was made from the refresh token, and goes with it.
 export function removalConsequence(removal: Removal): string {
   if (
     'credential' in removal &&

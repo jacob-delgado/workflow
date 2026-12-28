@@ -28,8 +28,8 @@ const entryTaken = "an entry of that name is already listed"
 // otherHeader is a second stored header, listed before storedHeader.
 const otherHeader = "A-Other"
 
-// clientSecretRow is the row of the Slack client secret.
-const clientSecretRow = messagingKindRow + 2
+// refreshTokenRow is the row of the Slack refresh token.
+const refreshTokenRow = messagingKindRow + 2
 
 // storedHeaderValue is the value withHeader keeps for storedHeader.
 func storedHeaderValue(repo *world) string {
@@ -216,32 +216,18 @@ func TestTheRemoveKeyOnASettingWithNothingToRemoveDoesNothing(t *testing.T) {
 	}
 }
 
-func TestRemovingASlackSecretSaysTheAccessTokenGoesToo(t *testing.T) {
+func TestRemovingTheSlackRefreshTokenSaysTheAccessTokenGoesToo(t *testing.T) {
 	t.Parallel()
 
-	tests := []struct {
-		name  string
-		row   int
-		store func(*config.Config)
-	}{
-		{"the client secret", clientSecretRow, func(cfg *config.Config) { cfg.Messaging.ClientSecret = "secret-7777" }},
-		{"the refresh token", clientSecretRow + 1, func(cfg *config.Config) { cfg.Messaging.RefreshToken = "xoxe-1-8888" }},
-	}
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			t.Parallel()
+	// Arrange
+	repo := newWorld()
+	repo.settings.Messaging.RefreshToken = "xoxe-1-8888"
 
-			// Arrange
-			repo := newWorld()
-			test.store(&repo.settings)
+	// Act
+	view := typing(t, repo.live(t, 120, 40), append(toRow(refreshTokenRow), removeKey)...).View().Content
 
-			// Act
-			view := typing(t, repo.live(t, 120, 40), append(toRow(test.row), removeKey)...).View().Content
-
-			// Assert
-			requireScreen(t, view, "Remove "+test.name, "access token made from it goes too")
-		})
-	}
+	// Assert
+	requireScreen(t, view, "Remove the refresh token", "access token made from it goes too")
 }
 
 func TestAKeyLeftEmptyOnItsDefaultIsSavedWithoutAnEntry(t *testing.T) {

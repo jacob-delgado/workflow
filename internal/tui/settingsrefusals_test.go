@@ -20,7 +20,7 @@ var errRefusedWhereWritten = errors.New("refused where the file is written")
 // The rows of messaging's client ID and webhook URL.
 const (
 	clientIDRow   = messagingKindRow + 1
-	webhookURLRow = messagingKindRow + 4
+	webhookURLRow = messagingKindRow + 3
 )
 
 // The labels of the rows the refusal tests read under.

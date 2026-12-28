@@ -389,7 +389,7 @@ func (edit Edit) fileFor(incoming Config) Config {
 	}
 
 	if edit.placesSlackCredentials(incoming) {
-		file.Messaging.ClientSecret, file.Messaging.RefreshToken = "", ""
+		file.Messaging.RefreshToken = ""
 	}
 
 	return file

@@ -22,7 +22,7 @@ import (
 // slackUserConfig is clitest.OwnedRepo's forge, announcing to Slack with a user
 // token whose credentials the file keeps, so no keychain is read.
 const slackUserConfig = `{"forge":{"cli":true,"kind":"github","host":"github.com"},` +
-	`"messaging":{"client_id":"1234.5678","client_secret":"client-secret-9999","channel":"#dev"}}`
+	`"messaging":{"client_id":"1234.5678","channel":"#dev"}}`
 
 // keptRepo is the repository clitest.OwnedRepo's origin names, as the kept
 // store keys it.
