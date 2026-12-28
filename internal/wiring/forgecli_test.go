@@ -137,6 +137,28 @@ func TestTheForgeCLIReportsAnUnreadableReply(t *testing.T) {
 	}
 }
 
+func TestTheForgeCLINeverQuotesAReplyItCannotRead(t *testing.T) {
+	// Arrange
+	// What a program printed that is no HTTP answer could be anything, a
+	// credential among it, and the failure reaches the screen.
+	const printed = "printed-forge-token-4444"
+
+	dir := t.TempDir()
+	write(t, filepath.Join(dir, "gh"), "#!/bin/sh\necho "+printed+"\n", 0o755)
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+	cfg, where := githubCLIWorkspace(t)
+	seams := wired(t, cfg, where, nil).Forge
+
+	// Act
+	_, _, err := seams.FindPullRequest(t.Context(), "feat/x")
+
+	// Assert
+	if err == nil || strings.Contains(err.Error(), printed) {
+		t.Errorf("FindPullRequest = %v, want a failure that quotes nothing gh printed", err)
+	}
+}
+
 func TestTheForgeCLIReportsACommandFailure(t *testing.T) {
 	// Arrange
 	installForgeCLI(t, "gh", forgeReplies{fail: true})
