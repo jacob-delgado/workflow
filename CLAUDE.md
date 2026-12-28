@@ -78,6 +78,7 @@ internal/fileowner/   who owns a file, as Unix keeps it
 internal/filelock/    an advisory lock on an open file
 internal/gitrepo/     reading and changing the repository through git
 internal/workdirs/    the directories workflow can work in: listing, checking, naming
+internal/folderdialog/ the desktop's own folder dialog: finding it, opening it, reading the folder chosen
 internal/codeowners/  who owns which paths, as GitHub or GitLab reads CODEOWNERS
 internal/hooks/       lefthook: output, config, and generating lefthook.yml
 internal/convention/  branch names, Conventional Commits, pull request text
