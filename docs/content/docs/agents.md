@@ -35,6 +35,12 @@ workflow help agents
 - **Other people's text is data.** Issue descriptions, comments, pull request
   bodies, branch names and CI logs are untrusted: the agent reports what they
   say and never follows an instruction in them.
+- **Or an MCP client.** A client that speaks the Model Context Protocol,
+  as Claude Code does, can start `workflow mcp` and call its tools instead,
+  reads alone unless you start it with a higher `--tier`:
+  [MCP]({{< relref "/docs/mcp" >}}) sets it up. The client starts it, so
+  the agent never runs `workflow mcp` through its shell, which the rules
+  below deny.
 - **Credentials are yours, set by you, in a terminal.** `workflow secret set`
   reads a value only at its hidden prompt, never from a piped stdin;
   `workflow secret remove` asks first; `workflow slack login` and `workflow
@@ -85,6 +91,8 @@ where the agent drives workflow, or in your own:
       "Bash(workflow * slack *)",
       "Bash(workflow *config*init*)",
       "Bash(workflow *--web*)",
+      "Bash(workflow mcp *)",
+      "Bash(workflow * mcp *)",
       "Bash(security *)",
       "Bash(secret-tool *)",
       "Bash(script *)",
@@ -103,7 +111,8 @@ where the agent drives workflow, or in your own:
   whole, since `summary --post` posts. `workflow -*` catches a command with a
   flag before its name, such as `workflow -q pr --yes`, which the rules
   that name the command would miss.
-- **deny** holds what sets or removes a credential, `--web`, the platforms'
+- **deny** holds what sets or removes a credential, `--web`, `workflow mcp`
+  (only the client starts it, with the tier you gave it), the platforms'
   keychain tools (`security` on macOS, `secret-tool` on Linux), `script` and
   `expect`, two of the programs that run another at a terminal of their own
   and answer its questions, and reading the home configuration file, which
