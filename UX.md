@@ -108,6 +108,7 @@ concept that needs a new word adds a row.
 | The same, in a new worktree | **Start work in a new worktree** |
 | Checking out a git branch | **Switch branch** … **Switching…** … **Switched to NAME** |
 | Changing the directory workflow works in | **Switch** … **Switched to** |
+| The desktop's own folder dialog, which the web opens on its machine | **Choose folder…** (the desktop's word for a directory, kept for its dialog alone) |
 | The review queue | **Reviews**, headed "Waiting on your review" |
 | The ready or merged message | **Announce** … **Announced to** |
 | The Summary, sent to the team | **Post** … **Posted to** |
@@ -180,7 +181,7 @@ them.
 | Copy it as Markdown | `summary` (to stdout) | `Y` | Copy as Markdown |
 | **Repositories** | | | |
 | Where workflow works, and what configures it | `doctor`, `config show` | Repositories pane, the top row's place | Repositories, the header's place |
-| Switch the directory | not for scripts | `enter`, `g` | Switch; Go to a directory… (`g`), then Switch to … |
+| Switch the directory | not for scripts | `enter`, `g` | Switch; Go to a directory… (`g`), then Switch to …; Choose folder… where the desktop has a folder dialog |
 | Favorites | listed by `repositories` | `f` | Add to favorites, Remove |
 | List the worktrees | `repositories [--json]` | the Repositories pane | Worktrees |
 | **Settings and local data** | | | |

@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test'
+import type { ChosenFolder, Health } from '../../src/api/generated/types.gen.ts'
 import { mockDirectories, mockRepositories } from '../../src/dev/mockRepositories.ts'
 import { height, openSection, pinTheme, themes, widths } from '../support/cockpit.ts'
 import { expectReachableAndClean } from '../support/reachable.ts'
@@ -38,6 +39,27 @@ async function opensRepositories(page: Page): Promise<string[]> {
   await expect(page.getByRole('region', { name: 'Working in' })).toBeVisible()
 
   return switched
+}
+
+// offersFolderDialog answers the health read with a server whose desktop has
+// a folder dialog, or has none, before the page reads it as it loads.
+async function offersFolderDialog(page: Page, offered: boolean): Promise<void> {
+  const health: Health = {
+    version: '1.2.3',
+    dry_run: false,
+    forge_kind: 'github',
+    forge_noun: 'pull request',
+    forge_sigil: '#',
+    folder_dialog: offered,
+  }
+  await page.route('**/api/health', (route) => route.fulfill({ json: health }))
+}
+
+// choosesInFolderDialog answers the desktop's folder dialog with chosen. It is
+// routed after the directory reads, whose pattern matches its path too, so it
+// is the one asked first.
+async function choosesInFolderDialog(page: Page, chosen: ChosenFolder): Promise<void> {
+  await page.route('**/api/directories/choose', (route) => route.fulfill({ json: chosen }))
 }
 
 // goTo opens the directory dialog and types a path into its field.
@@ -172,6 +194,49 @@ test('no key pressed in the dialog reaches the page behind it', async ({ page })
   await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toHaveCount(0)
 })
 
+test('a folder chosen in the desktop’s own dialog is gone to, then switched to once confirmed', async ({
+  page,
+}) => {
+  // Arrange
+  await offersFolderDialog(page, true)
+  const switched = await opensRepositories(page)
+  await choosesInFolderDialog(page, { dir: '/home/ana/src/web', shown: '~/src/web' })
+  await page.getByRole('button', { name: 'Go to a directory…' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Go to a directory' })
+
+  // Act: choose web in the desktop's dialog
+  await dialog.getByRole('button', { name: 'Choose folder…' }).click()
+
+  // Assert: the list stands in it, its switch offered
+  await expect(page.getByRole('combobox', { name: 'Directory' })).toHaveValue('~/src/web/')
+  await expect(page.getByRole('combobox', { name: 'Directory' })).toBeFocused()
+
+  // Act: switch to it, and confirm
+  await dialog.getByRole('button', { name: 'Switch to ~/src/web' }).click()
+  await dialog
+    .getByRole('group', { name: 'Switch to ~/src/web?' })
+    .getByRole('button', { name: 'Switch' })
+    .click()
+
+  // Assert: the switch is the one every other place takes
+  await expect(page.getByText('Switched to ~/src/web.')).toBeVisible()
+  expect(switched).toEqual(['/home/ana/src/web'])
+})
+
+test('a desktop with no folder dialog of its own offers the list alone', async ({ page }) => {
+  // Arrange
+  await offersFolderDialog(page, false)
+  await opensRepositories(page)
+
+  // Act
+  await page.getByRole('button', { name: 'Go to a directory…' }).click()
+
+  // Assert
+  const dialog = page.getByRole('dialog', { name: 'Go to a directory' })
+  await expect(dialog.getByRole('combobox', { name: 'Directory' })).toBeFocused()
+  await expect(dialog.getByRole('button', { name: 'Choose folder…' })).toHaveCount(0)
+})
+
 test('the header says where the server works and opens the section', async ({ page }) => {
   // Arrange
   await opensRepositories(page)
@@ -213,6 +278,7 @@ for (const theme of themes) {
       await pinTheme(page, theme)
       await page.emulateMedia({ reducedMotion: 'reduce' })
       await page.setViewportSize({ width, height })
+      await offersFolderDialog(page, true)
       await opensRepositories(page)
 
       // Act
@@ -221,7 +287,7 @@ for (const theme of themes) {
 
       // Assert
       await expectReachableAndClean(page, {
-        reaches: ['Up to ~', 'Directory', 'Cancel', 'Switch to ~/src'],
+        reaches: ['Up to ~', 'Directory', 'Choose folder…', 'Cancel', 'Switch to ~/src'],
         within: page.getByRole('dialog', { name: 'Go to a directory' }),
       })
     })

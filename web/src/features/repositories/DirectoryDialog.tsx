@@ -12,6 +12,7 @@ import { ConfirmSwitch, type Destination } from './ConfirmSwitch.tsx'
 import { Crumbs } from './Crumbs.tsx'
 import { aboveTyped, joined, matching, splitTyped, trailOf, type Match } from './dirFilter.ts'
 import { useDirectories } from './repositoriesApi.ts'
+import { type FolderDialog, useFolderDialog } from './useFolderDialog.ts'
 
 // The list draws at most this many matches, and says how many more there are,
 // rather than drawing thousands of rows or windowing them.
@@ -145,6 +146,10 @@ function Browse({ repositories, typed, field, notice, onType, onChoose }: Browse
   const groups = listing === undefined ? [] : groupsOf(repositories, listing, typed, matches)
   const rows = groups.flatMap((group) => group.items)
   const chosen = rows.find((row) => keyOf(row) === highlighted) ?? rows[0]
+  const folderDialog = useFolderDialog((folder) => {
+    onType(folder.shown.endsWith('/') ? folder.shown : `${folder.shown}/`)
+    field.current?.focus()
+  })
 
   return (
     <>
@@ -200,9 +205,11 @@ function Browse({ repositories, typed, field, notice, onType, onChoose }: Browse
         segment={segment}
         matches={matches.length}
         notice={notice}
+        refusal={folderDialog.refusal}
       />
       <Footer
         place={chosen === undefined || listing === undefined ? undefined : placeOf(chosen, listing)}
+        folderDialog={folderDialog}
         onChoose={onChoose}
       />
     </>
@@ -219,15 +226,18 @@ interface SaidProps {
   segment: string
   matches: number
   notice: string
+  // refusal is why the desktop's folder dialog failed, or '' when it did not.
+  refusal: string
 }
 
-// Said is what the dialog says under its list: a read refused, the directory
-// being read, what the list stands at, and a notice. A listing narrowed by
+// Said is what the dialog says under its list: a read refused, the desktop's
+// folder dialog failed, the directory being read, what the list stands at,
+// and a notice. A listing narrowed by
 // the name typed may answer, or be refused, while the whole one is still out;
 // its rows or its refusal are shown, but the dialog says it is reading until
 // the whole one answers, since that may hold more that match, and only then
 // what the list stands at.
-function Said({ read, reading, parent, listing, segment, matches, notice }: SaidProps) {
+function Said({ read, reading, parent, listing, segment, matches, notice, refusal }: SaidProps) {
   return (
     <div className="flex flex-col gap-tight px-4 py-2 text-sm text-muted-foreground">
       {read.isError ? (
@@ -235,6 +245,7 @@ function Said({ read, reading, parent, listing, segment, matches, notice }: Said
           {apiErrorMessage(read.error, 'That directory could not be listed.')}
         </Failure>
       ) : null}
+      {refusal === '' ? null : <Failure>{refusal}</Failure>}
       {reading ? (
         <Reading>Reading {parent === '' ? 'where the server works' : parent}…</Reading>
       ) : (
@@ -283,17 +294,30 @@ function useListing(typed: string) {
   }
 }
 
-// Footer is the dialog's way out, and the switch to the place the row
-// highlighted names once there is one.
+// Footer is the desktop's own folder dialog, where the server's desktop has
+// one, the dialog's way out, and the switch to the place the row highlighted
+// names once there is one.
 function Footer({
   place,
+  folderDialog,
   onChoose,
 }: {
   place: Destination | undefined
+  folderDialog: FolderDialog
   onChoose: (place: Destination) => void
 }) {
   return (
     <div className="flex flex-wrap justify-end gap-item border-t border-border px-4 py-3">
+      {folderDialog.offered ? (
+        <Button
+          variant="secondary"
+          held={folderDialog.open}
+          className="mr-auto"
+          onClick={folderDialog.choose}
+        >
+          Choose folder…
+        </Button>
+      ) : null}
       <DialogClose render={<Button variant="secondary">Cancel</Button>} />
       {place === undefined ? null : (
         <Button
