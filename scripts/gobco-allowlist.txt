@@ -103,3 +103,13 @@ internal/tui/tui.go Run any 1 err != nil
 # something other than a string is a tool written wrongly, which panics as
 # the server starts, as the SDK's own AddTool does, so no test reaches it.
 internal/mcpserver/tools.go outputSchema any 1 err != nil
+
+# A command-line prompt holds the terminal in its mode by setting the mode it
+# has just read there. A terminal refuses that only to a background job of
+# its own session, which it stops with SIGTTOU instead where the job does not
+# ignore it, and no test runs as one: a test's pseudo-terminal is no
+# process's controlling terminal. The prompt's own check of the hold reaches
+# the same failure alone, since it reads the mode, as term.IsTerminal does,
+# just before it holds it.
+internal/ttymode/ttymode.go hold any 2 err != nil
+internal/cli/prompt.go heldAs any 1 err != nil

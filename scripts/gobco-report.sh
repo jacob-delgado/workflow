@@ -92,8 +92,11 @@ readonly out_dir="${OUT_DIR:-${repo_root}/tmp/gobco}"
 # open it through it. internal/webserver/webtest is another: the web server's
 # tests serve the API handler and read its answers through it.
 # internal/cli/clitest is one more: the command tree's tests run the command
-# line through it.
-readonly NO_TESTS="cmd/workflow cmd/docsgen cmd/testshape cmd/demo internal/api api internal/rlimit internal/ptytest internal/webserver/webtest internal/cli/clitest"
+# line through it. internal/ttymode/request names each system's terminal
+# requests in a file of its own, which gobco, reading every file together,
+# could not type-check; it holds constants alone, and internal/ttymode's tests
+# hold the terminal through them.
+readonly NO_TESTS="cmd/workflow cmd/docsgen cmd/testshape cmd/demo internal/api api internal/rlimit internal/ptytest internal/webserver/webtest internal/cli/clitest internal/ttymode/request"
 
 # gobco type-checks the standard library from SOURCE, with the go/types compiled
 # into it: that of the Go that BUILT gobco, not the Go on PATH. One built by Go

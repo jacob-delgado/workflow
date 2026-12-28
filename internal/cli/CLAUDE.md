@@ -123,7 +123,8 @@ first), 1 when the output could not be written, and otherwise the first
 family the error is in, in order: usage 2, configuration 3, a refused
 precondition 4, unreachable 5; any other failure is 1. `interrupted`
 (`cli.go`) puts the context's error back on a child's failure, so a Ctrl+C
-still reads as 130. A new sentinel a script should tell apart joins its
+still reads as 130, and puts it in front of `cmdkit.ErrInterrupted`, which a
+prompt answers when Ctrl+C is typed at it as a key (`prompt.go`). A new sentinel a script should tell apart joins its
 family's list (`exitFamilies`, `configurationErrors`, `refusalErrors`, or,
 for a client's unreachable service, `cmdkit.ServicesUnreachable` in
 `cmdkit/scriptable.go`) and `scripting.md`'s table, in the same commit.
