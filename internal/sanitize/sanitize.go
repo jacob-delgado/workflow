@@ -38,6 +38,26 @@ const (
 	bidiIsolateLast    = 0x2069
 	// carriageReturn returns the cursor over what the line already shows.
 	carriageReturn = 0x0d
+	// The tag characters, a copy of ASCII no one sees.
+	tagFirst = 0xe0000
+	tagLast  = 0xe007f
+	// The zero-width characters no prose needs: the space, the word joiner,
+	// the invisible operators after it, the byte order mark, and the
+	// Mongolian vowel separator.
+	zeroWidthSpace         = 0x200b
+	wordJoiner             = 0x2060
+	invisibleOperatorLast  = 0x2064
+	byteOrderMark          = 0xfeff
+	mongolianVowelSeparate = 0x180e
+	// The joiners, which hold a script's letters apart or join an emoji.
+	zeroWidthNonJoiner = 0x200c
+	zeroWidthJoiner    = 0x200d
+	// The variation selectors, which pick a glyph for the character before
+	// them, and their supplement.
+	selectorFirst           = 0xfe00
+	selectorLast            = 0xfe0f
+	selectorSupplementFirst = 0xe0100
+	selectorSupplementLast  = 0xe01ef
 )
 
 // escapeLength is the length of a JSON \u escape: the backslash, the u, and
@@ -237,4 +257,73 @@ func neutralized(character rune) bool {
 	default:
 		return false
 	}
+}
+
+// AsSeen is Text for text handed to a model rather than drawn for a person:
+// on top of what Text takes out, each character that has no shape and can
+// spell text a person never sees becomes U+FFFD. A model reads such
+// characters as the bits they encode, so text no one could see would reach
+// the model as an instruction. Those are the tag characters, the zero-width
+// characters no prose needs, and every joiner or variation selector past the
+// one prose spells with: a joiner directly after another joiner, and a
+// variation selector with no character of its own to select, directly after
+// a joiner, another selector, or nothing. One joiner holds a Persian word's
+// letters apart or joins an emoji, and one selector picks an ideograph's
+// variant or an emoji's color, so those stay; a run of them spells nothing
+// but hidden bytes. Text keeps all of these, since prose spells a regional
+// flag with tag characters; only what a model reads loses them.
+func AsSeen(text string) string {
+	var (
+		clean    strings.Builder
+		previous rune
+	)
+
+	for _, character := range Text(text) {
+		if hidden(previous, character) {
+			clean.WriteRune(utf8.RuneError)
+		} else {
+			clean.WriteRune(character)
+		}
+
+		previous = character
+	}
+
+	return clean.String()
+}
+
+// hidden reports a character AsSeen replaces, coming after previous, which
+// is 0 at the start of the text.
+func hidden(previous, character rune) bool {
+	switch {
+	case tag(character), zeroWidth(character):
+		return true
+	case joiner(character):
+		return joiner(previous)
+	case selector(character):
+		return previous == 0 || joiner(previous) || selector(previous)
+	default:
+		return false
+	}
+}
+
+// tag reports one of the tag characters.
+func tag(character rune) bool {
+	return character >= tagFirst && character <= tagLast
+}
+
+// zeroWidth reports a zero-width character no prose needs.
+func zeroWidth(character rune) bool {
+	return character == zeroWidthSpace || character == byteOrderMark || character == mongolianVowelSeparate ||
+		(character >= wordJoiner && character <= invisibleOperatorLast)
+}
+
+// joiner reports the zero-width joiner or non-joiner.
+func joiner(character rune) bool {
+	return character == zeroWidthNonJoiner || character == zeroWidthJoiner
+}
+
+// selector reports a variation selector.
+func selector(character rune) bool {
+	return (character >= selectorFirst && character <= selectorLast) ||
+		(character >= selectorSupplementFirst && character <= selectorSupplementLast)
 }
