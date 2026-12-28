@@ -43,10 +43,14 @@ const writesSettle = 100 * time.Millisecond
 
 // Deps are what the tools ask of the world, and how far they may write.
 type Deps struct {
-	Jira   seams.Jira
-	Git    seams.Git
-	Forge  seams.Forge
+	Jira  seams.Jira
+	Git   seams.Git
+	Forge seams.Forge
+	// Tasks are read for the Summary.
+	Tasks  seams.Tasks
 	Config config.Config
+	// Now tells the time, for the Summary's period.
+	Now func() time.Time
 	// Grant is the highest tier a tool may write at; a tool above it is not
 	// offered at all.
 	Grant tier.Tier

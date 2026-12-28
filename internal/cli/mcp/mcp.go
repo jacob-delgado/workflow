@@ -11,6 +11,7 @@ package mcp
 import (
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -34,7 +35,8 @@ func NewCmd() *cobra.Command {
 			"client starts it, writes its requests on standard input and reads the answers\n" +
 			"on standard output, which carries the protocol and nothing else. It ends,\n" +
 			"exit 0, once standard input ends.\n\n" +
-			"Its tools read the issue tracker, each in the shapes workflow --json prints.\n" +
+			"Its tools read the issue tracker, the branch, its pull request and CI, the\n" +
+			"review queue and the Summary, each in the shapes workflow --json prints.\n" +
 			"--tier is the highest tier of write a session is offered, read by default;\n" +
 			"announcing, posting and merging are never offered.",
 		Example: cmdkit.Examples(
@@ -65,8 +67,9 @@ func run(cmd *cobra.Command, grantName string) error {
 	defer conn.CloseLog()
 
 	return mcpserver.Serve(cmd.Context(), cmdkit.InputOf(cmd), cmd.OutOrStdout(), mcpserver.Deps{
-		Jira: conn.Deps.Jira, Git: conn.Deps.Git, Forge: conn.Deps.Forge, Config: conn.Config,
-		Grant: grant, DryRun: cmdkit.DryRunRequested(cmd), Version: buildinfo.Current(),
+		Jira: conn.Deps.Jira, Git: conn.Deps.Git, Forge: conn.Deps.Forge, Tasks: conn.Deps.Tasks,
+		Config: conn.Config, Now: time.Now, Grant: grant, DryRun: cmdkit.DryRunRequested(cmd),
+		Version: buildinfo.Current(),
 	})
 }
 
