@@ -365,6 +365,9 @@ type Access struct {
 	Sessions *edge.Sessions
 	// URL is where the API is served, which a file handed over names.
 	URL string
+	// Socket is the Unix socket the API is served on too, which a file
+	// handed over names; empty where there is none.
+	Socket string
 	// Files hands an agent session's file over, and takes it away; nil
 	// hands none over.
 	Files *handover.Run
@@ -460,4 +463,34 @@ func Serve(ctx context.Context, listener net.Listener, handler http.Handler) err
 	}
 
 	return fmt.Errorf("serving the web API: %w", err)
+}
+
+// ServeBeside runs handler on listener and on socket alike until ctx is
+// canceled, as Serve runs it on one, and stops both once either stops, so
+// the run never goes on half served; with a nil socket it is Serve on
+// listener alone. A clean shutdown of both is not an error.
+func ServeBeside(ctx context.Context, listener, socket net.Listener, handler http.Handler) error {
+	if socket == nil {
+		return Serve(ctx, listener, handler)
+	}
+
+	ctx, stop := context.WithCancel(ctx)
+	defer stop()
+
+	socketServed := make(chan error, 1)
+
+	// The socket is served beside the loopback port, on a goroutine of its
+	// own, as http.Server serves one listener per call; the loopback port
+	// is served here, and whichever stops first stops the other.
+	go func() {
+		defer stop()
+
+		socketServed <- Serve(ctx, socket, handler)
+	}()
+
+	err := Serve(ctx, listener, handler)
+
+	stop()
+
+	return errors.Join(err, <-socketServed)
 }

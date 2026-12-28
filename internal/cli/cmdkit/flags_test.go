@@ -59,7 +59,7 @@ func TestNoMessagingSaysHowToSetItUp(t *testing.T) {
 	}
 }
 
-func TestCheckPortRefusesAPortNothingListensOn(t *testing.T) {
+func TestCheckWebFlagsRefusesAPortOrSocketNothingListensOn(t *testing.T) {
 	t.Parallel()
 
 	cases := map[string]struct {
@@ -71,6 +71,10 @@ func TestCheckPortRefusesAPortNothingListensOn(t *testing.T) {
 		"a port, not serving":             {args: []string{portFlag, "8080"}, why: "it takes effect only with --web"},
 		"a port below the first, serving": {args: []string{webFlag, portFlag, "0"}, why: "it must be from 1 to 65535"},
 		"a port past the last, serving":   {args: []string{webFlag, portFlag, "65536"}, why: "it must be from 1 to 65535"},
+		"the socket, serving":             {args: []string{webFlag, socketFlag}},
+		"the socket, not serving": {
+			args: []string{socketFlag}, why: `"--socket" flag: it takes effect only with --web`,
+		},
 	}
 
 	for name, tt := range cases {
@@ -83,7 +87,7 @@ func TestCheckPortRefusesAPortNothingListensOn(t *testing.T) {
 				web, _ := cmd.Flags().GetBool("web")
 				port, _ := cmd.Flags().GetInt("port")
 
-				return cmdkit.CheckPort(cmd, web, port)
+				return cmdkit.CheckWebFlags(cmd, web, port)
 			})
 
 			// Act

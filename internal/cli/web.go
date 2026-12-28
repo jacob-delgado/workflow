@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"runtime"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -21,6 +22,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/web"
 	"github.com/jacob-delgado/workflow/internal/webserver"
 	"github.com/jacob-delgado/workflow/internal/webserver/edge"
+	"github.com/jacob-delgado/workflow/internal/wiring"
 )
 
 // RunWeb starts the local web server and blocks until the context is canceled.
@@ -30,10 +32,20 @@ type RunWeb func(
 	ctx context.Context, cfg config.Config, deps webserver.Deps, info webserver.Info, notes io.Writer,
 ) error
 
-// RunWebAt is the web server that serves on addr. It is WebServerAt in
-// production and a fake in tests, so the --web and --port flags' wiring can be
-// exercised without binding a port.
-type RunWebAt func(addr string) RunWeb
+// RunWebAt is the web server that serves where at says. It is WebServerAt in
+// production and a fake in tests, so the --web, --port and --socket flags'
+// wiring can be exercised without binding a port.
+type RunWebAt func(at WebAt) RunWeb
+
+// WebAt is where the web server serves: on the loopback address Addr and,
+// with Socket, on a Unix socket too, in the directory Dir names, where the
+// files agent sessions are handed over in go. A nil Dir hands none over and
+// makes no socket.
+type WebAt struct {
+	Addr   string
+	Socket bool
+	Dir    func() (string, error)
+}
 
 // defaultWebPort is the port --web serves on when --port is not given.
 const defaultWebPort = webserver.DefaultPort
@@ -43,9 +55,11 @@ const defaultWebPort = webserver.DefaultPort
 // where it serves only once it holds the port, naming the port it bound, so a
 // port another program holds is a failure rather than a claim, and port 0
 // names the port the system chose; the address it prints carries the session,
-// which only a request that presents it gets past. The agent sessions its
-// owner hands over are written to files handover.DefaultDir names, each
-// taken away as the server stops. Production serves only a
+// which only a request that presents it gets past. With where.Socket, it
+// serves a Unix socket too, named for its port, in the directory where.Dir
+// names,
+// where the files of the agent sessions its owner hands over go, each taken
+// away as the server stops. Production serves only a
 // webserver.LoopbackAddr, through NewRootCmd; a test hands it port 0. The
 // handler reads the configuration file cfg came from once more, so it starts
 // from an edit made since, with that edit's revision. Building it fails when
@@ -53,7 +67,7 @@ const defaultWebPort = webserver.DefaultPort
 // read again. Each failure the server answers as internal goes to notes, a
 // line each, its cause's own lines joined by "; " and every credential masked
 // that the configuration in effect when it failed holds.
-func WebServerAt(addr string) RunWeb {
+func WebServerAt(where WebAt) RunWeb {
 	return func(
 		ctx context.Context, cfg config.Config, deps webserver.Deps, info webserver.Info, notes io.Writer,
 	) error {
@@ -62,28 +76,109 @@ func WebServerAt(addr string) RunWeb {
 			fmt.Fprintf(notes, "workflow web: %s\n", strings.Join(lines, "; "))
 		}
 
-		listener, err := new(net.ListenConfig).Listen(ctx, "tcp", addr)
+		served, err := listenAt(ctx, where)
 		if err != nil {
-			return fmt.Errorf("serving the web API: %w", err)
+			return err
 		}
 
 		session := edge.NewSession()
 		access := webserver.Access{
-			Sessions: edge.NewSessions(ctx, session), URL: "http://" + listener.Addr().String(),
-			Files: handover.NewRun(handover.DefaultDir),
+			Sessions: edge.NewSessions(ctx, session), URL: "http://" + served.port.Addr().String(),
+			Socket: served.socketPath, Files: handover.NewRun(where.dir()),
 		}
 		world := webserver.World{Deps: deps, Config: cfg, Info: info}
 
 		handler, err := webserver.Handler(ctx, world, web.Assets(), access)
 		if err != nil {
-			return errors.Join(fmt.Errorf("building the web server: %w", err), listener.Close())
+			return errors.Join(fmt.Errorf("building the web server: %w", err), served.close())
 		}
 
-		fmt.Fprintf(notes, "workflow web: serving %s — press Ctrl+C to stop\n", session.Address(listener.Addr().String()))
+		fmt.Fprintf(notes, "workflow web: serving %s — press Ctrl+C to stop\n", session.Address(served.port.Addr().String()))
+		served.sayTheSocket(notes)
 
 		// An agent session ends with the run, so no file handed over
 		// outlives it carrying a token the next run never made.
-		return errors.Join(webserver.Serve(ctx, listener, handler), access.Files.RemoveAll())
+		return errors.Join(webserver.ServeBeside(ctx, served.port, served.socket, handler), access.Files.RemoveAll())
+	}
+}
+
+// listening is where the web server listens: the loopback port, and the
+// Unix socket where one was asked for, nil where none was.
+type listening struct {
+	port       net.Listener
+	socket     net.Listener
+	socketPath string
+}
+
+// listenAt listens where it is told: on its loopback address, and on a
+// socket beside the files agent sessions are handed over in when it asks for
+// one, named for the port it holds.
+func listenAt(ctx context.Context, where WebAt) (listening, error) {
+	port, err := new(net.ListenConfig).Listen(ctx, "tcp", where.Addr)
+	if err != nil {
+		return listening{}, fmt.Errorf("serving the web API: %w", err)
+	}
+
+	if !where.Socket {
+		return listening{port: port, socket: nil, socketPath: ""}, nil
+	}
+
+	socketPath, socket, err := listenOnSocket(ctx, where, portOf(port))
+	if err != nil {
+		return listening{}, errors.Join(err, port.Close())
+	}
+
+	return listening{port: port, socket: socket, socketPath: socketPath}, nil
+}
+
+// listenOnSocket listens on the socket of the run holding port, in the
+// directory where names.
+func listenOnSocket(ctx context.Context, where WebAt, port int) (string, net.Listener, error) {
+	dir, err := where.dir()()
+	if err != nil {
+		return "", nil, fmt.Errorf("serving the web API on a socket: %w", err)
+	}
+
+	socketPath, err := handover.Socket(dir, port)
+	if err != nil {
+		return "", nil, fmt.Errorf("serving the web API on a socket: %w", err)
+	}
+
+	socket, err := new(net.ListenConfig).Listen(ctx, "unix", socketPath)
+	if err != nil {
+		return "", nil, fmt.Errorf("serving the web API on a socket: %w", err)
+	}
+
+	return socketPath, socket, nil
+}
+
+// portOf is the port listener holds. A TCP listener's address is a
+// *net.TCPAddr, whatever it was asked to listen on.
+func portOf(listener net.Listener) int {
+	held, _ := listener.Addr().(*net.TCPAddr)
+
+	return held.Port
+}
+
+// close stops listening, for a server that will not be served.
+func (l listening) close() error {
+	closed := []error{l.port.Close()}
+	if l.socket != nil {
+		closed = append(closed, l.socket.Close())
+	}
+
+	err := errors.Join(closed...)
+	if err != nil {
+		return fmt.Errorf("closing what the web server listened on: %w", err)
+	}
+
+	return nil
+}
+
+// sayTheSocket says on notes where the socket is, where there is one.
+func (l listening) sayTheSocket(notes io.Writer) {
+	if l.socket != nil {
+		fmt.Fprintf(notes, "workflow web: and on the socket %s, a request there sending Host: localhost\n", l.socketPath)
 	}
 }
 
@@ -123,7 +218,9 @@ func serveWeb(cmd *cobra.Command, conn cmdkit.Connection, serveAt RunWebAt, flag
 	conn.Controls.ResolveAhead(cmd.Context())
 
 	world := webWorld(cmd, conn, flags.DryRun)
-	serve := serveAt(webserver.LoopbackAddr(flags.Port))
+	serve := serveAt(WebAt{
+		Addr: webserver.LoopbackAddr(flags.Port), Socket: flags.Socket, Dir: handOverDir(cmdkit.EnvironmentOf(cmd).Process),
+	})
 
 	return serve(cmd.Context(), world.Config, world.Deps, world.Info, cmd.ErrOrStderr())
 }
@@ -179,4 +276,27 @@ func webWorld(cmd *cobra.Command, conn cmdkit.Connection, dryRun bool) webserver
 	}
 
 	return webserver.World{Deps: deps, Config: conn.Config, Info: info}
+}
+
+// dir is the directory Dir names, or, with none, a directory that is never
+// there.
+func (at WebAt) dir() func() (string, error) {
+	if at.Dir == nil {
+		return func() (string, error) { return "", handover.ErrNoDir }
+	}
+
+	return at.Dir
+}
+
+// handOverDir is the directory env hands agent sessions over in, as
+// handover.Dir names it from env's home and variables, a variable set empty
+// as none.
+func handOverDir(env wiring.Environment) func() (string, error) {
+	return func() (string, error) {
+		return handover.Dir(runtime.GOOS, env.Home, func(name string) (string, bool) {
+			value := env.Getenv(name)
+
+			return value, value != ""
+		})
+	}
 }

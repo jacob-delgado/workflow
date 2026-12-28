@@ -100,7 +100,9 @@ func notesAfterAFailedSearch(t *testing.T, cfg config.Config, cause error) strin
 	notes := &sharedNotes{}
 	done := make(chan error, 1)
 
-	go func() { done <- cli.WebServerAt("127.0.0.1:0")(ctx, cfg, deps, webserver.Info{}, notes) }()
+	go func() {
+		done <- cli.WebServerAt(cli.WebAt{Addr: anyLoopbackPort})(ctx, cfg, deps, webserver.Info{}, notes)
+	}()
 
 	served := servingAt(t, notes, done)
 	awaitServing(t, served.base)
@@ -234,7 +236,8 @@ func TestTheWebServerSaysTheAddressItBound(t *testing.T) {
 
 	// Act
 	go func() {
-		done <- cli.WebServerAt("127.0.0.1:0")(ctx, config.Default(), webserver.Deps{}, webserver.Info{}, notes)
+		done <- cli.WebServerAt(cli.WebAt{Addr: anyLoopbackPort})(
+			ctx, config.Default(), webserver.Deps{}, webserver.Info{}, notes)
 	}()
 
 	served := servingAt(t, notes, done)
@@ -263,7 +266,8 @@ func TestTheWebServerAnswersOnlyTheSessionItsAddressCarries(t *testing.T) {
 	done := make(chan error, 1)
 
 	go func() {
-		done <- cli.WebServerAt("127.0.0.1:0")(ctx, config.Default(), webserver.Deps{}, webserver.Info{}, notes)
+		done <- cli.WebServerAt(cli.WebAt{Addr: anyLoopbackPort})(
+			ctx, config.Default(), webserver.Deps{}, webserver.Info{}, notes)
 	}()
 
 	served := servingAt(t, notes, done)
@@ -309,7 +313,8 @@ func TestTheWebServerSaysNothingOfServingOnAPortItCannotBind(t *testing.T) {
 	notes := &sharedNotes{}
 
 	// Act
-	err = cli.WebServerAt(taken.Addr().String())(t.Context(), config.Default(), webserver.Deps{}, webserver.Info{}, notes)
+	err = cli.WebServerAt(cli.WebAt{Addr: taken.Addr().String()})(
+		t.Context(), config.Default(), webserver.Deps{}, webserver.Info{}, notes)
 
 	// Assert
 	if err == nil {

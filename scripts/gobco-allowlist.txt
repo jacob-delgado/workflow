@@ -56,6 +56,10 @@ internal/webserver/config.go configDTO any 2 err != nil
 internal/webserver/config.go fromDTO any 1 err != nil
 internal/webserver/stream.go sendEvent any 1 err != nil
 
+# A listener just opened, by a server that failed to build, is refused a
+# close only by a failing system, which no test can make.
+internal/cli/web.go listening.close any 1 err != nil
+
 # The contract admits a hand-over only of a tier an agent session may be
 # granted, read, local or notify, for 1 to 24 hours, so the request validator
 # refuses every grant edge.Sessions.HandOver would before the server sees it.

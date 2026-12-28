@@ -117,7 +117,8 @@ func serveWeb(ctx context.Context, world *demo.World, asked demo.CommandLine, no
 	}
 
 	web := world.Web(asked.Version, configDir)
-	served := cli.WebServerAt(webserver.LoopbackAddr(asked.Port))(ctx, web.Config, web.Deps, web.Info, notes)
+	at := cli.WebAt{Addr: webserver.LoopbackAddr(asked.Port), Socket: false, Dir: nil}
+	served := cli.WebServerAt(at)(ctx, web.Config, web.Deps, web.Info, notes)
 
 	return errors.Join(served, os.RemoveAll(configDir))
 }

@@ -53,6 +53,9 @@ const webFlag = "web"
 // portFlag names the root's flag that picks the port --web serves on.
 const portFlag = "port"
 
+// socketFlag names the root's flag that serves --web on a Unix socket too.
+const socketFlag = "socket"
+
 // AddJSONFlag declares --json, or -j, on cmd, held in asJSON, with help that
 // says what it prints: the one way every command's data is asked for.
 func AddJSONFlag(cmd *cobra.Command, asJSON *bool, help string) {
@@ -93,7 +96,7 @@ func MessagingNotConfigured() error {
 }
 
 // RootFlags are the root's flags: a dry run, which every command reads, and
-// --web and --port, which choose what bare workflow opens.
+// --web, --port and --socket, which choose what bare workflow opens.
 type RootFlags struct {
 	// DryRun is --dry-run: show what would change, and change nothing.
 	DryRun bool
@@ -101,12 +104,15 @@ type RootFlags struct {
 	Web bool
 	// Port is --port, the port --web serves on.
 	Port int
+	// Socket is --socket: serve --web on a Unix socket too.
+	Socket bool
 }
 
 // Declare declares the flags on root: --dry-run, --request-log and how
 // stderr is said once, for every command, so a script passes them before the
 // command's name or after it, and each command reads them back by name; --web
-// and --port, serving on defaultPort unless given, on the root alone. --log,
+// --port, serving on defaultPort unless given, and --socket, on the root
+// alone. --log,
 // the request log's old name, is kept hidden only to refuse it with the new
 // one.
 func (f *RootFlags) Declare(root *cobra.Command, defaultPort int) {
@@ -125,11 +131,18 @@ func (f *RootFlags) Declare(root *cobra.Command, defaultPort int) {
 	root.Flags().BoolVar(&f.Web, webFlag, false,
 		"serve the web interface on http://127.0.0.1 instead of opening the terminal interface")
 	root.Flags().IntVar(&f.Port, portFlag, defaultPort, "the port --web serves on, from 1 to 65535")
+	root.Flags().BoolVar(&f.Socket, socketFlag, false,
+		"serve --web on a Unix socket too, in a directory only you can open, where agent sessions are handed over")
 }
 
-// CheckPort refuses, as a mistake in the call, --port without --web, where
-// nothing listens on it, and a port no listener can take.
-func CheckPort(cmd *cobra.Command, web bool, port int) error {
+// CheckWebFlags refuses, as a mistake in the call, --port or --socket
+// without --web, where nothing listens on either, and a port no listener can
+// take.
+func CheckWebFlags(cmd *cobra.Command, web bool, port int) error {
+	if !web && cmd.Flags().Changed(socketFlag) {
+		return fmt.Errorf(`%w "--socket" flag: it takes effect only with --web`, ErrUsage)
+	}
+
 	var why string
 
 	switch {

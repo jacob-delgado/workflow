@@ -212,8 +212,10 @@ func NewRootCmdOver(prompt cmdkit.Prompt, run RunInterface, serveAt RunWebAt, en
 		SilenceErrors:     true,
 		Args:              cobra.NoArgs,
 		PersistentPreRunE: func(cmd *cobra.Command, _ []string) error { return cmdkit.HandOver(cmd, env) },
-		PreRunE:           func(cmd *cobra.Command, _ []string) error { return cmdkit.CheckPort(cmd, flags.Web, flags.Port) },
-		RunE:              func(cmd *cobra.Command, _ []string) error { return opening.open(cmd, flags) },
+		PreRunE: func(cmd *cobra.Command, _ []string) error {
+			return cmdkit.CheckWebFlags(cmd, flags.Web, flags.Port)
+		},
+		RunE: func(cmd *cobra.Command, _ []string) error { return opening.open(cmd, flags) },
 	}
 
 	flags.Declare(root, defaultWebPort)

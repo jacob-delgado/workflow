@@ -374,3 +374,84 @@ func TestDirOnEachPlatform(t *testing.T) {
 		})
 	}
 }
+
+func TestASocketGoesInADirectoryItsOwnersAloneNamedForItsPort(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	dir := filepath.Join(t.TempDir(), "workflow")
+
+	// Act
+	socket, err := handover.Socket(dir, 13579)
+
+	// Assert
+	if err != nil || socket != filepath.Join(dir, "web-13579.sock") {
+		t.Fatalf("Socket = %q, %v; want web-13579.sock in %s", socket, err, dir)
+	}
+
+	if mode := modeOf(t, dir); mode&ownerOnly != 0 {
+		t.Errorf("the directory's mode is %v, want its owner's alone", mode)
+	}
+}
+
+func TestASocketAnEarlierRunLeftIsTakenAway(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	dir := t.TempDir()
+	left := filepath.Join(dir, "web-13579.sock")
+
+	err := os.WriteFile(left, nil, 0o600)
+	if err != nil {
+		t.Fatalf("arranging: %v", err)
+	}
+
+	// Act
+	_, err = handover.Socket(dir, 13579)
+
+	// Assert
+	_, statErr := os.Stat(left)
+	if err != nil || !errors.Is(statErr, fs.ErrNotExist) {
+		t.Errorf("Socket: %v; what was left: %v, want it gone", err, statErr)
+	}
+}
+
+func TestASocketThatCannotBeClearedSaysWhy(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	dir := t.TempDir()
+
+	err := os.MkdirAll(filepath.Join(dir, "web-13579.sock", "held"), 0o700)
+	if err != nil {
+		t.Fatalf("arranging: %v", err)
+	}
+
+	// Act
+	_, err = handover.Socket(dir, 13579)
+
+	// Assert
+	if err == nil {
+		t.Error("a socket path holding a directory was cleared, want it refused")
+	}
+}
+
+func TestASocketWhereNoDirectoryCanBeMadeSaysWhy(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	blocked := filepath.Join(t.TempDir(), "a-file")
+
+	err := os.WriteFile(blocked, nil, 0o600)
+	if err != nil {
+		t.Fatalf("arranging: %v", err)
+	}
+
+	// Act
+	_, err = handover.Socket(filepath.Join(blocked, "workflow"), 13579)
+
+	// Assert
+	if err == nil {
+		t.Error("a socket under a file was placed, want it refused")
+	}
+}

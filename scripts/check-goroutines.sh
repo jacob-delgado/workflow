@@ -58,6 +58,11 @@ readonly pattern='^[[:space:]]*go[[:space:]]+[a-zA-Z_(]|\.Go\('
 # that starts its goroutine, with the reason above it. Only that statement in
 # that file is excused, so a second goroutine beside it still fails.
 readonly exceptions=(
+  # The web server serves its Unix socket beside the loopback port with
+  # --web --socket: http.Server serves one listener per call, so the socket's
+  # Serve runs on a goroutine of its own, and either stopping stops the
+  # other.
+  'internal/webserver/webserver.go:go func() {'
   # eachAtOnce reads the Repositories pane's repositories side by side, at most
   # readsAtOnce at a time and each writing only its own index, because every
   # read runs git and one after another the pane waits on them all.

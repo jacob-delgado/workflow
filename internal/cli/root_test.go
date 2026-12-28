@@ -49,6 +49,7 @@ type rootRun struct {
 	env     cmdkit.Environment
 	servers int
 	addr    string
+	at      cli.WebAt
 	cfg     config.Config
 	deps    webserver.Deps
 	info    webserver.Info
@@ -84,9 +85,11 @@ func (r *rootRun) runInterface(_ context.Context, model tui.Model, in io.Reader,
 	return next, nil
 }
 
-// serveWebAt stands in for WebServerAt, keeping the address it was handed.
-func (r *rootRun) serveWebAt(addr string) cli.RunWeb {
-	r.addr = addr
+// serveWebAt stands in for WebServerAt, keeping where it was asked to
+// serve.
+func (r *rootRun) serveWebAt(at cli.WebAt) cli.RunWeb {
+	r.addr = at.Addr
+	r.at = at
 
 	return r.serveWeb
 }
@@ -536,7 +539,7 @@ func TestTheWebServerSaysWhereItServesAndStopsWithItsRun(t *testing.T) {
 	// Arrange
 	// Port 0 takes any free port, so the test never meets a workflow already
 	// serving on the loopback address; the run is canceled before it starts.
-	const addr = "127.0.0.1:0"
+	const addr = anyLoopbackPort
 
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
@@ -544,7 +547,7 @@ func TestTheWebServerSaysWhereItServesAndStopsWithItsRun(t *testing.T) {
 	var notes bytes.Buffer
 
 	// Act
-	err := cli.WebServerAt(addr)(ctx, config.Default(), webserver.Deps{}, webserver.Info{}, &notes)
+	err := cli.WebServerAt(cli.WebAt{Addr: addr})(ctx, config.Default(), webserver.Deps{}, webserver.Info{}, &notes)
 	// Assert
 	if err != nil {
 		t.Errorf("a canceled web server returned %v, want it stopped cleanly", err)
@@ -569,7 +572,7 @@ func TestTheWebServerRefusesAConfigurationPathItCannotRead(t *testing.T) {
 	var notes bytes.Buffer
 
 	// Act
-	err := cli.WebServerAt("127.0.0.1:0")(ctx, cfg, webserver.Deps{}, webserver.Info{}, &notes)
+	err := cli.WebServerAt(cli.WebAt{Addr: anyLoopbackPort})(ctx, cfg, webserver.Deps{}, webserver.Info{}, &notes)
 
 	// Assert
 	if err == nil || !strings.Contains(err.Error(), "building the web server") {
@@ -613,7 +616,7 @@ func TestTheInterfaceAndTheWebServerStartWithTheTokenCommandsRun(t *testing.T) {
 
 					return tui.Next{}, nil
 				},
-				func(string) cli.RunWeb {
+				func(cli.WebAt) cli.RunWeb {
 					return func(context.Context, config.Config, webserver.Deps, webserver.Info, io.Writer) error {
 						countRuns()
 

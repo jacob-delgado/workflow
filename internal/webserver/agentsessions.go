@@ -68,7 +68,7 @@ func (s *server) HandOverAgentSession(
 
 	path, err := access.Files.Write(handover.File{
 		ID: handed.ID, Name: handed.Name, Tier: handed.Tier.String(), Expires: handed.Expires,
-		URL: access.URL, Token: handed.Token,
+		URL: access.URL, Socket: access.Socket, Token: handed.Token,
 	})
 	if err != nil {
 		return api.HandOverAgentSession422ApplicationProblemPlusJSONResponse(problem.New(api.ProblemCodeUnprocessable,
