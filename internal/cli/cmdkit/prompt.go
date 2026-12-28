@@ -22,9 +22,9 @@ var ErrNoTerminal = errors.New("no terminal to answer on")
 // for the guided init and every scriptable write's yes/no question; reading
 // standard input whole, for a comment's text; and composing a note in the
 // editor. Each is a seam so a test can drive the conversation without a
-// terminal or an editor. The main package wires the two terminal reads, which
-// no test can make, and takes the editor from its own package. The keychain
-// is the environment's, not the prompt's: wiring.Environment.Keychain.
+// terminal or an editor. cli.TerminalPrompt wires the two terminal reads,
+// and main takes the editor from its own package. The keychain is the
+// environment's, not the prompt's: wiring.Environment.Keychain.
 //
 // A zero Prompt is enough for a command that never asks anything — the doctor,
 // or the reference generator that only walks the tree.

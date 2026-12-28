@@ -95,17 +95,11 @@ func TestSecretReaderAnswersAPipeAsTheEndOfTheInput(t *testing.T) {
 	}
 }
 
-// pipedPrompt is the prompt the terminal's main wires, over stdin piped with
-// text.
+// pipedPrompt is the prompt main wires, over stdin piped with text.
 func pipedPrompt(t *testing.T, text string) cmdkit.Prompt {
 	t.Helper()
 
-	stdin := pipedInput(t, text)
-	reader := bufio.NewReader(stdin)
-
-	return cmdkit.Prompt{
-		Line: cli.LineReader(reader, io.Discard), Secret: cli.SecretReader(stdin, io.Discard), Input: reader,
-	}
+	return cli.TerminalPrompt(pipedInput(t, text), io.Discard, func(string) string { return "" })
 }
 
 func TestGuidedInitOverAPipeSaysToWriteTheTemplate(t *testing.T) {

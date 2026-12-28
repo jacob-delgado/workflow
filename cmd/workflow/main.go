@@ -6,11 +6,7 @@
 package main
 
 import (
-	"bufio"
-	"io"
 	"os"
-
-	"golang.org/x/term"
 
 	"github.com/jacob-delgado/workflow/internal/cli"
 	"github.com/jacob-delgado/workflow/internal/cli/cmdkit"
@@ -24,7 +20,9 @@ import (
 // main runs the command and exits with its status; the command has said its
 // error, if any, itself.
 func main() {
-	os.Exit(cli.ExitStatus(cli.Execute(os.Args[1:], os.Stdout, os.Stderr, terminalPrompt(), processEnvironment())))
+	prompt := cli.TerminalPrompt(os.Stdin, os.Stderr, os.Getenv)
+
+	os.Exit(cli.ExitStatus(cli.Execute(os.Args[1:], os.Stdout, os.Stderr, prompt, processEnvironment())))
 }
 
 // processEnvironment is the process workflow runs in, as the operating system
@@ -43,28 +41,4 @@ func processEnvironment() cmdkit.Environment {
 			Keychain: keychain.Remembered(keychain.System()), FolderDialog: folderdialog.System(),
 		},
 	}
-}
-
-// terminalPrompt answers a command's questions from the terminal: a visible
-// line through a reader shared across prompts, a secret read without echo, and
-// whether a stream is a terminal, by x/term. The check lives here, in the
-// untested main, because a real terminal is what a test cannot make;
-// composing in the editor comes from its own package.
-func terminalPrompt() cmdkit.Prompt {
-	reader := bufio.NewReader(os.Stdin)
-
-	return cmdkit.Prompt{
-		Line:       cli.LineReader(reader, os.Stderr),
-		Secret:     cli.SecretReader(os.Stdin, os.Stderr),
-		Input:      reader,
-		IsTerminal: isTerminal,
-	}
-}
-
-// isTerminal reports whether stream is a terminal that can erase a line: a
-// file x/term says is one, under any TERM but dumb, which has no erase.
-func isTerminal(stream io.Writer) bool {
-	file, ok := stream.(*os.File)
-
-	return ok && term.IsTerminal(int(file.Fd())) && os.Getenv("TERM") != "dumb"
 }
