@@ -312,7 +312,7 @@ function allRoutes(): Routes {
       forge_kind: 'github',
       forge_noun: 'pull request',
       forge_sigil: '#',
-      folder_dialog: false,
+      folder_dialog: true,
     }),
     'GET /api/keys': () => mockKeys,
     ...issueRoutes(),
@@ -338,6 +338,8 @@ function allRoutes(): Routes {
     'GET /api/repositories': () => mockRepositories(),
     'GET /api/directories': ({ url }) =>
       mockDirectories(url.searchParams.get('path') ?? '.', url.searchParams.get('prefix') ?? ''),
+    // The desktop's folder dialog, as if the favorite web were chosen in it.
+    'POST /api/directories/choose': () => ({ dir: '/home/ana/src/web', shown: '~/src/web' }),
     'GET /api/reviews': () => mockReviewQueue(),
   }
 }

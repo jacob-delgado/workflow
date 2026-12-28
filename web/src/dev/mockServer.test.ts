@@ -49,6 +49,7 @@ import { checkoutBranch } from '@/features/issues/checkoutApi.ts'
 import { startWork, startWorkInWorktree } from '@/features/issues/startWorkApi.ts'
 import { announce, announceWhenCIPasses, stopWaiting } from '@/features/messaging/announceApi.ts'
 import { savePerson } from '@/features/messaging/slackApi.ts'
+import { openFolderDialog } from '@/features/repositories/repositoriesApi.ts'
 import { linkOnIssue, moveToReview } from '@/features/review/followUpApi.ts'
 import { openPr } from '@/features/review/openPrApi.ts'
 import {
@@ -260,6 +261,17 @@ test('what a spec scripted stays in the frame a later write pushes', async () =>
   expect({ held: frame?.queued_announcement, writes: frame?.writes }).toEqual({ held, writes: 1 })
 })
 
+test("the mockup's desktop folder dialog chooses the favorite web", async () => {
+  // Arrange
+  await installed()
+
+  // Act
+  const chosen = await openFolderDialog()
+
+  // Assert
+  expect(chosen).toEqual({ dir: '/home/ana/src/web', shown: '~/src/web' })
+})
+
 test('the mockup is a writable build', async () => {
   // Arrange
   await installed()
@@ -274,7 +286,7 @@ test('the mockup is a writable build', async () => {
     forge_kind: 'github',
     forge_noun: 'pull request',
     forge_sigil: '#',
-    folder_dialog: false,
+    folder_dialog: true,
   })
 })
 

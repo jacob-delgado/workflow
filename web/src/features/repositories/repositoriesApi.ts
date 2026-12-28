@@ -1,13 +1,14 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   addFavorite,
+  chooseFolder,
   getDirectories,
   getRepositories,
   removeFavorite,
   switchRepository,
 } from '@/api/generated'
 import { getRepositoriesQueryKey } from '@/api/generated/@tanstack/react-query.gen.ts'
-import type { DirectoryListing, Repositories } from '@/api/generated/types.gen.ts'
+import type { ChosenFolder, DirectoryListing, Repositories } from '@/api/generated/types.gen.ts'
 import { useSnapshotStore } from '@/api/snapshot.ts'
 
 // readRepositories reads where the server works and your favorites.
@@ -55,6 +56,15 @@ export function useDirectories(path: string, prefix = '', narrowing = true) {
     placeholderData: (previous, previousQuery) =>
       previousQuery?.queryKey[1] === path ? previous : undefined,
   })
+}
+
+// openFolderDialog opens the desktop's own folder dialog, on the machine the
+// server runs on, and answers the folder chosen in it, or null for a dialog
+// closed with none. signal ending ends the request, which closes the dialog.
+export async function openFolderDialog(signal?: AbortSignal): Promise<ChosenFolder | null> {
+  const { data, response } = await chooseFolder({ signal, throwOnError: true })
+
+  return response.status === 204 || data === undefined ? null : data
 }
 
 // useSwitchTo switches the directory the server works in, and tells the page

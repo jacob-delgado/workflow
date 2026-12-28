@@ -741,6 +741,20 @@ is listed again for the name typed; the list draws at most two hundred, and
 says how many more match. The dialog stays open while a switch it asked for
 runs, so its refusal is shown in it.
 
+Where the server's desktop has a folder dialog of its own, the dialog offers
+**Choose folder…** at its foot, which opens that dialog on the machine
+`workflow --web` runs on — `osascript`'s on macOS, and on a Linux desktop with
+a display `zenity`'s, else `kdialog`'s — since a browser cannot hand the
+server a path of its own. The folder chosen there becomes where the list
+stands, **switch here** first, and is switched to as any other place is,
+asked once more; a dialog closed with none chosen leaves the list as it was.
+Closing the directory dialog closes the desktop's with it. Where the desktop
+cannot show its dialog — a display the server cannot reach, or a Mac with no
+one at its screen, as when `workflow --web` runs over SSH — the button says
+so under the list. Elsewhere — on another system, or on Linux with neither
+program or no display — and under `--dry-run`, there is no such button, and
+the list is the way to a directory.
+
 A switch is asked once more in the dialog, with **Back** to the list, then made:
 the server wires the directory as it wired the first, and every section is read
 again for it. A directory whose configuration did not load, or binds keys
