@@ -73,13 +73,16 @@ Status 403. The request presented an agent session, and asked for a write the
 session is not granted. An agent session reads everything and makes a write
 only up to the tier it was granted, `read`, `local` or `notify`; each
 operation's `x-tier` in the contract says how far it reaches. The `detail`
-says which of two reasons applies:
+says which of three reasons applies:
 
 - **the ceiling**: the write's tier is past the one the session was granted,
-  and another agent session granted that tier could make it; or
+  and another agent session granted that tier could make it;
 - **the owner only**: the write is `broadcast`, `irreversible` or
   `credential`, which no agent session is granted, so only the owner, at the
-  page the run's printed address opens, makes it.
+  page the run's printed address opens, makes it; or
+- **the issue**: the write reaches an issue the session was not handed, a
+  Jira issue of another project or a forge issue without `forge_issues`, and
+  another agent session handed it could make it.
 
 An announcement, a Summary post or a merge is parked for the owner instead
 (see [Approval required](#approval-required)), unless the store keeps

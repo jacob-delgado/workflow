@@ -8,6 +8,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -488,7 +489,7 @@ func TestTheAgentSessionsListedAreTheLiveOnes(t *testing.T) {
 	listed := sessions.Agents()
 
 	// Assert
-	if len(listed) != 1 || listed[0] != live.AgentSession {
+	if len(listed) != 1 || !reflect.DeepEqual(listed[0], live.AgentSession) {
 		t.Errorf("listed %+v, want only %+v", listed, live.AgentSession)
 	}
 }

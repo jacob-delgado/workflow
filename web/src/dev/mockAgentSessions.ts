@@ -27,6 +27,8 @@ const handedOver: { sessions: AgentSession[]; made: number } = {
       id: 'K7QF2M9XWA',
       name: 'claude in web',
       tier: 'notify',
+      projects: ['PROJ'],
+      forge_issues: false,
       expires: new Date(Date.now() + 6 * hour).toISOString(),
     },
   ],
@@ -41,6 +43,8 @@ function mockHandOver(grant: AgentSessionGrant): HandedOverAgentSession {
     id,
     name: grant.name,
     tier: grant.tier,
+    projects: grant.projects ?? ['PROJ'],
+    forge_issues: grant.forge_issues ?? false,
     expires: new Date(Date.now() + (grant.hours ?? 8) * hour).toISOString(),
   }
   handedOver.sessions = [...handedOver.sessions, session]

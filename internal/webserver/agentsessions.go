@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/jacob-delgado/workflow/internal/api"
@@ -60,7 +61,7 @@ func (s *server) HandOverAgentSession(
 			problem.New(api.ProblemCodeUnprocessable, errNoHandOver.Error())), nil
 	}
 
-	handed, err := access.Sessions.HandOver(grantOf(*request.Body))
+	handed, err := access.Sessions.HandOver(s.grantOf(*request.Body))
 	if err != nil {
 		return api.HandOverAgentSession422ApplicationProblemPlusJSONResponse(
 			problem.New(api.ProblemCodeUnprocessable, err.Error())), nil
@@ -104,8 +105,10 @@ func (s *server) RevokeAgentSession(
 }
 
 // grantOf is the grant body asks for: its tier, which the contract holds to
-// a granted one, and its hours, edge.DefaultAgentLife when it names none.
-func grantOf(body api.AgentSessionGrant) edge.Grant {
+// a granted one, the projects and forge issues it names, jira.project's alone
+// when it names no project, and its hours, edge.DefaultAgentLife when it
+// names none.
+func (s *server) grantOf(body api.AgentSessionGrant) edge.Grant {
 	// The contract admits only read, local and notify, each a tier's name.
 	granted, _ := tier.Parse(string(body.Tier))
 
@@ -114,12 +117,43 @@ func grantOf(body api.AgentSessionGrant) edge.Grant {
 		life = time.Duration(*body.Hours) * time.Hour
 	}
 
-	return edge.Grant{Name: body.Name, Tier: granted, Life: life}
+	bounds := tier.Bounds{Projects: s.projectsOf(body), ForgeIssues: orZero(body.ForgeIssues)}
+
+	return edge.Grant{Name: body.Name, Tier: granted, Bounds: bounds, Life: life}
+}
+
+// projectsOf is the Jira projects body names, or jira.project's alone when it
+// names none: none at all where no project is configured.
+func (s *server) projectsOf(body api.AgentSessionGrant) []string {
+	if body.Projects != nil && len(*body.Projects) > 0 {
+		return slices.Compact(slices.Sorted(slices.Values(*body.Projects)))
+	}
+
+	if project := s.config().Jira.Project; project != "" {
+		return []string{project}
+	}
+
+	return []string{}
+}
+
+// outsideBounds is the 403 for a write to the issue key names that the agent
+// session asking, under ctx, was not given, and false for one it was, or
+// one its owner asks: an agent's reads reach every issue the token can, so
+// its writes reach only those its owner handed it (tier.Bounds says why).
+func outsideBounds(ctx context.Context, key string) (api.Problem, bool) {
+	err := edge.CallerOf(ctx).Admits(key)
+	if err == nil {
+		return api.Problem{}, false
+	}
+
+	return problem.New(api.ProblemCodeNotGranted, "this agent session may not write to "+key+": "+err.Error()+
+		"; its owner hands it over again with the project or forge issues to reach it"), true
 }
 
 // agentSessionDTO is the agent session's wire shape.
 func agentSessionDTO(agent edge.AgentSession) api.AgentSession {
 	return api.AgentSession{
-		ID: agent.ID, Name: agent.Name, Tier: api.GrantedTier(agent.Tier.String()), Expires: agent.Expires,
+		ID: agent.ID, Name: agent.Name, Tier: api.GrantedTier(agent.Tier.String()),
+		Projects: append([]string{}, agent.Bounds.Projects...), ForgeIssues: agent.Bounds.ForgeIssues, Expires: agent.Expires,
 	}
 }

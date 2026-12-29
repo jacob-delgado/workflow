@@ -38,6 +38,10 @@ var (
 func (s *server) LinkPullRequest(
 	ctx context.Context, request api.LinkPullRequestRequestObject,
 ) (api.LinkPullRequestResponseObject, error) {
+	if refusal, refused := outsideBounds(ctx, request.Key); refused {
+		return problem.Answer[api.LinkPullRequestdefaultApplicationProblemPlusJSONResponse](refusal), nil
+	}
+
 	if s.deps.Jira.LinkPullRequest == nil || s.deps.Git.Branch == nil || s.deps.Forge.FindPullRequest == nil {
 		return api.LinkPullRequest422ApplicationProblemPlusJSONResponse(
 			problem.New(api.ProblemCodeUnprocessable, "linking a "+s.noun()+" on an issue is not available")), nil
@@ -105,6 +109,10 @@ func (s *server) linkRefusal(err error, issueKey jira.Key) api.LinkPullRequestRe
 func (s *server) TransitionIssue(
 	ctx context.Context, request api.TransitionIssueRequestObject,
 ) (api.TransitionIssueResponseObject, error) {
+	if refusal, refused := outsideBounds(ctx, request.Key); refused {
+		return problem.Answer[api.TransitionIssuedefaultApplicationProblemPlusJSONResponse](refusal), nil
+	}
+
 	if s.deps.Jira.Transitions == nil || s.deps.Jira.Transition == nil {
 		return api.TransitionIssue422ApplicationProblemPlusJSONResponse(
 			problem.New(api.ProblemCodeUnprocessable, "moving an issue is not available")), nil
@@ -153,6 +161,10 @@ func (s *server) transitionRefusal(err error) api.TransitionIssueResponseObject 
 func (s *server) AddComment(
 	ctx context.Context, request api.AddCommentRequestObject,
 ) (api.AddCommentResponseObject, error) {
+	if refusal, refused := outsideBounds(ctx, request.Key); refused {
+		return problem.Answer[api.AddCommentdefaultApplicationProblemPlusJSONResponse](refusal), nil
+	}
+
 	issueKey := jira.Key(request.Key)
 
 	switch {
@@ -255,6 +267,10 @@ func (s *server) ListStatusChanges(
 func (s *server) ChangeStatus(
 	ctx context.Context, request api.ChangeStatusRequestObject,
 ) (api.ChangeStatusResponseObject, error) {
+	if refusal, refused := outsideBounds(ctx, request.Key); refused {
+		return problem.Answer[api.ChangeStatusdefaultApplicationProblemPlusJSONResponse](refusal), nil
+	}
+
 	if s.deps.Jira.Transitions == nil || s.deps.Jira.Transition == nil {
 		return api.ChangeStatus422ApplicationProblemPlusJSONResponse(problem.New(api.ProblemCodeUnprocessable,
 			"changing an issue's status is not available; configure Jira or a forge")), nil
@@ -379,6 +395,10 @@ func isFieldRefusal(err error) bool {
 func (s *server) AssignIssue(
 	ctx context.Context, request api.AssignIssueRequestObject,
 ) (api.AssignIssueResponseObject, error) {
+	if refusal, refused := outsideBounds(ctx, request.Key); refused {
+		return problem.Answer[api.AssignIssuedefaultApplicationProblemPlusJSONResponse](refusal), nil
+	}
+
 	assignee := strings.TrimSpace(request.Body.Assignee)
 
 	switch {
@@ -408,6 +428,10 @@ func assignRefusal(detail string) api.AssignIssueResponseObject {
 // note given. A forge issue keeps no worklog, and a blank duration is refused,
 // both before Jira is asked.
 func (s *server) LogWork(ctx context.Context, request api.LogWorkRequestObject) (api.LogWorkResponseObject, error) {
+	if refusal, refused := outsideBounds(ctx, request.Key); refused {
+		return problem.Answer[api.LogWorkdefaultApplicationProblemPlusJSONResponse](refusal), nil
+	}
+
 	issueKey := jira.Key(request.Key)
 	spent := strings.TrimSpace(request.Body.TimeSpent)
 

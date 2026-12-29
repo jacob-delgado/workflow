@@ -274,7 +274,11 @@ the agents page sets up.
 An agent session of `workflow --web` keeps the session it prints from the
 program it is handed to, and refuses that program a write past the tier it
 was granted, until it expires, is revoked or the run stops; its token goes
-only to a file only you can read. That bounds a program only where the
+only to a file only you can read. Its writes to an issue are bounded as
+`workflow mcp`'s are: a Jira issue only of the projects it was handed,
+`jira.project`'s when none were named, a forge issue only when it was given
+forge issues, and a pull request opened only for a branch naming an issue
+within them. A write that lands outside them is a security bug. That bounds a program only where the
 socket `--web --socket` serves is its one way in, as for an agent in a
 container or a virtual machine, and only while it cannot write the
 repository `--web` works in. workflow runs that repository's git

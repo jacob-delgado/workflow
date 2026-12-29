@@ -212,14 +212,27 @@ export type Caller = {
 };
 
 /**
- * An agent session as anyone may see it, never its token: an id its owner revokes it by, the name its owner gave it, the highest tier of write it may make, and when it expires.
+ * An agent session as anyone may see it, never its token: an id its owner revokes it by, the name its owner gave it, the highest tier of write it may make, the Jira projects and whether the forge's issues its writes to an issue may reach, and when it expires.
  */
 export type AgentSession = {
     id: string;
     name: string;
     tier: GrantedTier;
+    /**
+     * The Jira projects, by key, whose issues its writes may reach: a comment, a move, an assignment, a worklog, a pull request's link, or a pull request opened for a branch naming the issue.
+     */
+    projects: Array<JiraProjectKey>;
+    /**
+     * Whether its writes may reach an issue of the repository's forge.
+     */
+    forge_issues: boolean;
     expires: string;
 };
+
+/**
+ * A Jira project's key, the part of an issue's key before its number.
+ */
+export type JiraProjectKey = string;
 
 /**
  * The highest tier of write an agent session may make: read changes nothing, local only this machine, and notify the tracker or the forge too. No agent session is granted more.
@@ -234,11 +247,19 @@ export type AgentSessions = {
 };
 
 /**
- * What an agent session is handed over with: a name to know it by, the highest tier of write it may make, and how many hours it lasts, 8 when none are named.
+ * What an agent session is handed over with: a name to know it by, the highest tier of write it may make, the Jira projects and whether the forge's issues its writes to an issue may reach, and how many hours it lasts, 8 when none are named.
  */
 export type AgentSessionGrant = {
     name: string;
     tier: GrantedTier;
+    /**
+     * The Jira projects, by key, whose issues its writes may reach; jira.project's alone when none are named. A write to an issue of another project is refused 403 with not_granted.
+     */
+    projects?: Array<JiraProjectKey>;
+    /**
+     * Whether its writes may reach an issue of the repository's forge, which on a public repository anyone reads. A write to a forge issue without it is refused 403 with not_granted.
+     */
+    forge_issues?: boolean;
     hours?: number;
 };
 

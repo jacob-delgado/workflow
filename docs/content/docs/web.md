@@ -1005,10 +1005,13 @@ back. It is the web's `workflow db-clean` (see
 
 **Agent sessions** hands a program, such as a coding agent, a session of its
 own, and lists and revokes the ones handed over in this run. **Hand over**
-takes a name, a tier, `read`, `local` or `notify`, and the hours it lasts,
-8 unless changed and 24 at most; what it says names the file the session
-went to, which only you can read, and the page never holds the session's
-token. Each live session is listed with its tier and when it ends, and
+takes a name, a tier, `read`, `local` or `notify`, the **Projects** whose
+issues its writes reach, by key and apart by commas, `jira.project`'s when
+left blank, whether **Forge issues too**, and the hours it lasts, 8 unless
+changed and 24 at most; what it says names the file the session went to,
+which only you can read, and the page never holds the session's token.
+Each live session is listed with its tier, the issues its writes reach and
+when it ends, and
 **Revoke…** asks first, below the list. Under `--dry-run` handing over is
 held back. [Agent sessions](#agent-sessions) says what one may do. Below it,
 **Approvals** lists each announcement, Summary post or merge an agent asked
@@ -1176,7 +1179,8 @@ one over in Settings' **Agent sessions**, or as the owner with `POST
 
 ```sh
 curl -s -H "Authorization: Bearer $session" -H 'Content-Type: application/json' \
-  -d '{"name":"claude","tier":"notify","hours":4}' http://127.0.0.1:13579/api/agent-sessions
+  -d '{"name":"claude","tier":"notify","projects":["PROJ"],"hours":4}' \
+  http://127.0.0.1:13579/api/agent-sessions
 ```
 
 The answer names the session and the file it was written to, never its
@@ -1200,7 +1204,16 @@ reaches: `read` changes nothing; `local` changes only this machine, the
 repository, its branches and commits, the store and Taskwarrior; `notify`
 writes to the tracker or the forge as well, a comment, a push, a pull
 request. A write past the session's tier is refused `403` with code
-`not_granted`, whose detail says the ceiling is why. An announcement and
+`not_granted`, whose detail says the ceiling is why. A write to an issue
+reaches only those it was handed: a Jira issue of one of its `projects`,
+`jira.project`'s alone when none were named, and a forge issue, which on a
+public repository anyone reads, only when it was given `forge_issues`. A
+comment, a move, an assignment, a worklog or a pull request's link on any
+other issue, and opening a pull request for a branch naming one, is refused
+`403` with code `not_granted`, whose detail names the issue; an agent's
+reads reach every issue your token can, so an instruction planted in one
+cannot have it copy what it read into an issue someone else watches. An
+announcement and
 the Summary's post (`broadcast`), a merge, a discard and the local data's
 removal (`irreversible`), and a change to the configuration, a setup, a
 switch of directory, the desktop's folder dialog, handing over or revoking
