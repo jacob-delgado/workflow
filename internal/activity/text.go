@@ -70,14 +70,17 @@ func yearLines(year Year) []string {
 	return lines
 }
 
-// itemLines are an hour's items as a list, each title's Markdown escaped: a
-// title is anyone's to write — a Jira summary, a pull request's title, a
-// commit's subject — and the text is Markdown that Teams and Discord render,
-// where "[Click](https://evil)" unescaped would be a live link.
+// itemLines are an hour's items as a list, each on one line, its key's and
+// title's Markdown escaped: a title is anyone's to write — a Jira summary, a
+// pull request's title, a commit's subject — and so is a key a tracker
+// answers, and the text is Markdown that Teams and Discord render, where
+// "[Click](https://evil)" unescaped would be a live link, and a line break an
+// item of its own.
 func itemLines(items []Item) []string {
 	lines := make([]string, 0, len(items))
 	for _, item := range items {
-		words := nonEmpty(item.Kind.Verb(), item.Ref, sanitize.EscapeMarkdown(item.Title))
+		words := nonEmpty(item.Kind.Verb(), sanitize.EscapeMarkdown(sanitize.Line(item.Ref)),
+			sanitize.EscapeMarkdown(sanitize.Line(item.Title)))
 		lines = append(lines, "- "+strings.Join(words, " "))
 	}
 

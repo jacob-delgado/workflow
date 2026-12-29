@@ -55,7 +55,7 @@ func TestTheCopyableTextNestsTheGroupingAndNamesWhatIsMissing(t *testing.T) {
 		"",
 		"##### 15:00",
 		"",
-		"- opened #42 Redact tokens",
+		"- opened \\#42 Redact tokens",
 		"",
 		"Jira could not be read.",
 		"The forge had more than this shows.",
@@ -103,5 +103,32 @@ func TestTheCopyableTextEscapesATitlesMarkdown(t *testing.T) {
 	// Assert
 	if want := `- committed def5678 \[Click\]\(https://evil\) \*now\*`; !strings.Contains(text, want+"\n") {
 		t.Errorf("Text =\n%s\nwant the title's Markdown escaped: %s", text, want)
+	}
+}
+
+func TestTheCopyableTextEscapesAndFlattensAnItemsKeyAndTitle(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	period, err := activity.NewPeriod(day(t, "2026-10-02"), day(t, "2026-10-02"))
+	if err != nil {
+		t.Fatalf("NewPeriod: %v", err)
+	}
+
+	item := activity.Item{
+		At: at(t, "2026-10-02T09:15:00Z"), Kind: activity.Committed, Ref: "[x](https://example.com)",
+		Title: "t\n- merged !99",
+	}
+	summary := activity.Summary{Period: period, Reads: []activity.Read{
+		{Source: activity.SourceJira, Items: []activity.Item{item}},
+	}}
+
+	// Act
+	text := summary.Text(time.UTC)
+
+	// Assert
+	if strings.Contains(text, "[x](https://example.com)") || strings.Contains(text, "\n- merged !99") ||
+		!strings.Contains(text, `\[x\]\(https://example.com\)`) {
+		t.Errorf("Text =\n%s\nwant the key's Markdown escaped and the title on its item's one line", text)
 	}
 }
