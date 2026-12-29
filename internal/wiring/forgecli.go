@@ -87,7 +87,9 @@ func forgeCLIDoer(capture forgeCapture, program, base string, kind forge.Kind) f
 			return nil, err
 		}
 
-		command := proc.Command{Name: program, Args: cliArgs(request, base, kind, len(body) > 0)}
+		command := proc.Command{
+			Name: program, Args: cliArgs(request, base, kind, len(body) > 0), Env: withoutTokenVariables(),
+		}
 
 		out, runErr := capture(request.Context(), command, body)
 
@@ -164,4 +166,29 @@ func cliEndpoint(request *http.Request, base string, kind forge.Kind) string {
 	}
 
 	return full
+}
+
+// withoutTokenVariables is the environment gh and glab run with: every
+// variable either reads a token from, or signs in from, set empty, which each
+// reads as unset. Each prefers such a variable to the login it keeps, and
+// sends it to whatever host a request names, so without this a token
+// workflow ignores where a keychain keeps credentials, or keeps from a host
+// it is not for, would carry the request all the same. With them empty, the
+// tool's own login carries it, or nothing does.
+func withoutTokenVariables() []string {
+	names := append(forge.TokenVariables(), "GITLAB_ACCESS_TOKEN", "OAUTH_TOKEN", "GLAB_ENABLE_CI_AUTOLOGIN")
+
+	emptied := make([]string, 0, len(names))
+	for _, name := range names {
+		emptied = append(emptied, name+"=")
+	}
+
+	return emptied
+}
+
+// runForgeCLI runs the forge's CLI as Run does, with every token variable
+// empty: asked for its token, gh otherwise hands back one of theirs, for a
+// host workflow keeps it from among them.
+func (e Environment) runForgeCLI(ctx context.Context, name string, args ...string) ([]byte, error) {
+	return e.runCommand(ctx, proc.Command{Name: name, Args: args, Env: withoutTokenVariables()})
 }

@@ -290,7 +290,7 @@ func ForgeSettings(settings config.Forge) forge.Configured {
 // interface and doctor both go through it, so the two cannot come to look for
 // a credential in different places.
 func (e Environment) ForgeResolver(settings config.Forge) forge.Resolver {
-	return forge.Resolver{Getenv: e.Getenv, Look: e.LookPath, Run: e.Run, Configured: ForgeSettings(settings)}
+	return forge.Resolver{Getenv: e.Getenv, Look: e.LookPath, Run: e.runForgeCLI, Configured: ForgeSettings(settings)}
 }
 
 // liveForge is the forge settings every forge call reads: those workflow
