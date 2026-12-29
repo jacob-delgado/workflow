@@ -38,6 +38,7 @@ internal/cli/issues/  the commands over the issue tracker: issues and issue read
 internal/cli/pr/      the pull or merge request's flow: workflow pr, and workflow announce, which tells the team
 internal/cli/mcp/     workflow mcp: the tools served to a coding agent, wired to where it runs and held to its tier
 internal/cli/secret/  workflow secret: keeping a credential in the keychain, and removing it
+internal/cli/audit/   workflow audit: the writes the command line, the web and MCP recorded, newest first
 internal/config/      .workflow.json loading, saving, redaction, validation
 internal/keychain/    storing a token in the OS keychain and reading it back
 internal/handover/    the file an agent session of --web is handed over in, its owner's alone

@@ -139,6 +139,7 @@ WHAT TO RUN
       workflow repositories --json      where workflow works, and the worktrees
       workflow summary --json           what was done over a period
       workflow doctor --json            what is set up, and what is missing
+      workflow audit --json             the writes made, and how each went
 
   stdout carries the artifact and nothing else; notes, warnings and errors
   are said on stderr, tagged WARN or ERROR, and --log-format json says them

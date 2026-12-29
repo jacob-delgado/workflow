@@ -121,6 +121,7 @@ concept that needs a new word adds a row.
 | Anyone besides its services who can see a credential, or a request carrying one: a proxy, certificates, a Slack address, a readable credential | **Seen by** (`doctor`'s rows); **can see a credential** (the footer's notice, the banner *Who else can see a credential*); **onlookers** (the JSON and the API) |
 | A narrower session of `--web`, expiring and revocable, handed to a program in a file only you can read | **Agent session**; **Hand over** … **Handed over**; **Revoke** … **Revoked** |
 | How far a write reaches, and the most an agent session or `workflow mcp` is granted | **Tier**: `read`, `local` and `notify`, which can be granted; `broadcast`, `irreversible` and `credential`, the owner's alone |
+| The record of the writes the command line, `--web` and `workflow mcp` made | **Audit**: each write **done**, **failed** or **refused** |
 | Reading again after a failure | **Try again** |
 | Reading | **Reading …** |
 | `esc` | **discard** when it drops work, **close** when it keeps it, **cancel** for an unsent form, **back** for a step inside a flow, **stay** at a guard, **skip** for an offer after a done act (the constants beside `everyPaneKeys`, `internal/tui/keys.go`) |
@@ -198,6 +199,7 @@ belongs to `--web` alone, as its sessions do.
 | Change it, every section and list | edit the file | Settings, `ctrl+s` | Settings, Save changes |
 | Check the setup | `doctor [--online]` | a failure names `workflow doctor` | a failure names `workflow doctor` |
 | Remove the local data | `db-clean` | Local data: `L` on the Repositories pane | Settings: Local data, Remove |
+| See the writes made from the command line, the web and MCP | `audit [--since 168h] [--json]` | not in the terminal: its own writes are not recorded | not on the web |
 | Hand a program an agent session, list and revoke one | not for scripts: `--web`'s API, `/api/agent-sessions`, under the owner's session | not in the terminal: an agent session is a session of `--web` | Settings: Agent sessions, Hand over, Revoke… |
 | Every key or command | `--help` | `?` | `?`, and ⌘K or Ctrl+K (outside a Mac's text field) to find an action by name |
 | Hold back every write | `--dry-run` (`-n`) | `--dry-run` | `--web --dry-run` |
