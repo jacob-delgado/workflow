@@ -98,6 +98,13 @@ type Jira struct {
 	// name — "in review" and "in progress" share a category, so the loop cannot
 	// pick it out on its own. Empty makes no offer.
 	ReviewStatus string `json:"review_status"`
+	// AddressFromHome reports that BaseURL is the one the home directory's
+	// file sets, as a read of the files finds it: false where a repository's
+	// file sets another, and for a configuration not read from the files. A
+	// credential workflow did not keep for this address itself, jira-cli's,
+	// is sent only where it holds, so a repository never chooses where one
+	// goes.
+	AddressFromHome bool `json:"-"`
 }
 
 // Messaging describes how workflow posts team updates. Kind picks the service;
