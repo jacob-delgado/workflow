@@ -2,7 +2,7 @@
 
 This document is the map of `workflow` — what the pieces are, how they fit, and
 why the two kinds of local state (the `.workflow.json` **config** and the
-**store**, `workflow.db` and `kept.db`) are separate. It is the orientation a
+**store**, `workflow.db`, `kept.db` and `audit.db`) are separate. It is the orientation a
 newcomer reads before the code; `CLAUDE.md`, and the area `CLAUDE.md` files
 it indexes, hold the day-to-day rules for changing it.
 
@@ -14,9 +14,9 @@ convention, open the pull or merge request, and tell the team. It ships as a
 **single static binary** a developer runs on their own machine — built pure Go
 (`CGO_ENABLED=0`) so it cross-compiles to every platform `RELEASE_PLATFORMS`
 names in `Taskfile.yml` — with **no server and no service to run**. The only
-things it keeps between sessions are a config file you author and two small
-state databases it writes for itself: `workflow.db`, a cache, and `kept.db`,
-what you decided.
+things it keeps between sessions are a config file you author and three small
+state databases it writes for itself: `workflow.db`, a cache, `kept.db`,
+what you decided, and `audit.db`, the writes made.
 
 ## One core, three surfaces
 
@@ -212,7 +212,7 @@ HTTP transport and one subprocess seam.
 | `internal/gitrepo` | Reads and changes the repository through git, via a caller-supplied `Runner` |
 | `internal/taskwarrior` | Your Taskwarrior tasks — read them, change them, and the Tasks list's orders and narrowing |
 | `internal/proc` | The one place a subprocess is spawned |
-| `internal/store` | The on-disk state databases, `workflow.db` and `kept.db` (this document's second half) |
+| `internal/store` | The on-disk state databases, `workflow.db`, `kept.db` and `audit.db` (this document's second half) |
 
 The `messaging` package was formerly `slack`; the `slack` **kind** and the Slack
 user token remain first-class within it, but the package and its transport errors
@@ -245,6 +245,9 @@ flowchart LR
             labels["slack_entity"]
             favorites["favorite_dir"]
         end
+        subgraph auditdb["audit.db — the writes made"]
+            audit["write_audit"]
+        end
     end
     src["git remote or working root"]
     codeowners["forge host + CODEOWNERS owner"]
@@ -253,6 +256,7 @@ flowchart LR
     src -->|"host/path → repo key"| scopes
     src --> announces
     src --> groups
+    src --> audit
     codeowners -->|"owner key"| owners
     storeCfg -. "true → the whole store no-ops" .-> store
 ```
@@ -285,7 +289,7 @@ goes to the server-fixed path, never one a request supplies.
   the config is shown, logged, or rendered — keeping only a token's last four
   characters. Redaction is the plan; `gitleaks` is the backstop.
 
-### The store — `workflow.db` and `kept.db`
+### The store — `workflow.db`, `kept.db` and `audit.db`
 
 The store is what lets the tool feel like it remembers you. `workflow.db` is
 the cache: the scope you last committed under here, which pull requests you have
@@ -293,7 +297,8 @@ already announced, and the last issue list it saw (so the terminal's first
 pane and the web's Issues section paint at once, before the live search
 returns). `kept.db`, beside it, holds what the
 user decided and cannot be seen again: whom a forge owner is on Slack, a
-repository's groups, the favorite directories. Both are SQLite databases
+repository's groups, the favorite directories. `audit.db` holds a line for
+each write recorded, kept for 90 days, which no clean removes. All three are SQLite databases
 (`modernc.org/sqlite`, pure Go) under the OS-native data directory:
 
 - macOS — `~/Library/Application Support/workflow`
@@ -350,12 +355,13 @@ read:
 
 ## The store schema
 
-Both files' schemas are **Third Normal Form**, every table is **`STRICT`**, and
+Every file's schema is **Third Normal Form**, every table is **`STRICT`**, and
 they are the worked example of the database rules in `internal/store/CLAUDE.md`.
 The diagram below is `workflow.db`'s shape; read its authoritative column list
 in `internal/store/store.go`. `kept.db`'s tables are `keptSchema` in
 `internal/store/kept.go`, which joins `ownersSchema`, `groupsSchema` and
-`favoritesSchema` from `owners.go`, `groups.go` and `favorites.go`.
+`favoritesSchema` from `owners.go`, `groups.go` and `favorites.go`;
+`audit.db`'s one table is `auditSchema` in `internal/store/audit.go`.
 
 ```mermaid
 erDiagram
@@ -432,16 +438,18 @@ Three rules from `internal/store/CLAUDE.md` are visible in the schema:
   insert the new ones — so a view is never left half-updated.
 
 Each file's schema has one version — `schemaVersion` for `workflow.db`,
-`keptSchemaVersion` in `internal/store/kept.go` for `kept.db` — stamped into
+`keptSchemaVersion` in `internal/store/kept.go` for `kept.db`,
+`auditSchemaVersion` in `internal/store/audit.go` for `audit.db` — stamped into
 the file as `PRAGMA user_version` by the open that makes the file, before its
-first table, and both files are opened by one rule: a file at another version
+first table, and every file is opened by one rule: a file at another version
 that holds tables is discarded with its `-wal` and `-shm` companions and made
-again. A `--dry-run` command's read-only open stamps neither file, and reads
-either one as empty when another build's schema made it. Neither file has
+again. A `--dry-run` command's read-only open stamps no file, and reads
+any one as empty when another build's schema made it. No file has
 migrations: a change to one is a `CREATE TABLE` edit and a bump of its version.
 For `workflow.db` that costs a refill; for `kept.db` it costs the owner links
 and groups it held, which workflow asks for again, and the favorites, which you
-mark again. A bump of either version never touches the other file.
+mark again; for `audit.db`, the writes it recorded. A bump of one file's
+version never touches another file.
 
 ## Trust boundaries and data flow
 

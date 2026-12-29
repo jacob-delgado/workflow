@@ -97,6 +97,11 @@ internal/store/store.go openCurrent any 3 err != nil
 internal/store/store.go remakeDatabase any 1 err != nil
 internal/store/store.go removeDatabase any 1 errors.Is(err, fs.ErrNotExist)
 internal/store/store.go stamp any 1 err != nil
+
+# The audit's writes are read sorted, and SQLite sorts by reading every row
+# as the query starts, so a row that fails to read fails the query itself,
+# and nothing is left for rows.Err to report once the rows are read.
+internal/store/audit.go Store.WritesSince any 4 err != nil
 # A context's kill that fails because the program exited and was reaped
 # after os/exec asked for it, the same kind of race.
 internal/proc/proc.go recordStop any 1 err == nil

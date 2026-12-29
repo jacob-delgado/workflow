@@ -1,10 +1,10 @@
 # internal/store
 
-The rules for the two on-disk SQLite files, for a change to a table, a key or
+The rules for the three on-disk SQLite files, for a change to a table, a key or
 the way a file is opened. The root `CLAUDE.md` still applies; this adds what
 holds here alone.
 
-## Two files, read in the code
+## Three files, read in the code
 
 - **`workflow.db`** holds only conveniences a session can see again: the last
   scope, the announcements, the issue cache. Its tables are `cacheTables` in
@@ -17,6 +17,14 @@ holds here alone.
   marked as favorites. Its tables are `ownersSchema` (`owners.go`),
   `groupsSchema` (`groups.go`) and `favoritesSchema` (`favorites.go`), joined
   by `keptSchema` in `kept.go`.
+- **`audit.db`**, beside them, holds a line for each write a surface made
+  (`auditSchema`, `audit.go`): when, the repository's key, the surface and
+  who asked on it, the write by its `internal/tier` name, a credential-free
+  subject such as an issue key, and how it went. Its tier is read from the
+  write's name, never kept. Each record prunes the lines past
+  `AuditRetention`. It is outside `databases()` (`clean.go`) on purpose, so
+  neither a listing nor a clean, `db-clean --all` and Settings' Remove among
+  them, reaches it: a record a clean could erase records nothing.
 - **Read the tables there, never a restatement here**, since a prose copy
   drifts. ARCHITECTURE.md's *The store schema* draws `workflow.db`'s tables and
   restates the version rules below, so a change to either changes it too.
@@ -80,13 +88,14 @@ holds here alone.
   files (`internal/wiring/store_test.go`, `kept_test.go`): a change to a key
   ships with that test.
 
-## One schema version each, one rule for both, no migrations
+## One schema version each, one rule for all, no migrations
 
 Each file's schema has one version, `schemaVersion` (`store.go`) for
-`workflow.db` and `keptSchemaVersion` (`kept.go`) for `kept.db`, and both files
-are opened by one rule, through one pair of functions in `connect.go`: every
-write opens its file with `openFile` and every read with `readFile`, handed
-the file's `storeFile` (`cacheFile()` or `keptFile()`).
+`workflow.db`, `keptSchemaVersion` (`kept.go`) for `kept.db` and
+`auditSchemaVersion` (`audit.go`) for `audit.db`, and every file is opened by
+one rule, through one pair of functions in `connect.go`: every write opens
+its file with `openFile` and every read with `readFile`, handed the file's
+`storeFile` (`cacheFile()`, `keptFile()` or `auditFile()`).
 
 - **A live open** stamps a fresh file with its version as `PRAGMA
   user_version` before its first table; a file at another version that holds
@@ -97,13 +106,14 @@ the file's `storeFile` (`cacheFile()` or `keptFile()`).
 - **A remake forgets what the file held.** For `workflow.db` that is a
   refill, nothing a session cannot see again. For `kept.db` it is every owner
   link, repository group and favorite: workflow asks for the links and groups
-  again, and the user marks the favorites again. That is the price of having
+  again, and the user marks the favorites again. For `audit.db` it is every
+  write recorded. That is the price of having
   no migrations, taken on purpose for a tool with one user: change the
   `CREATE TABLE`, bump the file's version, and say so in a breaking commit.
-- A bump of either version never touches the other file.
-- **A `--dry-run` store's read-only open** reads either file at another
+- A bump of one file's version never touches another file.
+- **A `--dry-run` store's read-only open** reads any file at another
   version as empty, since a live open would remake what it holds; it never
-  stamps or changes either file, and never makes one that is missing.
+  stamps or changes any file, and never makes one that is missing.
 
 ## How a file is opened
 
