@@ -542,6 +542,8 @@ test.each([
   ['soon', 'not a duration such as "20s"'],
   ['0s', 'must be more than zero'],
   ['-1m', 'must be more than zero'],
+  ['9s', 'must be at least 10s'],
+  ['9999ms', 'must be at least 10s'],
 ])('the mockup refuses a CI interval of %j as the server does: %s', async (interval, reason) => {
   // Arrange
   await installed()

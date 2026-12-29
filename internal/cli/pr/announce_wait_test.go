@@ -26,12 +26,18 @@ const answerPatience = 10 * time.Second
 // errNeverWaited is a wait that never read CI.
 var errNeverWaited = errors.New("the wait never read CI")
 
-// waitingConfig is announcingConfig asking about CI every ten milliseconds,
-// so a wait for it passes quickly.
-func waitingConfig(webhookURL string) string {
+// waitingConfig is announcingConfig, with test t's runs asking about CI
+// every ten milliseconds, so a wait for it passes quickly.
+func waitingConfig(t *testing.T, webhookURL string) string {
+	t.Helper()
+	clitest.AskCIEvery(t, quickCI)
+
 	return `{"forge":{"cli":true,"kind":"github","host":"github.com"},` +
-		`"messaging":{"webhook_url":"` + webhookURL + `"},"timing":{"ci_interval":"10ms"}}`
+		`"messaging":{"webhook_url":"` + webhookURL + `"}}`
 }
+
+// quickCI is how often a test that waits on CI asks about it.
+const quickCI = 10 * time.Millisecond
 
 func TestAnnounceWhenGreenAnnouncesOnceCIPasses(t *testing.T) {
 	t.Parallel()
@@ -44,7 +50,7 @@ func TestAnnounceWhenGreenAnnouncesOnceCIPasses(t *testing.T) {
 		StatusSequence: []string{clitest.RunningStatus(), clitest.RunningStatus(), clitest.PassingStatus()},
 	})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
-	clitest.WriteFile(t, clitest.Home(t), waitingConfig(webhook(t, &posts)))
+	clitest.WriteFile(t, clitest.Home(t), waitingConfig(t, webhook(t, &posts)))
 
 	// Act
 	printed, err := clitest.RunStreams(t, repo, clitest.UnusedPrompt(t), "announce", "--when-green", "--yes")
@@ -69,7 +75,7 @@ func TestAnnounceWhenGreenWaitsThroughAFailedRun(t *testing.T) {
 		Pulls: clitest.OpenPull("Add login"), StatusSequence: []string{clitest.FailingStatus(), clitest.PassingStatus()},
 	})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
-	clitest.WriteFile(t, clitest.Home(t), waitingConfig(webhook(t, &posts)))
+	clitest.WriteFile(t, clitest.Home(t), waitingConfig(t, webhook(t, &posts)))
 
 	// Act
 	printed, err := clitest.RunStreams(t, repo, clitest.UnusedPrompt(t), "announce", "--when-green", "--yes")
@@ -89,7 +95,7 @@ func TestAnnounceWhenGreenRefusesAMergedPullRequest(t *testing.T) {
 
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: clitest.MergedPull("Add login")})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
-	clitest.WriteFile(t, clitest.Home(t), waitingConfig(webhook(t, &posts)))
+	clitest.WriteFile(t, clitest.Home(t), waitingConfig(t, webhook(t, &posts)))
 
 	// Act
 	_, err := clitest.RunStreams(t, repo, clitest.UnusedPrompt(t), "announce", "--when-green", "--yes")
@@ -108,7 +114,7 @@ func TestAnnounceWhenGreenDryRunWaitsForNothing(t *testing.T) {
 
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: clitest.OpenPull("Add login"), Status: clitest.FailingStatus()})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
-	clitest.WriteFile(t, clitest.Home(t), waitingConfig(webhook(t, &posts)))
+	clitest.WriteFile(t, clitest.Home(t), waitingConfig(t, webhook(t, &posts)))
 
 	// Act
 	printed, err := clitest.RunStreams(t, repo, clitest.UnusedPrompt(t), "announce", "--when-green", "--dry-run")
@@ -128,7 +134,7 @@ func TestAnnounceWhenGreenAsksOnceCIPasses(t *testing.T) {
 
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: clitest.OpenPull("Add login"), Status: clitest.RunningStatus()})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
-	clitest.WriteFile(t, clitest.Home(t), waitingConfig(webhook(t, new(atomic.Int32))))
+	clitest.WriteFile(t, clitest.Home(t), waitingConfig(t, webhook(t, new(atomic.Int32))))
 
 	// Act
 	_, err := clitest.RunStreams(t, repo, clitest.Answering("n", &asked), "announce", "--when-green")
@@ -150,7 +156,7 @@ func TestAnnounceWhenGreenWaitsPastAReadThatFails(t *testing.T) {
 		Pulls: clitest.OpenPull("Add login"), StatusSequence: []string{"{", clitest.PassingStatus()},
 	})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
-	clitest.WriteFile(t, clitest.Home(t), waitingConfig(webhook(t, &posts)))
+	clitest.WriteFile(t, clitest.Home(t), waitingConfig(t, webhook(t, &posts)))
 
 	// Act
 	printed, err := clitest.RunStreams(t, repo, clitest.UnusedPrompt(t), "announce", "--when-green", "--yes")
@@ -203,7 +209,7 @@ func TestAnnounceWhenGreenPostsNothingAnnouncedWhileItWaited(t *testing.T) {
 	gate := t.TempDir()
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: clitest.OpenPull("Add login"), StatusGate: gate})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
-	clitest.WriteFile(t, clitest.Home(t), waitingConfig(webhook(t, &posts)))
+	clitest.WriteFile(t, clitest.Home(t), waitingConfig(t, webhook(t, &posts)))
 	home := clitest.Home(t)
 
 	recorded := make(chan error, 1)
@@ -250,7 +256,7 @@ func TestAnnounceWhenGreenGivesUpOnAPullRequestThatIsNoLongerTheOne(t *testing.T
 				PullsSequence: []string{clitest.OpenPull("Add login"), tt.then}, Status: clitest.RunningStatus(),
 			})
 			repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
-			clitest.WriteFile(t, clitest.Home(t), waitingConfig(webhook(t, &posts)))
+			clitest.WriteFile(t, clitest.Home(t), waitingConfig(t, webhook(t, &posts)))
 
 			// Act
 			_, err := clitest.RunStreams(t, repo, clitest.UnusedPrompt(t), "announce", "--when-green", "--yes")
@@ -276,7 +282,7 @@ func TestAnnounceWhenGreenSaysWhatItWaitsOnOnce(t *testing.T) {
 		StatusSequence: []string{clitest.RunningStatus(), clitest.RunningStatus(), clitest.PassingStatus()},
 	})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
-	clitest.WriteFile(t, clitest.Home(t), waitingConfig(webhook(t, &posts)))
+	clitest.WriteFile(t, clitest.Home(t), waitingConfig(t, webhook(t, &posts)))
 
 	// Act
 	printed, err := clitest.RunStreams(t, repo, clitest.UnusedPrompt(t), "announce", "--when-green", "--yes")
@@ -308,7 +314,7 @@ func TestAnnounceWhenGreenWaitsAgainWhenTheGateCannotReadCI(t *testing.T) {
 		StatusSequence: []string{clitest.PassingStatus(), "{", clitest.PassingStatus()},
 	})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
-	clitest.WriteFile(t, clitest.Home(t), waitingConfig(webhook(t, &posts)))
+	clitest.WriteFile(t, clitest.Home(t), waitingConfig(t, webhook(t, &posts)))
 
 	// Act
 	printed, err := clitest.RunStreams(t, repo, clitest.UnusedPrompt(t), "announce", "--when-green", "--yes")
@@ -333,7 +339,7 @@ func TestAnnounceWhenGreenWaitsAgainWhenTheGateRefuses(t *testing.T) {
 		StatusSequence: []string{clitest.PassingStatus(), clitest.FailingStatus(), clitest.PassingStatus()},
 	})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
-	clitest.WriteFile(t, clitest.Home(t), waitingConfig(webhook(t, &posts)))
+	clitest.WriteFile(t, clitest.Home(t), waitingConfig(t, webhook(t, &posts)))
 
 	// Act
 	printed, err := clitest.RunStreams(t, repo, clitest.UnusedPrompt(t), "announce", "--when-green", "--yes")
@@ -362,8 +368,9 @@ func TestAnnounceWhenGreenCountsNoChecksWhereTheForgeCountsNone(t *testing.T) {
 
 	clitest.FakeGlabMerging(t, clitest.OpenMergeRequest(), pipelineAt("running"), pipelineAt("success"))
 	repo := clitest.GitlabRepo(t, "fix/PROJ-2-thing")
+	clitest.AskCIEvery(t, quickCI)
 	clitest.WriteFile(t, clitest.Home(t), `{"forge":{"cli":true,"kind":"gitlab","host":"gitlab.com"},`+
-		`"messaging":{"webhook_url":"`+webhook(t, &posts)+`"},"timing":{"ci_interval":"10ms"}}`)
+		`"messaging":{"webhook_url":"`+webhook(t, &posts)+`"}}`)
 
 	// Act
 	printed, err := clitest.RunStreams(t, repo, clitest.UnusedPrompt(t), "announce", "--when-green", "--yes")

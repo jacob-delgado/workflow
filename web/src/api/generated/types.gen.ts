@@ -2392,7 +2392,7 @@ export type TimingConfig = {
      */
     request_timeout?: string;
     /**
-     * A Go duration; empty for the default.
+     * A Go duration of at least 10s; empty for the default.
      */
     ci_interval?: string;
 };

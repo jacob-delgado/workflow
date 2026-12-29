@@ -90,17 +90,41 @@ export const mockConfig: Config = {
 // long non-duration would then try every split.
 const goDuration = /^[-+]?(?:0|(?:(?:\d+(?:\.\d*)?|\.\d+)(?:ns|us|µs|μs|ms|s|m|h))+)$/
 
+// durationPart is one number of a Go duration with its unit.
+const durationPart = /(\d+(?:\.\d*)?|\.\d+)(ns|us|µs|μs|ms|s|m|h)/g
+
+// unitSeconds is how many seconds each unit of a Go duration is.
+const unitSeconds: Readonly<Record<string, number>> = {
+  ns: 1e-9,
+  us: 1e-6,
+  µs: 1e-6,
+  μs: 1e-6,
+  ms: 1e-3,
+  s: 1,
+  m: 60,
+  h: 3600,
+}
+
+// minCIIntervalSeconds is the least timing.ci_interval may be, as the
+// server's config.MinCIInterval holds it.
+const minCIIntervalSeconds = 10
+
 // mockTimingRefusal is the setting a save of config refuses as the server's
-// configuration does, in its words: the first timing that is no duration, or
-// none more than zero; undefined where none is. The mockup checks the timings
-// alone, so Settings' marking of a refused setting shows with no server.
+// configuration does, in its words: the first timing that is no duration,
+// none more than zero, or a CI interval under 10s; undefined where none is.
+// The mockup checks the timings alone, so Settings' marking of a refused
+// setting shows with no server.
 export function mockTimingRefusal(config: Config): RefusedSetting | undefined {
   const timings = [
-    { key: 'timing.request_timeout', value: config.timing.request_timeout ?? '' },
-    { key: 'timing.ci_interval', value: config.timing.ci_interval ?? '' },
+    { key: 'timing.request_timeout', value: config.timing.request_timeout ?? '', least: 0 },
+    {
+      key: 'timing.ci_interval',
+      value: config.timing.ci_interval ?? '',
+      least: minCIIntervalSeconds,
+    },
   ]
-  for (const { key, value } of timings) {
-    const reason = timingRefusal(value)
+  for (const { key, value, least } of timings) {
+    const reason = timingRefusal(value) ?? floorRefusal(value, least)
     if (reason !== undefined) {
       return { key, detail: `invalid timing: ${reason}: ${JSON.stringify(value)}` }
     }
@@ -120,4 +144,15 @@ function timingRefusal(value: string): string | undefined {
   }
 
   return value.startsWith('-') || !/[1-9]/.test(value) ? 'must be more than zero' : undefined
+}
+
+// floorRefusal is why the server refuses value, a duration more than zero,
+// as shorter than least seconds, or undefined.
+function floorRefusal(value: string, least: number): string | undefined {
+  let total = 0
+  for (const [, amount, unit] of value.matchAll(durationPart)) {
+    total += Number(amount) * (unitSeconds[unit ?? ''] ?? 0)
+  }
+
+  return value !== '' && total < least ? `must be at least ${String(least)}s` : undefined
 }

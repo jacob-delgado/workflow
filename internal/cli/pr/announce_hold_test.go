@@ -71,7 +71,7 @@ func TestAnnounceWhenGreenWaitsOnTheBranchItWasArmedOn(t *testing.T) {
 		Pulls: clitest.OpenPull("Add login"), PullsBranch: armedBranch, StatusGate: gate,
 	})
 	repo := clitest.GithubRepo(t, armedBranch)
-	clitest.WriteFile(t, clitest.Home(t), waitingConfig(webhook(t, &posts)))
+	clitest.WriteFile(t, clitest.Home(t), waitingConfig(t, webhook(t, &posts)))
 
 	switched := make(chan error, 1)
 
@@ -107,7 +107,7 @@ func TestPRAnnounceGivesUpOnAPullRequestClosedAfterTheGateRefused(t *testing.T) 
 	})
 	repo := clitest.GithubRepo(t, armedBranch)
 	clitest.PretendPushed(t, repo)
-	clitest.WriteFile(t, clitest.Home(t), waitingConfig(webhook(t, &posts)))
+	clitest.WriteFile(t, clitest.Home(t), waitingConfig(t, webhook(t, &posts)))
 
 	// Act
 	printed, err := clitest.RunStreams(t, repo, clitest.UnusedPrompt(t), "pr", "--yes", "--announce")
@@ -229,7 +229,7 @@ func TestAnnounceWhenGreenAskedAgainPostsAgainOnceCIPasses(t *testing.T) {
 		Pulls: clitest.OpenPull("Add login"), StatusSequence: []string{clitest.RunningStatus(), clitest.PassingStatus()},
 	})
 	repo := clitest.GithubRepo(t, armedBranch)
-	clitest.WriteFile(t, clitest.Home(t), waitingConfig(webhook(t, &posts)))
+	clitest.WriteFile(t, clitest.Home(t), waitingConfig(t, webhook(t, &posts)))
 	home := clitest.AnnouncedEarlier(t, messaging.MomentReady)
 
 	// Act
@@ -355,7 +355,7 @@ func TestPRAnnounceSaysAReadThatFailedAsTheForgeListsIt(t *testing.T) {
 	})
 	repo := clitest.GithubRepo(t, armedBranch)
 	clitest.PretendPushed(t, repo)
-	clitest.WriteFile(t, clitest.Home(t), waitingConfig(webhook(t, &posts)))
+	clitest.WriteFile(t, clitest.Home(t), waitingConfig(t, webhook(t, &posts)))
 
 	// Act
 	printed, err := clitest.RunStreams(t, repo, clitest.UnusedPrompt(t), "pr", "--yes", "--announce")

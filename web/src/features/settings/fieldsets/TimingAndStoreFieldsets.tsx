@@ -18,7 +18,7 @@ export function TimingFieldset({ register }: { register: Register }) {
         register={register}
         name="timing.ci_interval"
         label="CI interval"
-        hint="How often CI is asked about while it runs; empty keeps 20s."
+        hint="How often CI is asked about while it runs, at least 10s; empty keeps 20s."
       />
     </Fieldset>
   )

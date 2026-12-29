@@ -179,6 +179,30 @@ func TestUpdateConfigRejectsAnInvalidConfig(t *testing.T) {
 	}
 }
 
+func TestUpdateConfigRefusesCIIntervalsUnderTheFloor(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	cfg := config.Default()
+	cfg.Path = filepath.Join(t.TempDir(), ".workflow.json")
+	posted := cfg
+	posted.Timing.CIInterval = "1ms"
+
+	// Act
+	recorder := webtest.PutConfig(t, webtest.Serve(t, webserver.Deps{}, cfg), webtest.Marshal(t, posted))
+
+	// Assert
+	failure := webtest.Decode[api.Problem](t, recorder)
+	if recorder.Code != http.StatusUnprocessableEntity || !strings.Contains(failure.Detail, "at least 10s") {
+		t.Errorf("status = %d, detail %q; want 422 saying the interval is at least 10s", recorder.Code, failure.Detail)
+	}
+
+	_, err := os.Stat(cfg.Path)
+	if !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("a refused save left a file: %v", err)
+	}
+}
+
 func TestUpdateConfigNamesEveryRefusalOnOneLine(t *testing.T) {
 	t.Parallel()
 

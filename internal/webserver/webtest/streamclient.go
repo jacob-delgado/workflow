@@ -249,10 +249,20 @@ func (c *cancelingFlusher) Flush() {
 func StreamPaced(t *testing.T, deps webserver.Deps, cfg config.Config, step time.Duration) string {
 	t.Helper()
 
+	return StreamPacedWith(t, deps, cfg, webserver.Info{}, step)
+}
+
+// StreamPacedWith is StreamPaced served with info, its version and stream
+// interval the test's own.
+func StreamPacedWith(
+	t *testing.T, deps webserver.Deps, cfg config.Config, info webserver.Info, step time.Duration,
+) string {
+	t.Helper()
+
 	now := PaceStart()
 	deps.Clock = func() time.Time { return now }
 
-	info := webserver.Info{Version: TestVersion, StreamInterval: time.Millisecond}
+	info.Version, info.StreamInterval = TestVersion, time.Millisecond
 	handler := ServeWith(t, deps, cfg, info)
 
 	ctx, cancel := context.WithCancel(t.Context())

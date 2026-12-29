@@ -98,7 +98,7 @@ func TestAnnounceWhenGreenKeepsALiveLineOfCIsProgressOnATerminal(t *testing.T) {
 	gate := t.TempDir()
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: clitest.OpenPull("Add login"), StatusGate: gate})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
-	clitest.WriteFile(t, clitest.Home(t), waitingConfig(webhook(t, &posts)))
+	clitest.WriteFile(t, clitest.Home(t), waitingConfig(t, webhook(t, &posts)))
 
 	terminal := newShownSoFar()
 	released := make(chan struct{})
@@ -144,8 +144,9 @@ func TestAnnounceWhenGreenDrawsItsLiveLineInASCIIUnderUIASCII(t *testing.T) {
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: clitest.OpenPull("Add login"), StatusGate: gate})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
 	home := clitest.Home(t)
+	clitest.AskCIEvery(t, quickCI)
 	clitest.WriteFile(t, home, `{"forge":{"cli":true,"kind":"github","host":"github.com"},`+
-		`"timing":{"ci_interval":"10ms"}, "ui": {"ascii": true}, `+
+		`"ui": {"ascii": true}, `+
 		`"messaging": {"webhook_url": "`+webhook(t, &posts)+`"}}`)
 
 	terminal := newShownSoFar()
