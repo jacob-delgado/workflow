@@ -254,7 +254,7 @@ func probeSecretService(ctx context.Context, platform Platform) (Outcome, error)
 // leaves no item behind where it can help it.
 func prove(ctx context.Context, platform Platform) Outcome {
 	tool := secretTool{run: platform.Run}
-	nonce := []string{"application", application, "service", string(probeService), "nonce", rand.Text()}
+	nonce := []string{"application", application, serviceAttribute, string(probeService), "nonce", rand.Text()}
 	value := rand.Text()
 
 	_, err := tool.secretTool(ctx, storeArgs(probeService, nonce), []byte(value))

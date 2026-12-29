@@ -88,6 +88,17 @@ func (s security) find(ctx context.Context, service Service, account string) (st
 	return strings.TrimRight(string(output), "\n"), nil
 }
 
+// findBorrowed is the secret go-keyring keeps for account under service,
+// found as find finds one and decoded as go-keyring reads it back.
+func (s security) findBorrowed(ctx context.Context, service Service, account string) (string, error) {
+	secret, err := s.find(ctx, service, account)
+	if err != nil {
+		return "", err
+	}
+
+	return goKeyringDecoded(strings.TrimSpace(secret))
+}
+
 // delete removes the secret kept for account under service; one security
 // finds none of is deleted already. Any other failure is ErrNotDeleted, told
 // by security's exit status alone, as failed tells a store's.

@@ -36,6 +36,10 @@ const secretToolNone = 1
 // Service carries, beside its service and account.
 const application = "workflow"
 
+// serviceAttribute is the attribute an item's service is kept under, by
+// workflow and go-keyring alike.
+const serviceAttribute = "service"
+
 // secretTool is the Secret Service, reached through secret-tool run by run.
 // An item is found by its attributes, application, service and account, and
 // its label names it for a person reading the keyring.
@@ -83,7 +87,23 @@ func refuseForSecretTool(secret string) error {
 // so does a lookup in a locked collection, so its words say that too; any
 // other failure is ErrNotRead, told by its exit status alone.
 func (s secretTool) find(ctx context.Context, service Service, account string) (string, error) {
-	output, err := s.lookup(attributes(service, account))(ctx)
+	return s.findBy(ctx, service, attributes(service, account))
+}
+
+// findBorrowed is the secret go-keyring keeps for account under service,
+// found by the attributes it keeps one under, as find finds one of
+// workflow's. The account is another program's login, read from a file, so
+// "--" ends secret-tool's options before it: GOption reads an option
+// anywhere in its arguments, and a login such as --help would otherwise be
+// one.
+func (s secretTool) findBorrowed(ctx context.Context, service Service, account string) (string, error) {
+	return s.findBy(ctx, service, []string{"--", serviceAttribute, string(service), "username", account})
+}
+
+// findBy is the secret of the item found by attributes, named service in an
+// error, failing as find says.
+func (s secretTool) findBy(ctx context.Context, service Service, attributes []string) (string, error) {
+	output, err := s.lookup(attributes)(ctx)
 	if silentNone(output, err) {
 		return "", fmt.Errorf("%w, or the keyring is locked: %s", ErrNotStored, service)
 	}
@@ -128,7 +148,7 @@ func (s secretTool) lookup(attributes []string) func(ctx context.Context) ([]byt
 // attributes are what the Secret Service finds account's item under service
 // by.
 func attributes(service Service, account string) []string {
-	return []string{"application", application, "service", string(service), "account", account}
+	return []string{"application", application, serviceAttribute, string(service), "account", account}
 }
 
 // storeArgs are secret-tool's arguments that keep a secret under attributes,
