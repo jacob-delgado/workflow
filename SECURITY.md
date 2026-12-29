@@ -98,7 +98,9 @@ In scope:
 - The configuration's trust boundary. A `.workflow.json` in a repository, or in
   the current directory outside one, may have come from anyone, so it may not
   set what runs a program or reads the environment (`jira.token_command`,
-  `jira.token_env`, `taskwarrior.program`), nor, over a home file where no
+  `jira.token_env`, `taskwarrior.program`), nor switch the store, and with it
+  the audit, off, or on over the home file's off (`store.disabled`), nor, over
+  a home file where no
   keychain keeps credentials, what a post is sent with (a webhook's URL or a
   Slack user token's secrets), and inherits no home credential for an
   address it moves; only `~/.workflow.json` may. Each file is read one
@@ -266,9 +268,11 @@ the API, but by what the repository it can write runs, is a security bug.
 
 workflow records each write the command line, `--web` and `workflow mcp` make
 in `audit.db`, which `workflow audit` lists; the terminal interface's are
-yours, and not recorded. A program that runs as you can edit or remove that
-file as you can, so it is a record of what was asked, not a proof of what was
-not.
+yours, and not recorded. A repository's `.workflow.json` cannot switch the
+store, and with it the audit, off: only `~/.workflow.json` may set
+`store.disabled`. A program that runs as you can edit that file, and edit or
+remove `audit.db`, as you can, so the audit is a record of what was asked, not
+a proof of what was not.
 
 A way for another user to reach a credential is in scope. A program that runs
 as you reaching one by these means is not a vulnerability, though a way

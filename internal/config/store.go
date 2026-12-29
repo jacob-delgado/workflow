@@ -15,7 +15,10 @@ type Store struct {
 	// it works out afresh each time. No announcement tags anyone, since who is
 	// whom cannot be kept: the terminal's ready-for-review preview lists each
 	// code owner as not linked and offers no link, and workflow announce and
-	// the web tag no one. No favorites are kept. For a machine where no
-	// workflow state should touch the disk.
+	// the web tag no one. No favorites are kept, and no write is recorded in
+	// the audit. For a machine where no workflow state should touch the
+	// disk. Only the home directory's file may set it, since the audit is
+	// what a repository's file, which an agent working there can edit, must
+	// not switch off.
 	Disabled bool `json:"disabled"`
 }

@@ -175,11 +175,11 @@ func TestRepositoriesSaysFavoritesAreNotKept(t *testing.T) {
 	t.Parallel()
 
 	cases := map[string]struct {
-		config string
-		args   []string
+		home string
+		args []string
 	}{
-		"in a dry run":          {config: `{}`, args: []string{"repositories", "--json", "--dry-run"}},
-		"with no store to keep": {config: `{"store":{"disabled":true}}`, args: []string{"repositories", "--json"}},
+		"in a dry run":          {home: `{}`, args: []string{"repositories", "--json", "--dry-run"}},
+		"with no store to keep": {home: `{"store":{"disabled":true}}`, args: []string{"repositories", "--json"}},
 	}
 
 	for name, tt := range cases {
@@ -188,10 +188,13 @@ func TestRepositoriesSaysFavoritesAreNotKept(t *testing.T) {
 
 			// Arrange
 			repo, _ := repoWithWorktree(t)
-			clitest.WriteFile(t, repo, tt.config)
+			home := t.TempDir()
+			clitest.WriteFile(t, repo, `{}`)
+			clitest.WriteFile(t, home, tt.home)
 
 			// Act
-			printed, err := clitest.RunStreams(t, repo, clitest.UnusedPrompt(t), tt.args...)
+			printed, err := clitest.RunStreamsAt(t, clitest.Place{Dir: repo, Home: home}, clitest.UnusedPrompt(t),
+				tt.args...)
 			// Assert
 			if err != nil {
 				t.Fatalf("repositories: %v (%+v)", err, printed)

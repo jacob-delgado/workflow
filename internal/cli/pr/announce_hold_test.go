@@ -145,9 +145,9 @@ type clockedWorld struct {
 	responses clitest.GhResponses
 	hook      string
 	home      string
-	// store is the configuration's "store" member, with its comma, or
-	// none for the store as it is by default.
-	store string
+	// storeOff switches the store off, which only the home file may: the
+	// configuration is then the home file's, not the repository's.
+	storeOff bool
 }
 
 // onAFakeClock runs args on a fake clock, in a synctest bubble, in a pushed
@@ -165,10 +165,17 @@ func onAFakeClock(t *testing.T, world clockedWorld, args ...string) clocked {
 		clitest.FakeGh(t, world.responses)
 		repo := clitest.GithubRepo(t, armedBranch)
 		clitest.PretendPushed(t, repo)
-		clitest.WriteFile(t, repo, `{`+world.store+`"forge":{"cli":true,"kind":"github","host":"github.com"},`+
-			`"messaging":{"webhook_url":"`+world.hook+`"},"timing":{"ci_interval":"1m"}}`)
+
+		configuration := `"forge":{"cli":true,"kind":"github","host":"github.com"},` +
+			`"messaging":{"webhook_url":"` + world.hook + `"},"timing":{"ci_interval":"1m"}}`
 
 		home := cmp.Or(world.home, t.TempDir())
+		if world.storeOff {
+			clitest.WriteFile(t, home, `{"store":{"disabled":true},`+configuration)
+		} else {
+			clitest.WriteFile(t, repo, `{`+configuration)
+		}
+
 		started := time.Now()
 		run.printed, run.err = clitest.RunStreamsAt(t, clitest.Place{Dir: repo, Home: home}, clitest.UnusedPrompt(t),
 			args...)
@@ -320,7 +327,7 @@ func TestAnnounceWhenGreenSaysAnUnguardedPostAskedToWaitFailed(t *testing.T) {
 
 	world := clockedWorld{
 		responses: clitest.GhResponses{Pulls: clitest.OpenPull("Add login"), Status: clitest.PassingStatus()},
-		hook:      askingToWait(t, &asked), store: `"store":{"disabled":true},`,
+		hook:      askingToWait(t, &asked), storeOff: true,
 	}
 
 	// Act

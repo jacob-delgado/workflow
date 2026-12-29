@@ -247,7 +247,10 @@ instead, as every source of the Jira token in a file is. Where there is no
 keychain, a repository's file over your home file may not set what a post is
 sent with either, `messaging.webhook_url` or a Slack user token's secrets,
 since a post carries what your Jira says of an issue and a webhook's URL is
-never shown. The error names the file and the setting, for example `/repo/.workflow.json: invalid .workflow.json:
+never shown. Nor may it set `store.disabled` other than your home file does,
+since the store keeps the audit of what a coding agent working in the
+repository wrote, and that agent can edit the repository's file. The error
+names the file and the setting, for example `/repo/.workflow.json: invalid .workflow.json:
 jira.token_command: only the home directory's file may set it`, and the exit
 status is 3. Move the setting to `~/.workflow.json`; the repository's file still
 layers over it. See [Configuration: Where it looks, and what

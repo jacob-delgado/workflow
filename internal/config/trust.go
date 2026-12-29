@@ -10,6 +10,7 @@ import (
 	"maps"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/jacob-delgado/workflow/internal/fileowner"
@@ -139,20 +140,55 @@ func withoutSectionKeys(held map[string]any, keys []string, named func(value any
 
 // homeOnlySetting is a setting only the home directory's file may make: one
 // naming a program workflow runs, or an environment variable it reads and
-// sends on. A repository's file is part of a working tree that may have been
-// cloned from anyone, and a file found outside one may be anyone's.
+// sends on, or one switching the store, and with it the audit, off or on. A
+// repository's file is part of a working tree that may have been cloned from
+// anyone, and a file found outside one may be anyone's.
 type homeOnlySetting struct {
 	key   string
 	value func(Config) string
 }
 
+// storeDisabledKey is the key that switches the store off.
+const storeDisabledKey = "store.disabled"
+
 // homeOnlySettings are the settings only the home directory's file may make:
-// every one a save into a repository's file refuses.
+// every one a save into a repository's file refuses. The store's switch is
+// written as a word, never empty, so a save refuses it set either way other
+// than the home file sets it.
 func homeOnlySettings() []homeOnlySetting {
 	return append([]homeOnlySetting{
 		{key: KeyJiraTokenCommand, value: func(cfg Config) string { return cfg.Jira.TokenCommand }},
 		{key: KeyJiraTokenEnv, value: func(cfg Config) string { return cfg.Jira.TokenEnv }},
+		{key: storeDisabledKey, value: func(cfg Config) string { return strconv.FormatBool(cfg.Store.Disabled) }},
 	}, programSettings()...)
+}
+
+// refuseStoreSwitch refuses repository, the plain values of the repository's
+// file at path, when it sets store.disabled to other than
+// home, the home file read over the defaults, sets it: the store keeps the
+// audit of what agents wrote, so a file in a working tree an agent can edit
+// must not switch it off, nor on over the home file's off. Its value alone
+// cannot tell a false the file sets from none, so the read looks for the
+// key; a file written whole, which holds every key as home holds it, passes.
+func refuseStoreSwitch(path string, repository any, home Config) error {
+	disabled, named := storeSwitchIn(repository)
+	if !named || disabled == home.Store.Disabled {
+		return nil
+	}
+
+	return fmt.Errorf("%s: %w: %s: %w", path, ErrInvalid, storeDisabledKey, ErrHomeOnly)
+}
+
+// storeSwitchIn is what repository sets store.disabled to, and whether it
+// names it. The decoding of its file has already refused a key spelled in
+// another case and a value that is no boolean, so the key is looked up as
+// the configuration spells it.
+func storeSwitchIn(repository any) (bool, bool) {
+	object, _ := repository.(map[string]any)
+	section, _ := object["store"].(map[string]any)
+	disabled, named := section["disabled"].(bool)
+
+	return disabled, named
 }
 
 // programSettings are the settings only the home directory's file may make
