@@ -132,3 +132,54 @@ func TestASummaryTooLongIsRefusedBeforeItParks(t *testing.T) {
 			toolSummaryPost, failure(result))
 	}
 }
+
+func TestApprovalStatusOfAnApprovedWriteSaysTheRunIsNotRecorded(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	kept := store.New(t.TempDir(), store.ModeWrites)
+	parked := parkedWithoutAsking(t, kept, parkedRepo, time.Now())
+
+	_, err := kept.Decide(t.Context(), store.Approval{
+		ID: parked.ID, Digest: parked.Digest(), Decision: store.Approved, At: time.Now(),
+	})
+	if err != nil {
+		t.Fatalf("approving: %v", err)
+	}
+
+	session := serve(t, parkingDeps(kept, &[]forge.PullRequest{}))
+
+	// Act
+	result := call(t, session, toolApprovalStatus, map[string]any{"id": parked.ID})
+
+	// Assert
+	answer := structured[struct {
+		Decision string `json:"decision"`
+		Note     string `json:"note"`
+	}](t, result)
+	if answer.Decision != "approved" || !strings.Contains(answer.Note, "review_read") {
+		t.Errorf("%s = %+v (failure %q), want approved with a note naming review_read to confirm the run",
+			toolApprovalStatus, answer, failure(result))
+	}
+}
+
+func TestApprovalStatusOfAWaitingWriteCarriesNoNote(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	kept := store.New(t.TempDir(), store.ModeWrites)
+	parked := parkedWithoutAsking(t, kept, parkedRepo, time.Now())
+	session := serve(t, parkingDeps(kept, &[]forge.PullRequest{}))
+
+	// Act
+	result := call(t, session, toolApprovalStatus, map[string]any{"id": parked.ID})
+
+	// Assert
+	answer := structured[struct {
+		Decision string `json:"decision"`
+		Note     string `json:"note"`
+	}](t, result)
+	if answer.Decision != "waiting" || answer.Note != "" {
+		t.Errorf("%s = %+v (failure %q), want waiting with no note", toolApprovalStatus, answer, failure(result))
+	}
+}
