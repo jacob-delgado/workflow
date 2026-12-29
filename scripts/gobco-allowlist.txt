@@ -182,3 +182,9 @@ internal/mcpserver/tools.go clientOf any 1 params == nil
 # reported rather than read past.
 internal/confluence/confluence.go Client.newRequest any 2 err != nil
 
+# A display link's space and title segments are unescaped from a link
+# url.Parse has read already, which refuses an escape it could not
+# unescape, so neither unescape fails: the arms stay so a link that somehow
+# could not be read is refused rather than read as another page.
+internal/confluence/reference.go titled any 1 keyErr != nil
+internal/confluence/reference.go titled any 1 titleErr != nil
