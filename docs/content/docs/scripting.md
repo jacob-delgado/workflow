@@ -439,9 +439,13 @@ readable credential, never a
 credential or a login, and `fix`, or `null` when there are none, which are
 warnings too; `checked`, and with `--online`,
 `results`: `service`, `status` — `ok`, `missing`, `rejected`, `unreachable` or
-`unchecked` — `detail`, and `through`, `gh` or `glab`, where the forge's check
+`unchecked` — `detail`; `through`, `gh` or `glab`, where the forge's check
 went through that tool's own login rather than with a token, left out
-otherwise). It exits as the prose report does: a field missing,
+otherwise; and, on Jira's result alone, `source`, where its token came from:
+`keychain_item`, `file`, `variable` or `program`, workflow's own, `none`, or,
+where workflow found none of its own, jira-cli's: `jira_cli_keyring`,
+`jira_cli_variable` or `jira_cli_netrc`, left out where Jira was not
+checked). It exits as the prose report does: a field missing,
 a value filled in wrong or a file other users can reach exits 3. A `rejected`
 credential is one the service refused, or a Slack user token due a refresh
 whose store would not take the new pair, which `doctor` does not refresh, as

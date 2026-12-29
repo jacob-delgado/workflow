@@ -14,6 +14,7 @@ import (
 
 	"github.com/jacob-delgado/workflow/internal/cli/cmdkit"
 	"github.com/jacob-delgado/workflow/internal/config"
+	"github.com/jacob-delgado/workflow/internal/credentials"
 	"github.com/jacob-delgado/workflow/internal/forge"
 	"github.com/jacob-delgado/workflow/internal/httpx"
 	"github.com/jacob-delgado/workflow/internal/jira"
@@ -43,13 +44,15 @@ func reportCredentials(ctx context.Context, out io.Writer, run doctorRun, remote
 }
 
 // credentialLine is one service's check, as both reports give it: the
-// service, how the check went, the already-masked detail, and the forge's
-// CLI whose own login carried it, where one did.
+// service, how the check went, the already-masked detail, the forge's CLI
+// whose own login carried it, where one did, and, for Jira, where its token
+// came from.
 type credentialLine struct {
 	Service string `json:"service"`
 	Status  string `json:"status"`
 	Detail  string `json:"detail"`
 	Through string `json:"through,omitempty"`
+	Source  string `json:"source,omitempty"`
 }
 
 // checkCredentials makes each online check in turn, naming the service it is
@@ -418,22 +421,32 @@ func checkJira(
 
 	settings, source, err := process.JiraCredential(ctx, settings)
 	if err != nil {
-		return credentialMissing("jira", err.Error())
+		return fromSource(source)(credentialMissing("jira", err.Error()))
 	}
 
 	settings.Headers, err = process.HeadersSent(ctx, settings)
 	if err != nil {
-		return credentialMissing("jira", err.Error())
+		return fromSource(source)(credentialMissing("jira", err.Error()))
 	}
 
 	client := jira.New(doer, settings)
 
 	user, err := client.Myself(ctx)
 	if err != nil {
-		return credentialFailed("jira", fmt.Sprintf("%v (token from %s)", err, source), err)
+		return fromSource(source)(credentialFailed("jira", fmt.Sprintf("%v (token from %s)", err, source), err))
 	}
 
-	return credentialLine{
+	return fromSource(source)(credentialLine{
 		Service: "jira", Detail: fmt.Sprintf("authenticates as %s (token from %s)", setup.Identify(user), source),
-	}, nil
+	}, nil)
+}
+
+// fromSource is a check's line and outcome with the line naming source, as
+// doctor --json spells it, as the place its token came from.
+func fromSource(source credentials.Origin) func(credentialLine, error) (credentialLine, error) {
+	return func(line credentialLine, err error) (credentialLine, error) {
+		line.Source = source.Source.Spelled()
+
+		return line, err
+	}
 }
