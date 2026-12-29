@@ -10,7 +10,7 @@ import { MessagingFieldset } from './fieldsets/MessagingFieldset.tsx'
 import { TaskwarriorFieldset } from './fieldsets/TaskwarriorFieldset.tsx'
 import { KeyboardFieldset, TerminalFieldset } from './fieldsets/TerminalAndKeyboardFieldsets.tsx'
 import { StoreFieldset, TimingFieldset } from './fieldsets/TimingAndStoreFieldsets.tsx'
-import { AgentSessions } from './agents/AgentSessions.tsx'
+import { AgentsArea } from './agents/AgentsArea.tsx'
 import type { SettingsValues } from './formValues.ts'
 import { LocalData } from './people/LocalData.tsx'
 import { PeopleAndGroups } from './people/PeopleAndGroups.tsx'
@@ -174,7 +174,7 @@ export function SettingsSections({
           <LocalData />
         </TabPanel>
         <TabPanel value="agents">
-          <AgentSessions />
+          <AgentsArea />
         </TabPanel>
         {bar}
       </div>
