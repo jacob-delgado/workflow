@@ -59,8 +59,10 @@ var strayLessThan = regexp.MustCompile(`<(/?)([^A-Za-z/!?]|$)`)
 // newline or a tab.
 //
 // The markup is read a token at a time with a stack of its own, never by
-// recursion, and no more is read once the bound is reached, so neither a
-// deep page nor a long one costs more than the text given.
+// recursion and never deeper than deepestKept elements, and no more is read
+// once the bound is reached. No token costs more than a bounded amount of
+// work, so whoever writes the page, no shape of it, however deep or long,
+// costs more than its length.
 func Text(storage string) (string, bool) {
 	decoder := xml.NewDecoder(strings.NewReader("<" + storageRoot + ">" + readable(storage) + "</" + storageRoot + ">"))
 	decoder.Strict = false

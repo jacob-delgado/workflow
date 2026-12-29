@@ -485,6 +485,10 @@ linters:
       # beside it would hear too, so it runs alone.
       - path: internal/tui/sigterm_unix_test\.go$
         linters: [paralleltest]
+      # This converter test reads how much the process allocated around one
+      # call, which any test running beside it would add to, so it runs alone.
+      - path: internal/confluence/textmemory_test\.go$
+        linters: [paralleltest]
       # The wiring tests run the real git and lefthook, which read their
       # configuration, TMPDIR and PATH from the environment. t.Setenv is the
       # only way to isolate those, and it panics in a parallel test.

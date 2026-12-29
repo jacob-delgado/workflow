@@ -5,13 +5,24 @@ package confluence
 
 import (
 	"encoding/xml"
-	"slices"
 	"strings"
+	"unicode/utf8"
 )
 
 // deepest is the deepest a list or a quote is indented: a page nested deeper
 // stays at this depth.
 const deepest = 8
+
+// deepestKept is the most elements the walker keeps open at once. A page
+// nested deeper reads on with no frame for each element past it, so its
+// cost is its length, not its depth times its length; no page written to be
+// read nests near so deep.
+const deepestKept = 100
+
+// parameterKept is the most of a macro parameter's value kept, in bytes: a
+// parameter is shown only as a title or a code block's language, and its
+// text is never counted against the bound on the page's.
+const parameterKept = 1000
 
 // sink is where the text inside an element goes.
 type sink int
@@ -63,10 +74,13 @@ type element struct {
 }
 
 // walker turns a page's markup into its text: the stack of elements open,
-// the depth of the lists, quotes and cells it is in, the handler of each
-// element it knows, and the text written.
+// how many of each name, and how many opened past deepestKept; the depth of
+// the lists, quotes and cells it is in, the handler of each element it
+// knows, and the text written.
 type walker struct {
 	stack    []frame
+	named    map[string]int
+	unkept   int
 	lists    int
 	quotes   int
 	cells    int
@@ -80,7 +94,8 @@ type walker struct {
 // newWalker is a walker writing text up to limit runes.
 func newWalker(limit int) *walker {
 	return &walker{
-		elements: elements(), voids: voids(), styles: macroStyles(), sinks: sinks(), out: newTextOut(limit),
+		named: map[string]int{}, elements: elements(), voids: voids(), styles: macroStyles(), sinks: sinks(),
+		out: newTextOut(limit),
 	}
 }
 
@@ -119,36 +134,68 @@ func (w *walker) take(token xml.Token) {
 }
 
 // open pushes start's frame, its sink its parent's unless its handler says
-// otherwise. An element void in HTML is closed as it opens.
+// otherwise. An element void in HTML is closed as it opens. Past
+// deepestKept, an element is read as a space between its text and what is
+// around it, and counted, unless void, so its end tag is too.
 func (w *walker) open(start xml.StartElement) {
 	name := nameOf(start.Name)
+	if len(w.stack) == deepestKept {
+		w.passOver(name)
+
+		return
+	}
+
 	handler := w.handlerOf(name)
 	line, at := w.out.mark()
 	opened := frame{name: name, sink: w.sink(), outer: w.sink(), markLine: line, markAt: at}
 
 	handler.open(w, start, &opened)
 	w.stack = append(w.stack, opened)
+	w.named[name]++
 
 	if w.voids[name] {
 		w.close(name)
 	}
 }
 
+// passOver reads an element opened past deepestKept as a space, counting
+// it where an end tag will close it.
+func (w *walker) passOver(name string) {
+	if !w.voids[name] {
+		w.unkept++
+	}
+
+	w.text(" ")
+}
+
 // close pops the frames down to the nearest one named, closing each; an end
-// tag no open element matches is ignored, as a browser ignores it.
+// tag no open element matches is ignored, as a browser ignores it. While
+// elements opened past deepestKept are open, an end tag closes one of them,
+// whatever it names, but a void element's, which none of them counted.
 func (w *walker) close(name string) {
-	for index, open := range slices.Backward(w.stack) {
-		if open.name != name {
-			continue
+	if w.unkept > 0 {
+		if !w.voids[name] {
+			w.unkept--
 		}
 
-		for len(w.stack) > index {
-			closed := w.stack[len(w.stack)-1]
-			w.stack = w.stack[:len(w.stack)-1]
-			w.handlerOf(closed.name).close(w, closed)
-		}
+		w.text(" ")
 
 		return
+	}
+
+	if w.named[name] == 0 {
+		return
+	}
+
+	for {
+		closed := w.stack[len(w.stack)-1]
+		w.stack = w.stack[:len(w.stack)-1]
+		w.named[closed.name]--
+		w.handlerOf(closed.name).close(w, closed)
+
+		if closed.name == name {
+			return
+		}
 	}
 }
 
@@ -200,29 +247,48 @@ func (w *walker) write(text string) {
 }
 
 // keepParameter adds text to the value of the parameter named of the
-// innermost macro.
+// innermost macro, up to parameterKept bytes.
 func (w *walker) keepParameter(name, text string) {
-	w.nearest(func(open frame) bool { return open.macro != nil }).macro.parameters[name] += text
+	parameters := w.nearest(func(open *frame) bool { return open.macro != nil }).macro.parameters
+	kept := parameters[name]
+
+	if room := parameterKept - len(kept); room > 0 {
+		parameters[name] = kept + headOf(text, room)
+	}
+}
+
+// headOf is as much of text as fits in size bytes, cut where a character
+// starts.
+func headOf(text string, size int) string {
+	if len(text) <= size {
+		return text
+	}
+
+	for !utf8.RuneStart(text[size]) {
+		size--
+	}
+
+	return text[:size]
 }
 
 // keepVerbatim adds text, as written, to the innermost element keeping
 // text verbatim.
 func (w *walker) keepVerbatim(text string) {
-	w.nearest(func(open frame) bool { return open.verbatim != nil }).verbatim.WriteString(text)
+	w.nearest(func(open *frame) bool { return open.verbatim != nil }).verbatim.WriteString(text)
 }
 
 // keepStatus marks the innermost task complete, or not, as text says.
 func (w *walker) keepStatus(text string) {
-	w.nearest(func(open frame) bool { return open.name == taskElement }).done = strings.TrimSpace(text) == "complete"
+	w.nearest(func(open *frame) bool { return open.name == taskElement }).done = strings.TrimSpace(text) == "complete"
 }
 
 // nearest is the innermost open frame matching, or, where none does, a
 // frame of no element, which nothing writes from: what a handler keeps
 // there goes nowhere, so an element out of its place, as a cell outside a
 // row, reads as text.
-func (w *walker) nearest(matching func(frame) bool) *frame {
-	for index, open := range slices.Backward(w.stack) {
-		if matching(open) {
+func (w *walker) nearest(matching func(*frame) bool) *frame {
+	for index := len(w.stack) - 1; index >= 0; index-- {
+		if matching(&w.stack[index]) {
 			return &w.stack[index]
 		}
 	}

@@ -133,7 +133,7 @@ func listItem(w *walker, _ xml.StartElement, _ *frame) {
 // item counts an item of the innermost list and opens its first line under
 // the mark the function given makes of it, or in a cell sets it apart.
 func (w *walker) item(bullet func(ordered bool, count int) string) {
-	owner := w.nearest(func(open frame) bool {
+	owner := w.nearest(func(open *frame) bool {
 		return open.name == "ul" || open.name == "ol" || open.name == "ac:task-list"
 	})
 	owner.count++
@@ -162,7 +162,7 @@ func taskStatus(_ *walker, _ xml.StartElement, opened *frame) {
 // taskBody opens a task's body under its bullet, checked where the task is
 // complete.
 func taskBody(w *walker, _ xml.StartElement, _ *frame) {
-	complete := w.nearest(func(open frame) bool { return open.name == taskElement }).done
+	complete := w.nearest(func(open *frame) bool { return open.name == taskElement }).done
 
 	w.item(func(bool, int) string {
 		if complete {
@@ -185,7 +185,7 @@ func row(w *walker, _ xml.StartElement, _ *frame) {
 
 // cell opens a row's cell, after the separator where it is not the first.
 func cell(w *walker, _ xml.StartElement, _ *frame) {
-	owner := w.nearest(func(open frame) bool { return open.name == "tr" })
+	owner := w.nearest(func(open *frame) bool { return open.name == "tr" })
 	if owner.count > 0 {
 		w.out.dropTrailing(cellBreak)
 		w.out.write(cellSeparator, w.prefix())
@@ -263,7 +263,7 @@ func (w *walker) besideItsText(closed frame, address string) {
 // linkBody opens the text a Confluence link is shown with, which goes
 // where the link's own text would have.
 func linkBody(w *walker, _ xml.StartElement, opened *frame) {
-	opened.sink = w.nearest(func(open frame) bool { return open.name == linkElement }).outer
+	opened.sink = w.nearest(func(open *frame) bool { return open.name == linkElement }).outer
 }
 
 // linkTarget keeps, on the innermost link or image, what a resource
@@ -273,7 +273,7 @@ func linkBody(w *walker, _ xml.StartElement, opened *frame) {
 func linkTarget(w *walker, start xml.StartElement, opened *frame) {
 	opened.sink = sinkDrop
 
-	owner := w.nearest(func(open frame) bool { return open.name == linkElement || open.name == "ac:image" })
+	owner := w.nearest(func(open *frame) bool { return open.name == linkElement || open.name == "ac:image" })
 
 	switch nameOf(start.Name) {
 	case "ri:attachment":
