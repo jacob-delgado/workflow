@@ -1,0 +1,6 @@
+{
+  "id": "98400", "type": "attachment", "status": "current", "title": "deploy.png",
+  "space": {"id": 1, "key": "DOCS", "name": "Documentation"},
+  "version": {"when": "2026-09-01T12:00:00.000Z", "number": 2},
+  "_links": {"webui": "/display/DOCS/Deploy+runbook?preview=/98305/98400/deploy.png"}
+}
