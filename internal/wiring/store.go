@@ -102,6 +102,16 @@ func parkingIn(kept store.Store, repo string) seams.Parking {
 	return seams.Parking{
 		Repo: repo,
 		Park: func(ctx context.Context, write store.PendingWrite) (store.PendingWrite, error) {
+			// Text keeps tag and zero-width characters, which its approver
+			// sees nothing of and the post would carry all the same, so a
+			// text holding any is refused rather than parked. It refuses a
+			// regional flag spelled with tag characters in an agent's post
+			// too: a cost taken on purpose, since one written by hand posts
+			// as the owner's.
+			if sanitize.AsSeen(write.Text) != sanitize.Text(write.Text) {
+				return store.PendingWrite{}, seams.ErrUnseenText
+			}
+
 			write.Repo, write.ParkedAt = repo, time.Now()
 
 			parked, err := kept.Park(ctx, neutralized(write))

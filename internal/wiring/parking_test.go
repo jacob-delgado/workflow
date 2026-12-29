@@ -172,3 +172,32 @@ func TestAWritePlantedInTheStoreIsNotApprovedAsItReadsBack(t *testing.T) {
 		t.Errorf("approving what was shown = %v, want store.ErrApprovalChanged: the row reads otherwise", err)
 	}
 }
+
+func TestAWriteHoldingTextNoOneSeesIsNotParked(t *testing.T) {
+	cases := map[string]string{
+		"a tag character":     "ready for review\U000E0041\U000E0042",
+		"a run of zero-width": "ready\u200b\u200b\u200b for review",
+	}
+
+	for name, text := range cases {
+		t.Run(name, func(t *testing.T) {
+			// Arrange
+			t.Setenv("HOME", t.TempDir())
+			t.Setenv("XDG_STATE_HOME", "")
+
+			where := wiring.Workspace{Root: t.TempDir(), Remote: "https://github.com/org/repo.git"}
+			parking := wired(t, config.Default(), where, nil).Store.Parking
+
+			// Act
+			_, err := parking.Park(t.Context(), store.PendingWrite{
+				Surface: string(seams.OverMCP), Actor: "claude", Write: tier.PostActivity, Text: text,
+			})
+
+			// Assert
+			waiting, readErr := parking.Waiting(t.Context())
+			if !errors.Is(err, seams.ErrUnseenText) || readErr != nil || len(waiting) != 0 {
+				t.Errorf("Park = %v, waiting %+v (%v); want ErrUnseenText and nothing parked", err, waiting, readErr)
+			}
+		})
+	}
+}

@@ -49,6 +49,10 @@ func (s *server) park(ctx context.Context, write store.PendingWrite) api.Problem
 		return nothingParks(write.Write)
 	}
 
+	if errors.Is(err, seams.ErrUnseenText) {
+		return problem.New(api.ProblemCodeUnprocessable, err.Error())
+	}
+
 	if err != nil {
 		return s.fault(err)
 	}
