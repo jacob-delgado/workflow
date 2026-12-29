@@ -35,10 +35,10 @@ func TestASummaryRendersForEachService(t *testing.T) {
 			want: "*2026-10-01 to 2026-10-02*\n\n*2026*\n\n*2026-10 October*\n\n*2026-10-01 Thursday*\n\n*09:00*\n\n" +
 				"• committed abc1234 Fix &lt;!channel&gt; &amp; more\n\nJira had more than this shows.\n",
 		},
-		"Teams shows no heading in a webhook's text, so each is bold": {
+		"Teams shows no heading in a webhook's text, so each is bold, and reads HTML, so & and < are escaped": {
 			kind: config.KindTeams,
 			want: "**2026-10-01 to 2026-10-02**\n\n**2026**\n\n**2026-10 October**\n\n**2026-10-01 Thursday**\n\n" +
-				"**09:00**\n\n- committed abc1234 Fix <!channel> & more\n\nJira had more than this shows.\n",
+				"**09:00**\n\n- committed abc1234 Fix &lt;!channel> &amp; more\n\nJira had more than this shows.\n",
 		},
 		"Discord keeps three levels of heading and bolds the rest": {
 			kind: config.KindDiscord,

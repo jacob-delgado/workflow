@@ -34,9 +34,10 @@ type blockMarkup struct {
 // RenderMarkdown is Markdown text — the Summary as it is copied — as kind
 // shows it: Slack's mrkdwn has no headings or lists, so a heading is a bold
 // line and an item a bullet, every line escaped as an announcement's values
-// are; a Teams webhook's text shows no heading, so it is bold there too;
-// Discord shows three levels and the rest are bold; and a plain webhook,
-// which reads no markup, has a heading's words alone. An empty or unknown
+// are; a Teams webhook's text shows no heading, so it is bold there too, and
+// it reads HTML, so & and < are escaped as HTML; Discord shows three levels
+// and the rest are bold; and a plain webhook, which reads no markup, has a
+// heading's words alone. An empty or unknown
 // kind renders for Slack.
 func RenderMarkdown(kind config.MessagingKind, text string) string {
 	markup := blockMarkupFor(kind)
@@ -76,7 +77,7 @@ func heading(line string) (int, string, bool) {
 func blockMarkupFor(kind config.MessagingKind) blockMarkup {
 	switch kind {
 	case config.KindTeams:
-		return blockMarkup{escape: keepText, heading: markdownBold, item: markdownItem}
+		return blockMarkup{escape: htmlEscape, heading: markdownBold, item: markdownItem}
 	case config.KindDiscord:
 		return blockMarkup{escape: keepText, heading: discordHeading, item: markdownItem}
 	case config.KindWebhook:
