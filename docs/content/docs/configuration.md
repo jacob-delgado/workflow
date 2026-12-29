@@ -793,6 +793,13 @@ Teams and Discord, and a bare URL for a plain webhook. A title or summary is
 anyone's to write, so its Markdown is escaped for Teams and Discord, and for
 Teams, which also reads some HTML, its `&` and `<` are written as HTML
 entities, so a tag in a title shows as text rather than a link or an image.
+A plain webhook usually feeds a chat service such as Mattermost or
+Rocket.Chat, which reads `@channel`, `@here`, `@all` or a name at the start of
+a word, and Slack's `<!channel>`, as a mention, so a zero-width joiner, which
+shows nothing, is put inside each in a title or summary and no one is pinged
+by it. An `@` inside a word, as in an email address, is kept as written.
+Underscores before an `@` do not put it inside a word, since Mattermost trims
+them from the front of one, so the `@` in `_@channel` is broken too.
 
 ### Your team's own words (Slack)
 
