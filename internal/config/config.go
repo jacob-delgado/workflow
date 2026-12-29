@@ -421,22 +421,37 @@ func (c Config) Problems() []string {
 // net/http would turn into an Authorization header competing with the
 // configured token. The error never quotes raw, which may carry that password.
 func CheckBaseURL(raw string) error {
+	return checkAddress(raw, addressRefusals{invalid: ErrInvalidBaseURL, login: ErrCredentialInBaseURL})
+}
+
+// addressRefusals are the errors an address a credential is sent to is
+// refused with, each naming the key that sets it: one that is no usable
+// address, and one that carries a login.
+type addressRefusals struct {
+	invalid error
+	login   error
+}
+
+// checkAddress reports whether raw can be an address a credential is sent
+// to, as CheckBaseURL says, refusing it with refusals. The error never
+// quotes raw.
+func checkAddress(raw string, refusals addressRefusals) error {
 	parsed, err := url.Parse(raw)
 	if err != nil {
 		// Deliberately unwrapped: the parse error quotes the whole URL.
-		return ErrInvalidBaseURL
+		return refusals.invalid
 	}
 
 	if parsed.User != nil {
-		return ErrCredentialInBaseURL
+		return refusals.login
 	}
 
 	if parsed.Host == "" || (parsed.Scheme != "https" && parsed.Scheme != "http") {
-		return ErrInvalidBaseURL
+		return refusals.invalid
 	}
 
 	if parsed.Scheme == "http" && !httpx.OnThisMachine(parsed.Hostname()) {
-		return fmt.Errorf("%w: over http the token would cross the network in the clear", ErrInvalidBaseURL)
+		return fmt.Errorf("%w: over http the token would cross the network in the clear", refusals.invalid)
 	}
 
 	return nil
