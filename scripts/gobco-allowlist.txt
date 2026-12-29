@@ -125,8 +125,9 @@ internal/mcpserver/tools.go outputSchema any 1 err != nil
 # has just read there. A terminal refuses that only to a background job of
 # its own session, which it stops with SIGTTOU instead where the job does not
 # ignore it, and no test runs as one: a test's pseudo-terminal is no
-# process's controlling terminal. The prompt's own check of the hold reaches
-# the same failure alone, since it reads the mode, as term.IsTerminal does,
-# just before it holds it.
+# process's controlling terminal, or, where a test makes it a child's, that
+# child leads the terminal's foreground process group. The prompt's own
+# check of the hold reaches the same failure alone, since it reads the mode,
+# as term.IsTerminal does, just before it holds it.
 internal/ttymode/ttymode.go hold any 2 err != nil
 internal/cli/prompt.go heldAs any 1 err != nil
