@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"syscall"
 	"time"
 
 	"github.com/jacob-delgado/workflow/internal/filelock"
@@ -40,8 +41,10 @@ func FileLock(path string) func(ctx context.Context) (func(), error) {
 			return nil, fmt.Errorf("making the lock's directory: %w", err)
 		}
 
+		// A link is refused rather than followed, so a lock never makes or
+		// opens a file somewhere else, whoever put the link there.
 		//nolint:gosec // the path is the lock wiring names in the user's own data directory
-		file, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, lockFileMode)
+		file, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR|syscall.O_NOFOLLOW, lockFileMode)
 		if err != nil {
 			return nil, fmt.Errorf("opening the lock: %w", err)
 		}
