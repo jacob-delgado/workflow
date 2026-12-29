@@ -8,6 +8,9 @@
 # one list in one order, and a change to mise.toml that moves none of these,
 # a tool the setup leaves out or a line of [env], leaves the digest as it was.
 #
+# scripts/check-tool-checksums.sh and scripts/release/install-build-tools.sh
+# read single pins with its mise_pin too, so mise.toml is read one way.
+#
 # Sourced, never run; the setup installs it beside its copy of the gate:
 #
 #   # shellcheck source=lib/toolchain-pins.sh
