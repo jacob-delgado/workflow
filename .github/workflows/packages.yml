@@ -57,8 +57,11 @@ jobs:
     timeout-minutes: 10
     # Holds PACKAGES_TOKEN, and lets only main's runs read it.
     environment: packages
+    # attestations: read lets the run verify the release's checksums were
+    # attested by release.yml before the formula is written from them.
     permissions:
       contents: read
+      attestations: read
     steps:
       # fetch-depth: 0 so the checkout holds main's history and every tag,
       # which the check of the latest release reads.
@@ -99,6 +102,19 @@ jobs:
         run: >-
           gh release download "${TAG}" --repo "${GITHUB_REPOSITORY}"
           --pattern SHA256SUMS --dir "${RUNNER_TEMP}/release"
+
+      # Anyone who can edit the release can replace its SHA256SUMS, and the
+      # formula pins every download to it. release.yml attests SHA256SUMS, so
+      # the formula is written only from a file it attested, built from this
+      # release's own tag on GitHub's runners.
+      - name: Verify the release's checksums were attested by release.yml
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.latest.outputs.tag }}
+        run: |
+          gh attestation verify "${RUNNER_TEMP}/release/SHA256SUMS" --repo "${GITHUB_REPOSITORY}" \
+            --signer-workflow "${GITHUB_REPOSITORY}/.github/workflows/release.yml" \
+            --source-ref "refs/tags/${TAG}" --deny-self-hosted-runners
 
       - name: Write the Homebrew formula
         env:
