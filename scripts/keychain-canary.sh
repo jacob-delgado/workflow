@@ -28,10 +28,12 @@
 # and one a Slack user token, as no file may name both, every other source of
 # a credential is planted with a canary of its own: each secret key in the
 # home file, jira.token in the repository's, the six forge variables, the
-# variable jira.token_env names, a jira.token_command program, forge.cli, and
-# gh, glab, security and secret-tool earlier on PATH, each program leaving a
-# marker as it runs. `workflow doctor`, `config show`, `status --json` and
-# `--request-log <file> doctor --online` run, and the round fails unless the
+# variable jira.token_env names, a jira.token_command program, and gh, glab,
+# security and secret-tool earlier on PATH, each program leaving a marker as
+# it runs. forge.cli is left out: it chooses the route a forge call takes,
+# and with the forge token kept, gh and glab are never asked. `workflow
+# doctor`, `config show`, `status --json` and `--request-log <file> doctor
+# --online` run, and the round fails unless the
 # first three exit 0, doctor says the keychain alone keeps credentials and
 # doctor --online read the Jira and forge tokens from their items, each
 # planted source is named once on the stderr of config show and of status
@@ -362,7 +364,7 @@ prove_round() {
   at_home="$(home "${round}" '{"jira": {'"${jira_names}"', "headers": {"'"${header}"'": "PLANTED"},
     "token": "PLANTED", "token_env": "CANARY_JIRA_TOKEN", "token_command": "'"${stubs}"'/print-token"},
     "messaging": {'"${messaging}"'},
-    "forge": {'"${forge_names}"', "token": "PLANTED", "cli": true}}')"
+    "forge": {'"${forge_names}"', "token": "PLANTED"}}')"
   sed -i.bak "s/PLANTED/${planted}/g" "${at_home}/.workflow.json" && rm "${at_home}/.workflow.json.bak"
   for variable in "${forge_variables[@]}"; do variables+=("${variable}=${planted}"); done
 
@@ -372,7 +374,7 @@ prove_round() {
   run "${at_home}" "" "${round}-online" "${variables[@]}" -- --request-log "${out}/${round}-requests.log" doctor --online
 
   local sources=() key
-  for key in jira.token jira.token_env jira.token_command "jira.headers.${header}" forge.token forge.cli "$@"; do
+  for key in jira.token jira.token_env jira.token_command "jira.headers.${header}" forge.token "$@"; do
     sources+=("${key} in ~/.workflow.json")
   done
   sources+=("jira.token in ${repo}/.workflow.json")

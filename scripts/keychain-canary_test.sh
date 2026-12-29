@@ -53,8 +53,8 @@ flaw() { [[ "${STUB_FLAW:-}" == "$1" ]]; }
 keychain() { [[ "${STUB_KEYCHAIN:-yes}" == yes ]]; }
 sources() {
   if keychain && grep -q token_command "${HOME}/.workflow.json"; then
-    local keys=(jira.headers.X-Gateway jira.token jira.token_command jira.token_env forge.token)
-    flaw miss-warning || keys+=(forge.cli)
+    local keys=(jira.headers.X-Gateway jira.token jira.token_command jira.token_env)
+    flaw miss-warning || keys+=(forge.token)
     if grep -q client_id "${HOME}/.workflow.json"; then
       keys+=(messaging.access_token messaging.client_secret messaging.refresh_token)
     else
@@ -74,7 +74,7 @@ warn() { sources | sed 's/^\(.*\)$/WARN \1 is ignored: keep it in the keychain./
 # the flaw credentials-elsewhere, or online-elsewhere for doctor --online's
 # rows, turns around.
 keychain_said() { if keychain; then ! flaw "$1"; else flaw "$1"; fi; }
-rows() { if flaw miss-row; then sources | grep -v '^forge\.cli '; else sources; fi; }
+rows() { if flaw miss-row; then sources | grep -v '^forge\.token '; else sources; fi; }
 doctor() {
   if keychain_said credentials-elsewhere; then
     echo "Credentials:   the Secret Service (/usr/bin/secret-tool) alone"
@@ -178,7 +178,7 @@ expect_refused keychain echo "out/webhook-config.out holds the Jira token"
 expect_refused keychain run-token-command "webhook: the planted print-token ran"
 expect_refused keychain run-gh "webhook: the planted gh ran"
 expect_refused keychain run-glab "webhook: the planted glab ran"
-expect_refused keychain miss-warning "config show did not warn once of forge.cli in ~/.workflow.json"
+expect_refused keychain miss-warning "config show did not warn once of forge.token in ~/.workflow.json"
 expect_refused keychain warn-twice "status did not warn once of jira.token in ~/.workflow.json"
 expect_refused keychain not-kept "workflow-jira http://127.0.0.1:9 does not hold the Jira token"
 expect_refused keychain not-removed "workflow-forge 127.0.0.1 still holds a secret once removed"
@@ -187,7 +187,7 @@ expect_refused keychain leak-webhook-path "out/webhook-config.out holds the webh
 expect_refused keychain credentials-elsewhere "webhook: doctor does not say the keychain alone keeps credentials"
 expect_refused keychain online-elsewhere "webhook: doctor --online did not read workflow-jira http://127.0.0.1:9"
 expect_refused keychain online-elsewhere "webhook: doctor --online did not read workflow-forge 127.0.0.1"
-expect_refused keychain miss-row "webhook: doctor did not list forge.cli in ~/.workflow.json once"
+expect_refused keychain miss-row "webhook: doctor did not list forge.token in ~/.workflow.json once"
 expect_refused keychain fail-config "webhook-config exited 1, not 0"
 expect_refused keychain fail-doctor "webhook-doctor exited 1, not 0"
 expect_refused keychain fail-status "webhook-status exited 1, not 0"
