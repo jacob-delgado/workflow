@@ -21,6 +21,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/config"
 	"github.com/jacob-delgado/workflow/internal/jira"
 	"github.com/jacob-delgado/workflow/internal/keychain"
+	"github.com/jacob-delgado/workflow/internal/proc"
 	"github.com/jacob-delgado/workflow/internal/seams"
 	"github.com/jacob-delgado/workflow/internal/setup"
 	"github.com/jacob-delgado/workflow/internal/webserver"
@@ -67,7 +68,9 @@ func (r *firstRun) jira(request *http.Request) (*http.Response, error) {
 func (r *firstRun) deps(t *testing.T) webserver.Deps {
 	t.Helper()
 
-	guide := setup.Guide{Where: r.where, Doer: jira.Doer(r.jira), Credentials: config.CredentialStoreFiles}
+	guide := setup.Guide{
+		Where: r.where, Doer: jira.Doer(r.jira), Credentials: config.CredentialStoreFiles, Git: proc.Run,
+	}
 	if r.keychain {
 		guide.Credentials = config.CredentialStoreMacOSKeychain
 		guide.StoreSecret = func(_ context.Context, _ keychain.Service, secret string) error {

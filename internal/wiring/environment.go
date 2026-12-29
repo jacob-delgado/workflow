@@ -5,6 +5,8 @@ package wiring
 
 import (
 	"context"
+	"slices"
+	"strconv"
 	"time"
 
 	"github.com/jacob-delgado/workflow/internal/config"
@@ -121,7 +123,9 @@ func (e Environment) git(ctx context.Context, name string, args ...string) ([]by
 	return e.runCommand(ctx, proc.Command{Name: name, Args: args, Env: []string{"GIT_TERMINAL_PROMPT=0"}})
 }
 
-// found is program with the executable the environment's PATH holds for it.
+// found is program with the executable the environment's PATH holds for it,
+// and with every git it starts finding a bare repository only where one is
+// named.
 func (e Environment) found(program proc.Command) (proc.Command, error) {
 	path, err := e.LookPath(program.Name)
 	if err != nil {
@@ -129,6 +133,34 @@ func (e Environment) found(program proc.Command) (proc.Command, error) {
 	}
 
 	program.Path = path
+	program.Env = slices.Concat(program.Env, e.namedBareOnly())
 
 	return program, nil
+}
+
+// namedBareOnly is the environment that sets git's safe.bareRepository to
+// explicit, after whatever configuration GIT_CONFIG_COUNT already passes, so
+// it reaches every git a program workflow starts runs: git itself, lefthook,
+// gh and the hooks they run. A clone can commit a directory laid out as a
+// bare repository whose configuration names a work tree and a program, an
+// fsmonitor say, for git to run; by default git finds such a directory as a
+// repository when it is run there, and runs that program as you. Explicit
+// finds a bare repository only where it is named, as a remote's path is, so
+// workflow takes such a directory for none. It is passed as configuration
+// from the command line, the one place outside your own configuration git
+// reads that setting from.
+func (e Environment) namedBareOnly() []string {
+	index, err := strconv.Atoi(e.Getenv("GIT_CONFIG_COUNT"))
+	if err != nil || index < 0 {
+		// None passed, or a count git itself would refuse: this one stands alone.
+		index = 0
+	}
+
+	at := strconv.Itoa(index)
+
+	return []string{
+		"GIT_CONFIG_COUNT=" + strconv.Itoa(index+1),
+		"GIT_CONFIG_KEY_" + at + "=safe.bareRepository",
+		"GIT_CONFIG_VALUE_" + at + "=explicit",
+	}
 }

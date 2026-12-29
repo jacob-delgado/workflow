@@ -242,7 +242,7 @@ func runConfigInit(cmd *cobra.Command, path string, opts initOptions) error {
 		"with `workflow secret set jira` where there is one, or add it to the file\n" +
 		"where there is none, then run `workflow doctor`. `workflow --help` explains\n" +
 		"how to create each token.")
-	warnIfNotIgnored(cmd.Context(), notes, path)
+	warnIfNotIgnored(cmd, notes, path)
 
 	return nil
 }
@@ -268,7 +268,7 @@ func writeEmptyLayer(cmd *cobra.Command, path string, opts initOptions) error {
 	notes.Note(fmt.Sprintf("Wrote %s (mode %#o), over %s.\n"+
 		"\nNext: add only the settings this repository changes; the rest come from %s.",
 		path, config.FileMode, opts.layers.Home, opts.layers.Home))
-	warnIfNotIgnored(cmd.Context(), notes, path)
+	warnIfNotIgnored(cmd, notes, path)
 
 	return nil
 }
@@ -393,7 +393,7 @@ func writeGuided(cmd *cobra.Command, path string, opts initOptions, guided guide
 	}
 
 	notes.Note(fmt.Sprintf("\nWrote %s (mode %#o). Run `workflow doctor` to check it again.", path, config.FileMode))
-	warnIfNotIgnored(cmd.Context(), notes, path)
+	warnIfNotIgnored(cmd, notes, path)
 
 	return nil
 }
@@ -537,9 +537,9 @@ func keepIfChecked(prompt cmdkit.Prompt, checkErr error) (bool, error) {
 // warnIfNotIgnored says so when the file is inside a repository but not ignored
 // by git, since credentials go in it — typed into the guided setup, or pasted
 // into the template or a repository's layer by hand. Outside a repository there
-// is nothing to warn about.
-func warnIfNotIgnored(ctx context.Context, notes console.Notes, path string) {
-	if !setup.NotIgnored(ctx, path) {
+// is nothing to warn about. git is the one the command's environment runs.
+func warnIfNotIgnored(cmd *cobra.Command, notes console.Notes, path string) {
+	if !setup.NotIgnored(cmd.Context(), cmdkit.EnvironmentOf(cmd).Process.Run, path) {
 		return
 	}
 

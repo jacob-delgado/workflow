@@ -44,7 +44,7 @@ func TestSetupChecksTheTokenWithoutLoggingIt(t *testing.T) {
 	var logged bytes.Buffer
 
 	where := setup.Where{WorkDir: t.TempDir(), HomeDir: t.TempDir()}
-	deps := wiring.SetupDeps(where, wiring.NewRequestLog(&logged, nil), config.CredentialStoreFiles, nil)
+	deps := processEnvironment().SetupDeps(where, wiring.NewRequestLog(&logged, nil), config.CredentialStoreFiles, nil)
 
 	// Act
 	who, err := deps.Check(t.Context(), config.Jira{BaseURL: acceptingJira(t), Token: setupToken})
@@ -66,7 +66,7 @@ func TestSetupWritesTheFileWithTheTokenInTheKeychainWhereThereIsOne(t *testing.T
 	var kept string
 
 	where := setup.Where{WorkDir: t.TempDir(), HomeDir: t.TempDir()}
-	deps := wiring.SetupDeps(where, nil, config.CredentialStoreMacOSKeychain,
+	deps := processEnvironment().SetupDeps(where, nil, config.CredentialStoreMacOSKeychain,
 		func(_ context.Context, _ keychain.Service, secret string) error {
 			kept = secret
 
@@ -118,7 +118,7 @@ func TestSetupKeepsTheTokenUnderTheContextItsWriteIsAskedUnder(t *testing.T) {
 	where := setup.Where{WorkDir: t.TempDir(), HomeDir: t.TempDir()}
 	platform := keychain.Platform{GOOS: macOS, Run: security, CurrentUser: fred, Getenv: os.Getenv}
 	keep := keeping(processEnvironment(), keychain.Remembered(platform)).Keeper(t.Context())
-	deps := wiring.SetupDeps(where, nil, config.CredentialStoreMacOSKeychain, keep)
+	deps := processEnvironment().SetupDeps(where, nil, config.CredentialStoreMacOSKeychain, keep)
 	request := setup.Request{
 		Place:   setup.Home,
 		Answers: setup.Answers{Jira: config.Jira{BaseURL: acceptingJira(t), Token: setupToken}},

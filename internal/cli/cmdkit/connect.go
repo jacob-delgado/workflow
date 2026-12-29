@@ -184,7 +184,7 @@ func (c Connection) WithSetup(ctx context.Context, cmd *cobra.Command) Connectio
 	}
 
 	where := setup.Where{WorkDir: c.Where.Dir, HomeDir: ConfigHome(cmd), Locks: c.Controls.SaveLocks}
-	c.Deps.Settings.Setup = wiring.SetupDeps(where, c.RequestLog, c.Controls.Credentials, keep)
+	c.Deps.Settings.Setup = c.Process.SetupDeps(where, c.RequestLog, c.Controls.Credentials, keep)
 
 	return c
 }

@@ -39,18 +39,18 @@ func (e Environment) settingsDeps(files config.Files, controls Controls) seams.S
 }
 
 // SetupDeps is the first run's seams where it runs: Jira checked over the
-// redirect-refusing client, outlined in log unless it is nil, and the token
+// redirect-refusing client, outlined in log unless it is nil, the token
 // kept where credentials are kept, the keychain item for its address through
 // storeSecret, nil where there is no keychain, each under the context it is
-// asked under.
-func SetupDeps(
+// asked under, and the file written asked after through the environment's git.
+func (e Environment) SetupDeps(
 	where setup.Where, log *RequestLog, credentials config.CredentialStore,
 	storeSecret func(ctx context.Context, service keychain.Service, secret string) error,
 ) seams.Setup {
 	guide := setup.Guide{
 		//nolint:bodyclose // Wrap only relays the response; the Jira client reads and closes its body.
 		Where: where, Doer: log.Wrap("jira", httpx.Client(config.DefaultRequestTimeout).Do),
-		Credentials: credentials, StoreSecret: storeSecret,
+		Credentials: credentials, StoreSecret: storeSecret, Git: e.git,
 	}
 
 	return seams.Setup{
