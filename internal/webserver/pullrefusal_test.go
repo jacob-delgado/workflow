@@ -15,6 +15,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/config"
 	"github.com/jacob-delgado/workflow/internal/forge"
 	"github.com/jacob-delgado/workflow/internal/gitrepo"
+	"github.com/jacob-delgado/workflow/internal/proc"
 	"github.com/jacob-delgado/workflow/internal/webserver"
 	"github.com/jacob-delgado/workflow/internal/webserver/webtest"
 )
@@ -74,5 +75,38 @@ func TestGetPullRequestDraftSaysThereIsNoWorkToPropose(t *testing.T) {
 	if failure := webtest.Decode[api.Problem](t, recorder); recorder.Code != http.StatusConflict ||
 		failure.Detail != want {
 		t.Errorf("status = %d, detail %q; want 409 saying %q", recorder.Code, failure.Detail, want)
+	}
+}
+
+// The base itself, ahead of the remote's copy, is refused before anything is
+// pushed: a push of main would land its commits with no review.
+func TestOpenPullRequestFromTheBaseItselfPushesNothing(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	var pushed []string
+
+	deps := openableDeps()
+	onMain := func(context.Context) (gitrepo.Branch, error) {
+		return gitrepo.Branch{
+			Name: webtest.PRBase, Base: webtest.TestBase, Head: "b2", Upstream: webtest.TestBase,
+			PushRemote: gitrepo.DefaultRemote, Ahead: 1,
+			Commits: []gitrepo.Commit{{Hash: "b2", Subject: "fix: straight onto main"}},
+		}, nil
+	}
+	deps.Git.Branch = onMain
+	deps.Git.BranchOnto = func(ctx context.Context, _ string) (gitrepo.Branch, error) { return onMain(ctx) }
+	deps.Git.Push = func(_ context.Context, branch string) (proc.Output, error) {
+		pushed = append(pushed, branch)
+
+		return fakeOutput(nil, nil), nil
+	}
+
+	// Act
+	recorder := doOpen(t, deps, openRequestBody)
+
+	// Assert
+	if recorder.Code != http.StatusConflict || len(pushed) != 0 {
+		t.Errorf("status = %d, pushed %q; want 409 with nothing pushed", recorder.Code, pushed)
 	}
 }

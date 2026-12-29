@@ -78,7 +78,7 @@ and does none.
 | `issue_status_change` | notify | moves an issue to a status that asks for no fields, as `workflow transition` |
 | `issue_assign` | notify | assigns an issue, as `workflow assign` |
 | `issue_worklog` | notify | logs time on a Jira issue, as `workflow worklog` |
-| `pull_request_open` | notify | pushes the branch and opens its pull request, as `workflow pr --yes`: then links it on the branch's Jira issue and moves the issue to `jira.review_status`. It never arms an announcement |
+| `pull_request_open` | notify | pushes the branch and opens its pull request, as `workflow pr --yes`: then links it on the branch's Jira issue and moves the issue to `jira.review_status`. It never arms an announcement, and it refuses the base branch itself, which it would otherwise push before the forge refused it |
 
 Each tool's hints say whether it changes anything and, for a write, whether
 it may replace what was there rather than only add to it: a status change, an

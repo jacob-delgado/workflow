@@ -31,6 +31,13 @@ var (
 	ErrNoSuchCheck = errors.New("no check of the current pull request has that id")
 )
 
+// ErrOnBase refuses composing a pull request from the base branch itself, or
+// from the branch chosen as its base: opening one pushes the branch first,
+// which would land its commits on the base with no review before the forge
+// refused a pull request into itself. It is a kind of ErrNothingToOpen.
+var ErrOnBase = fmt.Errorf("%w: the branch checked out is the base it would merge into; "+
+	"start a branch of its own for the work", ErrNothingToOpen)
+
 // PullAlreadyOpenError is ErrPullAlreadyOpen with the pull request that is
 // open, so a surface can point at it.
 type PullAlreadyOpenError struct {
@@ -92,7 +99,7 @@ type PullOptions struct {
 func ComposePull(
 	ctx context.Context, seams PullSeams, opts PullOptions,
 ) (forge.NewPullRequest, gitrepo.Branch, error) {
-	branch, err := branchToOpen(ctx, branchReader(seams, opts.Base))
+	branch, err := branchToOpen(ctx, seams, opts.Base)
 	if err != nil {
 		return forge.NewPullRequest{}, gitrepo.Branch{}, err
 	}
@@ -110,24 +117,35 @@ func ComposePull(
 	return draft(ctx, seams, opts, branch, template), branch, nil
 }
 
-// branchReader reads the branch against base when a surface chose one, and
-// against the base it was read to have left when none was chosen.
-func branchReader(seams PullSeams, base string) func(context.Context) (gitrepo.Branch, error) {
-	if base == "" {
-		return seams.Branch
+// branchToOpen reads the checked-out branch, against base when a surface
+// chose one, refusing one that could not carry a pull request: a detached
+// tree, the base itself (ErrOnBase), or a branch with no commits of its own.
+// The base is told by the branch read against the base remote's default, and
+// by the base chosen, so choosing another base never opens from the default
+// branch. The branch is read under ctx.
+func branchToOpen(ctx context.Context, seams PullSeams, base string) (gitrepo.Branch, error) {
+	branch, err := readOwnBranch(ctx, seams.Branch)
+	if err != nil {
+		return gitrepo.Branch{}, err
 	}
 
-	if seams.BranchOnto == nil {
-		return nil
+	if base != "" {
+		branch, err = readOnto(ctx, seams.BranchOnto, branch.Name, base)
+		if err != nil {
+			return gitrepo.Branch{}, err
+		}
 	}
 
-	return func(ctx context.Context) (gitrepo.Branch, error) { return seams.BranchOnto(ctx, base) }
+	if len(branch.Commits) == 0 {
+		return gitrepo.Branch{}, ErrNothingToOpen
+	}
+
+	return branch, nil
 }
 
-// branchToOpen reads the checked-out branch, refusing one that could not carry a
-// pull request: a detached tree, or a branch with no commits of its own. The
-// branch is read under ctx.
-func branchToOpen(ctx context.Context, read func(context.Context) (gitrepo.Branch, error)) (gitrepo.Branch, error) {
+// readOwnBranch reads the checked-out branch against the base remote's
+// default, refusing a detached tree and the base itself.
+func readOwnBranch(ctx context.Context, read func(context.Context) (gitrepo.Branch, error)) (gitrepo.Branch, error) {
 	if read == nil {
 		return gitrepo.Branch{}, ErrNothingToOpen
 	}
@@ -137,8 +155,32 @@ func branchToOpen(ctx context.Context, read func(context.Context) (gitrepo.Branc
 		return gitrepo.Branch{}, fmt.Errorf("reading the branch: %w", err)
 	}
 
-	if branch.Name == "" || len(branch.Commits) == 0 {
+	switch {
+	case branch.Name == "":
 		return gitrepo.Branch{}, ErrNothingToOpen
+	case !OnFeatureBranch(branch):
+		return gitrepo.Branch{}, ErrOnBase
+	default:
+		return branch, nil
+	}
+}
+
+// readOnto reads the branch named name against base, a base a surface chose,
+// refusing a branch of that very name.
+func readOnto(
+	ctx context.Context, read func(context.Context, string) (gitrepo.Branch, error), name, base string,
+) (gitrepo.Branch, error) {
+	if name == base {
+		return gitrepo.Branch{}, ErrOnBase
+	}
+
+	if read == nil {
+		return gitrepo.Branch{}, ErrNothingToOpen
+	}
+
+	branch, err := read(ctx, base)
+	if err != nil {
+		return gitrepo.Branch{}, fmt.Errorf("reading the branch: %w", err)
 	}
 
 	return branch, nil

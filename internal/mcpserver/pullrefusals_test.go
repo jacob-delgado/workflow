@@ -39,6 +39,14 @@ func TestPullRequestOpenWithNowhereToOpenItIsRefused(t *testing.T) {
 				return gitrepo.Branch{Name: startedBranch, Base: originMain}, nil
 			}
 		},
+		"the base itself, ahead of the remote's": func(deps *mcpserver.Deps) {
+			deps.Git.Branch = func(context.Context) (gitrepo.Branch, error) {
+				return gitrepo.Branch{
+					Name: "main", Head: "b2", Base: originMain, BaseRemote: originRemote, PushRemote: originRemote,
+					Upstream: originMain, Ahead: 1, Commits: []gitrepo.Commit{{Hash: "b2", Subject: "fix: straight onto main"}},
+				}, nil
+			}
+		},
 		"one open already": func(deps *mcpserver.Deps) {
 			deps.Forge.FindPullRequest = func(context.Context, string) (forge.PullRequest, bool, error) {
 				return forge.PullRequest{Number: 41, State: forge.StateOpen}, true, nil
@@ -70,15 +78,18 @@ func TestPullRequestOpenWithNowhereToOpenItIsRefused(t *testing.T) {
 			result := call(t, session, toolOpen, map[string]any{})
 
 			// Assert
-			if !strings.HasPrefix(failure(result), "refused: ") || slices.ContainsFunc(made.made, opens) {
+			if !strings.HasPrefix(failure(result), "refused: ") || slices.ContainsFunc(made.made, opensOrPushesTheBase) {
 				t.Errorf("pull_request_open with %s: %q, made %v; want it refused unopened", name, failure(result), made.made)
 			}
 		})
 	}
 }
 
-// opens reports a write that opened a pull request.
-func opens(made string) bool { return strings.HasPrefix(made, "open ") }
+// opensOrPushesTheBase reports a write that opened a pull request, or that
+// pushed the base itself, which no refusal makes.
+func opensOrPushesTheBase(made string) bool {
+	return strings.HasPrefix(made, "open ") || made == "push main"
+}
 
 func TestPullRequestOpenTheForgeRefusesFails(t *testing.T) {
 	t.Parallel()
@@ -129,7 +140,7 @@ func TestPullRequestOpenWhosePushCannotStartFails(t *testing.T) {
 	result := call(t, session, toolOpen, map[string]any{})
 
 	// Assert
-	if failure(result) == "" || slices.ContainsFunc(made.made, opens) {
+	if failure(result) == "" || slices.ContainsFunc(made.made, opensOrPushesTheBase) {
 		t.Errorf("pull_request_open whose push did not start: %q, made %v; want it to fail unopened",
 			failure(result), made.made)
 	}
@@ -332,7 +343,7 @@ func TestPullRequestOpenStillReadingWhenStdinClosesStillOpens(t *testing.T) {
 		t.Fatal("Serve went on once the open landed, want it to return")
 	}
 
-	if !slices.ContainsFunc(made.made, opens) {
+	if !slices.ContainsFunc(made.made, opensOrPushesTheBase) {
 		t.Errorf("made %v, want the pull request opened though the input ended as the branch was read", made.made)
 	}
 }

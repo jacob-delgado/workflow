@@ -85,3 +85,27 @@ func TestAWaitForTheCIOfAMergeIsRefusedAsErrOnlyReadyWaits(t *testing.T) {
 		t.Errorf("announce --when-green = %v, want pr.ErrOnlyReadyWaits", err)
 	}
 }
+
+// The base itself, ahead of its remote's copy, is refused before any push:
+// the push would land its commits on the base with no review.
+func TestTheBaseItselfIsRefusedAsErrNoCommitsToOpen(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	clitest.FakeGh(t, clitest.GhResponses{Pulls: "[]"})
+	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
+	clitest.WriteFile(t, repo, clitest.ForgeCLIConfig)
+	clitest.Git(t, repo, "switch", "--quiet", "main")
+	clitest.Git(t, repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+	clitest.Git(t, repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
+	clitest.Git(t, repo, "branch", "--quiet", "--set-upstream-to=origin/main", "main")
+	clitest.Commit(t, repo, "fix: straight onto main")
+
+	// Act
+	_, err := clitest.Run(t, repo, "pr", "--yes")
+
+	// Assert
+	if !errors.Is(err, pr.ErrNoCommitsToOpen) {
+		t.Errorf("pr on main ahead of origin/main = %v, want pr.ErrNoCommitsToOpen", err)
+	}
+}
