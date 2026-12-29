@@ -86,6 +86,7 @@ func TestSurveyOffersTheHooksOfARepositoryLefthookDoesNotConfigure(t *testing.T)
 
 	withHooks := fstest.MapFS{preCommit: executable(simplePreCommit)}
 	configured := fstest.MapFS{lefthookYML: {Data: []byte(preCommit + ":\n"), Mode: 0o644}}
+	overridden := fstest.MapFS{localOverride: {Data: []byte(preCommit + ":\n"), Mode: 0o644}}
 
 	cases := map[string]struct {
 		hooksDir, repo fstest.MapFS
@@ -98,6 +99,9 @@ func TestSurveyOffersTheHooksOfARepositoryLefthookDoesNotConfigure(t *testing.T)
 		},
 		"hooks in a repository lefthook configures": {
 			hooksDir: withHooks, repo: configured, offering: hooks.OfferingConfigured,
+		},
+		"hooks beside a local override alone": {
+			hooksDir: withHooks, repo: overridden, offering: hooks.OfferingConfigured,
 		},
 		"no hooks": {hooksDir: fstest.MapFS{}, repo: fstest.MapFS{}, offering: hooks.OfferingNothing},
 	}

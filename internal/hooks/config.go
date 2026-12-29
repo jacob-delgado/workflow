@@ -45,11 +45,13 @@ func holdsAny(repo fs.FS, files []string) bool {
 	})
 }
 
-// HasConfig reports whether a repository already configures lefthook. A local
-// override alone does not count: it amends a configuration rather than being
-// one.
+// HasConfig reports whether a repository already configures lefthook: holds
+// a file lefthook reads its configuration from, a local override alone
+// included. lefthook installs the hooks an override defines even where there
+// is no other file, and a clone can commit one, so a repository holding one is
+// never offered a setup whose install would put its hooks in place unseen.
 func HasConfig(repo fs.FS) bool {
-	return holdsAny(repo, mainConfigs())
+	return holdsAny(repo, slices.Concat(mainConfigs(), localConfigs()))
 }
 
 // lefthook is the program every command line here runs.
