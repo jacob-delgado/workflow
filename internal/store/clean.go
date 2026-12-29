@@ -43,6 +43,12 @@ func (s CleanScope) Consequence() string {
 	return "The last scope, what was announced and the cached issue lists are made again as you work."
 }
 
+// reaches reports whether a clean of the scope removes a file of kind: the
+// cache's always, and the kept data's only with CleanAll.
+func (s CleanScope) reaches(kind DataKind) bool {
+	return s == CleanAll || kind == DataCache
+}
+
 // HumanBytes is a size in bytes, KiB or MiB, with one decimal past bytes: how
 // every surface shows a database file's size.
 func HumanBytes(size int64) string {
@@ -91,15 +97,17 @@ type heldTable struct {
 	count string
 }
 
-// database is one database file the store keeps, and the tables a summary
-// counts in it.
+// database is one database file the store lists and cleans, what kind of
+// data it holds, and the tables a summary counts in it.
 type database struct {
 	name   string
 	kind   DataKind
 	tables []heldTable
 }
 
-// databases are the store's database files, the cache first.
+// databases are the store's database files a listing shows and a clean
+// removes, the cache first: the one list both read, so a file is listed
+// exactly where it is cleaned.
 func databases() []database {
 	return []database{
 		{name: dbName, kind: DataCache, tables: []heldTable{
@@ -249,12 +257,14 @@ func Clean(dir string, scope CleanScope) error {
 // filesToClean is every file a clean of scope removes that is there, refusing
 // one that is not a plain file.
 func filesToClean(dir string, scope CleanScope) ([]string, error) {
-	names := map[CleanScope][]string{CleanCache: {dbName}, CleanAll: {dbName, keptName}}[scope]
-
 	var present []string
 
-	for _, name := range names {
-		found, err := plainFilesAmong(companionsOf(filepath.Join(dir, name)))
+	for _, each := range databases() {
+		if !scope.reaches(each.kind) {
+			continue
+		}
+
+		found, err := plainFilesAmong(companionsOf(filepath.Join(dir, each.name)))
 		if err != nil {
 			return nil, err
 		}
