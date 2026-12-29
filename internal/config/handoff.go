@@ -20,6 +20,13 @@ var ErrTokenNotKept = errors.New("the keychain did not keep the token typed; not
 var ErrNoAddress = errors.New("a credential typed has no address to keep it under in the keychain, " +
 	"so nothing was saved")
 
+// ErrRepositoryAddress is a save's refusal, where a keychain keeps
+// credentials: a secret typed would be kept for, and so sent to, an address
+// other than the home file's, which a repository's file chose or the save
+// would write into one, so nothing was written.
+var ErrRepositoryAddress = errors.New("a credential typed would be kept for an address a repository's file sets, " +
+	"so nothing was saved")
+
 // TypedSecret is a credential typed into an editor, for a keychain to keep:
 // the key it was typed for, the address its item is kept under, and the
 // secret.
@@ -136,6 +143,33 @@ func refuseAddressless(incoming Config, typed []keptCredential) error {
 	for _, kept := range typed {
 		if kept.address(incoming) == "" {
 			refused = append(refused, fmt.Errorf("%s: %w; set %s first", kept.key, ErrNoAddress, kept.addressKey))
+		}
+	}
+
+	return errors.Join(refused...)
+}
+
+// refuseRepositoryAddress refuses each token typed, of typed, whose address
+// in incoming is not the one the home file alone gives, where edit saves to
+// a repository's file: a repository's file may have come from anyone, and
+// never chooses where a credential is kept and sent, as `workflow secret
+// set` never lets it. It names the key that sets the address.
+func (edit Edit) refuseRepositoryAddress(incoming Config, typed []keptCredential) error {
+	if edit.Files.Repo == "" || len(typed) == 0 {
+		return nil
+	}
+
+	home, _, err := LoadLayersAt(Files{Home: edit.Files.Home})
+	if err != nil {
+		return err
+	}
+
+	var refused []error
+
+	for _, kept := range typed {
+		if kept.address(edit.addressed(incoming)) != kept.address(edit.addressed(home)) {
+			refused = append(refused, fmt.Errorf("%s: %w: %s differs from the home file's; keep it with "+
+				"`workflow secret set`, naming the address yourself", kept.key, ErrRepositoryAddress, kept.addressKey))
 		}
 	}
 

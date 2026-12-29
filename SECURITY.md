@@ -94,15 +94,17 @@ In scope:
   an address it moves; only `~/.workflow.json` may. Each file is read one
   way alone: a key an object names twice, or spells in another letter case
   than the configuration's, is refused, and so is text holding a control
-  character a terminal would obey. Where there is a keychain,
-  every credential is its keychain item alone: the Jira token the item for its
+  character a terminal would obey. Where there is a keychain, every
+  credential is its keychain item alone: the Jira token the item for its
   address, each `jira.headers` value the item for its address and name,
   Slack's secrets the item `workflow-slack`, sent to Slack or to this machine
   alone, the forge token the item for its host, and a webhook's URL the item
   `messaging.webhook` names; no file, variable or program, `gh` and `glab`
-  among them, is read for one. No configuration file is
-  read that another user owns or that others may write. A way around any of
-  these is a security bug.
+  among them, is read for one. A repository's file never chooses the address
+  a credential typed is kept for: `workflow secret set` and Settings refuse
+  one typed, in a repository, for an address other than the home file's. No
+  configuration file is read that another user owns or that others may
+  write. A way around any of these is a security bug.
 - The forge's own CLI. Where `gh` or `glab` carries the forge's requests, it
   runs with every token variable empty, so its own login alone signs them,
   and is sent to the repository's host. Each follows a forge's redirect
