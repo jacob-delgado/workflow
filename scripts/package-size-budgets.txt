@@ -268,10 +268,11 @@ internal/loop 17
 # connect.go, how a client found on first use is connected — once, one asker
 # at a time, each waiting only while its own context lasts — and asked, which
 # Jira, Taskwarrior and the forge share, out of forge.go, which the turn an
-# asker can stop waiting on carried past the 500-line target. One
-# responsibility — build the seams over the real clients — spelled
-# service-per-file.
-internal/wiring 16
+# asker can stop waiting on carried past the 500-line target. 17 is
+# confluence.go, Confluence's seam and how its token is found, a service of
+# its own. One responsibility — build the seams over the real clients —
+# spelled service-per-file.
+internal/wiring 17
 
 # web/src/lib — the web's shared drawing primitives, each drawn in one place
 # so every section draws it alike (UX.md's visual system): a button, a field, a

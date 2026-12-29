@@ -193,9 +193,10 @@ linters:
         # cycle the compiler refuses; this rule holds the rest, so no terminal
         # library or surface drifts into the bundles and any surface can import them
         # without the terminal. strict mode allows only the domain packages,
-        # internal/loop and internal/setup, whose types the bundles speak,
-        # internal/credentials, whose ignored sources Settings carries, and
-        # internal/tier, by whose names a write is recorded.
+        # Confluence's among them, internal/loop and internal/setup, whose
+        # types the bundles speak, internal/credentials, whose ignored sources
+        # Settings carries, and internal/tier, by whose names a write is
+        # recorded.
         seams-below-the-surfaces:
           list-mode: strict
           files:
@@ -205,6 +206,7 @@ linters:
             - $gostd
             - github.com/jacob-delgado/workflow/internal/codeowners
             - github.com/jacob-delgado/workflow/internal/config
+            - github.com/jacob-delgado/workflow/internal/confluence
             - github.com/jacob-delgado/workflow/internal/credentials
             - github.com/jacob-delgado/workflow/internal/forge
             - github.com/jacob-delgado/workflow/internal/gitrepo
