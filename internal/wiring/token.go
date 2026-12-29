@@ -4,20 +4,41 @@
 package wiring
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
+	"path/filepath"
 	"strings"
 
 	"github.com/jacob-delgado/workflow/internal/config"
 	"github.com/jacob-delgado/workflow/internal/credentials"
 	"github.com/jacob-delgado/workflow/internal/forge"
+	"github.com/jacob-delgado/workflow/internal/jiracli"
 	"github.com/jacob-delgado/workflow/internal/keychain"
 	"github.com/jacob-delgado/workflow/internal/proc"
+	"github.com/jacob-delgado/workflow/internal/workdirs"
 )
 
 // errNoToken is a token source that is set but gives nothing to send.
 var errNoToken = errors.New("no token")
+
+// errNoTokenConfigured is no source of the Jira token set at all.
+var errNoTokenConfigured = errors.New("no token configured")
+
+// ErrRepositoryChoseJira reports a jira.base_url a repository's file set:
+// jira-cli's token, which workflow did not keep for that address itself, is
+// never sent where a repository chose.
+var ErrRepositoryChoseJira = errors.New("jira.base_url comes from a repository's file, " +
+	"and a repository never chooses where jira-cli's token goes")
+
+// errNoJiraCLI is a machine with no configuration of jira-cli's to read: no
+// file where jira-cli reads one, or no absolute path to it.
+var errNoJiraCLI = errors.New("no configuration of jira-cli's")
+
+// errJiraCLINotUsed begins why jira-cli's token was not sent.
+var errJiraCLINotUsed = errors.New("jira-cli's token is not used")
 
 // errTokenCommandFailed is a token command that ran and gave no token.
 var errTokenCommandFailed = errors.New("the token command failed")
@@ -252,6 +273,184 @@ func commandFailure(program string, err error) error {
 	}
 
 	return fmt.Errorf("%w: %s; run it yourself to see why", errTokenCommandFailed, program)
+}
+
+// JiraCredential is settings as Jira's requests carry them: with the token
+// workflow finds for them by its own means, as ResolveToken finds it, one a
+// set source gives none of refused; or, where those find none at all, the
+// keychain keeping no item for the address, or, with no keychain, no source
+// being set, with jira-cli's, as jiraCLICredential finds it. Any other
+// failure, a keychain that cannot be read or a token command that fails, is
+// never answered with jira-cli's. Why jira-cli's is not sent, where it keeps
+// a configuration, is said after what workflow found; with none, nothing is.
+func (e Environment) JiraCredential(
+	ctx context.Context, settings config.Jira,
+) (config.Jira, credentials.Origin, error) {
+	token, origin, err := e.resolveSetToken(ctx, settings)
+	settings.Token = token
+
+	if !foundNone(settings, origin, err) {
+		return settings, origin, err
+	}
+
+	borrowed, borrowedOrigin, notUsed := e.jiraCLICredential(ctx, settings)
+
+	switch {
+	case notUsed == nil:
+		return borrowed, borrowedOrigin, nil
+	case errors.Is(notUsed, errNoJiraCLI):
+		return settings, origin, err
+	default:
+		return settings, origin, fmt.Errorf("%w; %w: %w", cmp.Or(err, errNoTokenConfigured), errJiraCLINotUsed, notUsed)
+	}
+}
+
+// foundNone reports workflow's own sources finding no token for settings'
+// Jira, as ResolveToken answered with origin and err: the keychain keeps no
+// item for the address, or, with no keychain, no source is set.
+func foundNone(settings config.Jira, origin credentials.Origin, err error) bool {
+	if err != nil {
+		return origin.Source == credentials.SourceKeychainItem &&
+			credentials.OutcomeOf(err) == credentials.OutcomeNotStored
+	}
+
+	return origin.Source == credentials.SourceNone && settings.Configured()
+}
+
+// jiraCLICredential is settings carrying the token jira-cli keeps for their
+// Jira, signed in as jira-cli signs in: beside its login by HTTP Basic, or
+// alone as Bearer, where workflow's own lookup found none. It is refused
+// where readJiraCLI finds no configuration of jira-cli's, or cannot read it;
+// where a repository's file chose the address; where jira-cli signs in to
+// another Jira or as workflow cannot; and where jiraCLIToken finds none.
+func (e Environment) jiraCLICredential(
+	ctx context.Context, settings config.Jira,
+) (config.Jira, credentials.Origin, error) {
+	read, err := e.readJiraCLI()
+	if err != nil {
+		return settings, credentials.Origin{}, err
+	}
+
+	if !settings.AddressFromHome {
+		return settings, credentials.Origin{}, ErrRepositoryChoseJira
+	}
+
+	auth, err := read.For(settings.BaseURL)
+	if err != nil {
+		return settings, credentials.Origin{}, err
+	}
+
+	token, origin, err := e.jiraCLIToken(ctx, read, auth)
+	if err != nil {
+		return settings, credentials.Origin{}, err
+	}
+
+	settings.Token, settings.User = token, ""
+	if auth.Basic {
+		settings.User = auth.Login
+	}
+
+	return settings, origin, nil
+}
+
+// readJiraCLI is jira-cli's configuration as jira-cli signs in with it here,
+// its variables over its file's keys. It is errNoJiraCLI where jira-cli
+// keeps no configuration, or none at an absolute path, since a relative one
+// would be read from wherever the command runs, a repository's working tree
+// say.
+func (e Environment) readJiraCLI() (jiracli.Config, error) {
+	path := jiracli.Path(e.Getenv, e.Home)
+	if !filepath.IsAbs(path) {
+		return jiracli.Config{}, errNoJiraCLI
+	}
+
+	read, err := jiracli.Read(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return jiracli.Config{}, errNoJiraCLI
+	}
+
+	if err != nil {
+		return jiracli.Config{}, err
+	}
+
+	return read.InEffect(e.Getenv), nil
+}
+
+// jiraCLIToken is the token jira-cli keeps for auth's login, and where, by
+// the keychain found here: where one keeps credentials, jira-cli's keyring
+// item alone, since workflow reads nothing else there; where the files do,
+// $JIRA_API_TOKEN, then the .netrc's machine for read's server and the
+// login. The keychain was found, and asked, for workflow's own token a
+// moment ago and is remembered, so finding it again fails only for a context
+// ended in between.
+func (e Environment) jiraCLIToken(
+	ctx context.Context, read jiracli.Config, auth jiracli.Auth,
+) (config.Secret, credentials.Origin, error) {
+	finding, err := e.Keychain.Find(ctx)
+	if err != nil {
+		return "", credentials.Origin{}, fmt.Errorf("finding the keychain: %w", err)
+	}
+
+	if credentials.StoreOf(finding) == config.CredentialStoreFiles {
+		return e.jiraCLIUnkept(read, auth)
+	}
+
+	return jiraCLIKept(ctx, finding, auth)
+}
+
+// jiraCLIKept is the token jira-cli's keyring item keeps for auth's login, in
+// the keychain finding found.
+func jiraCLIKept(
+	ctx context.Context, finding keychain.Finding, auth jiracli.Auth,
+) (config.Secret, credentials.Origin, error) {
+	origin := credentials.Origin{Source: credentials.SourceJiraCLIKeyring}
+
+	item, err := finding.JiraCLI(auth.Login)
+	if err != nil {
+		return "", origin, err
+	}
+
+	token, err := item.Read(ctx)
+	if err != nil {
+		return "", origin, fmt.Errorf("reading %s: %w", item.Where(), err)
+	}
+
+	return nonEmpty(token, origin)
+}
+
+// jiraCLIUnkept is the token jira-cli reads outside a keychain:
+// $JIRA_API_TOKEN, then the .netrc's machine for read's server and auth's
+// login, a .netrc at no absolute path read as none.
+func (e Environment) jiraCLIUnkept(read jiracli.Config, auth jiracli.Auth) (config.Secret, credentials.Origin, error) {
+	variable := credentials.Origin{Source: credentials.SourceJiraCLIVariable, Name: jiracli.TokenVariable}
+	if token := strings.TrimSpace(e.Getenv(jiracli.TokenVariable)); token != "" {
+		return config.Secret(token), variable, nil
+	}
+
+	path := jiracli.NetrcPath(e.Getenv, e.Home)
+	netrc := credentials.Origin{Source: credentials.SourceJiraCLINetrc, Name: workdirs.Shown(path, e.Home)}
+
+	if !filepath.IsAbs(path) {
+		return "", netrc, fmt.Errorf("$%s is not set, and %w at no absolute path", jiracli.TokenVariable,
+			jiracli.ErrNotInNetrc)
+	}
+
+	token, err := jiracli.NetrcToken(path, read.Server, auth.Login)
+	if err != nil {
+		return "", netrc, fmt.Errorf("$%s is not set, and %w", jiracli.TokenVariable, err)
+	}
+
+	return nonEmpty(token, netrc)
+}
+
+// nonEmpty is token from origin, trimmed, refused where it is empty.
+func nonEmpty(token string, origin credentials.Origin) (config.Secret, credentials.Origin, error) {
+	trimmed := strings.TrimSpace(token)
+	if trimmed == "" {
+		return "", origin, fmt.Errorf("%w from %s", errNoToken, origin)
+	}
+
+	return config.Secret(trimmed), origin, nil
 }
 
 // resolveSetToken finds the token a source the configuration sets gives, and

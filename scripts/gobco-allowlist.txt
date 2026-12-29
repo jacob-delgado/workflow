@@ -108,6 +108,14 @@ internal/config/layers.go readTrusted any 1 err == nil
 internal/jiracli/config.go readOpened any 1 err != nil
 internal/jiracli/config.go readOpened any 3 err != nil
 
+# jira-cli's token is looked for only once workflow's own was looked for in
+# the keychain found here, and found to be none, so the keychain is
+# remembered, and remembered Available where it keeps credentials: finding it
+# again, and asking it for jira-cli's item, fail only for a context that ends
+# between the two reads, which no test can time.
+internal/wiring/token.go Environment.jiraCLIToken any 1 err != nil
+internal/wiring/token.go jiraCLIKept any 1 err != nil
+
 # The interface with no terminal to take keys from: standard input is a file
 # that is none, and the process has no terminal of its own to open in its
 # place. Only a process with no controlling terminal reaches it, which a test

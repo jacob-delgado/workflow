@@ -79,7 +79,8 @@ func TestTransitionNeverForwardsTheJiraHost(t *testing.T) {
 			wantStatus: unprocessable,
 			want: "Jira has no token; keep it with `workflow secret set jira`, and a jira.headers value with " +
 				"`workflow secret set jira-header <Name>`, or, where there is no keychain, set jira.token, or check " +
-				"that jira.token_command or jira.token_env gives one",
+				"that jira.token_command or jira.token_env gives one; or keep jira-cli's token for the same Jira " +
+				"as the home file's jira.base_url",
 		},
 		"a base URL that is no address": {
 			err:        fmt.Errorf("reading https://%s: %w", jiraHost, config.ErrInvalidBaseURL),

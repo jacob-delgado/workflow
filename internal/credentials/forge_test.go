@@ -5,6 +5,7 @@ package credentials_test
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -51,7 +52,7 @@ func TestApplyUnderTheKeychainIgnoresTheForgeTokenAndLeavesItsCLI(t *testing.T) 
 // tokensSet is an environment setting every forge token variable but one,
 // which it sets empty, and nothing else.
 func tokensSet(name string) string {
-	if name == "GLAB_TOKEN" || !strings.HasSuffix(name, "_TOKEN") {
+	if name == "GLAB_TOKEN" || !slices.Contains(forge.TokenVariables(), name) {
 		return ""
 	}
 

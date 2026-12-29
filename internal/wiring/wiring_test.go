@@ -16,6 +16,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/config"
 	"github.com/jacob-delgado/workflow/internal/gitrepo"
 	"github.com/jacob-delgado/workflow/internal/gittest"
+	"github.com/jacob-delgado/workflow/internal/jiracli"
 	"github.com/jacob-delgado/workflow/internal/proc"
 	"github.com/jacob-delgado/workflow/internal/seams"
 	"github.com/jacob-delgado/workflow/internal/store"
@@ -96,10 +97,23 @@ func write(t *testing.T, path, contents string, mode os.FileMode) {
 
 // processEnvironment is the wiring's environment as this process holds it,
 // which these tests set with t.Setenv; call it after setting what it reads.
+// jira-cli's configuration is never the developer's own: unless a test sets
+// $JIRA_CONFIG_FILE, it names a file no test makes, so a Jira token found
+// nowhere is found nowhere on every machine.
 func processEnvironment() wiring.Environment {
 	home, _ := os.UserHomeDir()
 
-	return wiring.Environment{Home: home, Getenv: os.Getenv, StateDir: store.DefaultDir, LookPath: proc.LookPath}
+	return wiring.Environment{Home: home, Getenv: withoutJiraCLI, StateDir: store.DefaultDir, LookPath: proc.LookPath}
+}
+
+// withoutJiraCLI is os.Getenv, but for $JIRA_CONFIG_FILE, which names a file
+// no test makes unless a test set it.
+func withoutJiraCLI(name string) string {
+	if name == jiracli.ConfigVariable && os.Getenv(name) == "" {
+		return filepath.Join(os.TempDir(), "workflow-wiring-tests-no-jira-cli", ".config.yml")
+	}
+
+	return os.Getenv(name)
 }
 
 // wired is the seams Environment.Deps builds over cfg and where in this

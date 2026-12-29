@@ -32,6 +32,9 @@ const (
 // lookup is secret-tool's command that reads an item.
 const lookup = "lookup"
 
+// store is secret-tool's step that keeps an item, by its first argument.
+const store = "store"
+
 // secretService is a fake secret-tool a probe meets: it keeps what a store
 // hands it and reads it back, unless refusal makes every store fail with
 // those words, readBack answers every lookup instead, clearRefused fails the
@@ -55,7 +58,7 @@ func (s secretService) platform() keychain.Platform {
 		}
 
 		switch program.Args[0] {
-		case "store":
+		case store:
 			return s.store(program, input, &kept)
 		case lookup:
 			return []byte(cmp.Or(s.readBack, kept)), nil

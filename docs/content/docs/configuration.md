@@ -179,7 +179,7 @@ refused]({{< relref "/docs/faq#when-the-configuration-file-is-refused" >}}).
 | --- | --- | --- |
 | `version` | no | The file format's version, which `workflow config init` writes first. `"1"` is the only one this build reads; empty (the default) means the current one, and any other value is refused when the file loads rather than half-read against a format it was not written for. |
 | `jira.base_url` | for Jira as the tracker | Root URL of your Jira instance, e.g. `https://jira.example.com`. It must be https, or http only to this machine (`localhost` or a loopback address): every request carries the token and every `jira.headers` value. Leave it empty to use the forge's issues instead: the Issues pane then lists the open issues assigned to you on your forge. An address that is not an absolute `https` URL, or `http` to this machine, or that carries a username and password, is refused when the file loads, without quoting it. |
-| `jira.token` | where there is no keychain, one of these three, with `jira.base_url` | Personal access token. Where there is a keychain it is ignored, with a warning: the token is the [keychain item](#the-operating-systems-keychain) for `jira.base_url` alone. |
+| `jira.token` | where there is no keychain, one of these three, with `jira.base_url` | Personal access token. Where there is a keychain it is ignored, with a warning: the token is the [keychain item](#the-operating-systems-keychain) for `jira.base_url` alone. With no token of workflow's own, [jira-cli's](#jira-clis-token) for the same Jira is sent where it keeps one. |
 | `jira.token_command` | where there is no keychain, one of these three, with `jira.base_url` | A program that prints the token, e.g. `pass show jira/token`. Your home file's alone; see [Where it looks](#where-it-looks-and-what-wins). Ignored, never run, where there is a keychain. See below. |
 | `jira.token_env` | where there is no keychain, one of these three, with `jira.base_url` | An environment variable that holds the token. Your home file's alone, as `token_command` is. Ignored, never read, where there is a keychain. |
 | `jira.user` | no | Only for instances requiring HTTP Basic. See below. |
@@ -396,7 +396,9 @@ item kept for the forge's host, and from nowhere else. A `jira.token` in any
 `forge.token`, `$GITHUB_TOKEN`, `$GH_TOKEN`,
 `$GH_ENTERPRISE_TOKEN`, `$GITHUB_ENTERPRISE_TOKEN`, `$GITLAB_TOKEN`,
 `$GLAB_TOKEN` and `gh auth token` are ignored there: never read, never run,
-never moved and never refused. So is a `WORKFLOW_SLACK_API` naming an
+never moved and never refused. So are [jira-cli's](#jira-clis-token)
+`$JIRA_API_TOKEN` and `~/.netrc`: jira-cli's keyring item alone stands in for
+a Jira token the keychain does not keep. So is a `WORKFLOW_SLACK_API` naming an
 address off this machine. Each command that loads the configuration warns once on stderr
 of each it ignores, naming the key and the file it is in, never its value,
 `--quiet` or not, for example:
@@ -462,6 +464,59 @@ a home of its own, below):
 The file's own `token` wins when set, then `token_env`, then `token_command`.
 `workflow doctor --online` reports which source each credential came from,
 without ever printing the value.
+
+## jira-cli's token
+
+Where workflow finds no Jira token of its own, it sends the one
+[jira-cli](https://github.com/ankitpokhrel/jira-cli) keeps for the same Jira,
+so a machine already signed in with `jira init` needs nothing more. "Of its
+own" means: where there is a keychain, the keychain keeps no item for
+`jira.base_url`; where there is none, `jira.token`, `jira.token_env` and
+`jira.token_command` are all unset. Any other failure is reported as it
+always was, never answered with jira-cli's token: a keychain that cannot be
+read or is locked, a `token_command` that fails, a `token_env` naming an empty
+variable.
+
+workflow reads jira-cli's configuration where jira-cli does —
+`$JIRA_CONFIG_FILE`, else `.jira/.config.yml` under `$XDG_CONFIG_HOME`, else
+`~/.config/.jira/.config.yml` — and takes from it `server`, `login` and
+`auth_type` alone, each with `$JIRA_SERVER`, `$JIRA_LOGIN` or
+`$JIRA_AUTH_TYPE` in its place where that variable is set, as jira-cli reads
+them. Its token is then where jira-cli keeps it:
+
+| Where credentials are kept | jira-cli's token is read from |
+| --- | --- |
+| a keychain (macOS, or Linux with a Secret Service) | jira-cli's keyring item alone: service `jira-cli`, account the login, as go-keyring keeps it. `$JIRA_API_TOKEN` and `~/.netrc` are ignored, the variable with a warning. |
+| no keychain | `$JIRA_API_TOKEN`, then the `~/.netrc` (or `$NETRC`) machine for jira-cli's server and login |
+
+It is sent only:
+
+- to the Jira jira-cli signs in to: its server, `$JIRA_SERVER` where that is
+  set, must be the same scheme, host and port as `jira.base_url`, trailing
+  slashes and a default port aside;
+- where `jira.base_url` is your home file's. A repository's `.workflow.json`
+  that sets another address never has jira-cli's token sent, even where
+  that address is jira-cli's server, since a repository never chooses where
+  a credential goes. One that repeats the home file's address, trailing
+  slashes aside, changes nothing: the home file chose it;
+- as jira-cli sends it: with `auth_type: bearer` as a Bearer token, and with
+  `basic`, or none, as HTTP Basic beside jira-cli's login, whatever
+  `jira.user` says. A client certificate (`mtls`) is not sent at all.
+
+jira-cli's configuration and `.netrc` are read as untrusted input: a link, a
+file larger than 1 MiB, or one another user owns or others may write is
+refused, and no message quotes what one holds. Where jira-cli's token is not
+sent for any of these reasons, the "no Jira token" error, and `workflow
+doctor --online`'s `jira` row, say why after what workflow found of its own:
+for example `no token configured; jira-cli's token is not used: jira-cli signs
+in to another Jira than jira.base_url`. `workflow doctor --online` names the
+source as `jira-cli's keyring item`, `jira-cli's JIRA_API_TOKEN environment
+variable` or `jira-cli's machine in ~/.netrc`, never the token.
+
+Offline, `workflow doctor` and the terminal's status read nothing of
+jira-cli's, so where there is no keychain and no source of workflow's own is
+set they still name `jira.token` missing; `workflow doctor --online` is the
+check that asks.
 
 The Jira token is found the first time a command needs Jira, so one that never
 reaches it, such as `workflow reviews`, never runs its token command or reads

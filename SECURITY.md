@@ -112,9 +112,16 @@ In scope:
   `messaging.webhook` names; no file, variable or program, `gh` and `glab`
   among them, is read for one. A repository's file never chooses the address
   a credential typed is kept for: `workflow secret set` and Settings refuse
-  one typed, in a repository, for an address other than the home file's. No
-  configuration file is read that another user owns or that others may
-  write. A way around any of these is a security bug.
+  one typed, in a repository, for an address other than the home file's.
+  With no Jira token of workflow's own, jira-cli's is sent in its place, and
+  only to the Jira jira-cli signs in to, its server, `$JIRA_SERVER` where
+  that is set, the same scheme, host and port as the home file's
+  `jira.base_url`, never to another address a repository's file sets: its
+  keyring item alone where there is a keychain, else `$JIRA_API_TOKEN` or
+  the `.netrc` machine for that server and its login. No configuration file
+  is read that another user owns or that others may write, jira-cli's and a
+  `.netrc` among them, nor jira-cli's through a link. A way around any of
+  these is a security bug.
 - The forge's own CLI. Where `gh` or `glab` carries the forge's requests, it
   runs with every token variable empty, so its own login alone signs them,
   and is sent to the repository's host. Each follows a forge's redirect
@@ -202,7 +209,9 @@ or a coding agent such as Claude Code. Such a program can:
   the environment variable or the program's output the credential comes from.
   `gh` and `glab` keep their login in a store of their own, and carry
   workflow's forge requests where no token is kept, so it can run them as
-  workflow does.
+  workflow does; jira-cli's token, which workflow sends where it keeps no
+  Jira token, is in jira-cli's keyring item, `$JIRA_API_TOKEN` or `~/.netrc`
+  for it to read too.
 - **Watch the requests.** It can point `HTTPS_PROXY` at a proxy of its own, or
   `SSL_CERT_FILE` or `SSL_CERT_DIR` at certificates it chose, for the
   workflow it starts.
