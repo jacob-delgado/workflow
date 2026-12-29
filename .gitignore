@@ -54,13 +54,14 @@ tmp/
 # --- Claude Code ---
 # Per-machine settings and session state, such as settings.local.json and
 # scheduled_tasks.lock, stay out; the project's own settings, the hook that
-# sets a cloud session up, and the skills lanes load are the project's. A
-# .claude/ below the root, which Claude Code makes when started there, stays
-# out whole: `.claude/*` holds at the root alone.
+# sets a cloud session up, the skills lanes load and the saved workflows are
+# the project's. A .claude/ below the root, which Claude Code makes when
+# started there, stays out whole: `.claude/*` holds at the root alone.
 .claude/*
 !.claude/settings.json
 !.claude/hooks/
 !.claude/skills/
+!.claude/workflows/
 */**/.claude/
 CLAUDE.local.md
 
