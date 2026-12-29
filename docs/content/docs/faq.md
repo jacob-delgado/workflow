@@ -17,6 +17,7 @@ that holds the detail.
 [When the configuration file is refused](#when-the-configuration-file-is-refused) ·
 [Credentials and the keychain](#credentials-and-the-keychain) ·
 [Jira](#jira) ·
+[Confluence](#confluence) ·
 [Branches, commits and hooks](#branches-commits-and-hooks) ·
 [Git forge (GitHub and GitLab)](#git-forge-github-and-gitlab) ·
 [Slack and other chat services](#slack-and-other-chat-services) ·
@@ -237,13 +238,14 @@ the tokens safe]({{< relref "/docs/configuration#keeping-the-tokens-safe" >}}).
 
 ### My repository's `.workflow.json` is refused with "only the home directory's file may set it". Why?
 
-Three settings run a program or read your environment: `jira.token_command`,
-`jira.token_env` and `taskwarrior.program`. A repository's file is part of a
-working tree you may have cloned from anyone, so only your home file may set
-them. Any other file that sets one is refused when it loads, and so is the
-current directory's file outside a repository; where there is a keychain, a
-`jira.token_command` or `jira.token_env` there is ignored with a warning
-instead, as every source of the Jira token in a file is. Where there is no
+Five settings run a program or read your environment: `jira.token_command`,
+`jira.token_env`, `confluence.token_command`, `confluence.token_env` and
+`taskwarrior.program`. A repository's file is part of a working tree you may
+have cloned from anyone, so only your home file may set them. Any other file
+that sets one is refused when it loads, and so is the current directory's
+file outside a repository; where there is a keychain, a `token_command` or
+`token_env` there, Jira's or Confluence's, is ignored with a warning instead,
+as every source of either token in a file is. Where there is no
 keychain, a repository's file over your home file may not set what a post is
 sent with either, `messaging.webhook_url` or a Slack user token's secrets,
 since a post carries what your Jira says of an issue and a webhook's URL is
@@ -268,7 +270,11 @@ Where there is none, workflow takes the first of three sources: `jira.token`
 in the file, then the environment variable `jira.token_env` names, then the
 output of `jira.token_command`, which runs directly with no shell. With no
 Jira token of its own, workflow sends [jira-cli's](#can-workflow-use-the-jira-token-jira-cli-already-keeps)
-for the same Jira. For the **forge**, where there is a keychain, it is the keychain item for the forge's
+for the same Jira. For **Confluence**, it is the same with
+`confluence.token`, `confluence.token_env` and `confluence.token_command`:
+the keychain item for `confluence.base_url` alone where there is a keychain
+(`workflow secret set confluence`), else the first of the three, and never
+another program's token. For the **forge**, where there is a keychain, it is the keychain item for the forge's
 host alone (`workflow secret set forge`); where there is none, the
 order is the environment (`$GITHUB_TOKEN` or `$GH_TOKEN` for github.com,
 `$GITLAB_TOKEN` or `$GLAB_TOKEN` for gitlab.com or the host `$GITLAB_HOST` (or
@@ -316,7 +322,9 @@ token]({{< relref "/docs/configuration#jira-clis-token" >}}).
 
 A credential is inherited only by the address it was written for. A repository's
 file that changes `jira.base_url` does not inherit the home file's `jira.token`,
-`token_command`, `token_env` or `headers`. One that changes `forge.host` does
+`token_command`, `token_env` or `headers`, and one that changes
+`confluence.base_url` does not inherit any of the Confluence token's sources.
+One that changes `forge.host` does
 not inherit `forge.token`, and one that changes `messaging.kind` does not
 inherit the webhook or the Slack user token. This keeps a cloned repository from
 sending your token to an address of its choosing; with no token, a Jira call
@@ -492,6 +500,39 @@ fields is refused on the command line with `moving PROJ-7 to Done asks for
 Resolution; change its status with t in the interface or Change status on the
 web, whose forms ask for them`. Both exit with status 4. See [Using workflow:
 Pick up an issue]({{< relref "/docs/usage#pick-up-an-issue" >}}).
+
+## Confluence
+
+### Which Confluence token do I need, and what can workflow do with it?
+
+A personal access token from Confluence Data Center: your avatar menu →
+**Settings** → **Personal Access Tokens**. Keep it with `workflow secret set
+confluence`, with your instance's URL in `confluence.base_url`; workflow sends
+it as a bearer token to that address alone. workflow only reads Confluence:
+`workflow confluence search` searches by CQL, `workflow confluence page` reads
+a page as plain text, and `workflow mcp` offers a coding agent the same two
+reads. It writes nothing there, and it can read only what the token's owner
+can. `workflow doctor --online` says whom Confluence knows the token as. See
+[Configuration: Confluence token (Data
+Center)]({{< relref "/docs/configuration#confluence-token-data-center" >}}).
+
+### Why is a link to a Confluence page refused?
+
+A page is named by its id or by a link to it on `confluence.base_url`'s own
+scheme, host and port, under its context path. A link to any other host is
+refused before anything is sent, naming no host, so the token is never sent
+anywhere but its own Confluence: a link in an issue, a comment or a page can
+come from anyone. A link that names no page, such as a space's home or a
+search, is refused too. Give the page's id, which its **Page Information**
+shows, or a link from your own Confluence.
+
+### Why doesn't workflow use the Confluence token another tool already keeps?
+
+Because a token found in another program's files is sent wherever that
+program's configuration says, and workflow cannot tell whom that address
+belongs to. workflow reads the Confluence token only from its own keychain
+item for `confluence.base_url`, or, where there is no keychain, from its own
+three keys. Keep the token once with `workflow secret set confluence`.
 
 ## Branches, commits and hooks
 

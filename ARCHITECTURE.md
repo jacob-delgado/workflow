@@ -205,6 +205,7 @@ HTTP transport and one subprocess seam.
 | Package | Responsibility |
 | --- | --- |
 | `internal/jira` | Jira Data Center REST v2 — search, read, transition, comment, assign, log work, link a PR, whoami, Markdown to wiki markup |
+| `internal/confluence` | Confluence Data Center REST, read alone — whom the token signs in as, search by CQL a bounded page at a time, read a page; a page named by its id or a link on the configured host; the storage format as plain text, by the standard library |
 | `internal/forge` | GitHub / GitLab — remotes, tokens, pull/merge requests and their templates, CI status, review requests, forge-native issues |
 | `internal/messaging` | Team announcements — Slack (rotating user token or webhook), Teams, Discord, plain webhook |
 | `internal/slackauth` | Keeps a Slack user token posting: refreshes it, keeps each pair in the keychain or the file, under a lock |

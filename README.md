@@ -87,8 +87,8 @@ home directory. **A file found there is layered over the one in your home
 directory**, setting by setting, so a repository's file holds only what that
 repository changes — `{"jira": {"project": "OSS"}}`, say — and inherits the
 rest, tokens included, without a copy of them. A token goes only where it was
-written for: a repository's file that points Jira, the forge or the messaging
-service somewhere else inherits none of your home file's credentials for it.
+written for: a repository's file that points Jira, Confluence, the forge or the
+messaging service somewhere else inherits none of your home file's credentials for it.
 
 workflow keeps a little state between sessions on disk, never a secret;
 [What is kept between sessions][kept] says what, where, and how to turn it off.
@@ -114,6 +114,15 @@ carry the gateway's own token or headers with `jira.token_command` (ignored
 where there is a keychain) and `jira.headers`.
 
 [sso]: https://jacob-delgado.github.io/workflow/docs/configuration/
+
+### Confluence token (Data Center), to read pages
+
+Optional: workflow only reads Confluence, from `workflow confluence search`,
+`workflow confluence page` and the tools `workflow mcp` offers an agent. Make
+a personal access token from your avatar menu → **Settings** → **Personal
+Access Tokens**, set `confluence.base_url` to your instance's URL, and keep
+the token with `workflow secret set confluence`. It is sent as a bearer token
+to that address alone, and a link to a page on any other host is refused.
 
 ### Messaging: Slack, Teams, Discord or a plain webhook
 
