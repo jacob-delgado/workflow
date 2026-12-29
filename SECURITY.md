@@ -73,8 +73,8 @@ In scope:
   the tab had not yet forgotten and everything typed into it.
 - The published release binaries and their checksums and attestations, and
   the Homebrew formula written from them.
-- Credential handling in particular — anything that writes a Jira, forge or
-  messaging credential (a token, or a webhook URL, which is itself the
+- Credential handling in particular — anything that writes a Jira, Confluence,
+  forge or messaging credential (a token, or a webhook URL, which is itself the
   credential) somewhere it should not go, logs one, or prints one unmasked, is
   a security bug. `.workflow.json` is written `0600`, `workflow config init`
   and the first run warn when git would not ignore it, and every code path
@@ -98,17 +98,18 @@ In scope:
 - The configuration's trust boundary. A `.workflow.json` in a repository, or in
   the current directory outside one, may have come from anyone, so it may not
   set what runs a program or reads the environment (`jira.token_command`,
-  `jira.token_env`, `taskwarrior.program`), nor switch the store, and with it
-  the audit, off, or on over the home file's off (`store.disabled`), nor, over
-  a home file where no
-  keychain keeps credentials, what a post is sent with (a webhook's URL or a
-  Slack user token's secrets), and inherits no home credential for an
+  `jira.token_env`, `confluence.token_command`, `confluence.token_env`,
+  `taskwarrior.program`), nor switch the store, and with it the audit, off, or
+  on over the home file's off (`store.disabled`), nor, over a home file where
+  no keychain keeps credentials, what a post is sent with (a webhook's URL or
+  a Slack user token's secrets), and inherits no home credential for an
   address it moves; only `~/.workflow.json` may. Each file is read one
   way alone: a key an object names twice, or spells in another letter case
   than the configuration's, is refused, and so is text holding a control
   character a terminal would obey. Where there is a keychain, every
   credential is its keychain item alone: the Jira token the item for its
-  address, each `jira.headers` value the item for its address and name,
+  address, each `jira.headers` value the item for its address and name, the
+  Confluence token the item for `confluence.base_url`,
   Slack's secrets the item `workflow-slack`, sent to Slack or to this machine
   alone, the forge token the item for its host, and a webhook's URL the item
   `messaging.webhook` names; no file, variable or program, `gh` and `glab`
@@ -124,6 +125,20 @@ In scope:
   is read that another user owns or that others may write, jira-cli's and a
   `.netrc` among them, nor jira-cli's through a link. A way around any of
   these is a security bug.
+- Confluence. workflow reads Confluence Data Center and writes nothing
+  there. Its token is sent as a bearer token to `confluence.base_url` alone,
+  over a client that follows no redirect, and no other program's Confluence
+  token is ever read. A page is named by its id, or by a link on that
+  address's own scheme, host and port, under its path; a link to any other
+  is refused before anything is sent, naming no host. An answer is read to
+  at most 2 MiB, a page to 8 MiB, and a page's text to 100,000 characters;
+  its storage format is read as text by the standard library, and nothing it
+  links to is fetched. Every title, page and reason Confluence answers is
+  other people's text, which `workflow mcp` marks untrusted for an agent: a
+  page can ask an agent to copy what it read into a comment others see,
+  which the `notify` tier allows (see `docs/content/docs/mcp.md`). A way for
+  the token to reach another host, or for a page to make workflow fetch
+  anything, is a security bug.
 - The forge's own CLI. Where `gh` or `glab` carries the forge's requests, it
   runs with every token variable empty, so its own login alone signs them,
   and is sent to the repository's host. Each follows a forge's redirect

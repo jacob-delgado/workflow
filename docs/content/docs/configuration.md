@@ -83,6 +83,7 @@ credentials with it:
 | Section | Address | Credentials not inherited once the address changes |
 | --- | --- | --- |
 | `jira` | `base_url` | `token`, `token_command`, `token_env`, `headers` |
+| `confluence` | `base_url` | `token`, `token_command`, `token_env` |
 | `forge` | `host` | `token` |
 | `messaging` | `kind` | `webhook_url` and the Slack user token (`client_id`, `refresh_token`, `access_token`, `expires_at`) |
 
@@ -104,17 +105,18 @@ shown, so a repository could otherwise send it anywhere unseen. Set them in
 `~/.workflow.json`. With no home file, the repository's file is the whole
 configuration and may set them.
 
-**Only your home file may run a program or read the environment.** Three
-settings do: `jira.token_command` runs a program, `jira.token_env` reads an
-environment variable and sends what it holds to Jira, and `taskwarrior.program`
+**Only your home file may run a program or read the environment.** Five
+settings do: `jira.token_command` and `confluence.token_command` run a
+program, `jira.token_env` and `confluence.token_env` read an environment
+variable and send what it holds to Jira or Confluence, and `taskwarrior.program`
 names the program run as [Taskwarrior](https://taskwarrior.org). A file found in
 or above the current directory — a repository's, or the current directory's
 outside one — that sets any of them to anything but empty is refused when it
 loads, with an error naming the file and the setting, and a save that would
 write one there is refused the same way. Set them in `~/.workflow.json`, which
 the repository's file layers over. Where there is a keychain, a repository's
-`jira.token_command` or `jira.token_env` is not refused but
-[ignored](#where-credentials-live), as every source of the Jira token in a file
+`token_command` or `token_env`, Jira's or Confluence's, is not refused but
+[ignored](#where-credentials-live), as every source of either token in a file
 is there, with a warning.
 
 **Only your home file may switch the store off.** The store keeps the record
@@ -261,6 +263,28 @@ Leave `jira.user` empty to authenticate with that token as a bearer token, which
 is what Data Center expects. Set `jira.user` only if your instance requires HTTP
 Basic authentication, in which case the token is used as the password.
 `workflow doctor` reports which of the two modes is in effect.
+
+## Confluence token (Data Center)
+
+workflow reads Confluence and never writes it: `workflow confluence search`
+and `workflow confluence page`, and the `confluence_search` and `page_read`
+tools [`workflow mcp`]({{< relref "/docs/mcp" >}}) offers a coding agent.
+
+1. Sign in to your Confluence instance in a browser.
+2. Open your avatar menu → **Settings** → **Personal Access Tokens**.
+3. Create a token, with an expiry, and keep it with
+   `workflow secret set confluence`, which asks for it, with your instance's
+   URL in `confluence.base_url` (its context path too, if it has one).
+
+The token is sent as a bearer token, `Authorization: Bearer`, to
+`confluence.base_url` alone; there is no user and no headers for it, and no
+other program's Confluence token is ever sent in its place. The token reads
+what you can read: a space you cannot see in the browser stays out of reach.
+A page is named by its id or by a link to it on `confluence.base_url`'s own
+host; a link to any other host is refused before anything is sent, so the
+token goes nowhere but its own Confluence. `workflow doctor --online` asks
+Confluence whom the token signs in as, and names where the token was read
+from.
 
 ## Jira behind single sign-on (Azure AD / Office 365, and others)
 
@@ -1710,8 +1734,8 @@ in which case the store keeps nothing and says nothing.
   replace. Your home file may be one, as a dotfiles checkout makes it.
 - `workflow config init` warns when the file is not ignored by git; add it to
   `.gitignore`.
-- `workflow config show` masks every credential — Jira, Slack, the webhook URL
-  and the forge token — printing only the last four characters so you can tell
+- `workflow config show` masks every credential — Jira, Confluence, Slack,
+  the webhook URL and the forge token — printing only the last four characters so you can tell
   two apart, and none of one shorter than sixteen, such as a gateway's header
   value, where four would give too much of it away.
 
