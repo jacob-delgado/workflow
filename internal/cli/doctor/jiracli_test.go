@@ -28,12 +28,12 @@ import (
 const jiraCLIToken = "jira-cli-doctor-token-8181"
 
 // jiraAccepting is a Jira that answers myself for a request carrying
-// authorization alone, recording that one did.
-func jiraAccepting(t *testing.T, authorization string, accepted *atomic.Bool) string {
+// jira-cli's token as Bearer alone, recording that one did.
+func jiraAccepting(t *testing.T, accepted *atomic.Bool) string {
 	t.Helper()
 
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		if request.Header.Get("Authorization") != authorization {
+		if request.Header.Get("Authorization") != "Bearer "+jiraCLIToken {
 			writer.WriteHeader(http.StatusUnauthorized)
 
 			return
@@ -122,7 +122,7 @@ func TestDoctorOnlineAsksJiraWithJiraCLIsKeyringItem(t *testing.T) {
 	// Arrange
 	var accepted atomic.Bool
 
-	jiraURL := jiraAccepting(t, "Bearer "+jiraCLIToken, &accepted)
+	jiraURL := jiraAccepting(t, &accepted)
 	home := jiraCLIHome(t, jiraURL, jiraURL)
 	state := t.TempDir()
 	requests := filepath.Join(state, "requests.log")
@@ -149,7 +149,7 @@ func TestDoctorOnlineWithNoKeychainAsksJiraWithJiraCLIsVariable(t *testing.T) {
 	// Arrange
 	var accepted atomic.Bool
 
-	jiraURL := jiraAccepting(t, "Bearer "+jiraCLIToken, &accepted)
+	jiraURL := jiraAccepting(t, &accepted)
 	home := jiraCLIHome(t, jiraURL, jiraURL)
 	clitest.SetVariable(t, "JIRA_API_TOKEN", jiraCLIToken)
 	state := t.TempDir()
@@ -175,7 +175,7 @@ func TestDoctorOnlineSaysWhyJiraCLIsTokenIsNotSentToAnotherJira(t *testing.T) {
 	// Arrange
 	var accepted atomic.Bool
 
-	jiraURL := jiraAccepting(t, "Bearer "+jiraCLIToken, &accepted)
+	jiraURL := jiraAccepting(t, &accepted)
 	home := jiraCLIHome(t, jiraURL, "https://jira.other.example")
 	clitest.SetVariable(t, "JIRA_API_TOKEN", jiraCLIToken)
 
@@ -216,5 +216,90 @@ func TestDoctorUnderTheKeychainWarnsThatJiraCLIsVariableIsIgnored(t *testing.T) 
 
 	if shownAnywhere(t, printed) {
 		t.Errorf("jira-cli's token was shown:\n%s", printed.Stdout+printed.Stderr)
+	}
+}
+
+func TestDoctorJSONOnlineNamesJiraCLIsKeyringItemAsTheSource(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	var accepted atomic.Bool
+
+	jiraURL := jiraAccepting(t, &accepted)
+	home := jiraCLIHome(t, jiraURL, jiraURL)
+	where := clitest.Place{Dir: home, Home: home, Keychain: keyringKeepingJiraCLIs()}
+
+	// Act
+	printed, _ := clitest.RunStreamsAt(t, where, clitest.UnusedPrompt(t), "doctor", "--json", "--online")
+
+	// Assert
+	result := credentialResultIn(decodeReport(t, printed.Stdout), jiraService)
+	if !accepted.Load() || result["source"] != "jira_cli_keyring" {
+		t.Errorf("Jira's result = %v, Jira accepted %t; want its source jira_cli_keyring", result, accepted.Load())
+	}
+
+	if shownAnywhere(t, printed) {
+		t.Errorf("jira-cli's token was shown:\n%s", printed.Stdout)
+	}
+}
+
+func TestDoctorJSONOnlineNamesEachJiraTokenSource(t *testing.T) {
+	t.Parallel()
+
+	cases := map[string]struct {
+		jira       string
+		variable   string
+		wantSource string
+	}{
+		"the file":           {jira: `"token": "jira-token-for-tests"`, wantSource: "file"},
+		"a variable":         {jira: `"token_env": "WORKFLOW_JIRA"`, variable: "WORKFLOW_JIRA", wantSource: "variable"},
+		"a program":          {jira: `"token_command": "echo jira-token-for-tests"`, wantSource: "program"},
+		"none, nor jira-cli": {wantSource: "none"},
+	}
+
+	for name, tt := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			// Arrange
+			home := t.TempDir()
+			jiraURL := clitest.WorkingJira(t)
+			settings := `"base_url": "` + jiraURL + `"`
+
+			if tt.jira != "" {
+				settings += ", " + tt.jira
+			}
+
+			clitest.WriteFile(t, home, `{"jira": {`+settings+`}, `+clitest.SlackWebhook+`}`)
+
+			if tt.variable != "" {
+				clitest.SetVariable(t, tt.variable, "jira-token-for-tests")
+			}
+
+			// Act
+			printed, _ := clitest.RunStreamsAt(t, clitest.Place{Dir: home, Home: home}, clitest.UnusedPrompt(t),
+				"doctor", "--json", "--online")
+
+			// Assert
+			if source := credentialResultIn(decodeReport(t, printed.Stdout), jiraService)["source"]; source != tt.wantSource {
+				t.Errorf("Jira's source = %v, want %s:\n%s", source, tt.wantSource, printed.Stdout)
+			}
+		})
+	}
+}
+
+func TestDoctorJSONOnlineNamesNoSourceBesideAnotherService(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	dir := t.TempDir()
+	clitest.WriteConfigFor(t, dir, clitest.WorkingJira(t))
+
+	// Act
+	output, _ := clitest.Run(t, dir, "doctor", "--json", "--online")
+
+	// Assert
+	if source, said := credentialResultIn(decodeReport(t, output), messagingService)["source"]; said {
+		t.Errorf("the messaging result names source %v, want none: source is Jira's alone:\n%s", source, output)
 	}
 }

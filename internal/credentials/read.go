@@ -58,6 +58,23 @@ func (o Origin) String() string {
 	}[o.Source]
 }
 
+// Spelled is the source as doctor's JSON spells it: none, keychain_item,
+// file, variable, program, jira_cli_keyring, jira_cli_variable or
+// jira_cli_netrc. A map keyed by every Source, so exhaustive names one added
+// later until it is spelled here.
+func (s Source) Spelled() string {
+	return map[Source]string{
+		SourceNone:            "none",
+		SourceKeychainItem:    "keychain_item",
+		SourceFile:            "file",
+		SourceVariable:        "variable",
+		SourceProgram:         "program",
+		SourceJiraCLIKeyring:  "jira_cli_keyring",
+		SourceJiraCLIVariable: "jira_cli_variable",
+		SourceJiraCLINetrc:    "jira_cli_netrc",
+	}[s]
+}
+
 // Outcome is what a read of a keychain item found.
 type Outcome int
 

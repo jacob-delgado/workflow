@@ -92,3 +92,29 @@ func TestJiraCLIsSourcesAreNamedForWhoseTheyAre(t *testing.T) {
 		})
 	}
 }
+
+func TestEachSourceIsSpelledForDoctorsJSON(t *testing.T) {
+	t.Parallel()
+
+	cases := map[credentials.Source]string{
+		credentials.SourceNone:            "none",
+		credentials.SourceKeychainItem:    "keychain_item",
+		credentials.SourceFile:            "file",
+		credentials.SourceVariable:        "variable",
+		credentials.SourceProgram:         "program",
+		credentials.SourceJiraCLIKeyring:  "jira_cli_keyring",
+		credentials.SourceJiraCLIVariable: "jira_cli_variable",
+		credentials.SourceJiraCLINetrc:    "jira_cli_netrc",
+	}
+
+	for source, want := range cases {
+		t.Run(want, func(t *testing.T) {
+			t.Parallel()
+
+			// Act & Assert
+			if got := source.Spelled(); got != want {
+				t.Errorf("Spelled = %q, want %q", got, want)
+			}
+		})
+	}
+}
