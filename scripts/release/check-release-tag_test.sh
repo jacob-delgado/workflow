@@ -5,8 +5,9 @@
 # tags a commit, checks that commit out and runs the script with the ref
 # GitHub would hand it. A release-please release on main passes; a tag on a
 # commit main does not hold, a tag the manifest does not name, a tag on a
-# commit with no manifest, a branch, a tag name that is no version and a tag
-# that names another commit are refused, each naming why.
+# commit with no manifest, a tag at a later commit than the one that released
+# its version, a branch, a tag name that is no version and a tag that names
+# another commit are refused, each naming why.
 #
 # Usage:
 #   scripts/release/check-release-tag_test.sh
@@ -109,6 +110,16 @@ quiet_git -C "${no_manifest}" update-ref refs/remotes/origin/main HEAD
 quiet_git -C "${no_manifest}" tag v1.4.0
 expect_output 1 "a tag on a commit with no manifest" "has no .release-please-manifest.json" \
   check "${no_manifest}" refs/tags/v1.4.0
+
+# A tag at a later commit of main whose manifest still holds the version: the
+# commit after the release's names its version too, but did not release it.
+after_release="${workdir}/after-release"
+repository "${after_release}" 1.4.0
+quiet_git -C "${after_release}" commit --allow-empty -m "fix: after the release"
+quiet_git -C "${after_release}" update-ref refs/remotes/origin/main HEAD
+quiet_git -C "${after_release}" tag v1.4.0
+expect_output 1 "a tag at a commit after the one that released its version" "did not release 1.4.0" \
+  check "${after_release}" refs/tags/v1.4.0
 
 no_main="${workdir}/no-main"
 repository "${no_main}" 1.4.0

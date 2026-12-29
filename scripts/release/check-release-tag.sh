@@ -20,7 +20,9 @@
 #   - the tag names the commit checked out;
 #   - main holds that commit, so it went through review and CI to get there;
 #   - .release-please-manifest.json at that commit holds the tag's version,
-#     so the tag is the release that commit was made for.
+#     and at its parent does not, so the commit is the one that released that
+#     version, release-please's merge, and not a later commit of main whose
+#     manifest still holds it.
 #
 # A published release cannot be taken back, so anything less stops the run.
 #
@@ -35,6 +37,13 @@ set -euo pipefail
 readonly manifest=".release-please-manifest.json"
 readonly main_ref="refs/remotes/origin/main"
 readonly ref="${GITHUB_REF:?GITHUB_REF is required}"
+
+# version_in prints the version a manifest's JSON holds for the repository,
+# or nothing.
+#   version_in <manifest json>
+version_in() {
+  sed -n -E 's/.*"\."[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' <<<"$1"
+}
 
 # refuse says why the ref is no release, and stops the run.
 refuse() {
@@ -61,9 +70,18 @@ fi
 if ! manifest_json="$(git show "${head}:${manifest}" 2>/dev/null)"; then
   refuse "${head} has no ${manifest}, so ${tag} is no release-please release"
 fi
-manifest_version="$(sed -n -E 's/.*"\."[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' <<<"${manifest_json}")"
+manifest_version="$(version_in "${manifest_json}")"
 if [[ "v${manifest_version}" != "${tag}" ]]; then
   refuse "${manifest} holds ${manifest_version:-no version} at ${head}, not ${tag#v}"
+fi
+
+# Every commit after the release's holds its version too, until the next
+# release, so the version is set by the commit itself: its parent's manifest,
+# where it has a parent and one, holds another.
+parent_json="$(git show "${head}^:${manifest}" 2>/dev/null || true)"
+parent_version="$(version_in "${parent_json}")"
+if [[ "v${parent_version}" == "${tag}" ]]; then
+  refuse "${head} did not release ${tag#v}: ${manifest} held it already at its parent"
 fi
 
 echo "check-release-tag: ${tag} is a release of main, at ${head}."
