@@ -70,3 +70,25 @@ mise_pins() {
     tools && /^[^#].*=/ { pin($0) }
   '
 }
+
+# package_manager_pins prints "@yarnpkg/cli-dist version" for the Yarn a
+# package.json's packageManager names, which corepack downloads as that npm
+# package and runs in every install.
+package_manager_pins() {
+  sed -n -E 's/^[[:space:]]*"packageManager":[[:space:]]*"yarn@([0-9][^"+]*)(\+[^"]*)?".*/@yarnpkg\/cli-dist \1/p'
+}
+
+# action_pins prints "owner/repo commit tag" for each action a workflow pins
+# by its full commit, the tag the comment after it names: an action at a
+# path of its repository is the repository's.
+action_pins() {
+  sed -n -E 's/^[[:space:]-]*uses:[[:space:]]*([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)(\/[^@[:space:]]*)?@([0-9a-f]{40})[[:space:]]+#[[:space:]]*([^[:space:]]+).*/\1 \3 \4/p' \
+    | sort -u
+}
+
+# image_pins prints "image digest" for each image from mcr.microsoft.com a
+# file pins by digest, as the devcontainer and the end-to-end jobs do.
+image_pins() {
+  grep -oE 'mcr\.microsoft\.com/[a-z0-9._/-]+(:[A-Za-z0-9._-]+)?@sha256:[0-9a-f]{64}' \
+    | sed -E 's/^([^:@]+)(:[^@]*)?@(sha256:[0-9a-f]{64})$/\1 \3/' | sort -u || true
+}
