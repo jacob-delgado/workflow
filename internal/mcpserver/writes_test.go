@@ -5,6 +5,7 @@ package mcpserver_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -342,5 +343,33 @@ func waitFor(t *testing.T, ready <-chan struct{}, what string) {
 	case <-ready:
 	case <-time.After(10 * time.Second):
 		t.Fatalf("waited ten seconds for %s", what)
+	}
+}
+
+func TestIssueStatusChangeAsksForTheToStatusOfAChange(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	session := serve(t, writingDeps(&writes{}))
+
+	// Act
+	schema := offeredTool(t, session, toolStatusChange).InputSchema
+
+	// Assert
+	var described struct {
+		Properties map[string]struct {
+			Description string `json:"description"`
+		} `json:"properties"`
+	}
+
+	encoded, err := json.Marshal(schema)
+	if err == nil {
+		err = json.Unmarshal(encoded, &described)
+	}
+
+	about := described.Properties[statusArg].Description
+	if err != nil || !strings.Contains(about, "to_status") || !strings.Contains(about, "not its name") {
+		t.Errorf("%s's %s = %q (%v), want it named as a change's to_status, not its name", toolStatusChange,
+			statusArg, about, err)
 	}
 }

@@ -126,7 +126,7 @@ rest.
 | `summary` | read | what was done over a period, as `workflow summary --json`; it posts nothing, and from `local` up `summary_post` asks you to post it |
 | `branch_start` | local | starts work on an issue, as `workflow branch` |
 | `issue_comment` | notify | comments on an issue, as `workflow comment` |
-| `issue_status_change` | notify | moves an issue to a status that asks for no fields, as `workflow transition` |
+| `issue_status_change` | notify | moves an issue to a status that asks for no fields, as `workflow transition`, named by the `to_status` of one of `issue_status_changes`' moves, not its name |
 | `issue_assign` | notify | assigns an issue, as `workflow assign` |
 | `issue_worklog` | notify | logs time on a Jira issue, as `workflow worklog` |
 | `announcement_post` | local | parks the checked-out branch's announcement, as `workflow announce` composes it, for you to approve; sends nothing |
