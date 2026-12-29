@@ -847,7 +847,10 @@ and a Settings save that refreshes the token all take that lock, and each one
 that gives up on it spends and saves nothing. The lock is
 `slack-refresh.lock`, next to the store. The operating system releases the lock
 when the program holding it exits, so a lock left behind by a crash never blocks
-you. Just try again. See [Configuration: Slack: a user token or a
+you. Just try again. Where no store directory can be found (no home directory,
+and no absolute `XDG_STATE_HOME`), a refresh is refused with `no directory is
+known to keep the Slack refresh lock in` rather than locked anywhere else; set
+`HOME`, or `XDG_STATE_HOME` to an absolute path. See [Configuration: Slack: a user token or a
 webhook]({{< relref "/docs/configuration#slack-a-user-token-or-a-webhook" >}}).
 
 ### workflow says `another workflow is saving the configuration`. What do I do?

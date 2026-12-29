@@ -295,10 +295,13 @@ func TestARefreshLockHeldElsewhereKeepsItsOwnWords(t *testing.T) {
 	}
 }
 
-func TestARefreshIsLockedBesideTheConfigurationWhereNoStoreDirectoryIsKnown(t *testing.T) {
+func TestARefreshIsRefusedWhereNoStoreDirectoryIsKnown(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
+	// The configuration in effect may be a repository's, which anyone could
+	// have written a lock's name into as a link, and a lock there would not be
+	// the one another workflow takes elsewhere over the same token.
 	cfg := runOut(t)
 	source := stateIn(func() (string, error) { return "", errNoStateDir }).SlackToken(cfg, slackDown)
 
@@ -307,7 +310,10 @@ func TestARefreshIsLockedBesideTheConfigurationWhereNoStoreDirectoryIsKnown(t *t
 
 	// Assert
 	_, statErr := os.Stat(filepath.Join(filepath.Dir(cfg.Path), slackLockFile))
-	if !errors.Is(err, messaging.ErrUnreachable) || statErr != nil {
-		t.Errorf("the token = %v, lock beside the configuration: %v; want the refresh locked there", err, statErr)
+	if !errors.Is(err, wiring.ErrNoRefreshLock) || !errors.Is(err, errNoStateDir) ||
+		errors.Is(err, messaging.ErrUnreachable) || errors.Is(err, messaging.ErrRejected) ||
+		!errors.Is(statErr, os.ErrNotExist) {
+		t.Errorf("the token = %v, lock beside the configuration: %v; want the refresh refused, no lock made and "+
+			"Slack not asked", err, statErr)
 	}
 }

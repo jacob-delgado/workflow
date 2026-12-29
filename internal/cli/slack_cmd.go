@@ -299,7 +299,7 @@ func unanswered(timedOut error, wait time.Duration, receiver *loopback.Receiver)
 // and the keep run to their end through a Ctrl+C, bounded by
 // timing.request_timeout and the store's own bound.
 func exchangeAndKeep(ctx context.Context, conn cmdkit.Connection, approved approval, transport httpx.Doer) error {
-	unlock, err := conn.Process.SlackRefreshLock(conn.Config.Path)(ctx)
+	unlock, err := conn.Process.SlackRefreshLock()(ctx)
 	if err != nil {
 		return err
 	}
