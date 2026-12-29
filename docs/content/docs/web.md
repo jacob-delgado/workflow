@@ -808,11 +808,24 @@ and browsing still works.
 The configuration file in effect, a section at a time, chosen from the list
 beside it — or above it, in rows, in a window narrower than 1024 px: **Jira**,
 **Confluence**, **Messaging**, **Forge and pull requests**, **Commits and branches**,
-**Taskwarrior**, **Terminal and keys** and **Advanced** (timing and the
-store), which save together, then **People and groups** and **Local data**,
-which save as you change them. An edit stays as you move between sections,
-and each section's tab marks how many of its settings are changed and not
-saved, or, once one is refused, how many are left to fix.
+**Taskwarrior**, **Terminal and keys**, **This repository** and **Advanced**
+(timing and the store), which save together, then **People and groups** and
+**Local data**, which save as you change them. An edit stays as you move
+between sections, and each section's tab marks how many of its settings are
+changed and not saved, or, once one is refused, how many are left to fix.
+
+Every section but **This repository** is your home file's top level, which
+applies everywhere. **This repository**, titled with the key of the
+repository the server works in, as `This repository — github.com/acme/api`,
+is that repository's section of the file
+([Configuration]({{< relref "/docs/configuration#one-file-and-a-section-per-repository" >}})):
+its Jira project, review status, channel, webhook and commit scope, each
+empty to take the one everywhere, shown as its placeholder, and the
+announcement and the forge's issues, each as everywhere, on or off. A save
+writes what it holds into that section alone, drops the section once
+nothing is left in it, and keeps every other repository's section, and what
+of this one it does not show, as the file holds it. Outside a repository with
+a remote it says no section applies here.
 
 A bar stays in view below whichever section is shown. It says how many
 settings are changed and not saved — a list counts once, however many of its

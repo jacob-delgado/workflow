@@ -56,6 +56,7 @@ test('Settings lists its sections, those that save on their own last', async () 
     'Commits and branches',
     'Taskwarrior',
     'Terminal and keys',
+    'This repository',
     'Advanced',
     'People and groups',
     'Local data',

@@ -8,6 +8,7 @@ import { ConfluenceFieldset } from './fieldsets/ConfluenceFieldset.tsx'
 import { ForgeFieldset, PullRequestFieldset } from './fieldsets/ForgeAndPullRequestFieldsets.tsx'
 import { JiraFieldset } from './fieldsets/JiraFieldset.tsx'
 import { MessagingFieldset } from './fieldsets/MessagingFieldset.tsx'
+import { RepositoryFieldset } from './fieldsets/RepositoryFieldset.tsx'
 import { TaskwarriorFieldset } from './fieldsets/TaskwarriorFieldset.tsx'
 import { KeyboardFieldset, TerminalFieldset } from './fieldsets/TerminalAndKeyboardFieldsets.tsx'
 import { StoreFieldset, TimingFieldset } from './fieldsets/TimingAndStoreFieldsets.tsx'
@@ -91,6 +92,12 @@ const configSections: ConfigSection[] = [
         <KeyboardFieldset register={register} />
       </>
     ),
+  },
+  {
+    id: 'repository',
+    title: 'This repository',
+    holds: ['here'],
+    fieldsets: (fields) => <RepositoryFieldset {...fields} />,
   },
   {
     id: 'advanced',
