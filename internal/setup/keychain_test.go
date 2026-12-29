@@ -14,6 +14,7 @@ import (
 
 	"github.com/jacob-delgado/workflow/internal/config"
 	"github.com/jacob-delgado/workflow/internal/keychain"
+	"github.com/jacob-delgado/workflow/internal/proc"
 	"github.com/jacob-delgado/workflow/internal/setup"
 )
 
@@ -113,7 +114,9 @@ func TestWriteKeepsTheKeychainForARepositoryRootedAtHome(t *testing.T) {
 	// Arrange
 	home := t.TempDir()
 	kept := &fakeKeychain{}
-	guide := setup.Guide{Where: setup.Where{WorkDir: home, HomeDir: home}, Doer: acceptingJira(), StoreSecret: kept.store}
+	guide := setup.Guide{
+		Where: setup.Where{WorkDir: home, HomeDir: home}, Doer: acceptingJira(), StoreSecret: kept.store, Git: proc.Run,
+	}
 	request := answered(setup.Repository)
 
 	// Act
@@ -272,7 +275,7 @@ func TestWriteWhoseFileCannotBeMadeLeavesTheKeychainAlone(t *testing.T) {
 	kept := &fakeKeychain{}
 	guide := setup.Guide{
 		Where: setup.Where{WorkDir: t.TempDir(), HomeDir: filepath.Join(t.TempDir(), "gone")},
-		Doer:  acceptingJira(), StoreSecret: kept.store,
+		Doer:  acceptingJira(), StoreSecret: kept.store, Git: proc.Run,
 	}
 	request := answered(setup.Home)
 

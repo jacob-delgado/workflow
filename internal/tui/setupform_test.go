@@ -18,6 +18,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/gittest"
 	"github.com/jacob-delgado/workflow/internal/jira"
 	"github.com/jacob-delgado/workflow/internal/keychain"
+	"github.com/jacob-delgado/workflow/internal/proc"
 	"github.com/jacob-delgado/workflow/internal/seams"
 	"github.com/jacob-delgado/workflow/internal/setup"
 	"github.com/jacob-delgado/workflow/internal/tui"
@@ -99,6 +100,7 @@ func (r *firstRun) deps(t *testing.T) tui.Deps {
 
 	guide := setup.Guide{
 		Where: r.where, Doer: jira.Doer(r.jira), Credentials: config.CredentialStoreMacOSKeychain, StoreSecret: r.keep,
+		Git: proc.Run,
 	}
 	if r.noKeychain {
 		guide.Credentials, guide.StoreSecret = config.CredentialStoreFiles, nil

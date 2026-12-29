@@ -20,7 +20,6 @@ import (
 	"github.com/jacob-delgado/workflow/internal/gitrepo"
 	"github.com/jacob-delgado/workflow/internal/jira"
 	"github.com/jacob-delgado/workflow/internal/keychain"
-	"github.com/jacob-delgado/workflow/internal/proc"
 )
 
 // Errors a setup reports. Callers tell them apart with errors.Is.
@@ -379,9 +378,11 @@ func (w Where) takeBack(saved config.Saved, err error) (Undo, error) {
 
 // NotIgnored reports a file inside a repository that git does not ignore,
 // which, holding credentials, could be committed. Outside a repository there
-// is nothing to commit it to.
-func NotIgnored(ctx context.Context, path string) bool {
-	ignored, err := gitrepo.At(proc.Run, filepath.Dir(path)).CheckIgnored(ctx, path)
+// is nothing to commit it to. Asking reads the index, which runs whatever
+// fsmonitor the repository names, so git is the wiring's runner, which takes a
+// bare repository only where one is named.
+func NotIgnored(ctx context.Context, git gitrepo.Runner, path string) bool {
+	ignored, err := gitrepo.At(git, filepath.Dir(path)).CheckIgnored(ctx, path)
 
 	return err == nil && !ignored
 }

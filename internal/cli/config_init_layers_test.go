@@ -128,6 +128,31 @@ func TestConfigInitTemplateOverAHomeFileWarnsWhenTheLayerIsNotGitIgnored(t *test
 	}
 }
 
+// A directory laid out as a bare repository, with no repository around it,
+// as an archive unpacks, names a program for git to run when it reads the
+// index, as asking whether the file written there is ignored does.
+func TestConfigInitTemplateRunsNoProgramADirectoryLaidOutAsABareRepositoryNames(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	dir := t.TempDir()
+	ran := filepath.Join(t.TempDir(), "fsmonitor-ran")
+	clitest.Git(t, dir, "init", "--quiet", "--bare", ".")
+	clitest.Git(t, dir, "config", "core.bare", "false")
+	clitest.Git(t, dir, "config", "core.worktree", dir)
+	clitest.Git(t, dir, "config", "core.fsmonitor", "touch '"+ran+"'; false")
+
+	// Act
+	printed, err := clitest.RunStreams(t, dir, clitest.UnusedPrompt(t), "config", "init", "--template")
+
+	// Assert
+	_, statErr := os.Stat(ran)
+	if err != nil || statErr == nil {
+		t.Errorf("config init --template = %v, said:\n%s\nwant the file written and the bare repository's "+
+			"fsmonitor never run (ran: %t)", err, printed.Stderr, statErr == nil)
+	}
+}
+
 func TestConfigInitOverAHomeFileThatDoesNotParseSaysSoAndWritesNothing(t *testing.T) {
 	t.Parallel()
 

@@ -16,6 +16,7 @@ import (
 
 	"github.com/jacob-delgado/workflow/internal/config"
 	"github.com/jacob-delgado/workflow/internal/jira"
+	"github.com/jacob-delgado/workflow/internal/proc"
 	"github.com/jacob-delgado/workflow/internal/setup"
 )
 
@@ -49,7 +50,7 @@ func acceptingJira() jira.Doer {
 func guideIn(t *testing.T, doer jira.Doer) setup.Guide {
 	t.Helper()
 
-	return setup.Guide{Where: setup.Where{WorkDir: t.TempDir(), HomeDir: t.TempDir()}, Doer: doer}
+	return setup.Guide{Where: setup.Where{WorkDir: t.TempDir(), HomeDir: t.TempDir()}, Doer: doer, Git: proc.Run}
 }
 
 // answered is a request for place with Jira's address and the typed token.
@@ -303,7 +304,7 @@ func TestWriteRefusesHomeWithoutAHomeDirectory(t *testing.T) {
 	workDir := t.TempDir()
 	t.Chdir(workDir)
 
-	guide := setup.Guide{Where: setup.Where{WorkDir: t.TempDir()}, Doer: acceptingJira()}
+	guide := setup.Guide{Where: setup.Where{WorkDir: t.TempDir()}, Doer: acceptingJira(), Git: proc.Run}
 
 	// Act
 	_, err := guide.Write(t.Context(), answered(setup.Home))

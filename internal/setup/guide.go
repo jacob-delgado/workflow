@@ -7,19 +7,22 @@ import (
 	"context"
 
 	"github.com/jacob-delgado/workflow/internal/config"
+	"github.com/jacob-delgado/workflow/internal/gitrepo"
 	"github.com/jacob-delgado/workflow/internal/jira"
 	"github.com/jacob-delgado/workflow/internal/keychain"
 )
 
 // Guide is setup as a form asks for it, all answers at once: where it runs,
-// the transport Jira is checked over, where credentials are kept here, and
-// the keychain, keeping a secret under the item named, under the context it
-// is asked under, nil where there is none, or under a dry run.
+// the transport Jira is checked over, where credentials are kept here, the
+// keychain, keeping a secret under the item named, under the context it is
+// asked under, nil where there is none, or under a dry run, and the git that
+// asks whether the file written is ignored, as NotIgnored says.
 type Guide struct {
 	Where       Where
 	Doer        jira.Doer
 	Credentials config.CredentialStore
 	StoreSecret func(ctx context.Context, service keychain.Service, secret string) error
+	Git         gitrepo.Runner
 }
 
 // Destination is a place a file may go, and the file it would be.
@@ -104,7 +107,7 @@ func (g Guide) Write(ctx context.Context, request Request) (Written, error) {
 		return Written{}, err
 	}
 
-	return Written{Path: path, Keychain: g.keepsToken(request), NotIgnored: NotIgnored(ctx, path)}, nil
+	return Written{Path: path, Keychain: g.keepsToken(request), NotIgnored: NotIgnored(ctx, g.Git, path)}, nil
 }
 
 // written is cfg as the file request asks for holds it: without the token
