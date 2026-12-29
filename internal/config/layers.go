@@ -328,18 +328,22 @@ type decodedLayer struct {
 }
 
 // decodeLayer is what file holds, its keys checked against the
-// configuration's; with no file, the defaults and an empty object.
+// configuration's; with no file, the defaults and an empty object. Its
+// configuration is read from its plain values, so what a check of a layer
+// sees is what the merge of those values makes.
 func decodeLayer(file layer) (decodedLayer, error) {
 	if !file.exists {
 		return decodedLayer{config: Default(), value: map[string]any{}}, nil
 	}
 
-	cfg, err := decode(file.contents)
+	_, err := decode(file.contents)
 	if err != nil {
 		return decodedLayer{}, fmt.Errorf("%s: %w", file.path, err)
 	}
 
-	return decodedLayer{config: cfg, value: jsonValue(file.contents)}, nil
+	value := jsonValue(file.contents)
+
+	return decodedLayer{config: configOf(value), value: value}, nil
 }
 
 // encodeValue is value, plain JSON values or a Config, as JSON. Neither can
