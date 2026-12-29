@@ -990,7 +990,12 @@ takes a name, a tier, `read`, `local` or `notify`, and the hours it lasts,
 went to, which only you can read, and the page never holds the session's
 token. Each live session is listed with its tier and when it ends, and
 **Revoke…** asks first, below the list. Under `--dry-run` handing over is
-held back. [Agent sessions](#agent-sessions) says what one may do.
+held back. [Agent sessions](#agent-sessions) says what one may do. Below it,
+**Approvals** lists each announcement, Summary post or merge an agent asked
+for and parked for you, who asked and until when it waits, a post's whole
+text and where it goes, or a merge's pull request, method and head;
+**Approve and post** or **Approve and merge** runs it as shown, and
+**Reject** drops it.
 
 ## What stays in the terminal
 
@@ -1178,9 +1183,28 @@ request. A write past the session's tier is refused `403` with code
 `not_granted`, whose detail says the ceiling is why. An announcement and
 the Summary's post (`broadcast`), a merge, a discard and the local data's
 removal (`irreversible`), and a change to the configuration, a setup, a
-switch of directory, the desktop's folder dialog and handing over or
-revoking an agent session (`credential`) are the owner's alone: no agent
-session is granted them, and the detail says only the owner makes them. A
+switch of directory, the desktop's folder dialog, handing over or revoking
+an agent session, and approving or rejecting a parked write (`credential`)
+are the owner's alone: no agent session is granted them, and the detail says
+only the owner makes them. An announcement, the Summary's post and a merge
+asked by a session granted `local` or above are not refused but
+**parked**: composed and checked as yours would be, kept for you, as they
+would run, and answered `403` with code `approval_required`, whose
+`approval` names the write; `GET /api/approvals/{id}` says what became of
+it — `waiting`, `approved`, `rejected`, or `expired` once its hour is up —
+and answers only for a write parked in the repository the server works in.
+Parking is a `local` write, as `workflow mcp` offers its parking tools from
+`local` up, so a session granted `read` is refused it, `not_granted`. You
+approve or reject it in Settings' **Approvals**, with `POST
+/api/approvals/{id}/approve`, sending the `digest` the list gave, or with
+`workflow approve` at a terminal; it waits an hour. An announcement asked
+for `when` CI passes is parked so, never held, and approved only once CI at
+its head has passed; a post parked to go by another service or another
+way than messaging posts when it is approved, or a write nothing here is
+set up to run, is refused without spending the approval. Where the store
+keeps nothing, nothing parks, and the write is refused `not_granted`. A
+write refused an agent session is recorded in the audit as refused, under
+its name. A
 pull request an agent session opens is never announced on its own, even
 with `messaging.auto_announce` on: you announce it from your page.
 

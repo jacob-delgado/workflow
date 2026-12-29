@@ -122,6 +122,7 @@ concept that needs a new word adds a row.
 | A narrower session of `--web`, expiring and revocable, handed to a program in a file only you can read | **Agent session**; **Hand over** … **Handed over**; **Revoke** … **Revoked** |
 | How far a write reaches, and the most an agent session or `workflow mcp` is granted | **Tier**: `read`, `local` and `notify`, which can be granted; `broadcast`, `irreversible` and `credential`, the owner's alone |
 | The record of the writes the command line, `--web` and `workflow mcp` made | **Audit**: each write **done**, **failed** or **refused** |
+| An agent's announcement, Summary post or merge, kept for its owner rather than made | **Park** … **parked**; **Approvals**, the writes **waiting**; **Approve** … **Approved**; **Reject** … **Rejected** |
 | Reading again after a failure | **Try again** |
 | Reading | **Reading …** |
 | `esc` | **discard** when it drops work, **close** when it keeps it, **cancel** for an unsent form, **back** for a step inside a flow, **stay** at a guard, **skip** for an offer after a done act (the constants beside `everyPaneKeys`, `internal/tui/keys.go`) |

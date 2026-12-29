@@ -1561,7 +1561,10 @@ what it was made to (an issue key, a branch, an API path or a channel) and how
 it went, never what was written. A write declined at its question, or under
 `--dry-run`, is not recorded, nor is anything done in the terminal interface,
 which is your own. Each line goes after 90 days, and no clean removes the
-file.
+file. Beside the lines, it keeps each announcement, Summary post or merge an
+agent asked for and parked for you, whole, as it would run, with how it was
+decided; one waits an hour, and goes after 90 days too. With the store off,
+nothing parks, and an agent's write is refused.
 
 Beside them are empty lock files, which hold nothing and are never a secret:
 `slack-refresh.lock`, which a Slack token's refresh takes, and never follows
