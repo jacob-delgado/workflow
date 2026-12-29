@@ -123,6 +123,32 @@ In scope:
   through, and an https hop to this machine's own addresses, which Go never
   sends through a proxy. Keep a token for such a forge: workflow sends it
   over its own client, which follows no redirect.
+- What a repository you work in makes workflow run or read. A repository,
+  like a `.workflow.json`, may have come from anyone. Every git workflow
+  runs, the one asking whether a configuration file it wrote is ignored
+  included, and lefthook, gh and glab, which run git for it, run with
+  `safe.bareRepository=explicit`, so a directory laid out as a bare
+  repository, in a clone or unpacked on its own, is no repository to
+  workflow, and the programs its configuration names never run. workflow
+  never offers to set lefthook up in a repository holding any lefthook
+  configuration, a local override such as `lefthook-local.yml` alone
+  included, since the install would put that configuration's hooks in place
+  unseen. It reads a
+  CODEOWNERS file of at most 3 MiB, and refuses a larger one unread. The
+  hooks a repository has installed, and those you run through lefthook, run
+  as you because you asked, as they would at a terminal. A way for a
+  repository's content to make workflow run a program you did not ask for,
+  or exhaust its memory, is a security bug.
+- What workflow posts and runs for a line you type. A pull request title or
+  an issue summary is anyone's to write, so each one an announcement or a
+  summary carries is escaped for the service it goes to: Slack's mrkdwn,
+  Markdown for Discord, Markdown and HTML for Teams, and the mentions a plain
+  webhook's chat service reads. A task line goes to Taskwarrior as words,
+  and a word before `--` that Taskwarrior would read as a change to its
+  configuration (`rc.` or `rc:`) is refused, so what Taskwarrior reads and
+  runs is your taskrc's to say. A way for such text to post markup or a
+  mention of its own, or for a line to change what Taskwarrior runs, is a
+  security bug.
 - Data at rest. The on-disk store (`internal/store`) keeps workflow state
   between sessions in two SQLite files under the OS-native data directory.
   `workflow.db` is a cache of conveniences a session can make again: the
