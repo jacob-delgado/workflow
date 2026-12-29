@@ -74,6 +74,13 @@ internal/cli/web.go listening.close any 1 err != nil
 # refuses every grant edge.Sessions.HandOver would before the server sees it.
 internal/webserver/agentsessions.go server.HandOverAgentSession any 1 err != nil
 
+# A request log just opened is read back by fstat and narrowed by fchmod,
+# both on the descriptor it holds, which only a failing system refuses: an
+# fchmod of a file of another's is never reached, since config.RefuseUntrusted
+# refuses that file first.
+internal/cli/cmdkit/scriptable.go keptToYou any 1 err != nil
+internal/cli/cmdkit/scriptable.go keptToYou any 3 err != nil
+
 # A directory handed over in is narrowed to its owner only once it was
 # found a directory its user owns, which a chmod refuses only on a failing
 # system; and a file just opened for writing is refused a write or a close

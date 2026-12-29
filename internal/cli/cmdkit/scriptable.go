@@ -16,12 +16,15 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"strings"
+	"syscall"
 
 	"github.com/spf13/cobra"
 
 	"github.com/jacob-delgado/workflow/internal/cli/console"
+	"github.com/jacob-delgado/workflow/internal/config"
 	"github.com/jacob-delgado/workflow/internal/confluence"
 	"github.com/jacob-delgado/workflow/internal/forge"
 	"github.com/jacob-delgado/workflow/internal/httpx"
@@ -246,10 +249,9 @@ func (logging requestLogging) open(path string) (*wiring.RequestLog, func(), err
 		return logging.unfiled(), func() {}, nil
 	}
 
-	//nolint:gosec // the path is the user's own --request-log argument, by design.
-	file, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, logFileMode)
+	file, err := openRequestLog(path)
 	if err != nil {
-		return nil, func() {}, fmt.Errorf("opening the request log: %w", err)
+		return nil, func() {}, err
 	}
 
 	echo := io.Discard
@@ -260,6 +262,61 @@ func (logging requestLogging) open(path string) (*wiring.RequestLog, func(), err
 	requestLog := wiring.NewEchoedRequestLog(file, echo, nil)
 
 	return requestLog, func() { closeRequestLog(requestLog, file, logging.notes) }, nil
+}
+
+// errNotYourLog refuses a request log path that names a file another user
+// made or may write, or one that is neither a file nor a device.
+var errNotYourLog = errors.New("it is not a file of your own; name a new file, or one you made")
+
+// openRequestLog opens the file path names to append request outlines to,
+// made 0600 where there is none. A link is refused rather than followed, and
+// so is a file another user made, or may write, which could be read or
+// written beside it, or anything but a file or a character device such as
+// /dev/null, which only root can make. A file of your own is kept to you, as
+// a new one is.
+func openRequestLog(path string) (*os.File, error) {
+	//nolint:gosec // the path is the user's own --request-log argument, by design.
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY|syscall.O_NOFOLLOW, logFileMode)
+	if err != nil {
+		return nil, fmt.Errorf("opening the request log: %w", err)
+	}
+
+	err = keptToYou(file)
+	if err != nil {
+		return nil, fmt.Errorf("opening the request log: %w", errors.Join(err, file.Close()))
+	}
+
+	return file, nil
+}
+
+// keptToYou refuses file unless it is a character device, or a regular file
+// config.RefuseUntrusted trusts, of the user's own and that no one else may
+// write, which it narrows to logFileMode.
+func keptToYou(file *os.File) error {
+	info, err := file.Stat()
+	if err != nil {
+		return fmt.Errorf("reading what it is: %w", err)
+	}
+
+	if info.Mode()&fs.ModeCharDevice != 0 {
+		return nil
+	}
+
+	if !info.Mode().IsRegular() {
+		return errNotYourLog
+	}
+
+	err = config.RefuseUntrusted(info)
+	if err != nil {
+		return fmt.Errorf("%w: %w", errNotYourLog, err)
+	}
+
+	err = file.Chmod(logFileMode)
+	if err != nil {
+		return fmt.Errorf("keeping it to you: %w", err)
+	}
+
+	return nil
 }
 
 // unfiled is the request log kept with no file: the debug lines alone when

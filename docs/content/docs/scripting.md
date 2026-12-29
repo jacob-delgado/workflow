@@ -710,7 +710,10 @@ the time, the service, the method, the path, the status and how long it took
 It records nothing else: never a header, a body, a query string or a host,
 and never the path of a messaging webhook — Slack's, Teams', Discord's or a
 plain one — which is itself the credential. The file is created readable only
-by you. A line that cannot be written — on a full disk, say — neither stops
+by you, and one of yours already there is made so. A link is refused rather
+than followed, and so is a file another user made or others may write, or
+anything but a file or a device such as `/dev/null`, exit 1, naming the request
+log. A line that cannot be written — on a full disk, say — neither stops
 the command nor changes its exit status: as it ends, the command says once on
 stderr that the request log could not be fully written. A request still in
 flight as the command ends, such as a Slack read or a token's refresh that
