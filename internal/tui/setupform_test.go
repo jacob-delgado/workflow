@@ -33,9 +33,10 @@ const (
 
 // Questions a first run asks.
 const (
-	askedToken    = "Your Jira personal access token"
-	askedWebhook  = "A Slack incoming webhook URL"
-	authenticated = "authenticates as Fred F. User (fred)"
+	askedJiraAddress = "Jira's address"
+	askedToken       = "Your Jira personal access token"
+	askedWebhook     = "A Slack incoming webhook URL"
+	authenticated    = "authenticates as Fred F. User (fred)"
 )
 
 // firstRun is a session with no configuration file and no issues, over a
@@ -89,7 +90,7 @@ func newFirstRun(t *testing.T, status int) *firstRun {
 	t.Helper()
 
 	return &firstRun{
-		where: setup.Where{WorkDir: t.TempDir(), HomeDir: t.TempDir()}, kept: map[keychain.Service]string{},
+		where: setup.Where{HomeDir: t.TempDir()}, kept: map[keychain.Service]string{},
 		status: status, confluenceStatus: http.StatusOK,
 	}
 }
@@ -156,15 +157,10 @@ func jiraTyped() []string {
 	return []string{pasted(firstRunJira), keyEnter, pasted(firstRunToken), keyEnter}
 }
 
-// toTheToken is the keys that open the form, keep the repository, and type
-// Jira's address and token, up to the check.
+// toTheToken is the keys that open the form and type Jira's address and
+// token, up to the check.
 func toTheToken() []string {
-	return append([]string{keyEnter, keyEnter}, jiraTyped()...)
-}
-
-// toTheTokenAtHome is toTheToken with the home directory chosen for the file.
-func toTheTokenAtHome() []string {
-	return append([]string{keyEnter, downAction, keyEnter}, jiraTyped()...)
+	return append([]string{keyEnter}, jiraTyped()...)
 }
 
 // webhookTyped is the keys that type the webhook, up to the last look before
@@ -177,12 +173,6 @@ func webhookTyped() []string {
 // webhook, up to the last look before the write.
 func throughEveryQuestion() []string {
 	return append(append(toTheToken(), keyEnter), webhookTyped()...)
-}
-
-// throughEveryQuestionAtHome is toTheTokenAtHome, then Confluence left out
-// and the webhook, up to the last look before the write.
-func throughEveryQuestionAtHome() []string {
-	return append(append(toTheTokenAtHome(), keyEnter), webhookTyped()...)
 }
 
 func TestTheNoFileScreenOffersToSetOneUpHere(t *testing.T) {
@@ -204,7 +194,7 @@ func TestSetUpChecksTheTokenAndNeverShowsIt(t *testing.T) {
 	t.Parallel()
 
 	// Act
-	asked := typing(t, newFirstRun(t, http.StatusOK).model(t, false), toTheTokenAtHome()...)
+	asked := typing(t, newFirstRun(t, http.StatusOK).model(t, false), toTheToken()...)
 
 	// Assert
 	view := asked.View().Content
@@ -217,7 +207,7 @@ func TestSetUpWritesTheFileWithTheTokenInTheKeychainAndReopens(t *testing.T) {
 
 	// Arrange
 	run := newFirstRun(t, http.StatusOK)
-	answered := typing(t, run.model(t, false), throughEveryQuestionAtHome()...)
+	answered := typing(t, run.model(t, false), throughEveryQuestion()...)
 
 	// Act
 	written, cmd := pressed(t, answered, keyEnter)
@@ -228,12 +218,12 @@ func TestSetUpWritesTheFileWithTheTokenInTheKeychainAndReopens(t *testing.T) {
 		t.Fatalf("the write ended for %q, want workflow reopened in %s", written.Destination().Dir(), apiCmd)
 	}
 
-	contents, err := os.ReadFile(run.where.Path(setup.Home))
+	contents, err := os.ReadFile(run.where.Path())
 	if err != nil || strings.Contains(string(contents), firstRunToken) || run.stored() != firstRunToken {
 		t.Errorf("wrote %q (%v), keychain %q; want the token in the keychain alone", contents, err, run.stored())
 	}
 
-	cfg, _, err := config.LoadLayersAt(config.Files{Home: run.where.Path(setup.Home)})
+	cfg, _, err := config.LoadLayersAt(config.Files{Home: run.where.Path()})
 	if err != nil || cfg.Jira.BaseURL != firstRunJira || cfg.Messaging.WebhookURL != "" ||
 		cfg.Messaging.Webhook != "slack" || run.kept["workflow-webhook slack"] != firstRunWebhook {
 		t.Errorf("wrote %+v (%v), want Jira's address and the webhook named, its URL in the keychain", cfg, err)
@@ -246,36 +236,16 @@ func TestSetUpKeepsTheTokenInTheFileWhereThereIsNoKeychain(t *testing.T) {
 	// Arrange
 	run := newFirstRun(t, http.StatusOK)
 	run.noKeychain = true
-	answered := typing(t, run.model(t, false), throughEveryQuestionAtHome()...)
+	answered := typing(t, run.model(t, false), throughEveryQuestion()...)
 
 	// Act
 	written, cmd := pressed(t, answered, keyEnter)
 	drain(t, written, cmd)
 
 	// Assert
-	cfg, _, err := config.LoadLayersAt(config.Files{Home: run.where.Path(setup.Home)})
+	cfg, _, err := config.LoadLayersAt(config.Files{Home: run.where.Path()})
 	if err != nil || cfg.Jira.Token.Reveal() != firstRunToken || len(run.kept) != 0 {
 		t.Errorf("wrote %+v (%v), keychain %q; want the token in the file alone", cfg.Redacted().Jira, err, run.kept)
-	}
-}
-
-func TestSetUpInARepositoryKeepsTheTokenInTheKeychain(t *testing.T) {
-	t.Parallel()
-
-	// Arrange
-	run := newFirstRun(t, http.StatusOK)
-	answered := typing(t, run.model(t, false), append(toTheToken(), keyEnter, keyEnter)...)
-
-	// Act
-	written, cmd := pressed(t, answered, keyEnter)
-	written = drain(t, written, cmd)
-
-	// Assert
-	cfg, _, err := config.LoadLayersAt(config.Files{Repo: run.where.Path(setup.Repository)})
-	if err != nil || cfg.Jira.Token != "" || run.stored() != firstRunToken || written.Destination().Dir() != apiCmd {
-		t.Errorf("wrote %+v (%v), keychain kept the token %t, reopened in %q; want the repository's file holding "+
-			"no token, the keychain keeping it, and workflow reopened", cfg.Redacted().Jira, err,
-			run.stored() == firstRunToken, written.Destination().Dir())
 	}
 }
 
@@ -294,7 +264,7 @@ func TestSetUpArrivesOnTheIssuesPaneSayingSo(t *testing.T) {
 
 	// Assert
 	requireScreen(t, arrived.View().Content, "set up with", "Issues")
-	refuseScreen(t, arrived.View().Content, "Where should the file go?")
+	refuseScreen(t, arrived.View().Content, askedJiraAddress)
 }
 
 func TestSetUpAsksWhatToDoWhenJiraRefusesTheToken(t *testing.T) {
@@ -322,25 +292,25 @@ func TestSetUpLeavingJiraOutWritesNoJira(t *testing.T) {
 	drain(t, written, cmd)
 
 	// Assert
-	cfg, _, err := config.LoadLayersAt(config.Files{Home: run.where.Path(setup.Repository)})
+	cfg, _, err := config.LoadLayersAt(config.Files{Home: run.where.Path()})
 	if err != nil || cfg.Jira.BaseURL != "" || cfg.Jira.Token != "" {
 		t.Errorf("wrote Jira %+v (%v), want Jira left out", cfg.Jira, err)
 	}
 }
 
-func TestSetUpGoesToTheHomeDirectoryWhenChosen(t *testing.T) {
+func TestSetUpWithEveryQuestionLeftBlankWritesTheHomeFile(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
 	run := newFirstRun(t, http.StatusOK)
-	answered := typing(t, run.model(t, false), keyEnter, "down", keyEnter, keyEnter, keyEnter, keyEnter)
+	answered := typing(t, run.model(t, false), keyEnter, keyEnter, keyEnter, keyEnter)
 
 	// Act
 	written, cmd := pressed(t, answered, keyEnter)
 	drain(t, written, cmd)
 
 	// Assert
-	_, err := os.Stat(run.where.Path(setup.Home))
+	_, err := os.Stat(run.where.Path())
 	if err != nil {
 		t.Errorf("nothing written to the home directory: %v", err)
 	}
@@ -350,13 +320,13 @@ func TestSetUpEscGoesBackAQuestion(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	atURL := typing(t, newFirstRun(t, http.StatusOK).model(t, false), keyEnter, keyEnter)
+	atToken := typing(t, newFirstRun(t, http.StatusOK).model(t, false), keyEnter, pasted(firstRunJira), keyEnter)
 
 	// Act
-	back := typing(t, atURL, keyEsc)
+	back := typing(t, atToken, keyEsc)
 
 	// Assert
-	requireScreen(t, back.View().Content, "Where should the file go?")
+	requireScreen(t, back.View().Content, askedJiraAddress)
 }
 
 func TestSetUpUnderDryRunWritesNothing(t *testing.T) {
@@ -364,13 +334,13 @@ func TestSetUpUnderDryRunWritesNothing(t *testing.T) {
 
 	// Arrange
 	run := newFirstRun(t, http.StatusOK)
-	answered := typing(t, run.model(t, true), keyEnter, keyEnter, keyEnter, keyEnter, keyEnter)
+	answered := typing(t, run.model(t, true), keyEnter, keyEnter, keyEnter, keyEnter)
 
 	// Act
 	held := typing(t, answered, keyEnter)
 
 	// Assert
-	_, err := os.Stat(run.where.Path(setup.Repository))
+	_, err := os.Stat(run.where.Path())
 	if !os.IsNotExist(err) || held.Destination().Dir() != "" {
 		t.Errorf("a dry run wrote the file (%v) or reopened (%q)", err, held.Destination().Dir())
 	}
@@ -382,7 +352,7 @@ func TestSetUpUnderDryRunAsksForConfluenceAfterTheCheck(t *testing.T) {
 	t.Parallel()
 
 	// Act
-	asked := typing(t, newFirstRun(t, http.StatusOK).model(t, true), toTheTokenAtHome()...)
+	asked := typing(t, newFirstRun(t, http.StatusOK).model(t, true), toTheToken()...)
 
 	// Assert
 	requireScreen(t, asked.View().Content, authenticated, askedConfluence)
@@ -395,16 +365,16 @@ func TestSettingsWithNoFileOpensTheSetUp(t *testing.T) {
 	opened := typing(t, newFirstRun(t, http.StatusOK).model(t, false), reposKey, "S")
 
 	// Assert
-	requireScreen(t, opened.View().Content, "Set up workflow", "Where should the file go?")
+	requireScreen(t, opened.View().Content, "Set up workflow", askedJiraAddress)
 }
 
-func TestSetUpInARepositorySaysToIgnoreTheFile(t *testing.T) {
+func TestSetUpInAHomeUnderGitSaysToIgnoreTheFile(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
 	run := newFirstRun(t, http.StatusOK)
 
-	gittest.Run(t, run.where.WorkDir, "init", "--quiet")
+	gittest.Run(t, run.where.HomeDir, "init", "--quiet")
 
 	answered := typing(t, run.model(t, false), throughEveryQuestion()...)
 	written, cmd := pressed(t, answered, keyEnter)
@@ -426,7 +396,7 @@ func TestSetUpsLastLookSaysTheFileKeepsTheTokenWhereThereIsNoKeychain(t *testing
 	run.noKeychain = true
 
 	// Act
-	asked := typing(t, run.model(t, false), throughEveryQuestionAtHome()...)
+	asked := typing(t, run.model(t, false), throughEveryQuestion()...)
 
 	// Assert
 	requireScreen(t, asked.View().Content, "Token      in the file")
@@ -436,7 +406,7 @@ func TestSetUpsLastLookNamesEveryAnswerButTheCredentials(t *testing.T) {
 	t.Parallel()
 
 	// Act
-	asked := typing(t, newFirstRun(t, http.StatusOK).model(t, false), throughEveryQuestionAtHome()...)
+	asked := typing(t, newFirstRun(t, http.StatusOK).model(t, false), throughEveryQuestion()...)
 
 	// Assert
 	view := asked.View().Content
@@ -471,7 +441,7 @@ func TestSetUpTypesAPasteIntoTheField(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	atURL := typing(t, newFirstRun(t, http.StatusOK).model(t, false), keyEnter, keyEnter)
+	atURL := typing(t, newFirstRun(t, http.StatusOK).model(t, false), keyEnter)
 
 	// Act
 	updated, _ := atURL.Update(tea.PasteMsg{Content: firstRunJira})
@@ -521,7 +491,7 @@ func TestSetUpKeepsAFailedCheckWhenAsked(t *testing.T) {
 
 	// Act
 	kept := typing(t, newFirstRun(t, http.StatusUnauthorized).model(t, false),
-		append(toTheTokenAtHome(), "down", keyEnter)...)
+		append(toTheToken(), "down", keyEnter)...)
 
 	// Assert
 	requireScreen(t, kept.View().Content, askedConfluence)
@@ -537,10 +507,9 @@ func TestSetUpEscWalksBackThroughTheQuestions(t *testing.T) {
 		"from the write":           {keys: throughEveryQuestion(), want: askedWebhook},
 		"from the webhook":         {keys: append(toTheToken(), keyEnter), want: askedConfluence},
 		"from Confluence":          {keys: toTheToken(), want: askedToken},
-		"from Confluence at home":  {keys: toTheTokenAtHome(), want: askedToken},
 		"from a check":             {keys: toTheToken(), want: askedToken},
-		"with Jira left out":       {keys: []string{keyEnter, keyEnter, keyEnter}, want: "Jira's address"},
-		"from the token":           {keys: []string{keyEnter, keyEnter, "a", keyEnter}, want: "Jira's address"},
+		"with Jira left out":       {keys: []string{keyEnter, keyEnter}, want: askedJiraAddress},
+		"from the token":           {keys: []string{keyEnter, "a", keyEnter}, want: askedJiraAddress},
 		"cancels at the first one": {keys: []string{keyEnter}, want: "enter sets one up here."},
 	}
 
@@ -572,7 +541,7 @@ func TestSetUpSaysWhyAWriteWasRefused(t *testing.T) {
 	run := newFirstRun(t, http.StatusOK)
 	answered := typing(t, run.model(t, false), throughEveryQuestion()...)
 
-	err := os.WriteFile(run.where.Path(setup.Repository), []byte(`{}`), config.FileMode)
+	err := os.WriteFile(run.where.Path(), []byte(`{}`), config.FileMode)
 	if err != nil {
 		t.Fatalf("writing a file meanwhile: %v", err)
 	}
@@ -601,23 +570,20 @@ func TestTheNoFileScreenNamesConfigInitWhereSetUpIsNotWired(t *testing.T) {
 	refuseScreen(t, view, "sets one up here")
 }
 
-func TestSetUpWithoutAHomeDirectoryOffersTheRepositoryAlone(t *testing.T) {
+func TestSetUpWithoutAHomeDirectorySaysItHasNowhereToWrite(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
 	run := newFirstRun(t, http.StatusOK)
 	run.where.HomeDir = ""
+	answered := typing(t, run.model(t, false), keyEnter, keyEnter, keyEnter, keyEnter)
 
 	// Act
-	asked := typing(t, run.model(t, false), keyEnter)
+	refused, cmd := pressed(t, answered, keyEnter)
+	refused = drain(t, refused, cmd)
 
 	// Assert
-	view := asked.View().Content
-	requireScreen(t, view, "Where should the file go?", "this repository")
-
-	if rows := strings.Count(view, "your home directory"); rows != 1 {
-		t.Errorf("the screen names your home directory %d times, want only in the hint:\n%s", rows, view)
-	}
+	requireScreen(t, refused.View().Content, "no home directory")
 }
 
 func TestSetUpNeverOffersToKeepAnAddressThatIsNotOne(t *testing.T) {
@@ -625,7 +591,7 @@ func TestSetUpNeverOffersToKeepAnAddressThatIsNotOne(t *testing.T) {
 
 	// Arrange
 	keys := []string{
-		keyEnter, keyEnter, pasted("https://fred:hunter2@jira.example.com"), keyEnter, pasted(firstRunToken), keyEnter,
+		keyEnter, pasted("https://fred:hunter2@jira.example.com"), keyEnter, pasted(firstRunToken), keyEnter,
 	}
 
 	// Act
@@ -642,7 +608,7 @@ func TestSetUpTypesTheAddressAgainWhenItIsNotOne(t *testing.T) {
 
 	// Arrange
 	keys := []string{
-		keyEnter, keyEnter, pasted("jira.example.com"), keyEnter, pasted(firstRunToken), keyEnter, keyEnter,
+		keyEnter, pasted("jira.example.com"), keyEnter, pasted(firstRunToken), keyEnter, keyEnter,
 	}
 
 	// Act
@@ -662,4 +628,18 @@ func TestSetupOffersNoChoiceOfWhereTheTokenGoes(t *testing.T) {
 	view := asked.View().Content
 	requireScreen(t, view, askedWebhook)
 	refuseScreen(t, view, "Where should the token be kept?", "In the file")
+}
+
+func TestSetupAsksNoPlace(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	run := newFirstRun(t, http.StatusOK)
+
+	// Act
+	opened := typing(t, run.model(t, false), keyEnter)
+
+	// Assert
+	requireScreen(t, opened.View().Content, askedJiraAddress)
+	refuseScreen(t, opened.View().Content, "Where should the file go?")
 }

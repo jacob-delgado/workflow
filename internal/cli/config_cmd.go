@@ -41,29 +41,25 @@ func newConfigCmd(prompt cmdkit.Prompt) *cobra.Command {
 	return cmd
 }
 
-// initOptions are config init's flags, and where the file goes.
+// initOptions are config init's flags, and where the file goes: the home
+// file.
 type initOptions struct {
 	force    bool
-	global   bool
 	template bool
 	dryRun   bool
 	where    setup.Where
-	place    setup.Place
-	// layers are the home file the new one lies over, and the new one; empty
-	// when it stands alone.
-	layers config.Files
 }
 
-// write writes cfg to path over opts' layers: replacing what --force names,
+// write writes cfg to the home file: replacing it where --force says to,
 // and otherwise only as a new file, so a file or link that appears after the
 // refusal was checked is still never written through. Its Undo gives back
 // what the file held before, or removes the file it made.
-func (opts initOptions) write(path string, cfg config.Config, over config.Revision) (setup.Undo, error) {
+func (opts initOptions) write(cfg config.Config) (setup.Undo, error) {
 	if opts.force {
-		return opts.where.Save(opts.place, opts.layers, cfg, over)
+		return opts.where.Save(cfg)
 	}
 
-	return opts.where.Create(path, opts.layers, cfg, over)
+	return opts.where.Create(cfg)
 }
 
 // newConfigInitCmd builds `workflow config init`. It asks for each credential
@@ -83,30 +79,27 @@ func newConfigInitCmd(prompt cmdkit.Prompt) *cobra.Command {
 			"there is a keychain (macOS, or Linux with secret-tool and a Secret Service)\n" +
 			"the tokens are kept in it, and the file holds none; elsewhere the file holds\n" +
 			"them.\n\n" +
-			"By default it lands at the repository root, so every subdirectory sees it;\n" +
-			"outside a repository it lands in the current directory. Use --global to\n" +
-			"write it to your home directory instead, where every directory can see it.\n" +
-			"Use --template to write a blank file to fill in by hand rather than being\n" +
-			"asked. With --dry-run it runs the same checks, writes nothing and stores\n" +
-			"nothing in the keychain, and prints the file it would write, masked.",
+			"It writes ~/" + config.FileName + ", the one configuration file workflow reads,\n" +
+			"wherever it is run from. Use --template to write a blank file to fill in by\n" +
+			"hand rather than being asked. With --dry-run it runs the same checks, writes\n" +
+			"nothing and stores nothing in the keychain, and prints the file it would\n" +
+			"write, masked.",
 		Example: cmdkit.Examples(
 			`workflow config init              # answer the prompts, each token checked`,
 			`workflow config init --template   # a blank file to fill in by hand`,
-			`workflow config init --global     # one file in your home, for every directory`,
 		),
 		Annotations: cmdkit.Makes(tier.SetUp),
 		Args:        cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			opts.dryRun = cmdkit.DryRunRequested(cmd)
 
-			where, err := whereInit(cmd, opts.global)
+			where, err := whereInit(cmd)
 			if err != nil {
 				return err
 			}
 
-			opts.where, opts.place = where, placeFor(opts.global)
-			path := where.Path(opts.place)
-			opts.layers = where.Layers(opts.place)
+			opts.where = where
+			path := where.Path()
 
 			if opts.template {
 				return runConfigInit(cmd, path, opts)
@@ -117,7 +110,6 @@ func newConfigInitCmd(prompt cmdkit.Prompt) *cobra.Command {
 	}
 
 	cmd.Flags().BoolVar(&opts.force, "force", false, "overwrite an existing file")
-	cmd.Flags().BoolVar(&opts.global, "global", false, "write to the home directory instead of here")
 	cmd.Flags().BoolVar(&opts.template, "template", false, "write a blank file to edit by hand instead of being asked")
 
 	return cmd
@@ -160,48 +152,28 @@ func newConfigShowCmd() *cobra.Command {
 	}
 }
 
-// errNoHome is --global with no home directory to write the file to.
+// errNoHome is config init with no home directory to write the file to.
 var errNoHome = errors.New("determining the home directory: none is set")
 
-// whereInit is where `config init` runs from cmd: the working directory and
-// home, or the home directory alone for --global, which needs one.
-func whereInit(cmd *cobra.Command, global bool) (setup.Where, error) {
-	if global {
-		home := cmdkit.ConfigHome(cmd)
-		if home == "" {
-			return setup.Where{}, errNoHome
-		}
-
-		return setup.Where{HomeDir: home, Locks: cmdkit.EnvironmentOf(cmd).Process.SaveLocks()}, nil
+// whereInit is where `config init` writes from cmd: the home directory,
+// which it needs.
+func whereInit(cmd *cobra.Command) (setup.Where, error) {
+	home := cmdkit.ConfigHome(cmd)
+	if home == "" {
+		return setup.Where{}, errNoHome
 	}
 
-	workDir, err := cmdkit.WorkingDir(cmd)
-	if err != nil {
-		return setup.Where{}, err
-	}
-
-	return setup.Where{
-		WorkDir: workDir, HomeDir: cmdkit.ConfigHome(cmd), Locks: cmdkit.EnvironmentOf(cmd).Process.SaveLocks(),
-	}, nil
-}
-
-// placeFor is where --global says the file goes.
-func placeFor(global bool) setup.Place {
-	if global {
-		return setup.Home
-	}
-
-	return setup.Repository
+	return setup.Where{HomeDir: home, Locks: cmdkit.EnvironmentOf(cmd).Process.SaveLocks()}, nil
 }
 
 // refuseOverwrite refuses to clobber an existing file unless --force says
-// otherwise — that file holds credentials that are not recoverable once
-// overwritten — and even then a file other than the home file that is a
-// link, which the write would follow. A dry run is refused the same way,
-// since it previews what would happen.
+// otherwise: that file holds credentials that are not recoverable once
+// overwritten. A dry run is refused the same way, since it previews what
+// would happen. The home file may be a link, as a dotfiles checkout makes
+// it, which --force writes through.
 func (opts initOptions) refuseOverwrite(path string) error {
 	if opts.force {
-		return opts.where.RefuseLinked(opts.place)
+		return nil
 	}
 
 	err := setup.RefuseExisting(path)
@@ -221,24 +193,18 @@ func previewConfig(cmd *cobra.Command, path string, cfg config.Config) error {
 	return cmdkit.EncodeJSON(cmd.OutOrStdout(), cfg.Redacted())
 }
 
-// runConfigInit writes the template, unless the file is already there. Over a
-// home file it writes an empty layer instead: the template's blanks would hide
-// every setting the home file makes.
+// runConfigInit writes the template, unless the file is already there.
 func runConfigInit(cmd *cobra.Command, path string, opts initOptions) error {
 	err := opts.refuseOverwrite(path)
 	if err != nil {
 		return err
 	}
 
-	if opts.layers.Home != "" {
-		return writeEmptyLayer(cmd, path, opts)
-	}
-
 	if opts.dryRun {
 		return previewConfig(cmd, path, config.Template())
 	}
 
-	_, err = opts.write(path, config.Template(), config.Revision{})
+	_, err = opts.write(config.Template())
 	if err != nil {
 		return err
 	}
@@ -250,32 +216,6 @@ func runConfigInit(cmd *cobra.Command, path string, opts initOptions) error {
 		"with `workflow secret set jira` where there is one, or add it to the file\n" +
 		"where there is none, then run `workflow doctor`. `workflow --help` explains\n" +
 		"how to create each token.")
-	warnIfNotIgnored(cmd, notes, path)
-
-	return nil
-}
-
-// writeEmptyLayer writes the repository's file over the home one with nothing
-// in it yet, and says what belongs there.
-func writeEmptyLayer(cmd *cobra.Command, path string, opts initOptions) error {
-	beneath, over, err := setup.Beneath(opts.layers)
-	if err != nil {
-		return err
-	}
-
-	if opts.dryRun {
-		return previewConfig(cmd, path, beneath)
-	}
-
-	_, err = opts.write(path, beneath, over)
-	if err != nil {
-		return err
-	}
-
-	notes := cmdkit.NotesOf(cmd)
-	notes.Note(fmt.Sprintf("Wrote %s (mode %#o), over %s.\n"+
-		"\nNext: add only the settings this repository changes; the rest come from %s.",
-		path, config.FileMode, opts.layers.Home, opts.layers.Home))
 	warnIfNotIgnored(cmd, notes, path)
 
 	return nil
@@ -304,19 +244,17 @@ func runGuidedInit(cmd *cobra.Command, path string, opts initOptions, prompt cmd
 	return writeGuided(cmd, path, opts, guided)
 }
 
-// guidedFile is the configuration the guided setup's answers make over the
-// home file beneath, the revision of that home file it was made over, and
-// what was asked, whose Jira token the keychain keeps, through store, once the
+// guidedFile is the configuration the guided setup's answers make, and what
+// was asked, whose Jira token the keychain keeps, through store, once the
 // file is written, when that was chosen.
 type guidedFile struct {
 	cfg   config.Config
-	over  config.Revision
 	asked guidedAsked
 	store func(ctx context.Context, service keychain.Service, secret string) error
 }
 
 // guidedAnswers asks setup's questions for the file at path, checking the Jira
-// token over the request log, and lays the answers over the home file beneath,
+// token over the request log, and lays the answers over the defaults,
 // without the token where the keychain is to keep it. With nothing to
 // answer them, it says to write the template instead.
 func guidedAnswers(cmd *cobra.Command, path string, opts initOptions, prompt cmdkit.Prompt) (guidedFile, error) {
@@ -329,14 +267,9 @@ func guidedAnswers(cmd *cobra.Command, path string, opts initOptions, prompt cmd
 	out := cmd.ErrOrStderr()
 	fmt.Fprintf(out, "Setting up %s. Leave a prompt blank to skip it.\n\n", path)
 
-	beneath, over, err := setup.Beneath(opts.layers)
-	if err != nil {
-		return guidedFile{}, err
-	}
-
 	keep := guidedKeeper(cmd, opts.dryRun)
 	asking := guidedAsking{
-		prompt: prompt, keep: keep, homeFile: opts.layers.Home,
+		prompt: prompt, keep: keep,
 		jira:       requestLog.Wrap("jira", cmdkit.OnlineDoer(config.Config{})),
 		confluence: requestLog.Wrap("confluence", cmdkit.OnlineDoer(config.Config{})),
 	}
@@ -346,20 +279,18 @@ func guidedAnswers(cmd *cobra.Command, path string, opts initOptions, prompt cmd
 		return guidedFile{}, fmt.Errorf("%w; pass --template to write a file to edit by hand", cmdkit.ErrNoTerminal)
 	}
 
-	return guidedFile{cfg: asked.over(beneath), over: over, asked: asked, store: keep}, err
+	return guidedFile{cfg: asked.over(config.Default()), asked: asked, store: keep}, err
 }
 
 // keeper keeps a secret in the keychain under the item named, under ctx.
 type keeper = func(ctx context.Context, service keychain.Service, secret string) error
 
 // guidedAsking is what the guided setup asks with: the prompt, the keychain
-// that keeps the tokens, nil where there is none, the home file the new one
-// lies over, empty where it stands alone, and what Jira and Confluence are
-// asked over to check their tokens.
+// that keeps the tokens, nil where there is none, and what Jira and
+// Confluence are asked over to check their tokens.
 type guidedAsking struct {
 	prompt     cmdkit.Prompt
 	keep       keeper
-	homeFile   string
 	jira       jira.Doer
 	confluence confluence.Doer
 }
@@ -380,7 +311,7 @@ func guidedKeeper(cmd *cobra.Command, dryRun bool) keeper {
 // leaves the file as it was before the setup, or none where there was none.
 // It says what to do next.
 func writeGuided(cmd *cobra.Command, path string, opts initOptions, guided guidedFile) error {
-	undo, err := opts.write(path, guided.cfg, guided.over)
+	undo, err := opts.write(guided.cfg)
 	if err != nil {
 		return err
 	}
@@ -564,17 +495,8 @@ func saidOf(out io.Writer, service string) func(who string, err error) error {
 // check. A blank answer leaves Slack to a user token, which `workflow slack
 // login` sets up, since it needs the app's client ID and a refresh token; the
 // other services' webhooks are left to the docs and a later hand edit of the
-// messaging block. With no keychain to keep its URL, over a home file, which
-// alone may then hold one, it asks nothing and names that file: a
-// repository's file holding the URL is refused by every later command.
+// messaging block.
 func collectMessaging(out io.Writer, asking guidedAsking) (config.Secret, error) {
-	if asking.keep == nil && asking.homeFile != "" {
-		fmt.Fprintf(out, "  %-10s with no keychain, a webhook's URL goes in %s alone; "+
-			"set it there, or run `workflow slack login`\n", "slack", asking.homeFile)
-
-		return "", nil
-	}
-
 	webhook, err := asking.prompt.Secret("Slack incoming webhook URL, blank to post with your user token instead: ")
 	if err != nil {
 		return "", err
@@ -609,8 +531,9 @@ func keepIfChecked(prompt cmdkit.Prompt, service string, checkErr error) (bool, 
 }
 
 // warnIfNotIgnored says so when the file is inside a repository but not ignored
-// by git, since credentials go in it — typed into the guided setup, or pasted
-// into the template or a repository's layer by hand. Outside a repository there
+// by git, as a home directory kept under git for its dotfiles is, since
+// credentials go in it, typed into the guided setup or pasted into the
+// template by hand. Outside a repository there
 // is nothing to warn about. git is the one the command's environment runs.
 func warnIfNotIgnored(cmd *cobra.Command, notes console.Notes, path string) {
 	if !setup.NotIgnored(cmd.Context(), cmdkit.EnvironmentOf(cmd).Process.Run, path) {

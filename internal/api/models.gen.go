@@ -945,24 +945,6 @@ func (e RunKind) Valid() bool {
 	}
 }
 
-// Defines values for SetupPlaceName.
-const (
-	SetupPlaceNameHome       SetupPlaceName = "home"
-	SetupPlaceNameRepository SetupPlaceName = "repository"
-)
-
-// Valid indicates whether the value is a known member of the SetupPlaceName enum.
-func (e SetupPlaceName) Valid() bool {
-	switch e {
-	case SetupPlaceNameHome:
-		return true
-	case SetupPlaceNameRepository:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for StageState.
 const (
 	StageStateDone       StageState = "done"
@@ -3040,24 +3022,12 @@ type SetupOffer struct {
 	// Needed No configuration file applies where the server works, so one can be set up.
 	Needed bool `json:"needed"`
 
-	// Places Where the file may go, the repository first.
-	Places []SetupPlace `json:"places"`
-}
-
-// SetupPlace defines model for SetupPlace.
-type SetupPlace struct {
-	// Path The file it would be, as an absolute path.
+	// Path The file a setup writes, ~/.workflow.json, as an absolute path; empty where no home directory is known, which a setup refuses.
 	Path string `json:"path"`
 
-	// Place repository is the repository's root, or the working directory outside a repository; home is the home directory.
-	Place SetupPlaceName `json:"place"`
-
-	// Shown The file written from your home.
+	// Shown The file a setup writes, from your home.
 	Shown string `json:"shown"`
 }
-
-// SetupPlaceName repository is the repository's root, or the working directory outside a repository; home is the home directory.
-type SetupPlaceName string
 
 // SetupRequest defines model for SetupRequest.
 type SetupRequest struct {
@@ -3075,9 +3045,6 @@ type SetupRequest struct {
 
 	// KeepUnchecked Write Jira's and Confluence's addresses and tokens even when either does not accept them, or cannot be asked. An address that is not an https address, or http to this machine, or that carries a username and password, is never kept.
 	KeepUnchecked bool `json:"keep_unchecked"`
-
-	// Place repository is the repository's root, or the working directory outside a repository; home is the home directory.
-	Place SetupPlaceName `json:"place"`
 
 	// WebhookURL A Slack incoming webhook, saved unchecked; empty posts with the Slack user token. Where there is a keychain it is kept in the keychain item workflow-webhook slack, and the file names it, messaging.webhook "slack", rather than holding it.
 	WebhookURL string `json:"webhook_url"`

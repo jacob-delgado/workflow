@@ -180,7 +180,7 @@ tool is not installed.
 
 ### Keeping the tokens safe
 
-`.workflow.json` holds live credentials. `config init` writes it at mode `0600`,
+`~/.workflow.json` holds live credentials. `config init` writes it at mode `0600`,
 `doctor` fails while anyone else can read it, `config init` warns when the file
 is not ignored by git (add it to `.gitignore`), and `config show` masks every
 credential — including `messaging.webhook_url`, which is a password that

@@ -21,7 +21,7 @@ const answeredWebhook = "https://hooks.slack.com/services/T0/B0/answered1234"
 
 // webhookAnswered is a setup of the home file answered with a webhook alone.
 func webhookAnswered() setup.Request {
-	return setup.Request{Place: setup.Home, Answers: setup.Answers{Webhook: answeredWebhook}}
+	return setup.Request{Answers: setup.Answers{Webhook: answeredWebhook}}
 }
 
 func TestWriteKeepsTheWebhookInTheKeychainAndNamesIt(t *testing.T) {
@@ -59,7 +59,7 @@ func TestWriteWhoseKeychainRefusesTheWebhookLeavesNoFile(t *testing.T) {
 	_, err := guide.Write(t.Context(), webhookAnswered())
 
 	// Assert
-	_, statErr := os.Lstat(guide.Where.Path(setup.Home))
+	_, statErr := os.Lstat(guide.Where.Path())
 	if !errors.Is(err, errKeychainLocked) || !errors.Is(statErr, os.ErrNotExist) {
 		t.Errorf("Write = %v, file %v; want the keychain's refusal and no file left", err, statErr)
 	}

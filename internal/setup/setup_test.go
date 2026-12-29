@@ -10,7 +10,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 
@@ -46,17 +45,16 @@ func acceptingJira() jira.Doer {
 	return jiraAnswering(http.StatusOK, `{"displayName":"Fred F. User","name":"fred"}`, nil)
 }
 
-// guideIn is a guide for a fresh working directory and home, with no keychain.
+// guideIn is a guide for a fresh home, with no keychain.
 func guideIn(t *testing.T, doer jira.Doer) setup.Guide {
 	t.Helper()
 
-	return setup.Guide{Where: setup.Where{WorkDir: t.TempDir(), HomeDir: t.TempDir()}, Doer: doer, Git: proc.Run}
+	return setup.Guide{Where: setup.Where{HomeDir: t.TempDir()}, Doer: doer, Git: proc.Run}
 }
 
-// answered is a request for place with Jira's address and the typed token.
-func answered(place setup.Place) setup.Request {
+// answered is a request with Jira's address and the typed token.
+func answered() setup.Request {
 	return setup.Request{
-		Place: place,
 		Answers: setup.Answers{
 			Jira: config.Jira{BaseURL: jiraAddress, Token: typedToken},
 		},
@@ -68,7 +66,7 @@ func TestWriteRefusesAFileAlreadyThere(t *testing.T) {
 
 	// Arrange
 	guide := guideIn(t, acceptingJira())
-	path := guide.Where.Path(setup.Home)
+	path := guide.Where.Path()
 
 	err := os.WriteFile(path, []byte(`{"jira":{"base_url":"https://kept.example.com"}}`), config.FileMode)
 	if err != nil {
@@ -76,7 +74,7 @@ func TestWriteRefusesAFileAlreadyThere(t *testing.T) {
 	}
 
 	// Act
-	_, err = guide.Write(t.Context(), answered(setup.Home))
+	_, err = guide.Write(t.Context(), answered())
 
 	// Assert
 	kept, readErr := os.ReadFile(path)
@@ -90,7 +88,7 @@ func TestWriteSavesTheWebhookAsSlacks(t *testing.T) {
 
 	// Arrange
 	guide := guideIn(t, acceptingJira())
-	request := setup.Request{Place: setup.Home, Answers: setup.Answers{Webhook: "https://hooks.slack.com/x"}}
+	request := setup.Request{Answers: setup.Answers{Webhook: "https://hooks.slack.com/x"}}
 
 	// Act
 	written, err := guide.Write(t.Context(), request)
@@ -105,32 +103,29 @@ func TestWriteSavesTheWebhookAsSlacks(t *testing.T) {
 	}
 }
 
-func TestWhereNamesTheRepositoryRootAndTheHomeDirectory(t *testing.T) {
-	t.Parallel()
-
+//nolint:paralleltest // t.Chdir moves the whole process, so this runs serially.
+func TestTheFileGoesToTheHomeDirectoryFromARepository(t *testing.T) {
 	// Arrange
-	root := t.TempDir()
+	repository := t.TempDir()
+	t.Chdir(repository)
 
-	err := os.Mkdir(filepath.Join(root, ".git"), 0o750)
+	err := exec.CommandContext(t.Context(), "git", "init", "-q", repository).Run()
 	if err != nil {
 		t.Fatalf("making the repository: %v", err)
 	}
 
-	inside := filepath.Join(root, "cmd")
-
-	err = os.Mkdir(inside, 0o750)
-	if err != nil {
-		t.Fatalf("making a subdirectory: %v", err)
-	}
-
-	where := setup.Where{WorkDir: inside, HomeDir: t.TempDir()}
+	guide := guideIn(t, acceptingJira())
 
 	// Act
-	repository, home := where.Path(setup.Repository), where.Path(setup.Home)
+	written, err := guide.Write(t.Context(), answered())
 
 	// Assert
-	if repository != filepath.Join(root, config.FileName) || home != filepath.Join(where.HomeDir, config.FileName) {
-		t.Errorf("paths = %q and %q, want the repository root's and the home directory's", repository, home)
+	home := filepath.Join(guide.Where.HomeDir, config.FileName)
+	_, statErr := os.Lstat(filepath.Join(repository, config.FileName))
+
+	if err != nil || written.Path != home || guide.Offer().Path != home || !errors.Is(statErr, os.ErrNotExist) {
+		t.Errorf("Write from a repository = %+v, %v, offering %q, a file in the repository %v; "+
+			"want %s alone written and offered", written, err, guide.Offer().Path, statErr, home)
 	}
 }
 
@@ -143,7 +138,7 @@ func TestCheckNamesWhoTheTokenAuthenticatesAs(t *testing.T) {
 	guide := guideIn(t, jiraAnswering(http.StatusOK, `{"displayName":"Fred F. User","name":"fred"}`, &sent))
 
 	// Act
-	who, err := guide.Check(t.Context(), answered(setup.Home).Answers.Jira)
+	who, err := guide.Check(t.Context(), answered().Answers.Jira)
 
 	// Assert
 	if err != nil || who != "Fred F. User (fred)" || sent != "Bearer "+typedToken {
@@ -158,7 +153,7 @@ func TestCheckReportsATokenJiraRefuses(t *testing.T) {
 	guide := guideIn(t, jiraAnswering(http.StatusUnauthorized, `{}`, nil))
 
 	// Act
-	_, err := guide.Check(t.Context(), answered(setup.Home).Answers.Jira)
+	_, err := guide.Check(t.Context(), answered().Answers.Jira)
 
 	// Assert
 	if !errors.Is(err, jira.ErrUnauthorized) {
@@ -166,7 +161,7 @@ func TestCheckReportsATokenJiraRefuses(t *testing.T) {
 	}
 }
 
-func TestOfferNamesBothPlacesAndWhereTheTokenIsKept(t *testing.T) {
+func TestOfferNamesTheHomeFileAndWhereTheTokenIsKept(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
@@ -177,12 +172,11 @@ func TestOfferNamesBothPlacesAndWhereTheTokenIsKept(t *testing.T) {
 	offer := guide.Offer()
 
 	// Assert
-	want := []setup.Destination{
-		{Place: setup.Repository, Path: guide.Where.Path(setup.Repository)},
-		{Place: setup.Home, Path: guide.Where.Path(setup.Home)},
+	want := setup.Offer{
+		Path: filepath.Join(guide.Where.HomeDir, config.FileName), Credentials: config.CredentialStoreSecretService,
 	}
-	if !slices.Equal(offer.Places, want) || offer.Credentials != config.CredentialStoreSecretService {
-		t.Errorf("Offer = %+v, want the repository then home, and the Secret Service keeping the token", offer)
+	if offer != want {
+		t.Errorf("Offer = %+v, want %+v", offer, want)
 	}
 }
 
@@ -192,13 +186,13 @@ func TestWriteNamesAFileGitWouldCommit(t *testing.T) {
 	// Arrange
 	guide := guideIn(t, acceptingJira())
 
-	err := exec.CommandContext(t.Context(), "git", "init", "-q", guide.Where.WorkDir).Run()
+	err := exec.CommandContext(t.Context(), "git", "init", "-q", guide.Where.HomeDir).Run()
 	if err != nil {
 		t.Fatalf("making the repository: %v", err)
 	}
 
 	// Act
-	written, err := guide.Write(t.Context(), answered(setup.Repository))
+	written, err := guide.Write(t.Context(), answered())
 
 	// Assert
 	if err != nil || !written.NotIgnored {
@@ -213,7 +207,7 @@ func TestCheckNamesALoginWhereJiraWithholdsTheName(t *testing.T) {
 	guide := guideIn(t, jiraAnswering(http.StatusOK, `{"name":"fred"}`, nil))
 
 	// Act
-	who, err := guide.Check(t.Context(), answered(setup.Home).Answers.Jira)
+	who, err := guide.Check(t.Context(), answered().Answers.Jira)
 
 	// Assert
 	if err != nil || who != "fred" {
@@ -228,13 +222,13 @@ func TestWriteRefusesALinkWhereTheFileWouldGo(t *testing.T) {
 	guide := guideIn(t, acceptingJira())
 	elsewhere := filepath.Join(t.TempDir(), "elsewhere.json")
 
-	err := os.Symlink(elsewhere, guide.Where.Path(setup.Home))
+	err := os.Symlink(elsewhere, guide.Where.Path())
 	if err != nil {
 		t.Fatalf("linking the file's path elsewhere: %v", err)
 	}
 
 	// Act
-	_, err = guide.Write(t.Context(), answered(setup.Home))
+	_, err = guide.Write(t.Context(), answered())
 
 	// Assert
 	_, statErr := os.Lstat(elsewhere)
@@ -248,16 +242,16 @@ func TestCreateWritesNothingThroughALink(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	path := filepath.Join(t.TempDir(), config.FileName)
+	where := setup.Where{HomeDir: t.TempDir()}
 	elsewhere := filepath.Join(t.TempDir(), "elsewhere.json")
 
-	err := os.Symlink(elsewhere, path)
+	err := os.Symlink(elsewhere, where.Path())
 	if err != nil {
 		t.Fatalf("linking the file's path elsewhere: %v", err)
 	}
 
 	// Act
-	_, err = setup.Where{}.Create(path, config.Files{}, config.Default(), config.Revision{})
+	_, err = where.Create(config.Default())
 
 	// Assert
 	_, statErr := os.Lstat(elsewhere)
@@ -271,49 +265,65 @@ func TestCreateWritesAPrivateFile(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	path := filepath.Join(t.TempDir(), config.FileName)
+	where := setup.Where{HomeDir: t.TempDir()}
 
 	// Act
-	_, err := setup.Where{}.Create(path, config.Files{}, config.Default(), config.Revision{})
+	_, err := where.Create(config.Default())
 
 	// Assert
-	info, statErr := os.Lstat(path)
+	info, statErr := os.Lstat(where.Path())
 	if err != nil || statErr != nil || info.Mode() != config.FileMode {
 		t.Errorf("Create = %v, left %v (%v); want a regular file at mode %#o", err, info, statErr, config.FileMode)
 	}
 }
 
-func TestOfferLeavesHomeOutWithoutAHomeDirectory(t *testing.T) {
+func TestOfferNamesNoFileWithoutAHomeDirectory(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	guide := setup.Guide{Where: setup.Where{WorkDir: t.TempDir()}, Doer: acceptingJira()}
+	guide := setup.Guide{Where: setup.Where{}, Doer: acceptingJira()}
 
 	// Act
 	offer := guide.Offer()
 
 	// Assert
-	if len(offer.Places) != 1 || offer.Places[0].Place != setup.Repository {
-		t.Errorf("Offer without a home directory = %+v, want the repository alone", offer.Places)
+	if offer.Path != "" {
+		t.Errorf("Offer without a home directory = %+v, want no file named", offer)
 	}
 }
 
 //nolint:paralleltest // t.Chdir moves the whole process, so this runs serially.
-func TestWriteRefusesHomeWithoutAHomeDirectory(t *testing.T) {
+func TestWriteRefusesAWriteWithoutAHomeDirectory(t *testing.T) {
 	// Arrange
 	workDir := t.TempDir()
 	t.Chdir(workDir)
 
-	guide := setup.Guide{Where: setup.Where{WorkDir: t.TempDir()}, Doer: acceptingJira(), Git: proc.Run}
+	guide := setup.Guide{Where: setup.Where{}, Doer: acceptingJira(), Git: proc.Run}
 
 	// Act
-	_, err := guide.Write(t.Context(), answered(setup.Home))
+	_, err := guide.Write(t.Context(), answered())
 
 	// Assert
 	_, statErr := os.Lstat(filepath.Join(workDir, config.FileName))
 	if !errors.Is(err, setup.ErrNoHome) || !errors.Is(statErr, os.ErrNotExist) {
-		t.Errorf("Write home without a home directory = %v, and the working directory's file %v; "+
+		t.Errorf("Write without a home directory = %v, and the working directory's file %v; "+
 			"want ErrNoHome, nothing written", err, statErr)
+	}
+}
+
+func TestSaveAndCreateRefuseAWriteWithoutAHomeDirectory(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	where := setup.Where{}
+
+	// Act
+	_, saveErr := where.Save(config.Default())
+	_, createErr := where.Create(config.Default())
+
+	// Assert
+	if !errors.Is(saveErr, setup.ErrNoHome) || !errors.Is(createErr, setup.ErrNoHome) {
+		t.Errorf("Save = %v, Create = %v; want ErrNoHome from both", saveErr, createErr)
 	}
 }
 

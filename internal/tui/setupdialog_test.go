@@ -31,7 +31,7 @@ func TestSetUpMasksACredentialAsItIsTyped(t *testing.T) {
 		secret string
 	}{
 		"the token": {
-			keys:   []string{keyEnter, keyEnter, pasted(firstRunJira), keyEnter, pasted(firstRunToken)},
+			keys:   []string{keyEnter, pasted(firstRunJira), keyEnter, pasted(firstRunToken)},
 			secret: firstRunToken,
 		},
 		"Confluence's token": {
@@ -80,7 +80,7 @@ func TestSetUpTurnsTheInFlightMarkWhileJiraIsAsked(t *testing.T) {
 	deps.After = frames.after
 	model := sized(t, tui.New(config.Default(), config.ErrNotFound, deps), 120, 40)
 	typed := typing(t, drain(t, model, model.Init()),
-		keyEnter, keyEnter, pasted(firstRunJira), keyEnter, pasted(firstRunToken))
+		keyEnter, pasted(firstRunJira), keyEnter, pasted(firstRunToken))
 
 	run.held.armed.Store(true)
 	asking := holding(t, run.held, typed, keyEnter)
@@ -96,8 +96,8 @@ func TestSetUpHandsEachFormToThePromptsWhenAsked(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	// The same answers serve each form handed over: the first place, and
-	// Jira's and Confluence's addresses left blank. A credential's prompt
+	// The same answers serve each form handed over: Jira's and
+	// Confluence's addresses left blank. A credential's prompt
 	// needs a terminal, so over a reader it is left blank too.
 	prompts := &answering{typed: jiraLeftOut}
 	deps := newFirstRun(t, http.StatusOK).deps(t)
@@ -173,7 +173,7 @@ func TestSetUpSaysWhyItsPromptsStopped(t *testing.T) {
 	stopped := typing(t, drain(t, model, model.Init()), keyEnter)
 
 	// Assert
-	requireScreen(t, stopped.View().Content, "the prompts stopped", "Where should the file go?")
+	requireScreen(t, stopped.View().Content, "the prompts stopped", askedJiraAddress)
 }
 
 func TestSetUpTakesItsAnswersInTheDialogOnceItsPromptsStopped(t *testing.T) {
@@ -203,7 +203,7 @@ func TestSetUpTakesItsAnswersInTheDialogOnceItsPromptsStopped(t *testing.T) {
 			stopped := typing(t, drain(t, model, model.Init()), keyEnter)
 
 			// Act
-			answered := typing(t, stopped, keyEnter, keyEnter)
+			answered := typing(t, stopped, keyEnter)
 
 			// Assert
 			requireScreen(t, answered.View().Content, "Jira       (skipped)", askedConfluence)
@@ -252,7 +252,7 @@ func TestSetUpFollowsTheTerminalWhenItIsResized(t *testing.T) {
 	run := newFirstRun(t, http.StatusOK)
 	model := sized(t, tui.New(config.Default(), config.ErrNotFound, run.deps(t)), 120, 40)
 	long := "https://jira.example.com/a/long/path/to/the/tracker/ending/here"
-	asking := typing(t, drain(t, model, model.Init()), keyEnter, keyEnter, pasted(long))
+	asking := typing(t, drain(t, model, model.Init()), keyEnter, pasted(long))
 
 	// Act
 	narrowed, cmd := asking.Update(tea.WindowSizeMsg{Width: 70, Height: 40})
@@ -271,8 +271,7 @@ func TestAPromptsFailureIsNotShownAsARefusedWrite(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	// Jira's and Confluence's prompts answer the first place and leave both
-	// out; the rest's stop, and the form they leave is answered in the
+	// Jira's and Confluence's prompts leave both out; the rest's stop, and the form they leave is answered in the
 	// dialog.
 	prompts := &answering{typed: jiraLeftOut}
 	deps := newFirstRun(t, http.StatusOK).deps(t)

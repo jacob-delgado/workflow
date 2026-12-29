@@ -467,9 +467,9 @@ export const getKeys = <ThrowOnError extends boolean = false>(options?: Options<
 });
 
 /**
- * Whether a first configuration file is needed here, and where it may go.
+ * Whether a first configuration file is needed here, and the file it would be.
  *
- * Says whether no configuration file applies where the server works, so Settings offers to set one up rather than edit one; where the file may go — the repository's root, or the working directory outside a repository, and the home directory — and where the Jira token is kept: the keychain where there is one, the file where there is none. Reading works under --dry-run.
+ * Says whether no configuration file applies where the server works, so Settings offers to set one up rather than edit one; the file a setup writes, ~/.workflow.json, the one configuration file workflow reads, wherever the server works; and where the Jira token is kept: the keychain where there is one, the file where there is none. Reading works under --dry-run.
  */
 export const getSetup = <ThrowOnError extends boolean = false>(options?: Options<GetSetupData, ThrowOnError>): RequestResult<GetSetupResponses, GetSetupErrors, ThrowOnError> => (options?.client ?? client).get<GetSetupResponses, GetSetupErrors, ThrowOnError>({
     responseValidator: async (data) => await zGetSetupResponse.parseAsync(data),
@@ -481,7 +481,7 @@ export const getSetup = <ThrowOnError extends boolean = false>(options?: Options
 /**
  * Write a first configuration file, as workflow config init does.
  *
- * Asks what workflow config init asks, in one request: checks the Jira token with Jira, and the Confluence token with Confluence, over the server's own transport before anything is written, keeps each in the keychain item for its service's address where there is a keychain, so the file holds no token, and in the file, which only you can read, where there is none; and saves a Slack incoming webhook unchecked. A blank Jira or Confluence address or webhook leaves that part out. Once the file is written the server works with it, as after a switch: open event streams end, asking the page to reconnect, and every read after answers with it. No answer carries a credential. Refused with 409 while a configuration file applies here or one is at the path chosen, which it never writes over, or while another write is in flight, and with 403 under --dry-run, by the guard every write passes.
+ * Asks what workflow config init asks, in one request: checks the Jira token with Jira, and the Confluence token with Confluence, over the server's own transport before anything is written, keeps each in the keychain item for its service's address where there is a keychain, so the file holds no token, and in the file, which only you can read, where there is none; and saves a Slack incoming webhook unchecked. A blank Jira or Confluence address or webhook leaves that part out. Once the file is written the server works with it, as after a switch: open event streams end, asking the page to reconnect, and every read after answers with it. No answer carries a credential. Refused with 409 while a configuration file applies here or one is at ~/.workflow.json, which it never writes over, or while another write is in flight, and with 403 under --dry-run, by the guard every write passes.
  */
 export const setUp = <ThrowOnError extends boolean = false>(options: Options<SetUpData, ThrowOnError>): RequestResult<SetUpResponses, SetUpErrors, ThrowOnError> => (options.client ?? client).post<SetUpResponses, SetUpErrors, ThrowOnError>({
     responseValidator: async (data) => await zSetUpResponse.parseAsync(data),

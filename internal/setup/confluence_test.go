@@ -148,7 +148,7 @@ func TestAConfluenceTokenIsKeptInTheItemForItsAddress(t *testing.T) {
 	guide.StoreSecret = kept.store
 
 	// Act
-	written, err := guide.Write(t.Context(), withConfluence(answered(setup.Home), typedConfluenceToken))
+	written, err := guide.Write(t.Context(), withConfluence(answered(), typedConfluenceToken))
 	// Assert
 	if err != nil {
 		t.Fatalf("Write: %v", err)
@@ -171,7 +171,7 @@ func TestAConfluenceTokenGoesInTheFileWhereThereIsNoKeychain(t *testing.T) {
 	guide := guideIn(t, acceptingJira())
 
 	// Act
-	written, err := guide.Write(t.Context(), withConfluence(answered(setup.Home), typedConfluenceToken))
+	written, err := guide.Write(t.Context(), withConfluence(answered(), typedConfluenceToken))
 	// Assert
 	if err != nil {
 		t.Fatalf("Write: %v", err)
@@ -191,7 +191,7 @@ func TestAConfluenceAnsweredWithNoTokenLeavesTheKeychainAlone(t *testing.T) {
 	guide.StoreSecret = kept.store
 
 	// Act
-	written, err := guide.Write(t.Context(), withConfluence(answered(setup.Home), ""))
+	written, err := guide.Write(t.Context(), withConfluence(answered(), ""))
 	// Assert
 	if err != nil {
 		t.Fatalf("Write: %v", err)
@@ -274,13 +274,13 @@ func TestWriteLeavesNoFileWhereTheKeychainRefusesTheConfluenceToken(t *testing.T
 	// Arrange
 	guide := guideIn(t, acceptingJira())
 	guide.StoreSecret = refusingKeychain
-	request := withConfluence(setup.Request{Place: setup.Home}, typedConfluenceToken)
+	request := withConfluence(setup.Request{}, typedConfluenceToken)
 
 	// Act
 	_, err := guide.Write(t.Context(), request)
 
 	// Assert
-	_, statErr := os.Stat(guide.Where.Path(setup.Home))
+	_, statErr := os.Stat(guide.Where.Path())
 	if !errors.Is(err, errKeychainLocked) || !errors.Is(statErr, os.ErrNotExist) {
 		t.Errorf("Write = %v (stat %v), want the keychain's refusal and no file left", err, statErr)
 	}

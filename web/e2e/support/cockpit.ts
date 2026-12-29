@@ -170,8 +170,8 @@ export function workedIssue(page: Page): Locator {
 }
 
 // noFile answers the page as a server with no configuration file: the
-// configuration not found, and a setup offered in the repository or the home
-// directory, the keychain keeping the token.
+// configuration not found, and a setup of the home file offered, the keychain
+// keeping the token.
 const noFile = problem(
   'not_found',
   'no .workflow.json applies where the server works; set one up in Settings',
@@ -192,18 +192,8 @@ export async function openFirstRun(
     route.fulfill({
       json: {
         needed: true,
-        places: [
-          {
-            place: 'repository',
-            path: '/home/ana/src/api/.workflow.json',
-            shown: '~/src/api/.workflow.json',
-          },
-          {
-            place: 'home',
-            path: '/home/ana/.workflow.json',
-            shown: '~/.workflow.json',
-          },
-        ],
+        path: '/home/ana/.workflow.json',
+        shown: '~/.workflow.json',
         credential_store: 'keychain',
       },
     }),

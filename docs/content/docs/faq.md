@@ -139,8 +139,7 @@ the address blank if you do not use Confluence. Then it asks for a Slack incomin
 unchecked; leave that blank to post with your user token after
 `workflow slack login` ([Should I use a Slack user token or an incoming
 webhook?](#should-i-use-a-slack-user-token-or-an-incoming-webhook)). It writes
-`.workflow.json` with mode `0600`, at the repository root, or in the current
-directory outside one (`--global` writes `~/.workflow.json`). Then run
+`~/.workflow.json`, the one file workflow reads, with mode `0600`. Then run
 `workflow doctor` to see what is still missing ([Something does not work. Where
 do I start?](#something-does-not-work-where-do-i-start)). You can also just run
 `workflow` or `workflow --web` with no file, and each offers to set one up with
@@ -172,13 +171,10 @@ wins]({{< relref "/docs/configuration#where-it-looks-and-what-wins" >}}).
 `workflow config init` never writes over an existing file, because that file
 holds credentials you cannot get back. It stops with `configuration file already
 exists: <path>; pass --force to overwrite` and exits 4. Pass `--force` to
-replace it. A repository's file that is a link is refused even with `--force`,
-because the write would follow the link. By default the file goes at the
-repository root, or in the current directory outside a repository; use
-`--global` to write `~/.workflow.json` instead. Run in a repository when you
-already have a home file, it starts from the home file's settings and writes
-only what you change, and `--template` writes an empty layer. See [workflow
-config init]({{< relref "/docs/reference/workflow_config_init" >}}).
+replace it; a home file that is a link, as a dotfiles checkout makes it, is
+written through to the file it names. The file is always `~/.workflow.json`,
+wherever you run it. See
+[workflow config init]({{< relref "/docs/reference/workflow_config_init" >}}).
 
 ### Can I try setup, or workflow itself, without changing anything?
 

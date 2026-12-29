@@ -4,8 +4,6 @@ import { apiErrorMessage, problemCode } from '@/api/apiError.ts'
 import type {
   CredentialStore,
   SetupOffer,
-  SetupPlace,
-  SetupPlaceName,
   SetupRequest,
   SetupResult,
 } from '@/api/generated/types.gen.ts'
@@ -16,12 +14,6 @@ import { Failure, Reading, Unread, useShownRefusal } from '@/lib/Status.tsx'
 import { type AsyncState, refusalOf, useAsyncAction } from '@/lib/useAsyncAction.ts'
 import { LabeledInput } from '@/lib/WriteForm.tsx'
 import { useSetUp, useSetupOffer } from './setupApi.ts'
-
-// What each place means for where the file applies.
-const placeWords: Record<SetupPlaceName, string> = {
-  repository: 'This repository: it applies in every directory in it.',
-  home: 'Your home directory: it applies everywhere.',
-}
 
 // SetupValues are the setup form's answers.
 type SetupValues = Omit<SetupRequest, 'keep_unchecked'>
@@ -42,7 +34,7 @@ function tokenKeptWords(store: CredentialStore, service: Service): string {
 }
 
 // SetupArea is Settings where no configuration file applies: the questions
-// `workflow config init` asks, once where the file may go is read.
+// `workflow config init` asks, once the file it would write is read.
 export function SetupArea({ onWritten }: { onWritten: (result: SetupResult) => void }) {
   const query = useSetupOffer()
   const refusal = useShownRefusal(query.error, query.isPending)
@@ -67,10 +59,10 @@ export function SetupArea({ onWritten }: { onWritten: (result: SetupResult) => v
   return <SetupForm offer={query.data} onWritten={onWritten} />
 }
 
-// SetupForm asks where the file goes, then Jira's address and token, and
-// Confluence's, each checked with its service before anything is written and
-// kept in the keychain where there is one, and a Slack webhook; then writes
-// the file, which the server works with from then on.
+// SetupForm asks Jira's address and token, and Confluence's, each checked
+// with its service before anything is written and kept in the keychain where
+// there is one, and a Slack webhook; then writes the file, which the server
+// works with from then on.
 function SetupForm({
   offer,
   onWritten,
@@ -81,7 +73,6 @@ function SetupForm({
   const headingId = useId()
   const { register, handleSubmit, control } = useForm<SetupValues>({
     defaultValues: {
-      place: offer.places[0]?.place ?? 'repository',
       jira_base_url: '',
       jira_token: '',
       confluence_base_url: '',
@@ -123,7 +114,8 @@ function SetupForm({
         </h2>
         <p className="text-sm text-muted-foreground">
           No .workflow.json applies here yet. Answer what workflow config init asks, and workflow
-          writes the file and works with it. Leave a question blank to skip it.
+          writes {offer.shown}, the one configuration file it reads, and works with it. Leave a
+          question blank to skip it.
         </p>
       </div>
       <form
@@ -133,7 +125,6 @@ function SetupForm({
         }}
         className="flex flex-col gap-section"
       >
-        <PlaceChoice places={offer.places} register={register} />
         {serviceQuestions.map((asked) => (
           <ServiceQuestions
             key={asked.service}
@@ -144,7 +135,7 @@ function SetupForm({
         ))}
         <SlackQuestion register={register} />
         <SetupWrite
-          places={offer.places}
+          shown={offer.shown}
           control={control}
           state={write.state}
           error={outdated ? '' : refusalOf(write)}
@@ -168,24 +159,6 @@ type Register = UseFormRegister<SetupValues>
 function sameAnswers(checked: SetupValues, answers: Partial<SetupValues>): boolean {
   return (Object.keys(checked) as (keyof SetupValues)[]).every(
     (question) => answers[question] === checked[question],
-  )
-}
-
-// PlaceChoice asks where the file goes, saying where each place applies.
-function PlaceChoice({ places, register }: { places: SetupPlace[]; register: Register }) {
-  return (
-    <fieldset className="flex flex-col gap-group">
-      <legend className="mb-group text-base font-semibold">Where the file goes</legend>
-      {places.map((place) => (
-        <label key={place.place} className="flex items-start gap-item text-sm">
-          <input type="radio" value={place.place} className="mt-1" {...register('place')} />
-          <span className="flex min-w-0 flex-col">
-            <span className="break-all">{place.shown}</span>
-            <span className="text-xs text-muted-foreground">{placeWords[place.place]}</span>
-          </span>
-        </label>
-      ))}
-    </fieldset>
   )
 }
 
@@ -283,7 +256,7 @@ function SlackQuestion({ register }: { register: Register }) {
 }
 
 interface SetupWriteProps {
-  places: SetupPlace[]
+  shown: string
   control: Control<SetupValues>
   state: AsyncState
   error: string
@@ -293,13 +266,9 @@ interface SetupWriteProps {
 
 // SetupWrite is the write, named for the file it writes — or, under
 // --dry-run, that it is held back.
-function SetupWrite({ places, control, state, error, anyway, onKeepAnyway }: SetupWriteProps) {
+function SetupWrite({ shown, control, state, error, anyway, onKeepAnyway }: SetupWriteProps) {
   const dryRun = useHealthStore((health) => health.health?.dry_run === true)
-  const [place, jira, confluence] = useWatch({
-    control,
-    name: ['place', 'jira_base_url', 'confluence_base_url'],
-  })
-  const chosen = places.find((each) => each.place === place)
+  const [jira, confluence] = useWatch({ control, name: ['jira_base_url', 'confluence_base_url'] })
 
   if (dryRun) {
     return (
@@ -311,7 +280,7 @@ function SetupWrite({ places, control, state, error, anyway, onKeepAnyway }: Set
 
   return (
     <WriteControls
-      act={`Write ${chosen?.shown ?? '.workflow.json'}`}
+      act={`Write ${shown}`}
       busy={busyWords(state, checked({ Jira: jira, Confluence: confluence }))}
       error={error}
       offersAnyway={anyway}

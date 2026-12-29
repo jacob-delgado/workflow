@@ -28,31 +28,33 @@ import (
 func noConfigWritten(t *testing.T, dir string) {
 	t.Helper()
 
-	_, err := os.Stat(filepath.Join(dir, config.FileName))
+	written := filepath.Join(clitest.Home(t), config.FileName)
+
+	_, err := os.Stat(written)
 	if !errors.Is(err, fs.ErrNotExist) {
-		t.Errorf("a configuration file was written in %s (stat: %v)", dir, err)
+		t.Errorf("config init in %s wrote %s (stat: %v)", dir, written, err)
 	}
 }
 
-func TestConfigInitGlobalWithoutAHomeSaysSo(t *testing.T) {
+func TestConfigInitWithoutAHomeSaysSo(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
 	where := clitest.Place{Dir: t.TempDir(), Home: ""}
 
 	// Act
-	printed, err := clitest.RunStreamsAt(t, where, clitest.UnusedPrompt(t), "config", "init", "--template", "--global")
+	printed, err := clitest.RunStreamsAt(t, where, clitest.UnusedPrompt(t), "config", "init", "--template")
 
 	// Assert
 	if err == nil || !strings.Contains(err.Error(), "determining the home directory") {
-		t.Errorf("config init --global with no home = %v, want it to say it has no home to write to (%+v)",
+		t.Errorf("config init with no home = %v, want it to say it has no home to write to (%+v)",
 			err, printed)
 	}
 
 	noConfigWritten(t, where.Dir)
 }
 
-func TestConfigInitIntoADirectoryItCannotWriteSaysSo(t *testing.T) {
+func TestConfigInitIntoAHomeItCannotWriteSaysSo(t *testing.T) {
 	t.Parallel()
 
 	cases := map[string]struct {
@@ -78,21 +80,21 @@ func TestConfigInitIntoADirectoryItCannotWriteSaysSo(t *testing.T) {
 				t.Skip("root writes into a directory whatever its mode, so the save would succeed")
 			}
 
-			dir := t.TempDir()
+			dir, home := t.TempDir(), clitest.Home(t)
 
-			err := os.Chmod(dir, 0o500)
+			err := os.Chmod(home, 0o500)
 			if err != nil {
 				t.Fatal(err)
 			}
 
-			t.Cleanup(func() { _ = os.Chmod(dir, 0o700) })
+			t.Cleanup(func() { _ = os.Chmod(home, 0o700) })
 
 			// Act
 			_, err = clitest.RunGuided(t, dir, tt.prompt(t), tt.args...)
 
 			// Assert
 			if !errors.Is(err, fs.ErrPermission) || !strings.Contains(err.Error(), config.FileName) {
-				t.Errorf("config init into a sealed directory = %v, want the file it could not write named", err)
+				t.Errorf("config init into a sealed home = %v, want the file it could not write named", err)
 			}
 
 			noConfigWritten(t, dir)
@@ -173,7 +175,7 @@ func TestGuidedInitStopsTheKeychainWriteWhenTheCommandIsCanceled(t *testing.T) {
 	root := cli.NewRootCmdOver(
 		prompt, nil, nil, clitest.EnvironmentFor(t, clitest.Place{Dir: t.TempDir(), Home: clitest.Home(t), Keychain: macOS}),
 	)
-	root.SetArgs(strings.Fields("config init --global"))
+	root.SetArgs(strings.Fields("config init"))
 	root.SetOut(&bytes.Buffer{})
 	root.SetErr(&bytes.Buffer{})
 
@@ -194,7 +196,7 @@ func TestConfigInitRefusesALinkWhereTheFileWouldGo(t *testing.T) {
 	dir := t.TempDir()
 	elsewhere := filepath.Join(t.TempDir(), "elsewhere.json")
 
-	err := os.Symlink(elsewhere, filepath.Join(dir, config.FileName))
+	err := os.Symlink(elsewhere, filepath.Join(clitest.Home(t), config.FileName))
 	if err != nil {
 		t.Fatalf("linking the file's path elsewhere: %v", err)
 	}
@@ -253,7 +255,7 @@ func TestGuidedInitWithNothingToReadPointsToTheTemplate(t *testing.T) {
 // repository's configuration file links to, holds before config init runs.
 const outsideRepository = "export PATH=$HOME/bin:$PATH\n"
 
-// linkedRepositoryFile is a repository whose configuration file is a link to
+// linkedRepositoryFile is a repository whose own .workflow.json is a link to
 // a file outside it holding outsideRepository, with no home file, and that
 // file.
 func linkedRepositoryFile(t *testing.T) (string, string) {
@@ -281,7 +283,7 @@ func linkedRepositoryFile(t *testing.T) (string, string) {
 	return repo, target
 }
 
-func TestConfigInitForceRefusesARepositoryFileThatIsALink(t *testing.T) {
+func TestConfigInitForceLeavesALinkInTheRepositoryAlone(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
@@ -291,25 +293,10 @@ func TestConfigInitForceRefusesARepositoryFileThatIsALink(t *testing.T) {
 	output, err := clitest.Run(t, repo, "config", "init", "--template", "--force")
 
 	// Assert
-	if !errors.Is(err, config.ErrLinkedFile) {
-		t.Errorf("config init --template --force through a link = %v (%s), want ErrLinkedFile", err, output)
-	}
-
-	unchanged(t, target, outsideRepository)
-}
-
-func TestGuidedInitForceRefusesARepositoryFileThatIsALinkBeforeAsking(t *testing.T) {
-	t.Parallel()
-
-	// Arrange
-	repo, target := linkedRepositoryFile(t)
-
-	// Act
-	output, err := clitest.Run(t, repo, "config", "init", "--force")
-
-	// Assert
-	if !errors.Is(err, config.ErrLinkedFile) {
-		t.Errorf("config init --force through a link = %v (%s), want ErrLinkedFile before any question", err, output)
+	_, statErr := os.Stat(filepath.Join(clitest.Home(t), config.FileName))
+	if err != nil || statErr != nil {
+		t.Errorf("config init --template --force in a repository = %v (%s), the home file %v; want it written",
+			err, output, statErr)
 	}
 
 	unchanged(t, target, outsideRepository)

@@ -41,7 +41,7 @@ func TestConfigInitKeepsTheWebhookInTheKeychain(t *testing.T) {
 			err, printed, security.keptIn("workflow-webhook slack"))
 	}
 
-	written, err := os.ReadFile(filepath.Join(dir, config.FileName))
+	written, err := os.ReadFile(filepath.Join(clitest.Home(t), config.FileName))
 	if err != nil || strings.Contains(string(written), typedWebhook) ||
 		!strings.Contains(string(written), `"webhook": "slack"`) {
 		t.Errorf("the file holds %s (%v); want the webhook named, no URL", written, err)
@@ -66,7 +66,7 @@ func TestConfigInitWithoutAKeychainKeepsTheWebhookInTheFile(t *testing.T) {
 	_, err := clitest.RunStreams(t, dir, prompt, "config", "init")
 
 	// Assert
-	written, readErr := os.ReadFile(filepath.Join(dir, config.FileName))
+	written, readErr := os.ReadFile(filepath.Join(clitest.Home(t), config.FileName))
 	if err != nil || readErr != nil || !strings.Contains(string(written), typedWebhook) {
 		t.Errorf("config init = %v, the file holds %s (%v); want the webhook's URL in it", err, written, readErr)
 	}
@@ -93,31 +93,4 @@ func TestConfigInitWhoseKeychainRefusesTheWebhookLeavesNoFile(t *testing.T) {
 	}
 
 	noConfigWritten(t, dir)
-}
-
-// Without a keychain, a webhook's URL is kept in a file, and over a home file
-// only the home file may hold one: a repository's file holding it is refused
-// by every later command.
-func TestConfigInitOverAHomeFileWithoutAKeychainWritesNoWebhookAndLeavesAConfigurationThatLoads(t *testing.T) {
-	t.Parallel()
-
-	// Arrange
-	where := clitest.HomeAndRepository(t)
-
-	// Act
-	printed, err := clitest.RunStreamsAt(t, where, clitest.Scripted([]string{"", ""}, []string{typedWebhook}),
-		"config", "init")
-
-	// Assert
-	written, readErr := os.ReadFile(filepath.Join(where.Dir, config.FileName))
-	if err != nil || readErr != nil || strings.Contains(string(written), typedWebhook) ||
-		!strings.Contains(printed.Stderr, filepath.Join(where.Home, config.FileName)) {
-		t.Fatalf("config init = %v, said:\n%s\nwrote %s (%v); "+
-			"want no webhook's URL written, and the home file named for it", err, printed.Stderr, written, readErr)
-	}
-
-	_, err = clitest.RunStreamsAt(t, where, clitest.UnusedPrompt(t), "config", "show")
-	if err != nil {
-		t.Errorf("config show after config init = %v; want the configuration init wrote to load", err)
-	}
 }

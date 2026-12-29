@@ -41,11 +41,11 @@ same way with Confluence, then asks for a Slack incoming webhook, which it saves
 since a webhook cannot be checked without posting; leave it blank to post with
 your Slack user token, which `workflow slack login` sets up afterwards. It warns if the file would
 not be ignored by git, and writes what passed — nothing is echoed as you type a
-token or the webhook. Add `--global`
-to write it to your home directory, or `--template` to write a blank file to
-fill in by hand instead of being asked. With no file, the terminal interface
-and the web's Settings ask the same questions in a form, where to write it
-first ([Using workflow]({{< relref "/docs/usage#setting-up" >}}),
+token or the webhook. It writes `~/.workflow.json`, the one file workflow
+reads, wherever you run it. Add `--template` to write a blank file to fill in
+by hand instead of being asked. With no file, the terminal interface and the
+web's Settings ask the same questions in a form
+([Using workflow]({{< relref "/docs/usage#setting-up" >}}),
 [Web]({{< relref "/docs/web#setting-up" >}})).
 
 ## Where it looks, and what wins
@@ -147,11 +147,7 @@ chooses where a credential is sent. Keep one for that address with `workflow
 secret set jira <base_url>` and its kin, naming it yourself. A token typed
 with no address to keep it under, `jira.base_url` for Jira's and
 `confluence.base_url` for Confluence's, is refused there, saving nothing. A credential already in the repository's file is kept,
-and can be removed. `workflow config init` in a repository, over a home file,
-starts from the home file's settings — a question left blank keeps the home
-file's answer — and `--template` writes an empty layer rather than blanks that
-would hide them. With no keychain there, it asks for no webhook, whose URL
-only the home file may then hold. `--global` writes the home file.
+and can be removed.
 
 The terminal's Settings reopens workflow to apply a save. While a write is in
 flight, or when reopening would lose something, such as a commit message being
@@ -634,9 +630,8 @@ A repository's file never chooses where a token goes: where one sets the
 Where there is no keychain, `secret` is refused (exit 4) and the token stays
 where the file, the environment or a program gives it.
 
-`workflow config init` keeps the token there for you, asking nothing, for your
-home file (`--global`) or a repository's alike: it saves it in the item for
-the address you typed, and the file never holds the token. Settings — the
+`workflow config init` keeps the token there for you, asking nothing: it saves
+it in the item for the address you typed, and the file never holds the token. Settings — the
 terminal's and the web's — does the same with a Jira token you type, for your
 home file's address, whichever file it saves; in a repository whose file
 points Jira somewhere else, or where the form would point it there, it refuses

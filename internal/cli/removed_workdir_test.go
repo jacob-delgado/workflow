@@ -6,12 +6,15 @@ package cli_test
 import (
 	"bytes"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
 
 	"github.com/jacob-delgado/workflow/internal/cli"
 	"github.com/jacob-delgado/workflow/internal/cli/clitest"
+	"github.com/jacob-delgado/workflow/internal/config"
 )
 
 // logOption is the option that names the request log, and relativeLog a log
@@ -26,7 +29,6 @@ func TestACommandFromARemovedDirectorySaysItCannotNameIt(t *testing.T) {
 
 	cases := map[string][]string{
 		"showing the configuration": strings.Fields("config show"),
-		"writing a template":        strings.Fields("config init --template"),
 	}
 
 	for name, args := range cases {
@@ -42,6 +44,23 @@ func TestACommandFromARemovedDirectorySaysItCannotNameIt(t *testing.T) {
 					name, err, printed)
 			}
 		})
+	}
+}
+
+func TestConfigInitFromARemovedDirectoryWritesTheHomeFile(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	home := t.TempDir()
+
+	// Act
+	printed, err := clitest.RunFromARemovedDirectory(t, home, strings.Fields("config init --template")...)
+
+	// Assert
+	_, statErr := os.Stat(filepath.Join(home, config.FileName))
+	if err != nil || statErr != nil {
+		t.Errorf("config init --template from a removed directory = %v, the home file %v; want it written (%+v)",
+			err, statErr, printed)
 	}
 }
 

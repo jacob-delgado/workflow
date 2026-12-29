@@ -20,7 +20,6 @@ import (
 	"github.com/jacob-delgado/workflow/internal/api"
 	"github.com/jacob-delgado/workflow/internal/config"
 	"github.com/jacob-delgado/workflow/internal/seams"
-	"github.com/jacob-delgado/workflow/internal/setup"
 	"github.com/jacob-delgado/workflow/internal/webserver"
 	"github.com/jacob-delgado/workflow/internal/webserver/webtest"
 )
@@ -54,7 +53,7 @@ func TestSetupWhileAWriteIsInFlightIsRefusedWithNothingWritten(t *testing.T) {
 	// Assert
 	assertProblem(t, recorder, http.StatusConflict, "a write is in flight")
 
-	_, err := os.Lstat(run.where.Path(setup.Repository))
+	_, err := os.Lstat(run.where.Path())
 	if err == nil || len(run.noted) != 0 {
 		t.Errorf("file written: %t, noted %q; want nothing written and nothing noted", err == nil, run.noted)
 	}

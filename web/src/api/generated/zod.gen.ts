@@ -1273,27 +1273,16 @@ export const zSnapshot = z.object({
 });
 
 /**
- * repository is the repository's root, or the working directory outside a repository; home is the home directory.
- */
-export const zSetupPlaceName = z.enum(['repository', 'home']);
-
-export const zSetupPlace = z.object({
-    place: zSetupPlaceName,
-    path: z.string(),
-    shown: z.string()
-});
-
-/**
  * The first-run setup offered where the server works.
  */
 export const zSetupOffer = z.object({
     needed: z.boolean(),
-    places: z.array(zSetupPlace),
+    path: z.string(),
+    shown: z.string(),
     credential_store: zCredentialStore
 });
 
 export const zSetupRequest = z.object({
-    place: zSetupPlaceName,
     jira_base_url: z.string(),
     jira_token: z.string(),
     confluence_base_url: z.string(),

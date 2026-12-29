@@ -8,8 +8,10 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"io/fs"
 	"net/http"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -19,6 +21,7 @@ import (
 
 	"github.com/jacob-delgado/workflow/internal/api"
 	"github.com/jacob-delgado/workflow/internal/config"
+	"github.com/jacob-delgado/workflow/internal/gittest"
 	"github.com/jacob-delgado/workflow/internal/jira"
 	"github.com/jacob-delgado/workflow/internal/keychain"
 	"github.com/jacob-delgado/workflow/internal/proc"
@@ -42,6 +45,8 @@ const (
 // the keychain kept, and items each under its item; reached records each
 // directory the server took up again.
 type firstRun struct {
+	// dir is where the server works; where writes the home file.
+	dir              string
 	where            setup.Where
 	status           int
 	confluenceStatus int
@@ -58,7 +63,7 @@ func newFirstRun(t *testing.T, status int) *firstRun {
 	t.Helper()
 
 	return &firstRun{
-		where: setup.Where{WorkDir: t.TempDir(), HomeDir: t.TempDir()}, status: status,
+		dir: t.TempDir(), where: setup.Where{HomeDir: t.TempDir()}, status: status,
 		confluenceStatus: http.StatusOK, items: map[keychain.Service]string{},
 	}
 }
@@ -91,7 +96,7 @@ func (r *firstRun) deps(t *testing.T) webserver.Deps {
 
 	deps := webserver.Deps{
 		Credentials:  guide.Credentials,
-		Repositories: seams.Repositories{Here: seams.Place{Dir: r.where.WorkDir}, Home: r.where.HomeDir},
+		Repositories: seams.Repositories{Here: seams.Place{Dir: r.dir}, Home: r.where.HomeDir},
 		Unexpected:   func(_ config.Config, err error) { r.noted = append(r.noted, err.Error()) },
 		Settings: seams.Settings{
 			Setup: seams.Setup{
@@ -122,20 +127,13 @@ func (r *firstRun) handler(t *testing.T) http.Handler {
 	return webtest.Serve(t, r.deps(t), config.Default())
 }
 
-// setupBody is a request to set up in the repository with the typed token,
-// unchecked when keep says.
+// setupBody is a request to set up with the typed token, unchecked when keep
+// says.
 func setupBody(t *testing.T, keep bool) string {
 	t.Helper()
 
-	return setupBodyAt(t, api.SetupPlaceNameRepository, keep)
-}
-
-// setupBodyAt is setupBody for the file at place.
-func setupBodyAt(t *testing.T, place api.SetupPlaceName, keep bool) string {
-	t.Helper()
-
 	body, err := json.Marshal(api.SetupRequest{
-		Place: place, JiraBaseURL: setupJira, JiraToken: setupToken, ConfluenceBaseURL: "", ConfluenceToken: "",
+		JiraBaseURL: setupJira, JiraToken: setupToken, ConfluenceBaseURL: "", ConfluenceToken: "",
 		WebhookURL: "", KeepUnchecked: keep,
 	})
 	if err != nil {
@@ -145,7 +143,7 @@ func setupBodyAt(t *testing.T, place api.SetupPlaceName, keep bool) string {
 	return string(body)
 }
 
-func TestSetupIsOfferedWhereNoFileApplies(t *testing.T) {
+func TestSetupOfferNamesTheHomeFileAlone(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
@@ -156,10 +154,32 @@ func TestSetupIsOfferedWhereNoFileApplies(t *testing.T) {
 	offer := webtest.Decode[api.SetupOffer](t, webtest.Get(t, run.handler(t), setupPath))
 
 	// Assert
-	if !offer.Needed || len(offer.Places) != 2 || offer.Places[0].Place != api.SetupPlaceNameRepository ||
-		offer.Places[1].Shown != "~/"+config.FileName || offer.CredentialStore != api.CredentialStoreKeychain {
-		t.Errorf("offer = %+v, want setup needed, the repository first and home shown from home, "+
-			"the keychain keeping the token", offer)
+	want := api.SetupOffer{
+		Needed: true, Path: run.where.Path(), Shown: "~/" + config.FileName,
+		CredentialStore: api.CredentialStoreKeychain,
+	}
+	if offer != want {
+		t.Errorf("offer = %+v, want %+v", offer, want)
+	}
+}
+
+func TestSetUpWritesTheHomeFileWhereverTheServerWorks(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	run := newFirstRun(t, http.StatusOK)
+	gittest.Run(t, run.dir, "init", "--quiet")
+
+	// Act
+	recorder := webtest.Send(t, run.handler(t), http.MethodPost, setupPath, setupBody(t, false))
+
+	// Assert
+	result := webtest.Decode[api.SetupResult](t, recorder)
+	_, statErr := os.Lstat(filepath.Join(run.dir, config.FileName))
+
+	if recorder.Code != http.StatusOK || result.Path != run.where.Path() || !errors.Is(statErr, fs.ErrNotExist) {
+		t.Errorf("status %d, wrote %q, the working directory's file %v; want %s alone written",
+			recorder.Code, result.Path, statErr, run.where.Path())
 	}
 }
 
@@ -184,7 +204,7 @@ func TestSetupWritesTheFileAndServesItWithoutTheToken(t *testing.T) {
 	run.keychain = true
 
 	// Act
-	recorder := webtest.Send(t, run.handler(t), http.MethodPost, setupPath, setupBodyAt(t, api.SetupPlaceNameHome, false))
+	recorder := webtest.Send(t, run.handler(t), http.MethodPost, setupPath, setupBody(t, false))
 
 	// Assert
 	result := webtest.Decode[api.SetupResult](t, recorder)
@@ -274,7 +294,7 @@ func TestSetupRefusesATokenJiraDoesNotAccept(t *testing.T) {
 		t.Errorf("status %d, problem %+v; want check_failed naming no host", recorder.Code, failure)
 	}
 
-	_, err := os.Stat(run.where.Path(setup.Repository))
+	_, err := os.Stat(run.where.Path())
 	if !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("a refused check left a file: %v", err)
 	}
@@ -302,7 +322,7 @@ func TestSetupIsRefusedWhereAFileApplies(t *testing.T) {
 	// Arrange
 	run := newFirstRun(t, http.StatusOK)
 	cfg := config.Default()
-	cfg.Path = run.where.Path(setup.Home)
+	cfg.Path = run.where.Path()
 
 	// Act
 	recorder := webtest.Send(t, webtest.Serve(t, run.deps(t), cfg), http.MethodPost, setupPath, setupBody(t, false))
@@ -324,8 +344,8 @@ func TestSetupTakesTheFileUpWhereTheServerWorks(t *testing.T) {
 	webtest.Send(t, run.handler(t), http.MethodPost, setupPath, setupBody(t, false))
 
 	// Assert
-	if len(run.reached) != 1 || run.reached[0] != run.where.WorkDir {
-		t.Errorf("reached %q, want the server to take the file up in %s", run.reached, run.where.WorkDir)
+	if len(run.reached) != 1 || run.reached[0] != run.dir {
+		t.Errorf("reached %q, want the server to take the file up in %s", run.reached, run.dir)
 	}
 }
 
@@ -336,7 +356,7 @@ func TestSetupTakesUpAFileMadeSinceTheServerStarted(t *testing.T) {
 	run := newFirstRun(t, http.StatusOK)
 	handler := run.handler(t)
 
-	err := os.WriteFile(run.where.Path(setup.Repository), []byte(`{"jira":{"project":"BYHAND"}}`), config.FileMode)
+	err := os.WriteFile(run.where.Path(), []byte(`{"jira":{"project":"BYHAND"}}`), config.FileMode)
 	if err != nil {
 		t.Fatalf("writing the file by hand: %v", err)
 	}
@@ -399,7 +419,7 @@ func TestSetupWithJiraLeftOutAsksNoOne(t *testing.T) {
 
 	// Arrange
 	run := newFirstRun(t, http.StatusUnauthorized)
-	body := `{"place":"home","jira_base_url":"","jira_token":"","confluence_base_url":"","confluence_token":"",` +
+	body := `{"jira_base_url":"","jira_token":"","confluence_base_url":"","confluence_token":"",` +
 		`"webhook_url":"","keep_unchecked":false}`
 
 	// Act
@@ -407,17 +427,17 @@ func TestSetupWithJiraLeftOutAsksNoOne(t *testing.T) {
 
 	// Assert
 	result := webtest.Decode[api.SetupResult](t, recorder)
-	if recorder.Code != http.StatusOK || result.JiraUser != "" || result.Path != run.where.Path(setup.Home) {
+	if recorder.Code != http.StatusOK || result.JiraUser != "" || result.Path != run.where.Path() {
 		t.Errorf("status %d, result %+v; want the home file written with no Jira", recorder.Code, result)
 	}
 }
 
-func TestSetupNeverWritesOverAFileAtThePathChosen(t *testing.T) {
+func TestSetupNeverWritesOverTheHomeFile(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
 	run := newFirstRun(t, http.StatusOK)
-	path := run.where.Path(setup.Repository)
+	path := run.where.Path()
 
 	err := os.WriteFile(path, []byte(`{}`), config.FileMode)
 	if err != nil {
@@ -431,27 +451,6 @@ func TestSetupNeverWritesOverAFileAtThePathChosen(t *testing.T) {
 	kept, readErr := os.ReadFile(path)
 	if recorder.Code != http.StatusConflict || readErr != nil || string(kept) != `{}` {
 		t.Errorf("status %d, file %q (%v); want 409 and the file kept", recorder.Code, kept, readErr)
-	}
-}
-
-func TestSetupKeepsTheTokenOfARepositoryFileInTheKeychain(t *testing.T) {
-	t.Parallel()
-
-	// Arrange
-	run := newFirstRun(t, http.StatusOK)
-	run.keychain = true
-
-	// Act
-	recorder := webtest.Send(t, run.handler(t), http.MethodPost, setupPath, setupBody(t, false))
-
-	// Assert
-	result := webtest.Decode[api.SetupResult](t, recorder)
-
-	written, err := os.ReadFile(result.Path)
-	if recorder.Code != http.StatusOK || !result.Keychain || run.stored != setupToken || err != nil ||
-		strings.Contains(string(written), setupToken) {
-		t.Errorf("status %d, result %+v, file %q (%v); want the repository's file holding no token, "+
-			"the keychain keeping it", recorder.Code, result, written, err)
 	}
 }
 
@@ -549,7 +548,7 @@ func TestSetupNeverKeepsAnAddressThatIsNotOne(t *testing.T) {
 
 			// Assert
 			failure := webtest.Decode[api.Problem](t, recorder)
-			_, statErr := os.Stat(run.where.Path(setup.Repository))
+			_, statErr := os.Stat(run.where.Path())
 
 			if recorder.Code != http.StatusUnprocessableEntity || failure.Code != api.ProblemCodeUnprocessable ||
 				!strings.Contains(failure.Detail, "not an https address, or http to this machine,") ||
@@ -570,32 +569,27 @@ func TestSetupOffersNothingWhereItIsNotWired(t *testing.T) {
 		setupPath))
 
 	// Assert
-	if offer.Needed || len(offer.Places) != 0 {
+	if offer.Needed || offer.Path != "" {
 		t.Errorf("offer = %+v, want nothing offered", offer)
 	}
 }
 
-func TestSetupRefusesHomeWithoutAHomeDirectory(t *testing.T) {
+func TestSetupWithoutAHomeDirectoryIsRefused(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
 	run := newFirstRun(t, http.StatusOK)
 	run.where.HomeDir = ""
 
-	body, err := json.Marshal(api.SetupRequest{
-		Place: api.SetupPlaceNameHome, JiraBaseURL: setupJira, JiraToken: setupToken,
-	})
-	if err != nil {
-		t.Fatalf("encoding the request: %v", err)
-	}
-
 	// Act
-	recorder := webtest.Send(t, run.handler(t), http.MethodPost, setupPath, string(body))
+	recorder := webtest.Send(t, run.handler(t), http.MethodPost, setupPath, setupBody(t, false))
 
 	// Assert
 	failure := webtest.Decode[api.Problem](t, recorder)
-	if recorder.Code != http.StatusUnprocessableEntity || failure.Code != api.ProblemCodeUnprocessable {
-		t.Errorf("status %d, problem %+v; want 422 unprocessable", recorder.Code, failure)
+	if recorder.Code != http.StatusUnprocessableEntity || failure.Code != api.ProblemCodeUnprocessable ||
+		!strings.Contains(failure.Detail, "no home directory") {
+		t.Errorf("status %d, problem %+v; want 422 unprocessable, saying there is no home directory",
+			recorder.Code, failure)
 	}
 }
 

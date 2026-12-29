@@ -925,9 +925,9 @@ a save never writes your edits over a file they were not made for.
 #### Setting up
 
 With no `.workflow.json` where the server works, Settings asks what
-`workflow config init` asks instead of showing a form of defaults. First,
-where the file goes: the repository, where it applies across it, or your home
-directory, where it applies everywhere. Then Jira's address and your personal
+`workflow config init` asks instead of showing a form of defaults, for
+`~/.workflow.json`, the one file workflow reads. First, Jira's address and
+your personal
 access token, typed into a field that shows nothing of it, whose hint says
 where it goes: with a keychain there (macOS, or Linux with a Secret Service),
 to the keychain item for Jira's address, the file holding none; with none, to
@@ -939,7 +939,7 @@ Slack incoming webhook, saved unchecked — with a keychain there, to its item
 to the file — and blank posts with your Slack user token after `workflow slack
 login`. A blank address or webhook leaves that part out.
 
-**Write ~/src/api/.workflow.json** — named for the file chosen — checks each
+**Write ~/.workflow.json** checks each
 token with its service first, saying *Checking with Jira and Confluence…*, or
 the one asked. A check that does not pass says why and which, beside the
 button, and writes nothing; **Write it anyway** keeps the addresses and tokens
@@ -949,8 +949,8 @@ which is never kept. Once written, the server works with the file as it does
 after a switch: the event stream reconnects, every section is read
 again, and Settings shows the file with what was written said above it —
 whom Jira and Confluence know each token as, that the keychain keeps them,
-and, for a file in a
-repository git does not ignore, to add it to `.gitignore`. A server that could
+and, for a home directory kept under git that does not ignore the file, to
+add it to `.gitignore`. A server that could
 not take the file up at once takes it up as Settings reads it again, or, when
 it still cannot, says so and to restart `workflow --web`. So does a file made
 there since, by hand or by `workflow config init`: reading the configuration

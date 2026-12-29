@@ -21,12 +21,11 @@ there is a keychain (macOS, or Linux with secret-tool and a Secret Service)
 the tokens are kept in it, and the file holds none; elsewhere the file holds
 them.
 
-By default it lands at the repository root, so every subdirectory sees it;
-outside a repository it lands in the current directory. Use --global to
-write it to your home directory instead, where every directory can see it.
-Use --template to write a blank file to fill in by hand rather than being
-asked. With --dry-run it runs the same checks, writes nothing and stores
-nothing in the keychain, and prints the file it would write, masked.
+It writes ~/.workflow.json, the one configuration file workflow reads,
+wherever it is run from. Use --template to write a blank file to fill in by
+hand rather than being asked. With --dry-run it runs the same checks, writes
+nothing and stores nothing in the keychain, and prints the file it would
+write, masked.
 
 ```
 workflow config init [flags]
@@ -37,14 +36,12 @@ workflow config init [flags]
 ```
   workflow config init              # answer the prompts, each token checked
   workflow config init --template   # a blank file to fill in by hand
-  workflow config init --global     # one file in your home, for every directory
 ```
 
 ### Options
 
 ```
       --force[=true|false]      overwrite an existing file
-      --global[=true|false]     write to the home directory instead of here
   -h, --help[=true|false]       help for init
       --template[=true|false]   write a blank file to edit by hand instead of being asked
 ```

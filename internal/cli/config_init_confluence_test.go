@@ -62,7 +62,7 @@ func TestConfigInitAsksForConfluenceAfterJira(t *testing.T) {
 		t.Errorf("config init asked:\n%s\nwant Confluence's address and token after Jira's", order)
 	}
 
-	cfg, err := config.Load(dir, t.TempDir())
+	cfg, err := config.Load(t.TempDir(), clitest.Home(t))
 	if err != nil || cfg.Confluence.BaseURL != wiki || cfg.Confluence.Token != guidedConfluenceToken {
 		t.Errorf("wrote confluence %+v (%v), want the checked address and token kept", cfg.Confluence, err)
 	}
@@ -104,7 +104,7 @@ func TestConfigInitLeavesOutAConfluenceThatFailsItsCheckWhenDeclined(t *testing.
 		t.Fatalf("config init: %v (%s)", err, output)
 	}
 
-	cfg, err := config.Load(dir, t.TempDir())
+	cfg, err := config.Load(t.TempDir(), clitest.Home(t))
 	if err != nil || cfg.Confluence.Configured() ||
 		!strings.Contains(strings.Join(asked, "\n"), "The Confluence check did not pass") {
 		t.Errorf("wrote confluence %+v (%v), asked %q; want it left out once its check failed and was declined",
@@ -147,7 +147,7 @@ func TestConfigInitKeepsTheConfluenceTokenInTheKeychainForItsAddress(t *testing.
 	}
 
 	item := "workflow-confluence " + wiki
-	cfg, _, loadErr := config.LoadLayersAt(config.Files{Home: filepath.Join(dir, config.FileName)})
+	cfg, _, loadErr := config.LoadLayersAt(config.Files{Home: filepath.Join(clitest.Home(t), config.FileName)})
 
 	if security.keptIn(item) != guidedConfluenceToken || loadErr != nil || cfg.Confluence.Token != "" ||
 		!strings.Contains(printed.Stderr, item) {

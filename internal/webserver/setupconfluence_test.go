@@ -18,7 +18,6 @@ import (
 	"github.com/jacob-delgado/workflow/internal/api"
 	"github.com/jacob-delgado/workflow/internal/config"
 	"github.com/jacob-delgado/workflow/internal/keychain"
-	"github.com/jacob-delgado/workflow/internal/setup"
 	"github.com/jacob-delgado/workflow/internal/webserver/webtest"
 )
 
@@ -44,7 +43,7 @@ func confluenceSetupBody(t *testing.T, address string, keep bool) string {
 	t.Helper()
 
 	body, err := json.Marshal(api.SetupRequest{
-		Place: api.SetupPlaceNameRepository, JiraBaseURL: setupJira, JiraToken: setupToken,
+		JiraBaseURL: setupJira, JiraToken: setupToken,
 		ConfluenceBaseURL: address, ConfluenceToken: setupConfluenceToken, WebhookURL: "", KeepUnchecked: keep,
 	})
 	if err != nil {
@@ -72,7 +71,7 @@ func TestSetupChecksConfluenceAndKeepsItsTokenInItsKeychainItem(t *testing.T) {
 		t.Fatalf("status %d, body %s; want Ana named and no token", recorder.Code, recorder.Body.String())
 	}
 
-	cfg, _, err := config.LoadLayersAt(config.Files{Repo: run.where.Path(setup.Repository)})
+	cfg, _, err := config.LoadLayersAt(config.Files{Home: run.where.Path()})
 	if err != nil || cfg.Confluence.BaseURL != setupConfluence || cfg.Confluence.Token != "" ||
 		run.items[keychain.ConfluenceToken(setupConfluence)] != setupConfluenceToken {
 		t.Errorf("wrote %+v (%v), want Confluence's address, its token in its keychain item alone",
@@ -107,7 +106,7 @@ func TestSetupNamesConfluencesCheckThatDidNotPass(t *testing.T) {
 
 			// Assert
 			failure := webtest.Decode[api.Problem](t, recorder)
-			_, statErr := os.Stat(run.where.Path(setup.Repository))
+			_, statErr := os.Stat(run.where.Path())
 
 			if failure.Code != api.ProblemCodeCheckFailed || !strings.Contains(failure.Detail, each.want) ||
 				!errors.Is(statErr, os.ErrNotExist) {

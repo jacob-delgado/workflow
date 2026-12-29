@@ -4,7 +4,6 @@
 package tui
 
 import (
-	"fmt"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -37,11 +36,10 @@ const (
 	stageWrite
 )
 
-// Where Jira's form opens when it is asked again: on the address, its second
-// group, or on the token, its third. Confluence's form, which asks no place
-// first, opens a group sooner.
+// Where Jira's or Confluence's form opens when it is asked again: on the
+// address, its first group, or on the token, its second.
 const (
-	atAddress = iota + 1
+	atAddress = iota
 	atToken
 )
 
@@ -88,7 +86,6 @@ func (c failedChoice) label(service checkedService) string {
 // to its Huh field. Every copy of the form shares it, as they share the Huh
 // form that fills it in.
 type setupAnswers struct {
-	place       int
 	address     string
 	token       string
 	failed      failedChoice
@@ -153,18 +150,15 @@ func (a *setupAnswers) leaveOut(service checkedService) {
 	a.address = ""
 }
 
-// jiraGroups ask where the file goes, then Jira's address, then its token,
-// unless the address is left blank.
-func (f setupForm) jiraGroups(kit renderKit) []*huh.Group {
-	place := huh.NewSelect[int]().Title("Where should the file go?").
-		Description("A repository's file applies across it; your home directory's, everywhere.").
-		Options(f.placeOptions(kit)...).Value(&f.bound.place)
+// jiraGroups ask Jira's address, then its token, unless the address is left
+// blank.
+func (f setupForm) jiraGroups() []*huh.Group {
 	address := quietinput.New("Jira's address, such as https://jira.example.com", "", &f.bound.address).
 		Hinted("Blank leaves Jira out; the forge's issues are the tracker then.")
 	token := quietinput.New("Your Jira personal access token", "", &f.bound.token).Secret().
 		Hinted("Masked as it is typed. It is checked with Jira before it is kept.")
 
-	return []*huh.Group{huh.NewGroup(place), huh.NewGroup(address), huh.NewGroup(token).WithHideFunc(f.bound.jiraLeftOut)}
+	return []*huh.Group{huh.NewGroup(address), huh.NewGroup(token).WithHideFunc(f.bound.jiraLeftOut)}
 }
 
 // confluenceGroups ask Confluence's address, then its token, unless the
@@ -178,14 +172,14 @@ func (f setupForm) confluenceGroups() []*huh.Group {
 	return []*huh.Group{huh.NewGroup(address), huh.NewGroup(token).WithHideFunc(f.bound.confluenceLeftOut)}
 }
 
-// reasking asks service's questions again, opened at Jira's address or token
-// group, or at Confluence's, a group sooner, its form asking no place first.
+// reasking asks service's questions again, opened at its address or token
+// group.
 func (f setupForm) reasking(m Model, service checkedService, at int) (Model, tea.Cmd) {
 	if service == checkingConfluence {
-		return f.asking(m, stageConfluence, at-atAddress, f.confluenceGroups()...)
+		return f.asking(m, stageConfluence, at, f.confluenceGroups()...)
 	}
 
-	return f.asking(m, stageJira, at, f.jiraGroups(m.kit())...)
+	return f.asking(m, stageJira, at, f.jiraGroups()...)
 }
 
 // past asks what follows service's questions: Confluence's after Jira's, and
@@ -196,31 +190,6 @@ func (f setupForm) past(m Model, service checkedService) (Model, tea.Cmd) {
 	}
 
 	return f.asking(m, stageRest, 0, f.restGroups()...)
-}
-
-// placeOptions are the places the file may go, each with what sees it.
-func (f setupForm) placeOptions(kit renderKit) []huh.Option[int] {
-	width := 0
-	for _, shown := range f.shown {
-		width = max(width, len(shown))
-	}
-
-	options := make([]huh.Option[int], 0, len(f.offer.Places))
-	for index, place := range f.offer.Places {
-		row := fmt.Sprintf("%-*s", width, f.shown[index]) + kit.styles.label.Render("  "+placeSeenBy(place.Place))
-		options = append(options, huh.NewOption(row, index))
-	}
-
-	return options
-}
-
-// placeSeenBy is what sees a file put in place.
-func placeSeenBy(place setup.Place) string {
-	if place == setup.Home {
-		return "your home directory"
-	}
-
-	return "this repository"
 }
 
 // failedGroups ask what to do about a check that did not pass: an address

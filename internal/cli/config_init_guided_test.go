@@ -41,7 +41,7 @@ func TestGuidedInitWritesWhatChecksOut(t *testing.T) {
 	}
 
 	// Assert
-	cfg, err := config.Load(dir, t.TempDir())
+	cfg, err := config.Load(t.TempDir(), clitest.Home(t))
 	if err != nil {
 		t.Fatalf("loading what was written: %v", err)
 	}
@@ -66,7 +66,7 @@ func TestGuidedInitSkipsAServiceThatFailsItsCheckWhenDeclined(t *testing.T) {
 	}
 
 	// Assert
-	cfg, err := config.Load(dir, t.TempDir())
+	cfg, err := config.Load(t.TempDir(), clitest.Home(t))
 	if err != nil {
 		t.Fatalf("loading: %v", err)
 	}
@@ -91,7 +91,7 @@ func TestGuidedInitKeepsAFailedServiceWhenInsisted(t *testing.T) {
 	}
 
 	// Assert
-	cfg, err := config.Load(dir, t.TempDir())
+	cfg, err := config.Load(t.TempDir(), clitest.Home(t))
 	if err != nil {
 		t.Fatalf("loading: %v", err)
 	}
@@ -112,7 +112,7 @@ func TestGuidedInitNeverKeepsAnAddressThatIsNotOne(t *testing.T) {
 	output, err := clitest.RunGuided(t, dir, prompt, "config", "init")
 
 	// Assert
-	_, statErr := os.Stat(filepath.Join(dir, config.FileName))
+	_, statErr := os.Stat(filepath.Join(clitest.Home(t), config.FileName))
 	if !errors.Is(err, config.ErrCredentialInBaseURL) || !errors.Is(statErr, os.ErrNotExist) ||
 		strings.Contains(output, "anyway") {
 		t.Errorf("config init = %v (%s), file %v; want the address refused without asking, nothing written",
@@ -125,7 +125,7 @@ func TestGuidedInitWarnsWhenTheFileIsNotGitIgnored(t *testing.T) {
 
 	// Arrange
 	dir := t.TempDir()
-	clitest.GitInit(t, dir)
+	clitest.GitInit(t, clitest.Home(t))
 
 	prompt := clitest.Scripted([]string{"", ""}, []string{""})
 
@@ -150,7 +150,7 @@ func TestConfigInitTemplateWarnsWhenTheFileIsNotGitIgnored(t *testing.T) {
 
 	// Arrange
 	dir := t.TempDir()
-	clitest.GitInit(t, dir)
+	clitest.GitInit(t, clitest.Home(t))
 
 	// Act
 	printed, err := clitest.RunStreams(t, dir, clitest.UnusedPrompt(t), "config", "init", "--template")
@@ -171,9 +171,9 @@ func TestGuidedInitStoresTheTokenInTheKeychainWhereThereIsOne(t *testing.T) {
 	prompt := clitest.Scripted([]string{jiraURL, ""}, []string{guidedToken, ""})
 
 	// Act
-	printed, err := clitest.RunStreamsAt(t, where, prompt, "config", "init", "--global")
+	printed, err := clitest.RunStreamsAt(t, where, prompt, "config", "init")
 	if err != nil {
-		t.Fatalf("config init --global: %v (%+v)", err, printed)
+		t.Fatalf("config init: %v (%+v)", err, printed)
 	}
 
 	// Assert
@@ -192,26 +192,6 @@ func TestGuidedInitStoresTheTokenInTheKeychainWhereThereIsOne(t *testing.T) {
 	}
 }
 
-func TestGuidedInitKeepsARepositoryFilesTokenInTheKeychainForItsAddress(t *testing.T) {
-	t.Parallel()
-
-	// Arrange
-	dir := t.TempDir()
-	jiraURL := clitest.WorkingJira(t)
-	security := newSecurity()
-	prompt := clitest.Scripted([]string{jiraURL, ""}, []string{guidedToken, ""})
-
-	// Act
-	output, err := runOnMacOS(t, dir, security, prompt, "config", "init")
-
-	// Assert
-	cfg, loadErr := config.Load(dir, t.TempDir())
-	if err != nil || loadErr != nil || cfg.Jira.Token != "" || security.keptIn("workflow-jira "+jiraURL) != guidedToken {
-		t.Errorf("config init = %v (%+v), loaded a token %t (%v), stored %d; want the token in the keychain item "+
-			"for its address alone", err, output, cfg.Jira.Token != "", loadErr, security.holds())
-	}
-}
-
 func TestGuidedInitKeepsTheTokenInTheFileWhereThereIsNoKeychain(t *testing.T) {
 	t.Parallel()
 
@@ -227,7 +207,7 @@ func TestGuidedInitKeepsTheTokenInTheFileWhereThereIsNoKeychain(t *testing.T) {
 	}
 
 	// Assert
-	cfg, err := config.Load(dir, t.TempDir())
+	cfg, err := config.Load(t.TempDir(), clitest.Home(t))
 	if err != nil || cfg.Jira.Token != guidedToken || strings.Contains(output, "keychain") {
 		t.Errorf("config init said %q, loaded a token %t (%v); want the token in the file, no keychain named",
 			output, cfg.Jira.Token == guidedToken, err)
@@ -245,7 +225,7 @@ func TestGuidedInitReportsAKeychainFailure(t *testing.T) {
 	security := &securityAt{kept: map[string]string{}, refusal: errPromptBroke}
 
 	// Act
-	_, err := runOnMacOS(t, dir, security, prompt, "config", "init", "--global")
+	_, err := runOnMacOS(t, dir, security, prompt, "config", "init")
 
 	// Assert
 	if !errors.Is(err, errPromptBroke) {
@@ -290,33 +270,14 @@ func TestGuidedInitReportsAFailureReadingTheToken(t *testing.T) {
 	}
 }
 
-func TestConfigInitTemplateWritesGloballyToHome(t *testing.T) {
-	t.Parallel()
-
-	// Arrange
-	where := clitest.Place{Dir: t.TempDir(), Home: clitest.Home(t)}
-
-	// Act
-	printed, err := clitest.RunStreamsAt(t, where, clitest.UnusedPrompt(t), "config", "init", "--template", "--global")
-	if err != nil {
-		t.Fatalf("config init --template --global: %v (%+v)", err, printed)
-	}
-
-	// Assert
-	_, err = os.Stat(filepath.Join(where.Home, config.FileName))
-	if err != nil {
-		t.Errorf("--global did not write to the home directory: %v", err)
-	}
-}
-
 func TestGuidedInitStaysQuietWhenTheFileIsGitIgnored(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
 	dir := t.TempDir()
-	clitest.GitInit(t, dir)
+	clitest.GitInit(t, clitest.Home(t))
 
-	err := os.WriteFile(filepath.Join(dir, ".gitignore"), []byte(config.FileName+"\n"), 0o644)
+	err := os.WriteFile(filepath.Join(clitest.Home(t), ".gitignore"), []byte(config.FileName+"\n"), 0o644)
 	if err != nil {
 		t.Fatalf("writing .gitignore: %v", err)
 	}
@@ -348,7 +309,7 @@ func TestConfigInitDryRunWritesNoTemplate(t *testing.T) {
 	}
 
 	// Assert
-	_, statErr := os.Stat(filepath.Join(dir, config.FileName))
+	_, statErr := os.Stat(filepath.Join(clitest.Home(t), config.FileName))
 	if !errors.Is(statErr, os.ErrNotExist) {
 		t.Errorf("a dry run left a file behind: %v", statErr)
 	}
@@ -380,7 +341,7 @@ func TestGuidedInitDryRunWritesAndStoresNothing(t *testing.T) {
 	}
 
 	// Assert
-	_, statErr := os.Stat(filepath.Join(dir, config.FileName))
+	_, statErr := os.Stat(filepath.Join(clitest.Home(t), config.FileName))
 	if !errors.Is(statErr, os.ErrNotExist) || security.holds() != 0 {
 		t.Errorf("a dry run wrote the file (%v) or stored the token in the keychain (%d)", statErr, security.holds())
 	}
@@ -409,7 +370,7 @@ func TestConfigInitDryRunRefusesAnExistingFile(t *testing.T) {
 			// Arrange
 			dir := t.TempDir()
 			existing := `{"jira":{"base_url":"https://jira.example.com"}}`
-			path := clitest.WriteFile(t, dir, existing)
+			path := clitest.WriteFile(t, clitest.Home(t), existing)
 
 			// Act
 			// No prompt: the guided flow refuses before it asks anything.

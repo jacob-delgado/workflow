@@ -1,8 +1,8 @@
 // Copyright 2026 Jacob Delgado
 // SPDX-License-Identifier: Apache-2.0
 
-// Package setup is the first run every surface shares: where the
-// configuration file goes, Jira's address and token checked against Jira
+// Package setup is the first run every surface shares: the home directory's
+// configuration file, Jira's address and token checked against Jira
 // before they are kept, and Confluence's against Confluence, the OS keychain
 // offered for the tokens, a messaging webhook, and the file written. The
 // command line's `config init` asks its questions at a prompt; the terminal
@@ -39,68 +39,22 @@ var (
 	ErrNoToken = errors.New("there is no token to keep in the keychain")
 )
 
-// Place is where setup writes the file.
-type Place string
-
-// The places a file may go.
-const (
-	// Repository is the repository's root, so every subdirectory sees it, or
-	// the working directory outside a repository.
-	Repository Place = "repository"
-	// Home is the home directory, where every directory sees it.
-	Home Place = "home"
-)
-
-// Where is where setup runs: the working directory and the home directory,
-// with the save locks a write over a home file holds.
+// Where is where setup writes: the home directory, whose file is the one
+// configuration file workflow reads, with the save locks a write over it
+// holds.
 type Where struct {
-	WorkDir string
 	HomeDir string
 	Locks   config.SaveLocks
 }
 
-// Path is the file setup writes for place.
-func (w Where) Path(place Place) string {
-	if place == Home {
-		return filepath.Join(w.HomeDir, config.FileName)
-	}
-
-	return filepath.Join(config.RepoRoot(w.WorkDir), config.FileName)
-}
-
-// IsHomeFile reports whether the file for place is the home directory's: the
-// home place, or the repository's where the repository's root is the home
-// directory.
-func (w Where) IsHomeFile(place Place) bool {
-	return w.HomeDir != "" && w.Path(place) == w.Path(Home)
-}
-
-// Places are where the file may go here: the repository, and the home
-// directory where one is known.
-func (w Where) Places() []Place {
+// Path is the file setup writes, ~/.workflow.json; empty where no home
+// directory is known, which a write refuses with ErrNoHome.
+func (w Where) Path() string {
 	if w.HomeDir == "" {
-		return []Place{Repository}
+		return ""
 	}
 
-	return []Place{Repository, Home}
-}
-
-// Layers are the home file the file for place lies over, and that file; empty
-// when it stands alone: written to the home directory, where the repository's
-// root is the home directory, with no home directory known, or with no home
-// file to lie over.
-func (w Where) Layers(place Place) config.Files {
-	path, home := w.Path(place), w.Path(Home)
-	if place == Home || w.HomeDir == "" || home == path {
-		return config.Files{}
-	}
-
-	_, err := os.Stat(home)
-	if err != nil {
-		return config.Files{}
-	}
-
-	return config.Files{Home: home, Repo: path}
+	return filepath.Join(w.HomeDir, config.FileName)
 }
 
 // RefuseExisting refuses anything already at path: a file, or a link, even
@@ -123,8 +77,7 @@ type Answers struct {
 }
 
 // Over is cfg with the answers in place of its own, and as it was where a
-// question was left blank, so a blank answer over a home file keeps the home
-// file's.
+// question was left blank.
 func (a Answers) Over(cfg config.Config) config.Config {
 	cfg.Jira = withJira(cfg.Jira, a.Jira)
 	cfg.Confluence = withConfluence(cfg.Confluence, a.Confluence)
@@ -285,88 +238,33 @@ func KeepFor(
 	return nil
 }
 
-// Beneath is the configuration a new file starts from — the home file's, when
-// it lies over one, or the defaults — at the revision of the pair, which the
-// save must still find them at.
-func Beneath(layers config.Files) (config.Config, config.Revision, error) {
-	over, err := config.RevisionOfLayers(layers)
-	if err != nil {
-		return config.Default(), config.Revision{}, err
+// Save writes cfg to the home file, replacing whatever is there, or the
+// file a link there points at, as a dotfiles checkout makes it. It holds the
+// file's save lock, and returns the Undo that gives back what the file held
+// before, or none with the error of a save that failed.
+func (w Where) Save(cfg config.Config) (Undo, error) {
+	path := w.Path()
+	if path == "" {
+		return nil, ErrNoHome
 	}
 
-	if layers.Home == "" {
-		return config.Default(), over, nil
-	}
-
-	beneath, _, err := config.LoadLayersAt(config.Files{Home: layers.Home})
-	if err != nil {
-		return config.Default(), config.Revision{}, err
-	}
-
-	return beneath, over, nil
-}
-
-// Save writes cfg to the file for place, replacing whatever is there: over
-// the home file layers names, the layer that differs from it, while the pair
-// is at the revision over, and otherwise a file of its own. The layers are
-// those cfg was made over, so a home file gone since is a change on disk
-// rather than a file of its own holding what was read from it, and so is one
-// made since where there was none. A file other than the home file that is a
-// link is refused, as RefuseLinked refuses it, and nothing is written. Either
-// way it holds the save locks of the files it writes, and returns the Undo
-// that gives back what the file held before, or none with the error of a save
-// that failed.
-func (w Where) Save(place Place, layers config.Files, cfg config.Config, over config.Revision) (Undo, error) {
-	if layers.Home != "" {
-		saved, err := config.Replace(w.Locks, layers, cfg, over)
-
-		return w.takeBack(saved, err)
-	}
-
-	if made := w.Layers(place).Home; made != "" {
-		return nil, fmt.Errorf("%s: %w", made, config.ErrChangedOnDisk)
-	}
-
-	err := w.RefuseLinked(place)
-	if err != nil {
-		return nil, err
-	}
-
-	saved, err := config.ReplaceFile(w.Locks, w.Path(place), cfg)
+	saved, err := config.ReplaceFile(w.Locks, path, cfg)
 
 	return w.takeBack(saved, err)
 }
 
-// RefuseLinked refuses the file for place when it is a link, to a file or to
-// none yet, with config.ErrLinkedFile: replacing it would write wherever it
-// points. Only the home file may be one, as a dotfiles checkout makes it.
-func (w Where) RefuseLinked(place Place) error {
-	if w.IsHomeFile(place) {
-		return nil
+// Create writes cfg to the home file as Save does, but only as a new file:
+// anything already there, a link included, is refused with ErrExists and
+// nothing is written, so a file made between RefuseExisting and the write is
+// never replaced and a link is never followed. Its Undo removes the file it
+// made; a create that failed has none.
+func (w Where) Create(cfg config.Config) (Undo, error) {
+	path := w.Path()
+	if path == "" {
+		return nil, ErrNoHome
 	}
 
-	path := w.Path(place)
-
-	info, err := os.Lstat(path)
-	if err == nil && info.Mode()&fs.ModeSymlink != 0 {
-		return fmt.Errorf("%s: %w", path, config.ErrLinkedFile)
-	}
-
-	return nil
-}
-
-// Create writes cfg to path as Save does, but only as a new file: anything
-// already there, a link included, is refused with ErrExists and nothing is
-// written, so a file made between RefuseExisting and the write is never
-// replaced and a link is never followed. Its Undo removes the file it made;
-// a create that failed has none.
-func (w Where) Create(path string, layers config.Files, cfg config.Config, over config.Revision) (Undo, error) {
-	var err error
-	if layers.Home == "" {
-		err = config.Create(path, cfg)
-	} else {
-		err = config.CreateLayers(w.Locks, layers, cfg, over)
-	}
+	err := config.Create(path, cfg)
 
 	switch {
 	case errors.Is(err, fs.ErrExist):

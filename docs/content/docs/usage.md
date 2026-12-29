@@ -1100,9 +1100,8 @@ everything reads as it does in a clone that is no fork.
 With no `.workflow.json` to read, the Issues pane says so and `enter` sets one
 up there, as `S` on the Repositories pane does; `workflow config init` asks the
 same questions at a prompt. It asks them in a dialog over the screen, one at a
-time, in [forms](#forms): where the file goes — the repository, so it applies
-across it, or your home directory, so it applies everywhere — then Jira's
-address and your personal access token, which is masked as it is typed and
+time, in [forms](#forms), for `~/.workflow.json`, the one file workflow
+reads: Jira's address and your personal access token, which is masked as it is typed and
 checked with Jira while the dialog's mark turns. A check that does not pass
 names why and offers to type the token again, keep both anyway, or leave Jira
 out; an address that is not an https address, or
@@ -1122,8 +1121,9 @@ webhook skips that question, and `esc` goes back one, as `shift+tab` does on
 the last look.
 
 `enter` on the last look writes the file and reopens workflow in the same
-directory with it, on the Issues pane, as a save in Settings does; a file in a
-repository that git does not ignore is named, since it holds credentials. A file
+directory with it, on the Issues pane, as a save in Settings does; a home
+directory kept under git that does not ignore the file is named, since the
+file holds credentials. A file
 already there is never written over. Under `--dry-run` the last look says what
 it would have written.
 

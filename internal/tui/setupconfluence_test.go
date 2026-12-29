@@ -16,7 +16,6 @@ import (
 
 	"github.com/jacob-delgado/workflow/internal/config"
 	"github.com/jacob-delgado/workflow/internal/keychain"
-	"github.com/jacob-delgado/workflow/internal/setup"
 )
 
 // Confluence's answers a first run types.
@@ -82,7 +81,7 @@ func TestSetUpKeepsConfluencesTokenInTheKeychainItemForItsAddress(t *testing.T) 
 	drain(t, written, cmd)
 
 	// Assert
-	path := run.where.Path(setup.Repository)
+	path := run.where.Path()
 
 	contents, err := os.ReadFile(path)
 	if err != nil || strings.Contains(string(contents), firstRunConfluenceToken) {
@@ -127,7 +126,7 @@ func TestSetUpLeavesConfluenceOutWhenAsked(t *testing.T) {
 	drain(t, written, cmd)
 
 	// Assert
-	cfg, _, err := config.LoadLayersAt(config.Files{Repo: run.where.Path(setup.Repository)})
+	cfg, _, err := config.LoadLayersAt(config.Files{Home: run.where.Path()})
 	if err != nil || cfg.Confluence.Configured() || len(run.kept) != 1 {
 		t.Errorf("wrote %+v (%v), keychain %d items; want Confluence left out, Jira's token alone kept",
 			cfg.Redacted().Confluence, err, len(run.kept))
@@ -188,7 +187,7 @@ func TestSetUpsLastLookSaysWhereConfluencesTokenGoesWithJiraLeftOut(t *testing.T
 	t.Parallel()
 
 	// Arrange
-	keys := append(append([]string{keyEnter, keyEnter, keyEnter}, confluenceTyped()...), keyEnter)
+	keys := append(append([]string{keyEnter, keyEnter}, confluenceTyped()...), keyEnter)
 
 	// Act
 	asked := typing(t, newFirstRun(t, http.StatusOK).model(t, false), keys...)
