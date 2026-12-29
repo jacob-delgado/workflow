@@ -52,7 +52,7 @@ func TestIssuePagesMarksTitlesAndURLsUntrusted(t *testing.T) {
 	session := serve(t, readDeps(linkingSeams()))
 
 	// Act
-	result := call(t, session, "issue_pages", map[string]any{keyArg: string(issueKey)})
+	result := call(t, session, toolPages, map[string]any{keyArg: string(issueKey)})
 
 	// Assert
 	answer := structured[pagesAnswer](t, result)
@@ -77,7 +77,7 @@ func TestIssuePagesTellsAPageFromAWebLink(t *testing.T) {
 	session := serve(t, readDeps(linkingSeams()))
 
 	// Act
-	result := call(t, session, "issue_pages", map[string]any{keyArg: string(issueKey)})
+	result := call(t, session, toolPages, map[string]any{keyArg: string(issueKey)})
 
 	// Assert
 	answer := structured[pagesAnswer](t, result)
@@ -96,7 +96,7 @@ func TestIssuePagesOfAForgeIssueIsEmpty(t *testing.T) {
 	session := serve(t, readDeps(tracker))
 
 	// Act
-	result := call(t, session, "issue_pages", map[string]any{keyArg: "42"})
+	result := call(t, session, toolPages, map[string]any{keyArg: "42"})
 
 	// Assert
 	answer := structured[pagesAnswer](t, result)
@@ -113,7 +113,7 @@ func TestIssuePagesWithNoTrackerSaysSo(t *testing.T) {
 	session := serve(t, readDeps(seams.Jira{}))
 
 	// Act
-	result := call(t, session, "issue_pages", map[string]any{keyArg: string(issueKey)})
+	result := call(t, session, toolPages, map[string]any{keyArg: string(issueKey)})
 
 	// Assert
 	if !strings.Contains(failure(result), "no issue tracker is set up") {
@@ -130,7 +130,7 @@ func TestIssuePagesThatCannotBeReadAreToldWithoutTheAddress(t *testing.T) {
 	session := serve(t, readDeps(tracker))
 
 	// Act
-	result := call(t, session, "issue_pages", map[string]any{keyArg: string(issueKey)})
+	result := call(t, session, toolPages, map[string]any{keyArg: string(issueKey)})
 
 	// Assert
 	if told := failure(result); told == "" || strings.Contains(told, "jira.internal.example") {

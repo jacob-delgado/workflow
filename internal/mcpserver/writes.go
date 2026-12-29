@@ -12,7 +12,6 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/jacob-delgado/workflow/internal/api"
-	"github.com/jacob-delgado/workflow/internal/jira"
 	"github.com/jacob-delgado/workflow/internal/loop"
 	"github.com/jacob-delgado/workflow/internal/report"
 	"github.com/jacob-delgado/workflow/internal/tier"
@@ -123,9 +122,14 @@ func (t tools) branchStart(ctx context.Context, input startInput) (writeAnswer, 
 		return writeAnswer{}, errNoRepository
 	}
 
+	key, err := issueKey(input.Key)
+	if err != nil {
+		return writeAnswer{}, err
+	}
+
 	plan, err := loop.PlanStart(ctx, loop.StartSeams{
 		Issue: t.deps.Jira.Issue, Branches: git.Branches, Branch: git.Branch, Naming: t.deps.Config.Branch.Naming(),
-	}, jira.Key(input.Key), loop.StartOptions{Fetch: input.Fetch})
+	}, key, loop.StartOptions{Fetch: input.Fetch})
 	if errors.Is(err, loop.ErrBranchExists) {
 		return writeAnswer{}, refused(err)
 	}
@@ -184,7 +188,11 @@ func (t tools) issueComment(ctx context.Context, input commentInput) (writeAnswe
 		return writeAnswer{}, errBlank
 	}
 
-	key := jira.Key(input.Key)
+	key, err := issueKey(input.Key)
+	if err != nil {
+		return writeAnswer{}, err
+	}
+
 	stored := loop.CommentMarkupOf(t.deps.Config.Jira, key).Stored(input.Text)
 
 	return t.written(ctx, "comment on "+input.Key, func(ctx context.Context) (string, error) {
@@ -207,7 +215,10 @@ func (t tools) issueStatusChange(ctx context.Context, input statusInput) (writeA
 		return writeAnswer{}, errBlank
 	}
 
-	key := jira.Key(input.Key)
+	key, err := issueKey(input.Key)
+	if err != nil {
+		return writeAnswer{}, err
+	}
 
 	move, err := loop.TransitionTo(ctx, t.deps.Jira.Transitions, key, input.Status)
 	if errors.Is(err, loop.ErrNoTransition) || errors.Is(err, loop.ErrNeedsFields) {
@@ -236,16 +247,25 @@ func (t tools) issueAssign(ctx context.Context, input assignInput) (writeAnswer,
 		return writeAnswer{}, errBlank
 	}
 
+	key, err := issueKey(input.Key)
+	if err != nil {
+		return writeAnswer{}, err
+	}
+
 	said := "assign " + input.Key + " to " + username
 
 	return t.written(ctx, said, func(ctx context.Context) (string, error) {
-		return "assigned " + input.Key + " to " + username, t.deps.Jira.Assign(ctx, jira.Key(input.Key), username)
+		return "assigned " + input.Key + " to " + username, t.deps.Jira.Assign(ctx, key, username)
 	})
 }
 
 // issueWorklog logs the time input names on its Jira issue.
 func (t tools) issueWorklog(ctx context.Context, input worklogInput) (writeAnswer, error) {
-	key := jira.Key(input.Key)
+	key, err := issueKey(input.Key)
+	if err != nil {
+		return writeAnswer{}, err
+	}
+
 	if t.deps.Jira.AddWorklog == nil || report.TrackerOf(key) == api.IssueTrackerForge {
 		return writeAnswer{}, errNoWorklog
 	}
