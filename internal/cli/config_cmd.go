@@ -486,7 +486,7 @@ func saidOf(out io.Writer, service string) func(who string, err error) error {
 			return err
 		}
 
-		fmt.Fprintf(out, "  %-10s authenticates as %s\n", service, who)
+		fmt.Fprintf(out, "  %-10s authenticates as %s\n", service, sanitize.Line(who))
 
 		return nil
 	}

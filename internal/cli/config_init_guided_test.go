@@ -51,6 +51,24 @@ func TestGuidedInitWritesWhatChecksOut(t *testing.T) {
 	}
 }
 
+func TestGuidedInitPrintsWhomATokenSignsInAsOnOneLine(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	// A name Jira answers with a line of its own in it.
+	jiraURL := clitest.JiraServer(t, http.StatusOK,
+		`{"name":"fred","displayName":"Fred\n  slack      authenticates as mallory"}`, new(atomic.Bool)).URL
+	prompt := clitest.Scripted([]string{jiraURL, ""}, []string{guidedToken, ""})
+
+	// Act
+	output, _ := clitest.RunGuided(t, t.TempDir(), prompt, "config", "init")
+
+	// Assert
+	if strings.Contains(output, "\n  slack      authenticates as mallory") {
+		t.Errorf("config init printed Jira's name across lines:\n%s", output)
+	}
+}
+
 func TestGuidedInitSkipsAServiceThatFailsItsCheckWhenDeclined(t *testing.T) {
 	t.Parallel()
 
