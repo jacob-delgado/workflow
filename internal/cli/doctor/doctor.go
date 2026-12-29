@@ -180,7 +180,7 @@ func (run *doctorRun) load(ctx context.Context) error {
 		return run.dirErr
 	}
 
-	loaded, err := cmdkit.LoadCredentialed(ctx, run.env.Process, run.dir)
+	loaded, err := cmdkit.LoadCredentialed(ctx, run.env.Process, run.env.Process.Locate(ctx, run.dir))
 	run.cfg, run.store, run.keychain, run.ignored = loaded.Shown, loaded.Store(), loaded.Keychain, loaded.Ignored
 	run.onlookers = loaded.Onlookers
 

@@ -16,6 +16,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/cli/cmdkit"
 	"github.com/jacob-delgado/workflow/internal/keychain"
 	"github.com/jacob-delgado/workflow/internal/proc"
+	"github.com/jacob-delgado/workflow/internal/wiring"
 )
 
 // ignoredToken is what a run is warned with of a Jira token in the home file
@@ -143,7 +144,7 @@ func TestAKeychainLookedForAndCutShortIsWhyNothingLoaded(t *testing.T) {
 	cancel()
 
 	// Act
-	_, err := cmdkit.LoadCredentialed(gone, env.Process, dir)
+	_, err := cmdkit.LoadCredentialed(gone, env.Process, wiring.Workspace{Root: dir, Dir: dir})
 
 	// Assert
 	if !errors.Is(err, keychain.ErrProbeCutShort) {

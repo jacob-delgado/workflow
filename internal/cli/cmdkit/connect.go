@@ -109,11 +109,11 @@ func ConnectLeniently(cmd *cobra.Command) (Connection, error) {
 // already on disk. It opens nothing, so its close is a no-op.
 func ConnectAt(ctx context.Context, cmd *cobra.Command, dir string, requestLog *wiring.RequestLog) Connection {
 	process := EnvironmentOf(cmd).Process
+	where := process.Locate(ctx, dir)
 	// The files are located once, here, so a repository's file made while the
 	// connection lives is not seen until the next one.
-	loaded, loadErr := LoadCredentialed(ctx, process, dir)
+	loaded, loadErr := LoadCredentialed(ctx, process, where)
 	cfg := loaded.Read
-	where := process.Locate(ctx, dir)
 	deps, controls := process.Deps(ctx, cfg, where, requestLog)
 
 	deps.Settings.Ignored, deps.Settings.Onlookers = loaded.Ignored, loaded.Onlookers
@@ -150,13 +150,13 @@ func (c Credentialed) Store() config.CredentialStore {
 	return credentials.StoreOf(c.Keychain)
 }
 
-// LoadCredentialed is the configuration that applies in dir, credentialed
+// LoadCredentialed is the configuration that applies where is, credentialed
 // where credentials are kept here, found under ctx; or a repository's file
 // naming what only the home file may, refused where there is no keychain.
 // What could not be read, or a keychain looked for under ctx and cut short,
 // is why.
-func LoadCredentialed(ctx context.Context, process wiring.Environment, dir string) (Credentialed, error) {
-	cfg, err := config.Load(dir, process.Home)
+func LoadCredentialed(ctx context.Context, process wiring.Environment, where wiring.Workspace) (Credentialed, error) {
+	cfg, err := config.Load(where.Dir, process.Home)
 	if err != nil {
 		return Credentialed{Read: cfg, Shown: cfg}, err
 	}

@@ -210,7 +210,8 @@ func LoadFromEnvironment(cmd *cobra.Command) (config.Config, error) {
 		return config.Config{}, err
 	}
 
-	loaded, err := LoadCredentialed(cmd.Context(), EnvironmentOf(cmd).Process, workDir)
+	process := EnvironmentOf(cmd).Process
+	loaded, err := LoadCredentialed(cmd.Context(), process, process.Locate(cmd.Context(), workDir))
 	WarnCredentials(cmd, loaded.Read.Layers(), loaded.Ignored, loaded.Onlookers)
 
 	return loaded.Shown, err
