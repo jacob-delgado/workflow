@@ -42,7 +42,7 @@ func requireRunWithoutTokens(t *testing.T, program *forgeCLI) {
 	t.Helper()
 
 	for _, name := range cliTokenVariables() {
-		if value, _ := program.variable(name); value != "" {
+		if value := program.variable(name); value != "" {
 			t.Errorf("the forge's CLI ran with %s=%q, want it empty", name, value)
 		}
 	}
