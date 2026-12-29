@@ -22,7 +22,13 @@ holds here alone.
   who asked on it, the write by its `internal/tier` name, a credential-free
   subject such as an issue key, and how it went. Its tier is read from the
   write's name, never kept. Each record prunes the lines past
-  `AuditRetention`. It is outside `databases()` (`clean.go`) on purpose, so
+  `AuditRetention`. Beside them it holds each write an agent asked for past
+  what it was granted, parked until its owner decides (`pendingSchema`,
+  `approvals.go`): everything it would do, which `PendingWrite.Digest`
+  hashes at read, never kept, and its decision, taken once by one
+  statement, so of every approver asking at once one decides. A store that
+  keeps nothing parks nothing (`ErrNothingParks`). It is outside
+  `databases()` (`clean.go`) on purpose, so
   neither a listing nor a clean, `db-clean --all` and Settings' Remove among
   them, reaches it: a record a clean could erase records nothing.
 - **Read the tables there, never a restatement here**, since a prose copy

@@ -67,8 +67,9 @@ func auditFile() storeFile {
 	return storeFile{name: auditName, pragmas: dsnPragmas, version: auditSchemaVersion, tables: auditSchema}
 }
 
-// auditSchema makes the write audit's table. It takes no index: 90 days of
-// one person's writes are read whole in less time than an index saves.
+// auditSchema makes the write audit's table and the parked writes'. Neither
+// takes an index: 90 days of one person's writes are read whole in less time
+// than an index saves.
 func auditSchema() []string {
 	return []string{
 		`CREATE TABLE IF NOT EXISTS write_audit (
@@ -81,6 +82,7 @@ func auditSchema() []string {
 			subject    TEXT NOT NULL,
 			outcome    TEXT NOT NULL
 		) STRICT`,
+		pendingSchema(),
 	}
 }
 

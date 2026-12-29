@@ -16,7 +16,8 @@ convention, open the pull or merge request, and tell the team. It ships as a
 names in `Taskfile.yml` — with **no server and no service to run**. The only
 things it keeps between sessions are a config file you author and three small
 state databases it writes for itself: `workflow.db`, a cache, `kept.db`,
-what you decided, and `audit.db`, the writes made.
+what you decided, and `audit.db`, the writes made and those waiting for
+approval.
 
 ## One core, three surfaces
 
@@ -247,6 +248,7 @@ flowchart LR
         end
         subgraph auditdb["audit.db — the writes made"]
             audit["write_audit"]
+            pending["pending_write"]
         end
     end
     src["git remote or working root"]
@@ -257,6 +259,7 @@ flowchart LR
     src --> announces
     src --> groups
     src --> audit
+    src --> pending
     codeowners -->|"owner key"| owners
     storeCfg -. "true → the whole store no-ops" .-> store
 ```
@@ -300,7 +303,9 @@ user decided and cannot be seen again: whom a forge owner is on Slack, a
 repository's groups, the favorite directories. `audit.db` holds a line for
 each write the command line, `--web` and `workflow mcp` made (never the
 terminal interface's, which are the person at the keyboard's own), kept for 90
-days, which no clean removes. All three are SQLite databases
+days, which no clean removes, and each write an agent asked for past what
+it was granted, parked for an hour until its owner approves or rejects it.
+All three are SQLite databases
 (`modernc.org/sqlite`, pure Go) under the OS-native data directory:
 
 - macOS — `~/Library/Application Support/workflow`
@@ -363,7 +368,8 @@ The diagram below is `workflow.db`'s shape; read its authoritative column list
 in `internal/store/store.go`. `kept.db`'s tables are `keptSchema` in
 `internal/store/kept.go`, which joins `ownersSchema`, `groupsSchema` and
 `favoritesSchema` from `owners.go`, `groups.go` and `favorites.go`;
-`audit.db`'s one table is `auditSchema` in `internal/store/audit.go`.
+`audit.db`'s tables are `auditSchema` in `internal/store/audit.go`, which
+joins `pendingSchema` from `approvals.go`.
 
 ```mermaid
 erDiagram

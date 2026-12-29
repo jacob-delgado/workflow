@@ -107,6 +107,15 @@ internal/store/store.go stamp any 1 err != nil
 # as the query starts, so a row that fails to read fails the query itself,
 # and nothing is left for rows.Err to report once the rows are read.
 internal/store/audit.go Store.WritesSince any 4 err != nil
+
+# The parked writes waiting are read sorted too, as the audit's are, so a
+# row that fails to read fails the query; and one read by its id fails as
+# the query starts, which steps to its first row, so a read that finds no
+# row has no failure left for rows.Err. A decision's count of rows changed
+# is SQLite's own, which the driver answers without failing.
+internal/store/approvals.go Store.PendingWrites any 4 err != nil
+internal/store/approvals.go parkedIn any 2 err != nil
+internal/store/approvals.go decideIn any 2 err != nil
 # A context's kill that fails because the program exited and was reaped
 # after os/exec asked for it, the same kind of race.
 internal/proc/proc.go recordStop any 1 err == nil
