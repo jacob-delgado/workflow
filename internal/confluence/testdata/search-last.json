@@ -1,0 +1,18 @@
+{
+  "results": [
+    {
+      "id": "98400", "type": "attachment", "status": "current", "title": "deploy.png",
+      "space": {"id": 1, "key": "DOCS", "name": "Documentation", "type": "global"},
+      "version": {"when": "2026-09-01T12:00:00.000Z", "number": 2},
+      "_links": {"webui": "/display/DOCS/Deploy+runbook?preview=/98305/98400/deploy.png"}
+    },
+    {
+      "id": "98401", "type": "com.example.plugin:task", "status": "current", "title": "a plugin's own",
+      "space": {"id": 1, "key": "DOCS", "name": "Documentation", "type": "global"},
+      "version": {"when": "not a time", "number": 1},
+      "_links": {"webui": "/plugins/x/98401"}
+    }
+  ],
+  "start": 2, "limit": 2, "size": 2, "totalSize": 4,
+  "_links": {"self": "https://wiki.example.com/confluence/rest/api/content/search", "base": "https://wiki.example.com/confluence", "context": "/confluence"}
+}

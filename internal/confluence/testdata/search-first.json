@@ -1,0 +1,24 @@
+{
+  "results": [
+    {
+      "id": "98305", "type": "page", "status": "current", "title": "Deploy runbook",
+      "space": {"id": 1, "key": "DOCS", "name": "Documentation", "type": "global"},
+      "version": {"when": "2026-11-02T10:15:30.000Z", "number": 7, "minorEdit": false},
+      "_links": {"webui": "/display/DOCS/Deploy+runbook", "tinyui": "/x/AYAB", "self": "https://wiki.example.com/confluence/rest/api/content/98305"},
+      "_expandable": {"ancestors": "", "body": ""}
+    },
+    {
+      "id": "98311", "type": "blogpost", "status": "current", "title": "We moved the deploys",
+      "space": {"id": 2, "key": "~ana", "name": "Ana Example", "type": "personal"},
+      "version": {"when": "2026-10-30T08:00:00.000+01:00", "number": 1, "minorEdit": false},
+      "_links": {"webui": "/pages/viewpage.action?pageId=98311", "tinyui": "/x/B4AB"}
+    }
+  ],
+  "start": 0, "limit": 2, "size": 2, "cqlQuery": "text ~ \"deploy\"", "searchDuration": 12, "totalSize": 5,
+  "_links": {
+    "self": "https://wiki.example.com/confluence/rest/api/content/search?cql=text+~+%22deploy%22",
+    "next": "https://other.example.net/elsewhere/rest/api/content/search?next=true&cursor=_f_Mg%3D%3D_sa_WyJcdDk4MzExIl0%3D&expand=space,version&limit=2&cql=text+~+%22deploy%22",
+    "base": "https://other.example.net/elsewhere",
+    "context": "/elsewhere"
+  }
+}
