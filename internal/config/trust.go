@@ -87,7 +87,10 @@ func movedSections(home, merged Config) []credentialSection {
 
 // withoutCredentials is beneath with the credentials of each section in moved
 // taken out. Keys are matched as encoding/json matches them, whatever their
-// case, so no spelling of a section or of a key in it lends a credential.
+// case. Decoding already refuses a key spelled in another case than the
+// configuration's, so this is the second of two guards, kept so that no
+// spelling of a section or of a key in it lends a credential even if a
+// layer ever reaches the merge without that check.
 func withoutCredentials(beneath any, moved []credentialSection) any {
 	return withoutKeys(beneath, moved, func(any) bool { return true })
 }
