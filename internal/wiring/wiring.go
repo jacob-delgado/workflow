@@ -60,8 +60,8 @@ func (e Environment) Deps(
 	settings := &liveForge{settings: cfg.Forge}
 	requests := Requests{HTTP: httpTransport, Timeout: timeout}
 	setup := forgeSetup{settings: settings.current, where: where, requests: requests, log: log, env: e}
-	connect := connectedWith(settings.current, func(asked context.Context, current config.Forge) (forgeConnection, error) {
-		return connectForge(asked, setup, current)
+	connect := connectedWith(settings.edition, func(asked context.Context, current forgeEdition) (forgeConnection, error) {
+		return connectForge(asked, setup, current.settings)
 	})
 	jiraClient := newJiraConnection(func(asked context.Context) (jiraConnected, error) {
 		//nolint:bodyclose // Wrap only relays the response; the jira client reads and closes its body.

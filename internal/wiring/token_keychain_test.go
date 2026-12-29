@@ -72,6 +72,14 @@ func (k *keychainHolding) run(_ context.Context, program proc.Command, _ []byte)
 	return []byte(token + "\n"), nil
 }
 
+// keep puts token in the item named service, as a save from Settings does.
+func (k *keychainHolding) keep(service, token string) {
+	k.lock.Lock()
+	defer k.lock.Unlock()
+
+	k.tokens[service] = token
+}
+
 // services are the items asked for, in order.
 func (k *keychainHolding) services() []string {
 	k.lock.Lock()

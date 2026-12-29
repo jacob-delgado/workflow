@@ -298,6 +298,24 @@ func (e Environment) ForgeResolver(settings config.Forge) forge.Resolver {
 type liveForge struct {
 	lock     sync.Mutex
 	settings config.Forge
+	saves    int
+}
+
+// forgeEdition is the forge settings in effect and the save that put them
+// there. A save that changes no setting can still keep a token in the
+// keychain, which the settings never show, so each save is an edition of
+// its own.
+type forgeEdition struct {
+	settings config.Forge
+	save     int
+}
+
+// edition is the settings in effect now, and the save that put them there.
+func (l *liveForge) edition() forgeEdition {
+	l.lock.Lock()
+	defer l.lock.Unlock()
+
+	return forgeEdition{settings: l.settings, save: l.saves}
 }
 
 // current is the settings in effect now.
@@ -308,12 +326,13 @@ func (l *liveForge) current() config.Forge {
 	return l.settings
 }
 
-// replace puts settings in effect for every call after it.
+// replace puts settings in effect for every call after it, as a save's.
 func (l *liveForge) replace(settings config.Forge) {
 	l.lock.Lock()
 	defer l.lock.Unlock()
 
 	l.settings = settings
+	l.saves++
 }
 
 // useForgeSettings is Controls.UseForgeSettings over live and the workspace.
