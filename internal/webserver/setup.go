@@ -84,26 +84,29 @@ func (s *server) noConfigToUpdate() api.UpdateConfigResponseObject {
 	return api.UpdateConfig404ApplicationProblemPlusJSONResponse(problem.New(api.ProblemCodeNotFound, noFileHere))
 }
 
-// GetSetup says whether a first configuration file is needed here, where it
-// may go, and where the token is kept.
+// GetSetup says whether a first configuration file is needed here, the file
+// it would be, and where the token is kept.
 func (s *server) GetSetup(context.Context, api.GetSetupRequestObject) (api.GetSetupResponseObject, error) {
 	store, err := credentialStoreDTO(s.deps.Credentials)
 	if err != nil {
 		return problem.Answer[api.GetSetupdefaultApplicationProblemPlusJSONResponse](s.fault(err)), nil
 	}
 
-	offer := api.SetupOffer{Needed: s.setupNeeded(), Places: []api.SetupPlace{}, CredentialStore: store}
+	path := s.setupPath()
+
+	return api.GetSetup200JSONResponse(api.SetupOffer{
+		Needed: s.setupNeeded(), Path: path, Shown: s.shownFile(path), CredentialStore: store,
+	}), nil
+}
+
+// setupPath is the file a setup writes, the home file; empty where setup is
+// not wired, or no home directory is known.
+func (s *server) setupPath() string {
 	if s.deps.Settings.Setup.Offer == nil {
-		return api.GetSetup200JSONResponse(offer), nil
+		return ""
 	}
 
-	for _, place := range s.deps.Settings.Setup.Offer().Places {
-		offer.Places = append(offer.Places, api.SetupPlace{
-			Place: api.SetupPlaceName(place.Place), Path: place.Path, Shown: s.shownFile(place.Path),
-		})
-	}
-
-	return api.GetSetup200JSONResponse(offer), nil
+	return s.deps.Settings.Setup.Offer().Path
 }
 
 // credentialStoreDTO is store as the API spells it; one no one has looked
@@ -173,7 +176,7 @@ func (s *server) setUp(ctx context.Context, body api.SetupRequest) api.SetUpResp
 		return confluenceCheck().failure(err)
 	}
 
-	written, err := s.deps.Settings.Setup.Write(ctx, setup.Request{Place: setup.Place(body.Place), Answers: answers})
+	written, err := s.deps.Settings.Setup.Write(ctx, setup.Request{Answers: answers})
 	if err != nil {
 		return s.setupRefusal(ctx, err)
 	}
@@ -199,20 +202,16 @@ func typedAnswers(body api.SetupRequest) setup.Answers {
 	}
 }
 
-// fileMade reports a file, or anything else, now at a place setup offers.
+// fileMade reports a file, or anything else, now where setup writes.
 func (s *server) fileMade() bool {
-	if s.deps.Settings.Setup.Offer == nil {
+	path := s.setupPath()
+	if path == "" {
 		return false
 	}
 
-	for _, place := range s.deps.Settings.Setup.Offer().Places {
-		_, err := os.Lstat(place.Path)
-		if err == nil {
-			return true
-		}
-	}
+	_, err := os.Lstat(path)
 
-	return false
+	return err == nil
 }
 
 // alreadyThere takes up a file found where setup would write, which is never
@@ -268,7 +267,7 @@ func (s *server) setupRefusal(ctx context.Context, err error) api.SetUpResponseO
 		return s.alreadyThere(ctx)
 	case errors.Is(err, setup.ErrNoHome):
 		return api.SetUp422ApplicationProblemPlusJSONResponse(problem.New(api.ProblemCodeUnprocessable,
-			"there is no home directory here to keep the file in; keep it in the repository instead"))
+			"there is no home directory here to keep the file in; set HOME and start workflow --web again"))
 	}
 
 	return problem.Answer[api.SetUpdefaultApplicationProblemPlusJSONResponse](s.fault(err))

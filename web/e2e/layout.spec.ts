@@ -52,12 +52,7 @@ for (const theme of themes) {
       await openFirstRun(page, { width, height }, theme)
 
       // Act & Assert
-      // Tab passes by the home directory's radio button: the arrow keys reach
-      // it from the one chosen.
-      await expectReachableAndClean(page, {
-        reaches: ['Write ~/src/api/.workflow.json'],
-        passedBy: ['~/.workflow.jsonYour home directory: it applies everywhere.'],
-      })
+      await expectReachableAndClean(page, { reaches: ['Write ~/.workflow.json'] })
     })
   }
 }

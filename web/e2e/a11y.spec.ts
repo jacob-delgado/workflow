@@ -87,7 +87,7 @@ for (const theme of themes) {
       .getByRole('group', { name: 'Jira' })
       .getByRole('textbox', { name: 'Address' })
       .fill('https://jira.example.com')
-    await page.getByRole('button', { name: 'Write ~/src/api/.workflow.json' }).click()
+    await page.getByRole('button', { name: 'Write ~/.workflow.json' }).click()
     await expect(page.getByRole('button', { name: 'Write it anyway' })).toBeVisible()
 
     // Assert

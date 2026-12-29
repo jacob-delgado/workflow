@@ -14,21 +14,15 @@ import { SettingsPanel } from './SettingsPanel.tsx'
 // token.
 const offer: SetupOffer = {
   needed: true,
-  places: [
-    {
-      place: 'repository',
-      path: '/home/ana/src/api/.workflow.json',
-      shown: '~/src/api/.workflow.json',
-    },
-    { place: 'home', path: '/home/ana/.workflow.json', shown: '~/.workflow.json' },
-  ],
+  path: '/home/ana/.workflow.json',
+  shown: '~/.workflow.json',
   credential_store: 'keychain',
 }
 
 // written is what the server answers a setup with.
 const written: SetupResult = {
-  path: '/home/ana/src/api/.workflow.json',
-  shown: '~/src/api/.workflow.json',
+  path: '/home/ana/.workflow.json',
+  shown: '~/.workflow.json',
   jira_user: 'Fred F. User (fred)',
   confluence_user: '',
   keychain: true,
@@ -98,7 +92,7 @@ async function answerConfluence(user: ReturnType<typeof userEvent.setup>) {
   await user.type(await tokenField('Confluence'), 'typed-wiki-token')
 }
 
-test('with no file, Settings asks where one goes and what config init asks', async () => {
+test('with no file, Settings asks what config init asks', async () => {
   // Arrange
   firstRun(() => Response.json(written))
 
@@ -107,10 +101,6 @@ test('with no file, Settings asks where one goes and what config init asks', asy
 
   // Assert
   const form = await screen.findByRole('form', { name: 'Set up workflow' })
-  const where = within(form).getByRole('group', { name: 'Where the file goes' })
-  expect(
-    within(where).getByRole('radio', { name: /~\/src\/api\/\.workflow\.json/ }),
-  ).toHaveProperty('checked', true)
   for (const service of ['Jira', 'Confluence']) {
     expect(await addressField(service)).toBeTruthy()
     expect(await tokenField(service)).toHaveProperty('type', 'password')
@@ -118,6 +108,19 @@ test('with no file, Settings asks where one goes and what config init asks', asy
   expect(within(form).queryByRole('checkbox')).toBeNull()
   expect(within(form).getByLabelText('Incoming webhook URL')).toHaveProperty('type', 'password')
   expect(screen.queryByRole('textbox', { name: 'Base URL' })).toBeNull()
+})
+
+test('writes ~/.workflow.json without asking where', async () => {
+  // Arrange
+  firstRun(() => Response.json(written))
+
+  // Act
+  renderWithClient(<SettingsPanel />)
+
+  // Assert
+  const form = await screen.findByRole('form', { name: 'Set up workflow' })
+  expect(within(form).queryByRole('radio')).toBeNull()
+  expect(within(form).getByRole('button', { name: 'Write ~/.workflow.json' })).toBeTruthy()
 })
 
 test('Try again beside where the file can go keeps its place and focus while it reads', async () => {
@@ -146,17 +149,15 @@ test('setting up sends the answers, says what it wrote, and opens the file in Se
   const sent = firstRun(() => Response.json(written))
   renderWithClient(<SettingsPanel />)
   await answerJira(user)
-  await user.click(screen.getByRole('radio', { name: /~\/\.workflow\.json/ }))
 
   // Act
   await user.click(screen.getByRole('button', { name: 'Write ~/.workflow.json' }))
 
   // Assert
-  expect(await screen.findByText(/Wrote ~\/src\/api\/\.workflow\.json/)).toBeTruthy()
+  expect(await screen.findByText(/Wrote ~\/\.workflow\.json/)).toBeTruthy()
   expect(await screen.findByRole('textbox', { name: 'Base URL' })).toBeTruthy()
   expect(sent).toEqual([
     {
-      place: 'home',
       jira_base_url: 'https://jira.example.com',
       jira_token: 'typed-token',
       confluence_base_url: '',
@@ -175,7 +176,7 @@ test("Confluence's address and token are checked with the rest, and whom it know
   await answerConfluence(user)
 
   // Act
-  await user.click(screen.getByRole('button', { name: 'Write ~/src/api/.workflow.json' }))
+  await user.click(screen.getByRole('button', { name: 'Write ~/.workflow.json' }))
 
   // Assert
   expect(
@@ -206,7 +207,7 @@ test('the write says it checks with Confluence while Confluence alone is asked',
   await answerConfluence(user)
 
   // Act
-  await user.click(screen.getByRole('button', { name: 'Write ~/src/api/.workflow.json' }))
+  await user.click(screen.getByRole('button', { name: 'Write ~/.workflow.json' }))
 
   // Assert
   expect(await screen.findByRole('button', { name: 'Checking with Confluence…' })).toBeTruthy()
@@ -223,10 +224,10 @@ test('a file the setup could not take up, which the read takes up, asks for no r
   await answerJira(user)
 
   // Act
-  await user.click(screen.getByRole('button', { name: 'Write ~/src/api/.workflow.json' }))
+  await user.click(screen.getByRole('button', { name: 'Write ~/.workflow.json' }))
 
   // Assert
-  const said = await screen.findByText(/Wrote ~\/src\/api\/\.workflow\.json/)
+  const said = await screen.findByText(/Wrote ~\/\.workflow\.json/)
   expect(said.textContent).not.toMatch(/Restart/)
 })
 
@@ -272,7 +273,7 @@ test('a check that does not pass says why and offers to write it anyway', async 
   )
   renderWithClient(<SettingsPanel />)
   await answerJira(user)
-  await user.click(screen.getByRole('button', { name: 'Write ~/src/api/.workflow.json' }))
+  await user.click(screen.getByRole('button', { name: 'Write ~/.workflow.json' }))
   await within(screen.getByRole('form', { name: 'Set up workflow' })).findByRole('alert')
 
   // Act
@@ -293,7 +294,7 @@ test('the refusal of a check is said beside the write, which keeps the focus', a
   await answerJira(user)
 
   // Act
-  await user.click(screen.getByRole('button', { name: 'Write ~/src/api/.workflow.json' }))
+  await user.click(screen.getByRole('button', { name: 'Write ~/.workflow.json' }))
 
   // Assert
   const form = screen.getByRole('form', { name: 'Set up workflow' })
@@ -301,7 +302,7 @@ test('the refusal of a check is said beside the write, which keeps the focus', a
     'Jira did not accept the token; check it, or keep it anyway',
   )
   expect(document.activeElement).toBe(
-    screen.getByRole('button', { name: 'Write ~/src/api/.workflow.json' }),
+    screen.getByRole('button', { name: 'Write ~/.workflow.json' }),
   )
 })
 
@@ -315,7 +316,7 @@ test('a write anyway that is refused says why, with focus still on Write it anyw
   )
   renderWithClient(<SettingsPanel />)
   await answerJira(user)
-  await user.click(screen.getByRole('button', { name: 'Write ~/src/api/.workflow.json' }))
+  await user.click(screen.getByRole('button', { name: 'Write ~/.workflow.json' }))
   const anyway = await screen.findByRole('button', { name: 'Write it anyway' })
 
   // Act
@@ -334,7 +335,7 @@ test('an answer changed after the check is not offered to be written anyway', as
   )
   renderWithClient(<SettingsPanel />)
   await answerJira(user)
-  await user.click(screen.getByRole('button', { name: 'Write ~/src/api/.workflow.json' }))
+  await user.click(screen.getByRole('button', { name: 'Write ~/.workflow.json' }))
   await screen.findByRole('button', { name: 'Write it anyway' })
 
   // Act
@@ -361,7 +362,7 @@ test('an address that is no address is never offered to be written anyway', asyn
   await answerJira(user)
 
   // Act
-  await user.click(screen.getByRole('button', { name: 'Write ~/src/api/.workflow.json' }))
+  await user.click(screen.getByRole('button', { name: 'Write ~/.workflow.json' }))
 
   // Assert
   await within(screen.getByRole('form', { name: 'Set up workflow' })).findByRole('alert')
@@ -394,7 +395,7 @@ test('once set up, the page connects its stream to the file', async () => {
   renderWithClient(<App />)
   await user.click(screen.getByRole('button', { name: 'Settings' }))
   await answerJira(user)
-  await user.click(screen.getByRole('button', { name: 'Write ~/src/api/.workflow.json' }))
+  await user.click(screen.getByRole('button', { name: 'Write ~/.workflow.json' }))
   await screen.findByText(/Wrote/)
 
   // Act

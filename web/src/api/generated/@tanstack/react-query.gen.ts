@@ -465,9 +465,9 @@ export const getKeysOptions = (options?: Options<GetKeysData>) => queryOptions<G
 export const getSetupQueryKey = (options?: Options<GetSetupData>) => createQueryKey('getSetup', options);
 
 /**
- * Whether a first configuration file is needed here, and where it may go.
+ * Whether a first configuration file is needed here, and the file it would be.
  *
- * Says whether no configuration file applies where the server works, so Settings offers to set one up rather than edit one; where the file may go — the repository's root, or the working directory outside a repository, and the home directory — and where the Jira token is kept: the keychain where there is one, the file where there is none. Reading works under --dry-run.
+ * Says whether no configuration file applies where the server works, so Settings offers to set one up rather than edit one; the file a setup writes, ~/.workflow.json, the one configuration file workflow reads, wherever the server works; and where the Jira token is kept: the keychain where there is one, the file where there is none. Reading works under --dry-run.
  */
 export const getSetupOptions = (options?: Options<GetSetupData>) => queryOptions<GetSetupResponse, GetSetupError, GetSetupResponse, ReturnType<typeof getSetupQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {

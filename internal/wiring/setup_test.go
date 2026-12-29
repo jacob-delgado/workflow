@@ -43,7 +43,7 @@ func TestSetupChecksTheTokenWithoutLoggingIt(t *testing.T) {
 	// Arrange
 	var logged bytes.Buffer
 
-	where := setup.Where{WorkDir: t.TempDir(), HomeDir: t.TempDir()}
+	where := setup.Where{HomeDir: t.TempDir()}
 	deps := processEnvironment().SetupDeps(where, wiring.NewRequestLog(&logged, nil), config.CredentialStoreFiles, nil)
 
 	// Act
@@ -71,7 +71,7 @@ func TestSetupChecksTheConfluenceTokenWithoutLoggingIt(t *testing.T) {
 	}))
 	t.Cleanup(confluence.Close)
 
-	where := setup.Where{WorkDir: t.TempDir(), HomeDir: t.TempDir()}
+	where := setup.Where{HomeDir: t.TempDir()}
 	deps := processEnvironment().SetupDeps(where, wiring.NewRequestLog(&logged, nil), config.CredentialStoreFiles, nil)
 
 	// Act
@@ -93,7 +93,7 @@ func TestSetupWritesTheFileWithTheTokenInTheKeychainWhereThereIsOne(t *testing.T
 	// Arrange
 	var kept string
 
-	where := setup.Where{WorkDir: t.TempDir(), HomeDir: t.TempDir()}
+	where := setup.Where{HomeDir: t.TempDir()}
 	deps := processEnvironment().SetupDeps(where, nil, config.CredentialStoreMacOSKeychain,
 		func(_ context.Context, _ keychain.Service, secret string) error {
 			kept = secret
@@ -101,7 +101,6 @@ func TestSetupWritesTheFileWithTheTokenInTheKeychainWhereThereIsOne(t *testing.T
 			return nil
 		})
 	request := setup.Request{
-		Place:   setup.Home,
 		Answers: setup.Answers{Jira: config.Jira{BaseURL: acceptingJira(t), Token: setupToken}},
 	}
 
@@ -118,7 +117,7 @@ func TestSetupWritesTheFileWithTheTokenInTheKeychainWhereThereIsOne(t *testing.T
 	}
 
 	if offer := deps.Offer(); offer.Credentials != config.CredentialStoreMacOSKeychain ||
-		offer.Places[1].Path != written.Path {
+		offer.Path != written.Path {
 		t.Errorf("Offer = %+v, want the home file %s, the keychain keeping the token", offer, written.Path)
 	}
 }
@@ -143,12 +142,11 @@ func TestSetupKeepsTheTokenUnderTheContextItsWriteIsAskedUnder(t *testing.T) {
 		return nil, context.Cause(ctx)
 	}
 	fred := func() (*user.User, error) { return &user.User{Username: "fred", HomeDir: "/Users/fred"}, nil }
-	where := setup.Where{WorkDir: t.TempDir(), HomeDir: t.TempDir()}
+	where := setup.Where{HomeDir: t.TempDir()}
 	platform := keychain.Platform{GOOS: macOS, Run: security, CurrentUser: fred, Getenv: os.Getenv}
 	keep := keeping(processEnvironment(), keychain.Remembered(platform)).Keeper(t.Context())
 	deps := processEnvironment().SetupDeps(where, nil, config.CredentialStoreMacOSKeychain, keep)
 	request := setup.Request{
-		Place:   setup.Home,
 		Answers: setup.Answers{Jira: config.Jira{BaseURL: acceptingJira(t), Token: setupToken}},
 	}
 	gone, cancel := context.WithCancel(t.Context())

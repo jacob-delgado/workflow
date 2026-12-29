@@ -295,8 +295,8 @@ type Settings struct {
 // and Confluence tokens checked, and the file written. Each function is nil
 // where it is not wired.
 type Setup struct {
-	// Offer is where the file may go, and whether the OS keychain can keep
-	// the tokens.
+	// Offer is the file a setup writes, the home file, and whether the OS
+	// keychain can keep the tokens.
 	Offer func() setup.Offer
 	// Check asks Jira who the token in settings authenticates as.
 	Check func(ctx context.Context, settings config.Jira) (string, error)

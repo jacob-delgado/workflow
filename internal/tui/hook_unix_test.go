@@ -21,7 +21,7 @@ func TestTheTestsLeaveTheRepositoryAHookNamesAlone(t *testing.T) {
 	// The fixture that starts git: a repository made where setup writes the
 	// file. Under a linked worktree's git directory, whose configuration is
 	// the shared repository's, its git init would mark that repository bare.
-	const fixture = "TestSetUpInARepositorySaysToIgnoreTheFile"
+	const fixture = "TestSetUpInAHomeUnderGitSaysToIgnoreTheFile"
 
 	hooked := gittest.LinkedWorktreeHook(t)
 	before := gittest.FilesUnder(t, hooked.Repo)

@@ -28,8 +28,8 @@ const setupTitle = "Set up workflow"
 // question's hint on a line or two, and for Jira's address.
 const setupWidth = 76
 
-// setupForm is the first run's form, a dialog of Huh forms: where the file
-// goes, Jira's address and token; the check with Jira, and what to do if it
+// setupForm is the first run's form, a dialog of Huh forms writing the home
+// file: Jira's address and token; the check with Jira, and what to do if it
 // did not pass; Confluence's address and token, checked as Jira's are; a
 // messaging webhook; then a last look, the file written, and workflow
 // reopened with it.
@@ -38,8 +38,9 @@ type setupForm struct {
 	// its write carry back, so they land in no form opened after.
 	opened int
 	offer  setup.Offer
-	shown  []string
-	stage  setupStage
+	// shown is the file the form writes, as it is shown from your home.
+	shown string
+	stage setupStage
 	// form is the Huh form asking now, and first its first field, from which
 	// esc leaves the form rather than going back a question in it.
 	form  *huh.Form
@@ -85,15 +86,10 @@ func (m Model) setupShown() bool {
 func (m Model) openSetup() (Model, tea.Cmd) {
 	offer := m.deps.Settings.Setup.Offer()
 
-	shown := make([]string, 0, len(offer.Places))
-	for _, place := range offer.Places {
-		shown = append(shown, shownDir(m.deps, place.Path))
-	}
-
 	m, opened := m.nextRound()
-	form := setupForm{opened: opened, offer: offer, shown: shown, bound: &setupAnswers{}}
+	form := setupForm{opened: opened, offer: offer, shown: shownDir(m.deps, offer.Path), bound: &setupAnswers{}}
 
-	return form.asking(m, stageJira, 0, form.jiraGroups(m.kit())...)
+	return form.asking(m, stageJira, 0, form.jiraGroups()...)
 }
 
 // wants is the dialog as wide as setupWidth, where the screen has room, and
@@ -125,7 +121,7 @@ func (f setupForm) answeredRows(kit renderKit) []string {
 	}
 
 	answers := f.bound.answers()
-	rows := append([]string{answeredRow(kit, "File", f.shown[f.bound.place])},
+	rows := append([]string{answeredRow(kit, "File", f.shown)},
 		serviceRows(kit, "Jira", answers.Jira.BaseURL, f.who)...)
 
 	if f.answeredConfluence() {
@@ -207,7 +203,7 @@ func (f setupForm) asked(kit renderKit) []string {
 
 	if f.stage == stageWrite {
 		return []string{
-			kit.styles.strong.Render("Write " + f.shown[f.bound.place] + "?"),
+			kit.styles.strong.Render("Write " + f.shown + "?"),
 			kit.styles.label.Render("Then workflow reopens here with it."),
 		}
 	}
@@ -391,13 +387,13 @@ func (msg setupChecked) apply(m Model) (Model, tea.Cmd) {
 // would have.
 func (f setupForm) write(m Model) (Model, tea.Cmd) {
 	if m.dryRun {
-		return m.closeOverlay().noticed("dry run: would write " + f.shown[f.bound.place]), nil
+		return m.closeOverlay().noticed("dry run: would write " + f.shown), nil
 	}
 
 	f.send, _ = f.send.Sent()
 	m.overlay = f
 	ctx, write, opened := m.session, m.deps.Settings.Setup.Write, f.opened
-	request := setup.Request{Place: f.offer.Places[f.bound.place].Place, Answers: f.bound.answers()}
+	request := setup.Request{Answers: f.bound.answers()}
 
 	return m, func() tea.Msg {
 		written, err := write(ctx, request)

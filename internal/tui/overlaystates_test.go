@@ -122,6 +122,20 @@ func withNoFile(t *testing.T, moved map[string]tea.KeyPressMsg) tui.Model {
 	return newFirstRun(t, http.StatusOK).keyed(t, keysOf(moved))
 }
 
+// withJiraRefusing is withNoFile over a Jira that refuses every token, so a
+// check asks what to do about it.
+func withJiraRefusing(t *testing.T, moved map[string]tea.KeyPressMsg) tui.Model {
+	t.Helper()
+
+	return newFirstRun(t, http.StatusUnauthorized).keyed(t, keysOf(moved))
+}
+
+// refusedCheck is the steps that open the setup and type Jira's address and
+// a token, which withJiraRefusing's check refuses.
+func refusedCheck() []string {
+	return slices.Concat([]string{applyAction}, typed("https://j.example", applyAction), typed("t", applyAction))
+}
+
 // committedX is the steps that open the commit composer, type x and commit
 // it.
 func committedX(after ...string) []string {
@@ -216,8 +230,10 @@ func overlayStates() map[string][]overlayState {
 			stateAt(unreadableSettings, reposKey, "settings")),
 		named("the setup form",
 			formStateFrom(withNoFile, applyAction),
-			formStateFrom(withNoFile, applyAction, downAction),
-			stateFrom(withNoFile, applyAction, applyAction, applyAction, applyAction, applyAction)),
+			formStateFrom(withNoFile, slices.Concat([]string{applyAction}, typed("x"))...),
+			formStateFrom(withJiraRefusing, refusedCheck()...),
+			formStateFrom(withJiraRefusing, append(refusedCheck(), downAction)...),
+			stateFrom(withNoFile, applyAction, applyAction, applyAction, applyAction)),
 		named("the status picker",
 			stateAt(choosingStatus, "1", "change-status", downAction),
 			formState(choosingTwice, "1", "change-status", applyAction),

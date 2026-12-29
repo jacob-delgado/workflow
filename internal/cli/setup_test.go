@@ -50,7 +50,7 @@ func enter() tea.KeyPressMsg {
 // directory, the one file the keychain can keep the token for, type Jira's
 // address and the token, keep it in the keychain, skip the webhook and write.
 func firstRunKeys(jiraURL string) []tea.KeyPressMsg {
-	keys := []tea.KeyPressMsg{enter(), {Code: tea.KeyDown}, enter()}
+	keys := []tea.KeyPressMsg{enter()}
 	keys = append(append(keys, keysFor(jiraURL)...), enter())
 	keys = append(append(keys, keysFor(setupToken)...), enter())
 

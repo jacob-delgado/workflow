@@ -50,7 +50,7 @@ func TestWriteKeepsTheTokenOutOfTheFileWhereThereIsAKeychain(t *testing.T) {
 	kept := &fakeKeychain{}
 	guide := guideIn(t, acceptingJira())
 	guide.StoreSecret = kept.store
-	request := answered(setup.Home)
+	request := answered()
 
 	// Act
 	written, err := guide.Write(t.Context(), request)
@@ -75,61 +75,6 @@ func TestWriteKeepsTheTokenOutOfTheFileWhereThereIsAKeychain(t *testing.T) {
 	}
 }
 
-func TestWriteKeepsTheTokenOfARepositoryFileInTheKeychainForItsAddress(t *testing.T) {
-	t.Parallel()
-
-	// Arrange
-	kept := &fakeKeychain{}
-	guide := guideIn(t, acceptingJira())
-	guide.StoreSecret = kept.store
-	writeHomeFile(t, guide, `{"jira": {"base_url": "https://jira.home.example", "token": "home-token-9999"}}`)
-
-	request := answered(setup.Repository)
-
-	// Act
-	written, err := guide.Write(t.Context(), request)
-
-	// Assert
-	contents, readErr := os.ReadFile(guide.Where.Path(setup.Repository))
-	if err != nil || readErr != nil || !written.Keychain || strings.Contains(string(contents), typedToken) {
-		t.Fatalf("Write = %+v, %v; the repository's file holds %q (%v); want it written, the token kept out",
-			written, err, contents, readErr)
-	}
-
-	cfg, _, loadErr := config.LoadLayersAt(guide.Where.Layers(setup.Repository))
-	if loadErr != nil || cfg.Jira.Token != "" || cfg.Jira.BaseURL != jiraAddress {
-		t.Errorf("the layers hold a token %t for %q (%v); want none, for the repository's address",
-			cfg.Jira.Token != "", cfg.Jira.BaseURL, loadErr)
-	}
-
-	if kept.service != jiraItem || kept.stored != typedToken {
-		t.Errorf("the keychain kept the token %t under %q, want it under %q",
-			kept.stored == typedToken, kept.service, jiraItem)
-	}
-}
-
-func TestWriteKeepsTheKeychainForARepositoryRootedAtHome(t *testing.T) {
-	t.Parallel()
-
-	// Arrange
-	home := t.TempDir()
-	kept := &fakeKeychain{}
-	guide := setup.Guide{
-		Where: setup.Where{WorkDir: home, HomeDir: home}, Doer: acceptingJira(), StoreSecret: kept.store, Git: proc.Run,
-	}
-	request := answered(setup.Repository)
-
-	// Act
-	written, err := guide.Write(t.Context(), request)
-
-	// Assert
-	cfg, loadErr := config.Load(home, home)
-	if err != nil || loadErr != nil || cfg.Jira.Token != "" || !written.Keychain {
-		t.Errorf("Write = %+v, %v; loaded %+v (%v); want the home file holding no token, the keychain keeping it",
-			written, err, cfg.Jira, loadErr)
-	}
-}
-
 func TestWriteKeepsTheTokenInAPrivateFileWhereThereIsNoKeychain(t *testing.T) {
 	t.Parallel()
 
@@ -137,7 +82,7 @@ func TestWriteKeepsTheTokenInAPrivateFileWhereThereIsNoKeychain(t *testing.T) {
 	guide := guideIn(t, acceptingJira())
 
 	// Act
-	written, err := guide.Write(t.Context(), answered(setup.Repository))
+	written, err := guide.Write(t.Context(), answered())
 	if err != nil {
 		t.Fatalf("Write: %v", err)
 	}
@@ -161,7 +106,7 @@ func TestWriteReportsAKeychainThatWouldNotStore(t *testing.T) {
 	// Arrange
 	guide := guideIn(t, acceptingJira())
 	guide.StoreSecret = refusingKeychain
-	request := answered(setup.Home)
+	request := answered()
 
 	// Act
 	_, err := guide.Write(t.Context(), request)
@@ -178,7 +123,7 @@ func TestWriteIgnoresTheKeychainWithJiraLeftOut(t *testing.T) {
 	// Arrange
 	guide := guideIn(t, acceptingJira())
 	guide.StoreSecret = (&fakeKeychain{}).store
-	request := setup.Request{Place: setup.Home}
+	request := setup.Request{}
 
 	// Act
 	written, err := guide.Write(t.Context(), request)
@@ -254,14 +199,14 @@ func TestWriteWithAnEmptyTokenLeavesTheKeychainAlone(t *testing.T) {
 
 		return nil
 	}
-	request := setup.Request{Place: setup.Home, Answers: setup.Answers{Jira: config.Jira{BaseURL: jiraAddress}}}
+	request := setup.Request{Answers: setup.Answers{Jira: config.Jira{BaseURL: jiraAddress}}}
 
 	// Act
 	written, err := guide.Write(t.Context(), request)
 
 	// Assert
 	cfg, _, loadErr := config.LoadLayersAt(config.Files{Home: written.Path})
-	if err != nil || stored || written.Keychain || written.Path != guide.Where.Path(setup.Home) || loadErr != nil ||
+	if err != nil || stored || written.Keychain || written.Path != guide.Where.Path() || loadErr != nil ||
 		cfg.Jira.BaseURL != jiraAddress || cfg.Jira.Token != "" {
 		t.Errorf("Write = %+v, %v, keychain called %t; wrote %+v (%v); want the home file written with Jira's "+
 			"address and no token, and nothing for the keychain", written, err, stored, cfg.Redacted().Jira, loadErr)
@@ -274,10 +219,10 @@ func TestWriteWhoseFileCannotBeMadeLeavesTheKeychainAlone(t *testing.T) {
 	// Arrange
 	kept := &fakeKeychain{}
 	guide := setup.Guide{
-		Where: setup.Where{WorkDir: t.TempDir(), HomeDir: filepath.Join(t.TempDir(), "gone")},
+		Where: setup.Where{HomeDir: filepath.Join(t.TempDir(), "gone")},
 		Doer:  acceptingJira(), StoreSecret: kept.store, Git: proc.Run,
 	}
-	request := answered(setup.Home)
+	request := answered()
 
 	// Act
 	_, err := guide.Write(t.Context(), request)
@@ -294,25 +239,14 @@ func TestWriteWhoseKeychainFailsLeavesNoFile(t *testing.T) {
 	// Arrange
 	guide := guideIn(t, acceptingJira())
 	guide.StoreSecret = refusingKeychain
-	request := answered(setup.Home)
+	request := answered()
 
 	// Act
 	_, err := guide.Write(t.Context(), request)
 
 	// Assert
-	_, statErr := os.Lstat(guide.Where.Path(setup.Home))
+	_, statErr := os.Lstat(guide.Where.Path())
 	if !errors.Is(err, errKeychainLocked) || !errors.Is(statErr, os.ErrNotExist) {
 		t.Errorf("Write = %v, file %v; want the keychain's refusal and no file left", err, statErr)
-	}
-}
-
-// writeHomeFile writes contents as the home file guide lays a repository's
-// file over.
-func writeHomeFile(t *testing.T, guide setup.Guide, contents string) {
-	t.Helper()
-
-	err := os.WriteFile(guide.Where.Path(setup.Home), []byte(contents), config.FileMode)
-	if err != nil {
-		t.Fatalf("writing the home file: %v", err)
 	}
 }

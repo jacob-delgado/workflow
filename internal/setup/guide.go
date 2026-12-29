@@ -27,23 +27,17 @@ type Guide struct {
 	Git         gitrepo.Runner
 }
 
-// Destination is a place a file may go, and the file it would be.
-type Destination struct {
-	Place Place
-	Path  string
-}
-
-// Offer is what a form offers: where the file may go, the repository first,
-// and where the token is kept: the keychain, in the item for Jira's address,
-// which any file reads, where there is one, and the file elsewhere.
+// Offer is what a form offers: the file it writes, the home directory's,
+// empty where no home directory is known, and where the token is kept: the
+// keychain, in the item for Jira's address, where there is one, and the file
+// elsewhere.
 type Offer struct {
-	Places      []Destination
+	Path        string
 	Credentials config.CredentialStore
 }
 
-// Request is a setup a form asks for: where, and the answers.
+// Request is a setup a form asks for: the answers.
 type Request struct {
-	Place   Place
 	Answers Answers
 }
 
@@ -55,16 +49,9 @@ type Written struct {
 	NotIgnored bool
 }
 
-// Offer is where the file may go here, and where the token is kept.
+// Offer is the file setup writes here, and where the token is kept.
 func (g Guide) Offer() Offer {
-	places := g.Where.Places()
-
-	destinations := make([]Destination, 0, len(places))
-	for _, place := range places {
-		destinations = append(destinations, Destination{Place: place, Path: g.Where.Path(place)})
-	}
-
-	return Offer{Places: destinations, Credentials: g.Credentials}
+	return Offer{Path: g.Where.Path(), Credentials: g.Credentials}
 }
 
 // Check asks Jira who the token in settings authenticates as.
@@ -78,8 +65,8 @@ func (g Guide) CheckConfluence(ctx context.Context, settings config.Confluence) 
 	return CheckConfluence(ctx, g.Confluence, settings)
 }
 
-// Write writes the file request asks for, unless one is already there: the
-// answers over the home file it lies over, the token in the keychain item for
+// Write writes the home file with request's answers, unless one is already
+// there or no home directory is known: the token in the keychain item for
 // its address and the webhook in the item for its name where there is a
 // keychain. It checks nothing; a form checks the token first and
 // says how that went. Everything that can refuse the write does before the
@@ -87,25 +74,17 @@ func (g Guide) CheckConfluence(ctx context.Context, settings config.Confluence) 
 // token, so a write that fails leaves the keychain as it was. The keychain
 // keeps the token under ctx.
 func (g Guide) Write(ctx context.Context, request Request) (Written, error) {
-	if request.Place == Home && g.Where.HomeDir == "" {
+	path := g.Where.Path()
+	if path == "" {
 		return Written{}, ErrNoHome
 	}
-
-	path := g.Where.Path(request.Place)
 
 	err := RefuseExisting(path)
 	if err != nil {
 		return Written{}, err
 	}
 
-	layers := g.Where.Layers(request.Place)
-
-	beneath, over, err := Beneath(layers)
-	if err != nil {
-		return Written{}, err
-	}
-
-	undo, err := g.Where.Create(path, layers, g.written(request, request.Answers.Over(beneath)), over)
+	undo, err := g.Where.Create(g.written(request, request.Answers.Over(config.Default())))
 	if err != nil {
 		return Written{}, err
 	}

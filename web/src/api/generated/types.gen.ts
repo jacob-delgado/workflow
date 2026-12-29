@@ -2108,9 +2108,13 @@ export type SetupOffer = {
      */
     needed: boolean;
     /**
-     * Where the file may go, the repository first.
+     * The file a setup writes, ~/.workflow.json, as an absolute path; empty where no home directory is known, which a setup refuses.
      */
-    places: Array<SetupPlace>;
+    path: string;
+    /**
+     * The file a setup writes, from your home.
+     */
+    shown: string;
     credential_store: CredentialStore;
 };
 
@@ -2119,25 +2123,7 @@ export type SetupOffer = {
  */
 export type CredentialStore = 'keychain' | 'secret_service' | 'files';
 
-export type SetupPlace = {
-    place: SetupPlaceName;
-    /**
-     * The file it would be, as an absolute path.
-     */
-    path: string;
-    /**
-     * The file written from your home.
-     */
-    shown: string;
-};
-
-/**
- * repository is the repository's root, or the working directory outside a repository; home is the home directory.
- */
-export type SetupPlaceName = 'repository' | 'home';
-
 export type SetupRequest = {
-    place: SetupPlaceName;
     /**
      * Jira's address; empty leaves Jira out, and the forge's issues are the tracker.
      */
@@ -3899,11 +3885,11 @@ export type SetUpData = {
 
 export type SetUpErrors = {
     /**
-     * A configuration file already applies where the server works, or one is at a path setup offers, or another write is in flight, which would keep the file from being taken up; nothing was written. A file made since the server started (by hand, by config init, or by a setup that could not be taken up) is taken up, so Settings edits it. One setup runs at a time: of two sent at once, one writes and the other is answered 409.
+     * A configuration file already applies where the server works, or one is at ~/.workflow.json, or another write is in flight, which would keep the file from being taken up; nothing was written. A file made since the server started (by hand, by config init, or by a setup that could not be taken up) is taken up, so Settings edits it. One setup runs at a time: of two sent at once, one writes and the other is answered 409.
      */
     409: Problem;
     /**
-     * Jira or Confluence did not accept its token, or could not be asked, and the request did not say to keep it unchecked (code check_failed, whose detail names the service; send keep_unchecked to write it anyway); or Jira's or Confluence's address is not an https address, or http to this machine, without a username and password, which is never kept, keep_unchecked or not (code unprocessable). Nothing was written.
+     * Jira or Confluence did not accept its token, or could not be asked, and the request did not say to keep it unchecked (code check_failed, whose detail names the service; send keep_unchecked to write it anyway); or Jira's or Confluence's address is not an https address, or http to this machine, without a username and password, which is never kept, keep_unchecked or not, or no home directory is known to keep the file in (code unprocessable). Nothing was written.
      */
     422: Problem;
     /**

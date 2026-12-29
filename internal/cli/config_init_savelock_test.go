@@ -10,11 +10,12 @@ import (
 	"github.com/jacob-delgado/workflow/internal/cli/clitest"
 )
 
-func TestConfigInitOverAHomeFileSavesUnderTheSaveLocksOfTheStoresDirectory(t *testing.T) {
+func TestConfigInitForceSavesUnderTheSaveLocksOfTheStoresDirectory(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	where := clitest.HomeAndRepository(t)
+	where := clitest.Place{Dir: t.TempDir(), Home: clitest.Home(t)}
+	clitest.WriteFile(t, where.Home, `{}`)
 
 	stateDir, err := clitest.EnvironmentFor(t, where).Process.StateDir()
 	if err != nil {
@@ -22,12 +23,12 @@ func TestConfigInitOverAHomeFileSavesUnderTheSaveLocksOfTheStoresDirectory(t *te
 	}
 
 	// Act
-	_, err = clitest.RunStreamsAt(t, where, clitest.UnusedPrompt(t), "config", "init", "--template")
+	_, err = clitest.RunStreamsAt(t, where, clitest.UnusedPrompt(t), "config", "init", "--template", "--force")
 
 	// Assert
 	locks, globErr := filepath.Glob(filepath.Join(stateDir, "config-*.lock"))
 	if err != nil || globErr != nil || len(locks) == 0 {
-		t.Errorf("config init = %v; the store's directory holds the save locks %v (%v); want the layer written "+
+		t.Errorf("config init = %v; the store's directory holds the save locks %v (%v); want the file written "+
 			"under a save lock kept there", err, locks, globErr)
 	}
 }

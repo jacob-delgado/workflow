@@ -1426,14 +1426,14 @@ paths:
     get:
       operationId: getSetup
       x-tier: read
-      summary: Whether a first configuration file is needed here, and where it may go.
+      summary: Whether a first configuration file is needed here, and the file it would be.
       description: >-
         Says whether no configuration file applies where the server works, so
-        Settings offers to set one up rather than edit one; where the file may
-        go — the repository's root, or the working directory outside a
-        repository, and the home directory — and where the Jira token is
-        kept: the keychain where there is one, the file where there is none.
-        Reading works under --dry-run.
+        Settings offers to set one up rather than edit one; the file a setup
+        writes, ~/.workflow.json, the one configuration file workflow reads,
+        wherever the server works; and where the Jira token is kept: the
+        keychain where there is one, the file where there is none. Reading
+        works under --dry-run.
       tags: [config]
       responses:
         "200":
@@ -1461,7 +1461,7 @@ paths:
         server works with it, as after a switch: open event streams end,
         asking the page to reconnect, and every read after answers with it.
         No answer carries a credential. Refused with 409 while a configuration
-        file applies here or one is at the path chosen, which it never writes
+        file applies here or one is at ~/.workflow.json, which it never writes
         over, or while another write is in flight, and with 403 under
         --dry-run, by the guard every write passes.
       tags: [config]
@@ -1481,7 +1481,7 @@ paths:
         "409":
           description: >-
             A configuration file already applies where the server works, or
-            one is at a path setup offers, or another write is in flight, which
+            one is at ~/.workflow.json, or another write is in flight, which
             would keep the file from being taken up; nothing was written. A
             file made since the server started (by hand, by config init, or by
             a setup that could not be taken up) is taken up, so Settings edits
@@ -1497,8 +1497,9 @@ paths:
             check_failed, whose detail names the service; send keep_unchecked
             to write it anyway); or Jira's or Confluence's address is not an
             https address, or http to this machine, without a username and
-            password, which is never kept, keep_unchecked or not (code
-            unprocessable). Nothing was written.
+            password, which is never kept, keep_unchecked or not, or no home
+            directory is known to keep the file in (code unprocessable).
+            Nothing was written.
           content:
             application/problem+json:
               schema: {$ref: "#/components/schemas/Problem"}
@@ -6370,15 +6371,17 @@ components:
     SetupOffer:
       type: object
       description: The first-run setup offered where the server works.
-      required: [needed, places, credential_store]
+      required: [needed, path, shown, credential_store]
       properties:
         needed:
           type: boolean
           description: No configuration file applies where the server works, so one can be set up.
-        places:
-          type: array
-          description: Where the file may go, the repository first.
-          items: {$ref: "#/components/schemas/SetupPlace"}
+        path:
+          type: string
+          description: >-
+            The file a setup writes, ~/.workflow.json, as an absolute path;
+            empty where no home directory is known, which a setup refuses.
+        shown: {type: string, description: "The file a setup writes, from your home."}
         credential_store: {$ref: "#/components/schemas/CredentialStore"}
       additionalProperties: false
 
@@ -6392,26 +6395,9 @@ components:
         there is no keychain.
       enum: [keychain, secret_service, files]
 
-    SetupPlace:
-      type: object
-      required: [place, path, shown]
-      properties:
-        place: {$ref: "#/components/schemas/SetupPlaceName"}
-        path: {type: string, description: "The file it would be, as an absolute path."}
-        shown: {type: string, description: "The file written from your home."}
-      additionalProperties: false
-
-    SetupPlaceName:
-      type: string
-      description: >-
-        repository is the repository's root, or the working directory outside
-        a repository; home is the home directory.
-      enum: [repository, home]
-
     SetupRequest:
       type: object
       required:
-        - place
         - jira_base_url
         - jira_token
         - confluence_base_url
@@ -6419,7 +6405,6 @@ components:
         - webhook_url
         - keep_unchecked
       properties:
-        place: {$ref: "#/components/schemas/SetupPlaceName"}
         jira_base_url:
           type: string
           description: Jira's address; empty leaves Jira out, and the forge's issues are the tracker.

@@ -218,7 +218,6 @@ func TestASetUpConnectionKeepsATokenInTheKeychainUnlessDryRun(t *testing.T) {
 			})
 
 			answered := setup.Request{
-				Place:   setup.Repository,
 				Answers: setup.Answers{Jira: config.Jira{BaseURL: "https://jira.example.com", Token: "jira-token-1234"}},
 			}
 

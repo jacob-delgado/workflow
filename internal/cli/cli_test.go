@@ -30,7 +30,7 @@ func TestConfigInitWritesATemplate(t *testing.T) {
 	}
 
 	// Assert
-	path := filepath.Join(dir, config.FileName)
+	path := filepath.Join(clitest.Home(t), config.FileName)
 
 	info, err := os.Stat(path)
 	if err != nil {
@@ -54,7 +54,7 @@ func TestConfigInitRefusesToOverwriteWithoutForce(t *testing.T) {
 
 	const existing = `{"jira": {"base_url": "https://keep.example.com"}}`
 
-	path := clitest.WriteFile(t, dir, existing)
+	path := clitest.WriteFile(t, clitest.Home(t), existing)
 
 	// Act
 	output, err := clitest.Run(t, dir, "config", "init")
@@ -87,7 +87,7 @@ func TestConfigInitForceOverwrites(t *testing.T) {
 
 	// Arrange
 	dir := t.TempDir()
-	path := clitest.WriteFile(t, dir, `{"jira": {"base_url": "https://old.example.com"}}`)
+	path := clitest.WriteFile(t, clitest.Home(t), `{"jira": {"base_url": "https://old.example.com"}}`)
 
 	// Act
 	output, err := clitest.Run(t, dir, "config", "init", "--template", "--force")
@@ -112,7 +112,7 @@ func TestConfigInitForceLeavesTheModeItReports(t *testing.T) {
 
 	// Arrange
 	dir := t.TempDir()
-	path := clitest.WriteFile(t, dir, `{}`)
+	path := clitest.WriteFile(t, clitest.Home(t), `{}`)
 
 	err := os.Chmod(path, 0o644)
 	if err != nil {

@@ -87,15 +87,17 @@ func unpackedBare(t *testing.T) (string, string) {
 	return bare, ran
 }
 
+// A home directory laid out as a bare repository names a program for git to
+// run when it reads the index, as asking whether the file written there is
+// ignored does.
 func TestTheFirstRunRunsNoProgramABareRepositoryNobodyNamedConfigures(t *testing.T) {
 	// Arrange
 	keepGitUntranslated(t)
 
 	bare, ran := unpackedBare(t)
-	where := setup.Where{WorkDir: bare, HomeDir: t.TempDir()}
+	where := setup.Where{HomeDir: bare}
 	deps := processEnvironment().SetupDeps(where, nil, config.CredentialStoreFiles, nil)
 	request := setup.Request{
-		Place:   setup.Repository,
 		Answers: setup.Answers{Jira: config.Jira{BaseURL: acceptingJira(t), Token: setupToken}},
 	}
 
