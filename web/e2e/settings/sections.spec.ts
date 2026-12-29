@@ -25,6 +25,7 @@ const settingsSections = [
   'Commits and branches',
   'Taskwarrior',
   'Terminal and keys',
+  'This repository',
   'Advanced',
   'People and groups',
   'Local data',

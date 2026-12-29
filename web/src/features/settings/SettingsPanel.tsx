@@ -8,6 +8,7 @@ import {
   type UseFormSetFocus,
   useForm,
 } from 'react-hook-form'
+import type { UseQueryResult } from '@tanstack/react-query'
 import { apiErrorMessage, problemCode } from '@/api/apiError.ts'
 import type { Config, RefusedSetting, SetupResult } from '@/api/generated/types.gen.ts'
 import { useFocusOnMount } from '@/lib/focus.ts'
@@ -26,6 +27,7 @@ import {
 } from './configApi.ts'
 import { useAskedSave } from './DropsHeld.tsx'
 import { LeaveUnsaved } from './LeaveUnsaved.tsx'
+import { useRepositories } from '@/features/repositories/repositoriesApi.ts'
 import { EditsLeft, useReadAfterSwitch } from './SwitchedAway.tsx'
 import { AgentsArea } from './agents/AgentsArea.tsx'
 import { LocalData } from './people/LocalData.tsx'
@@ -71,6 +73,13 @@ function ConfigArea() {
   const [setUp, setSetUp] = useState<SetupResult | null>(null)
   const refusal = useShownRefusal(query.error, query.isPending)
   const switched = useReadAfterSwitch(query)
+  // The section that applies here is the one the form edits, so the form
+  // first waits for where the server works to be read, or refused, which
+  // leaves none. A switch lets go of that read; the form keeps the key it
+  // was seeded with until the switch is settled.
+  const place = useRepositories()
+  const sectionKey = useSectionKey(place.data?.here.repository_key)
+  const placed = useOnceTrue(!place.isPending)
 
   if (query.isError && problemCode(query.error) === 'not_found') {
     return (
@@ -102,7 +111,7 @@ function ConfigArea() {
 
   // Settings opens on a fresh read rather than on the cached one: a form seeded
   // from a read the file has moved on from would only learn so on its save.
-  if (query.data === undefined || (query.isFetching && !query.isFetchedAfterMount)) {
+  if (query.data === undefined || stillReading(query) || !placed) {
     return (
       <OwnSaves>
         <Reading>Reading the configuration…</Reading>
@@ -117,11 +126,41 @@ function ConfigArea() {
       <ConfigForm
         key={switched.form}
         read={query.data}
+        sectionKey={sectionKey}
         takesFocus={retried}
         checking={switched.checking}
       />
     </div>
   )
+}
+
+// stillReading says the read Settings opens on is still out: it opens on a
+// fresh read rather than on the cached one.
+function stillReading(query: UseQueryResult<ConfigRead>): boolean {
+  return query.isFetching && !query.isFetchedAfterMount
+}
+
+// useSectionKey is key, the section's key where the server works, or while
+// it is unknown, the last it was known to be, or empty where it has never been
+// known. It follows key while rendering, as React has state follow what it
+// reads.
+function useSectionKey(key: string | undefined): string {
+  const [known, setKnown] = useState(key)
+  if (key !== undefined && key !== known) {
+    setKnown(key)
+  }
+
+  return key ?? known ?? ''
+}
+
+// useOnceTrue is whether happened has been true on any render so far.
+function useOnceTrue(happened: boolean): boolean {
+  const [once, setOnce] = useState(happened)
+  if (happened && !once) {
+    setOnce(true)
+  }
+
+  return once || happened
 }
 
 // SetUpSaid says what a setup wrote, and what is left to do about it. It shows
@@ -159,16 +198,16 @@ function SetUpSaid({ result }: { result: SetupResult }) {
 // While it holds unsaved edits, a change of section asks first. While a switch
 // made elsewhere is checking, Save is held. While an announcement waits for
 // CI, a save asks first, since the reopen after it drops the announcement.
-function ConfigForm({ read, takesFocus, checking }: ConfigFormProps) {
+function ConfigForm({ read, sectionKey, takesFocus, checking }: ConfigFormProps) {
   // The whole config seeds the form, so every key no fieldset registers — the
   // token commands, the Slack access token and its expiry — rides back
   // unchanged on save rather than being dropped.
   const form = useForm<SettingsValues>({
-    defaultValues: formValues(read.config),
+    defaultValues: formValues(read.config, sectionKey),
     shouldFocusError: false,
   })
   const { register, handleSubmit, reset, control, formState } = form
-  const file = useFormFile(read, reset)
+  const file = useFormFile(read, reset, sectionKey)
   const view = useSectionView(form.setFocus, takesFocus)
   const formId = useId()
   const outcome = useOutcome()
@@ -250,6 +289,9 @@ function ConfigForm({ read, takesFocus, checking }: ConfigFormProps) {
 
 interface ConfigFormProps {
   read: ConfigRead
+  // sectionKey is the key of the home file's section that applies where the
+  // server works, empty where none does.
+  sectionKey: string
   takesFocus: boolean
   // checking says the reads after a switch made elsewhere are still out.
   checking: boolean
@@ -427,7 +469,7 @@ interface Seeding {
 // seen; writing says one is out, and later that the last one was written
 // while the server could not reopen with it. A removal writes the file as read without
 // the credential, and takes up what it wrote under the form's edits.
-function useFormFile(read: ConfigRead, reset: UseFormReset<SettingsValues>) {
+function useFormFile(read: ConfigRead, reset: UseFormReset<SettingsValues>, sectionKey: string) {
   const [seeded, setSeeded] = useState(read.config)
   const [changed, setChanged] = useState(false)
   const [writes, setWrites] = useState(0)
@@ -436,7 +478,10 @@ function useFormFile(read: ConfigRead, reset: UseFormReset<SettingsValues>) {
   const turn = useRef<Promise<void>>(Promise.resolve())
   const saveConfig = useSaveConfig()
   const seed = (next: ConfigRead, { keepEdits }: Seeding) => {
-    reset(formValues(next.config), { keepDirtyValues: keepEdits, keepErrors: keepEdits })
+    reset(formValues(next.config, sectionKey), {
+      keepDirtyValues: keepEdits,
+      keepErrors: keepEdits,
+    })
     latest.current = next
     setSeeded(next.config)
   }

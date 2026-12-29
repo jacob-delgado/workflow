@@ -147,6 +147,8 @@ interface TextFieldProps {
   // readOnly shows a setting a save keeps as the file holds it: it rides
   // back as it was read, and is not typed into.
   readOnly?: boolean
+  // placeholder is what an empty field stands for.
+  placeholder?: string
 }
 
 // TextField is a field typed into: text, a URL, a secret, or a count, which
@@ -159,6 +161,7 @@ export function TextField({
   type = 'text',
   readAs,
   readOnly = false,
+  placeholder,
 }: TextFieldProps) {
   const refusal = useRefusal(name)
 
@@ -169,6 +172,7 @@ export function TextField({
         type={type}
         min={type === 'number' ? 0 : undefined}
         readOnly={readOnly}
+        placeholder={placeholder}
         {...describedProps(name, { hint, refusal })}
         {...register(name, { setValueAs: type === 'number' ? readCount : readAs })}
       />
