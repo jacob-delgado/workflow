@@ -30,7 +30,14 @@ function servesSettings(): Request[] {
     },
     '/api/agent-sessions': {
       sessions: [
-        { id: 'ABCDEFGHJK', name: 'claude', tier: 'read', expires: '2026-12-28T18:00:00Z' },
+        {
+          id: 'ABCDEFGHJK',
+          name: 'claude',
+          tier: 'read',
+          projects: ['PROJ'],
+          forge_issues: false,
+          expires: '2026-12-28T18:00:00Z',
+        },
       ],
     },
     '/api/local-data': {

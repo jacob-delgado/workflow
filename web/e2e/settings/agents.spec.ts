@@ -13,6 +13,8 @@ const claude = {
   id: 'ABCDEFGHJK',
   name: 'claude',
   tier: 'notify',
+  projects: ['PROJ'],
+  forge_issues: false,
   expires: '2026-12-28T18:00:00Z',
 } satisfies AgentSession
 
@@ -68,7 +70,9 @@ test('hands an agent session over, says which file holds it, and lists it', asyn
   // Assert
   await expect(page.getByRole('status').filter({ hasText: file })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Revoke cursor…' })).toBeVisible()
-  expect(asked).toContain('POST /api/agent-sessions {"name":"cursor","tier":"read","hours":8}')
+  expect(asked).toContain(
+    'POST /api/agent-sessions {"name":"cursor","tier":"read","hours":8,"forge_issues":false}',
+  )
 })
 
 test('revokes an agent session once confirmed', async ({ page }) => {

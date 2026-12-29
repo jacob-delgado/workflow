@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from 'react'
 import { apiErrorMessage } from '@/api/apiError.ts'
-import type { AgentSession, GrantedTier } from '@/api/generated/types.gen.ts'
+import type { AgentSession, AgentSessionGrant, GrantedTier } from '@/api/generated/types.gen.ts'
 import { useHealthStore } from '@/api/health.ts'
 import { Button } from '@/lib/Button.tsx'
 import { Input, Select } from '@/lib/Field.tsx'
@@ -26,10 +26,11 @@ export function AgentSessions() {
       </h2>
       <p className="text-xs text-muted-foreground">
         Hand a program, such as a coding agent, a session of its own: it reads everything, and
-        writes only up to the tier you grant, until it expires, you revoke it, or this run of{' '}
-        <code className="font-mono">workflow --web</code> stops. Its token goes to a file only you
-        can read, never to this page. An announcement, a post or a merge it asks for waits for your
-        approval below, and a change to the settings stays yours.
+        writes only up to the tier you grant, and only to issues of the projects you give it, until
+        it expires, you revoke it, or this run of <code className="font-mono">workflow --web</code>{' '}
+        stops. Its token goes to a file only you can read, never to this page. An announcement, a
+        post or a merge it asks for waits for your approval below, and a change to the settings
+        stays yours.
       </p>
       <AgentSessionsBody />
     </section>
@@ -120,7 +121,10 @@ function Live({ sessions, tell }: { sessions: AgentSession[]; tell: Teller }) {
         <tbody>
           {sessions.map((session) => (
             <tr key={session.id} className="border-t border-border align-top">
-              <td className="py-1 break-words">{session.name}</td>
+              <td className="py-1 break-words">
+                {session.name}
+                <span className="block text-xs text-muted-foreground">{reachOf(session)}</span>
+              </td>
               <td className="py-1">{tierNames[session.tier].name}</td>
               <td className="py-1">{writtenMoment(new Date(session.expires))}</td>
               <td className="py-1">
@@ -155,6 +159,17 @@ function Live({ sessions, tell }: { sessions: AgentSession[]; tell: Teller }) {
       )}
     </div>
   )
+}
+
+// reachOf says which issues the writes of session reach: those of the
+// projects it was given, and the forge's when it was given them.
+function reachOf(session: AgentSession): string {
+  const places = [
+    ...(session.projects.length > 0 ? [`issues of ${session.projects.join(', ')}`] : []),
+    ...(session.forge_issues ? ['forge issues'] : []),
+  ]
+
+  return places.length === 0 ? 'Writes to no issue' : `Writes to ${places.join(' and ')}`
 }
 
 // setOpener keeps the Revoke button of the session id names, so a Cancel
@@ -211,18 +226,59 @@ function RevokeConfirm({ session, tell, onClose }: RevokeConfirmProps) {
 // defaultHours is how long an agent session lasts unless you say otherwise.
 const defaultHours = 8
 
-// Grant is what the form hands a session over with, as it is typed.
+// Grant is what the form hands a session over with, as it is typed: the
+// projects as one line of keys.
 interface Grant {
   name: string
   tier: GrantedTier
+  projects: string
+  forgeIssues: boolean
   hours: number
 }
 
 // Refusals are why the form refuses what is typed, field by field: a name
-// left blank, and hours outside what a session may last.
+// left blank, a project that is no key, and hours outside what a session may
+// last.
 interface Refusals {
   name?: string
+  projects?: string
   hours?: string
+}
+
+// projectKey is the shape of a Jira project's key, as the contract holds it.
+const projectKey = /^[A-Z][A-Z0-9_]+$/
+
+// projectsOf are the project keys typed, apart by commas or spaces, in
+// capitals as Jira writes them.
+function projectsOf(typed: string): string[] {
+  return typed
+    .split(/[\s,]+/)
+    .filter((word) => word !== '')
+    .map((word) => word.toUpperCase())
+}
+
+// projectsRefusal is why the projects typed cannot be handed over: the first
+// that is no project's key.
+function projectsRefusal(typed: string): Refusals {
+  const stray = projectsOf(typed).find((project) => !projectKey.test(project))
+
+  return stray === undefined
+    ? {}
+    : { projects: `${stray} is no project's key: a key is letters, digits and _, such as PROJ.` }
+}
+
+// bodyOf is what grant asks the server for, naming projects only when some
+// are typed, so the server gives the configured one when none are.
+function bodyOf(grant: Grant): AgentSessionGrant {
+  const projects = projectsOf(grant.projects)
+
+  return {
+    name: grant.name.trim(),
+    tier: grant.tier,
+    hours: grant.hours,
+    ...(projects.length > 0 ? { projects } : {}),
+    forge_issues: grant.forgeIssues,
+  }
 }
 
 // longestHours is the most hours an agent session may last.
@@ -235,14 +291,21 @@ function refusalsOf(grant: Grant): Refusals {
 
   return {
     ...(grant.name.trim() === '' ? { name: 'Name the agent session first.' } : {}),
+    ...projectsRefusal(grant.projects),
     ...(fits ? {} : { hours: `An agent session lasts from 1 to ${String(longestHours)} hours.` }),
   }
 }
 
-// HandOver is the form that hands an agent session over: its name, its tier
-// and how many hours it lasts.
+// HandOver is the form that hands an agent session over: its name, its tier,
+// the issues its writes reach and how many hours it lasts.
 function HandOver({ tell }: { tell: Teller }) {
-  const [grant, setGrant] = useState<Grant>({ name: '', tier: 'notify', hours: defaultHours })
+  const [grant, setGrant] = useState<Grant>({
+    name: '',
+    tier: 'notify',
+    projects: '',
+    forgeIssues: false,
+    hours: defaultHours,
+  })
   const [refused, setRefused] = useState<Refusals>({})
   const handOver = useHandOver()
   const handing = useAsyncAction(handOver, {
@@ -264,7 +327,7 @@ function HandOver({ tell }: { tell: Teller }) {
         const refusals = refusalsOf(grant)
         setRefused(refusals)
         if (!running && Object.keys(refusals).length === 0) {
-          void handing.run({ ...grant, name: grant.name.trim() })
+          void handing.run(bodyOf(grant))
         }
       }}
     >
@@ -287,7 +350,8 @@ interface GrantFieldsProps {
 }
 
 // GrantFields are the hand-over's fields, each beside why it was refused: the
-// name, the tier, which says how far it reaches, and the hours.
+// name, the tier, which says how far it reaches, the issues it reaches, and
+// the hours.
 function GrantFields({ grant, refused, held, onGrant }: GrantFieldsProps) {
   return (
     <>
@@ -324,6 +388,7 @@ function GrantFields({ grant, refused, held, onGrant }: GrantFieldsProps) {
           </Select>
         )}
       </LabeledInput>
+      <IssueFields grant={grant} refused={refused} held={held} onGrant={onGrant} />
       <LabeledInput
         label="Hours"
         hint="From 1 to 24; it ends with this run all the same."
@@ -345,6 +410,45 @@ function GrantFields({ grant, refused, held, onGrant }: GrantFieldsProps) {
           />
         )}
       </LabeledInput>
+    </>
+  )
+}
+
+// IssueFields are the hand-over's fields for the issues a session's writes
+// reach: the projects, by key, and whether the forge's issues too.
+function IssueFields({ grant, refused, held, onGrant }: GrantFieldsProps) {
+  return (
+    <>
+      <LabeledInput
+        label="Projects"
+        hint="Keys such as PROJ, apart by commas; the configured jira.project when left blank."
+        error={refused.projects}
+      >
+        {(id, hintId, errorId) => (
+          <Input
+            id={id}
+            aria-describedby={hintId}
+            error={errorId}
+            value={grant.projects}
+            held={held}
+            onChange={(event) => {
+              onGrant({ ...grant, projects: event.target.value })
+            }}
+          />
+        )}
+      </LabeledInput>
+      <label className="flex items-center gap-item text-sm">
+        <input
+          type="checkbox"
+          className="size-4"
+          checked={grant.forgeIssues}
+          disabled={held}
+          onChange={(event) => {
+            onGrant({ ...grant, forgeIssues: event.target.checked })
+          }}
+        />
+        Forge issues too
+      </label>
     </>
   )
 }

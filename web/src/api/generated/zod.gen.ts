@@ -106,6 +106,11 @@ export const zRepositories = z.object({
 });
 
 /**
+ * A Jira project's key, the part of an issue's key before its number.
+ */
+export const zJiraProjectKey = z.string().max(64).regex(/^[A-Z][A-Z0-9_]+$/);
+
+/**
  * The highest tier of write an agent session may make: read changes nothing, local only this machine, and notify the tracker or the forge too. No agent session is granted more.
  */
 export const zGrantedTier = z.enum([
@@ -115,12 +120,14 @@ export const zGrantedTier = z.enum([
 ]);
 
 /**
- * An agent session as anyone may see it, never its token: an id its owner revokes it by, the name its owner gave it, the highest tier of write it may make, and when it expires.
+ * An agent session as anyone may see it, never its token: an id its owner revokes it by, the name its owner gave it, the highest tier of write it may make, the Jira projects and whether the forge's issues its writes to an issue may reach, and when it expires.
  */
 export const zAgentSession = z.object({
     id: z.string(),
     name: z.string(),
     tier: zGrantedTier,
+    projects: z.array(zJiraProjectKey),
+    forge_issues: z.boolean(),
     expires: z.iso.datetime({ offset: true })
 });
 
@@ -140,11 +147,13 @@ export const zAgentSessions = z.object({
 });
 
 /**
- * What an agent session is handed over with: a name to know it by, the highest tier of write it may make, and how many hours it lasts, 8 when none are named.
+ * What an agent session is handed over with: a name to know it by, the highest tier of write it may make, the Jira projects and whether the forge's issues its writes to an issue may reach, and how many hours it lasts, 8 when none are named.
  */
 export const zAgentSessionGrant = z.object({
     name: z.string().min(1).max(80),
     tier: zGrantedTier,
+    projects: z.array(zJiraProjectKey).max(50).optional(),
+    forge_issues: z.boolean().optional().default(false),
     hours: z.int().gte(1).lte(24).optional()
 });
 

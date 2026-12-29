@@ -1370,20 +1370,31 @@ type ActivityYear struct {
 	Year   int             `json:"year"`
 }
 
-// AgentSession An agent session as anyone may see it, never its token: an id its owner revokes it by, the name its owner gave it, the highest tier of write it may make, and when it expires.
+// AgentSession An agent session as anyone may see it, never its token: an id its owner revokes it by, the name its owner gave it, the highest tier of write it may make, the Jira projects and whether the forge's issues its writes to an issue may reach, and when it expires.
 type AgentSession struct {
 	Expires time.Time `json:"expires"`
-	ID      string    `json:"id"`
-	Name    string    `json:"name"`
+
+	// ForgeIssues Whether its writes may reach an issue of the repository's forge.
+	ForgeIssues bool   `json:"forge_issues"`
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+
+	// Projects The Jira projects, by key, whose issues its writes may reach: a comment, a move, an assignment, a worklog, a pull request's link, or a pull request opened for a branch naming the issue.
+	Projects []JiraProjectKey `json:"projects"`
 
 	// Tier The highest tier of write an agent session may make: read changes nothing, local only this machine, and notify the tracker or the forge too. No agent session is granted more.
 	Tier GrantedTier `json:"tier"`
 }
 
-// AgentSessionGrant What an agent session is handed over with: a name to know it by, the highest tier of write it may make, and how many hours it lasts, 8 when none are named.
+// AgentSessionGrant What an agent session is handed over with: a name to know it by, the highest tier of write it may make, the Jira projects and whether the forge's issues its writes to an issue may reach, and how many hours it lasts, 8 when none are named.
 type AgentSessionGrant struct {
-	Hours *int   `json:"hours,omitempty"`
-	Name  string `json:"name"`
+	// ForgeIssues Whether its writes may reach an issue of the repository's forge, which on a public repository anyone reads. A write to a forge issue without it is refused 403 with not_granted.
+	ForgeIssues *bool  `json:"forge_issues,omitempty"`
+	Hours       *int   `json:"hours,omitempty"`
+	Name        string `json:"name"`
+
+	// Projects The Jira projects, by key, whose issues its writes may reach; jira.project's alone when none are named. A write to an issue of another project is refused 403 with not_granted.
+	Projects *[]JiraProjectKey `json:"projects,omitempty"`
 
 	// Tier The highest tier of write an agent session may make: read changes nothing, local only this machine, and notify the tracker or the forge too. No agent session is granted more.
 	Tier GrantedTier `json:"tier"`
@@ -2020,7 +2031,7 @@ type HandedOverAgentSession struct {
 	// File The file's absolute path.
 	File string `json:"file"`
 
-	// Session An agent session as anyone may see it, never its token: an id its owner revokes it by, the name its owner gave it, the highest tier of write it may make, and when it expires.
+	// Session An agent session as anyone may see it, never its token: an id its owner revokes it by, the name its owner gave it, the highest tier of write it may make, the Jira projects and whether the forge's issues its writes to an issue may reach, and when it expires.
 	Session AgentSession `json:"session"`
 }
 
@@ -2207,6 +2218,9 @@ type JiraConfig struct {
 	User     *string     `json:"user,omitempty"`
 	Views    *[]JiraView `json:"views,omitempty"`
 }
+
+// JiraProjectKey A Jira project's key, the part of an issue's key before its number.
+type JiraProjectKey = string
 
 // JiraView defines model for JiraView.
 type JiraView struct {

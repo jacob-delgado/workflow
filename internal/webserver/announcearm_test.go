@@ -245,7 +245,7 @@ func TestAnAgentSessionsOpenedPullRequestArmsNothing(t *testing.T) {
 	world := newForgeWorld()
 	handler, _ := webtest.ServeAgent(t,
 		webserver.World{Deps: openingDeps(world, false), Config: webhookConfig(), Info: webserver.Info{}},
-		edge.Grant{Name: "agent", Tier: tier.Notify})
+		edge.Grant{Name: "agent", Tier: tier.Notify, Bounds: projectBounds()})
 
 	// Act
 	answer := opened(t, handler)

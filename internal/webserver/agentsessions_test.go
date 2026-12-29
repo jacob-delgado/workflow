@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"os"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -53,13 +55,20 @@ func serveHandingOver(t *testing.T, info webserver.Info) handingOver {
 func serveHandingOverOf(t *testing.T, deps webserver.Deps, info webserver.Info) handingOver {
 	t.Helper()
 
+	return serveHandingOverUnder(t, deps, info, config.Default())
+}
+
+// serveHandingOverUnder is serveHandingOverOf with cfg in effect.
+func serveHandingOverUnder(t *testing.T, deps webserver.Deps, info webserver.Info, cfg config.Config) handingOver {
+	t.Helper()
+
 	dir := t.TempDir()
 	owner := edge.NewSession()
 	access := webserver.Access{
 		Sessions: edge.NewSessions(t.Context(), owner), URL: servedURL,
 		Files: handover.NewRun(func() (string, error) { return dir, nil }),
 	}
-	world := webserver.World{Deps: deps, Config: config.Default(), Info: info}
+	world := webserver.World{Deps: deps, Config: cfg, Info: info}
 
 	return handingOver{
 		owner:      webtest.Presenting(t, owner, webtest.Bare(t, world, fstest.MapFS{}, access)),
@@ -291,7 +300,7 @@ func TestTheAgentSessionsListedCarryNoToken(t *testing.T) {
 
 	// Assert
 	listed := webtest.Decode[api.AgentSessions](t, recorder).Sessions
-	if len(listed) != 1 || listed[0] != handed.Session {
+	if len(listed) != 1 || !reflect.DeepEqual(listed[0], handed.Session) {
 		t.Errorf("listed %+v, want only %+v", listed, handed.Session)
 	}
 
@@ -486,5 +495,50 @@ func TestAHandedOverFileNamesTheSocketTheAPIIsServedOnToo(t *testing.T) {
 	handed := webtest.Decode[api.HandedOverAgentSession](t, recorder)
 	if file := readHandedOver(t, handed.File); file.Socket != access.Socket || file.URL != servedURL {
 		t.Errorf("the file names %q and %q, want %q and %q", file.URL, file.Socket, servedURL, access.Socket)
+	}
+}
+
+func TestAHandedOverSessionsWritesReachTheProjectsAsked(t *testing.T) {
+	t.Parallel()
+
+	cases := map[string]struct {
+		project, grant string
+		want           []string
+		wantForge      bool
+	}{
+		"none named": {
+			project: webtest.TestProject, grant: `{"name":"claude","tier":"notify"}`, want: []string{webtest.TestProject},
+		},
+		"an empty list": {
+			project: webtest.TestProject, grant: `{"name":"claude","tier":"notify","projects":[]}`,
+			want: []string{webtest.TestProject},
+		},
+		"some named, twice over": {
+			project: webtest.TestProject, grant: `{"name":"claude","tier":"notify","projects":["ZED","ABC","ZED"]}`,
+			want: []string{otherProject, "ZED"},
+		},
+		"none named, and no project configured": {
+			project: "", grant: `{"name":"claude","tier":"notify","forge_issues":true}`, want: []string{},
+			wantForge: true,
+		},
+	}
+
+	for name, tt := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			// Arrange
+			cfg := config.Default()
+			cfg.Jira.Project = tt.project
+			run := serveHandingOverUnder(t, webtest.FilledDeps(), webserver.Info{}, cfg)
+
+			// Act
+			handed := run.handOver(t, tt.grant)
+
+			// Assert
+			if !slices.Equal(handed.Session.Projects, tt.want) || handed.Session.ForgeIssues != tt.wantForge {
+				t.Errorf("handed over %+v, want projects %q and forge issues %v", handed.Session, tt.want, tt.wantForge)
+			}
+		})
 	}
 }

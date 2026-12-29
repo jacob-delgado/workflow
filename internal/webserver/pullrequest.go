@@ -86,6 +86,10 @@ func (s *server) OpenPullRequest(
 		return s.openRefusal(err), nil
 	}
 
+	if refusal, refused := s.branchOutsideBounds(ctx, branch); refused {
+		return problem.Answer[api.OpenPullRequestdefaultApplicationProblemPlusJSONResponse](refusal), nil
+	}
+
 	newPull, ok := pullFromRequest(*request.Body, branch)
 	if !ok {
 		return openUnprocessable("a title and a base branch are required"), nil
@@ -123,6 +127,18 @@ func (s *server) OpenPullRequest(
 	}
 
 	return api.OpenPullRequest200JSONResponse(opened), nil
+}
+
+// branchOutsideBounds is outsideBounds for the Jira issue branch names, when
+// it names one: a pull request opened for it is offered as a link on that
+// issue and a move of it, as workflow mcp's open bounds it too.
+func (s *server) branchOutsideBounds(ctx context.Context, branch gitrepo.Branch) (api.Problem, bool) {
+	issueKey, named := loop.JiraIssue(branch, s.config().Jira.Project)
+	if !named {
+		return api.Problem{}, false
+	}
+
+	return outsideBounds(ctx, string(issueKey))
 }
 
 // openConflict is the 409 for a composition the loop refused, worded by its

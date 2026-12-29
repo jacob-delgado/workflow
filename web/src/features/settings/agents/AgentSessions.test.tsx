@@ -11,6 +11,8 @@ const claude = {
   id: 'ABCDEFGHJK',
   name: 'claude',
   tier: 'notify',
+  projects: ['PROJ'],
+  forge_issues: false,
   expires: '2026-12-28T18:00:00Z',
 } satisfies AgentSession
 
@@ -53,7 +55,21 @@ test('lists each live agent session with its tier and when it ends', async () =>
   const [, row] = within(table).getAllByRole('row')
   expect(row?.textContent).toContain('claude')
   expect(row?.textContent).toContain('Notify')
+  expect(row?.textContent).toContain('Writes to issues of PROJ')
   expect(within(table).getByRole('button', { name: 'Revoke claude…' })).toBeTruthy()
+})
+
+test('says a session writes to forge issues when it was given them', async () => {
+  // Arrange
+  handingOver([{ ...claude, projects: [], forge_issues: true }])
+
+  // Act
+  renderWithClient(<AgentSessions />)
+
+  // Assert
+  const table = await screen.findByRole('table', { name: 'Live agent sessions' })
+  const [, row] = within(table).getAllByRole('row')
+  expect(row?.textContent).toContain('Writes to forge issues')
 })
 
 test('says no agent session is live when none is', async () => {
@@ -81,8 +97,53 @@ test('hands an agent session over and says which file holds it', async () => {
   // Assert
   expect(await screen.findByText(file, { exact: false })).toBeTruthy()
   const posted = requests.find((request) => request.method === 'POST')
-  expect(await posted?.json()).toEqual({ name: 'claude', tier: 'local', hours: 8 })
+  expect(await posted?.json()).toEqual({
+    name: 'claude',
+    tier: 'local',
+    hours: 8,
+    forge_issues: false,
+  })
   expect(await screen.findByRole('row', { name: /claude/ })).toBeTruthy()
+})
+
+test('hands an agent session over with the projects and forge issues it may write to', async () => {
+  // Arrange
+  const requests = handingOver([])
+  const user = userEvent.setup()
+  renderWithClient(<AgentSessions />)
+  await user.type(await screen.findByRole('textbox', { name: 'Name' }), 'claude')
+  await user.type(screen.getByRole('textbox', { name: 'Projects' }), 'abc, ZED')
+  await user.click(screen.getByRole('checkbox', { name: 'Forge issues too' }))
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Hand over' }))
+
+  // Assert
+  await screen.findByText(file, { exact: false })
+  const posted = requests.find((request) => request.method === 'POST')
+  expect(await posted?.json()).toEqual({
+    name: 'claude',
+    tier: 'notify',
+    hours: 8,
+    projects: ['ABC', 'ZED'],
+    forge_issues: true,
+  })
+})
+
+test('refuses a project that is no key', async () => {
+  // Arrange
+  const requests = handingOver([])
+  const user = userEvent.setup()
+  renderWithClient(<AgentSessions />)
+  await user.type(await screen.findByRole('textbox', { name: 'Name' }), 'claude')
+  await user.type(screen.getByRole('textbox', { name: 'Projects' }), 'ABC-1')
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Hand over' }))
+
+  // Assert
+  expect(await screen.findByText(/ABC-1 is no project's key/)).toBeTruthy()
+  expect(requests.some((request) => request.method === 'POST')).toBe(false)
 })
 
 test('revokes an agent session once asked to', async () => {

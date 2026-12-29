@@ -43,12 +43,13 @@ var (
 )
 
 // Grant is what an agent session is handed over with: a name its owner knows
-// it by, the highest tier of write it may make, and how long it lasts, zero
-// for DefaultAgentLife.
+// it by, the highest tier of write it may make, where its writes to an issue
+// may land, and how long it lasts, zero for DefaultAgentLife.
 type Grant struct {
-	Name string
-	Tier tier.Tier
-	Life time.Duration
+	Name   string
+	Tier   tier.Tier
+	Bounds tier.Bounds
+	Life   time.Duration
 }
 
 // AgentSession is an agent session as anyone may see it: never its token.
@@ -59,6 +60,8 @@ type AgentSession struct {
 	Name string
 	// Tier is the highest tier of write it may make.
 	Tier tier.Tier
+	// Bounds are where its writes to an issue may land.
+	Bounds tier.Bounds
 	// Expires is when it ends, unless it is revoked or the run ends first.
 	Expires time.Time
 }
@@ -128,7 +131,7 @@ func (s *Sessions) HandOver(grant Grant) (HandedOver, error) {
 	expires := time.Now().Add(life)
 	ended, revoke := context.WithDeadline(s.lifetime, expires)
 	handed := &agent{
-		ID: agentID(), Name: grant.Name, Tier: grant.Tier, Expires: expires,
+		ID: agentID(), Name: grant.Name, Tier: grant.Tier, Bounds: grant.Bounds, Expires: expires,
 		token: rand.Text(), ended: ended, revoke: revoke,
 	}
 
@@ -265,6 +268,17 @@ func (c Caller) Agent() (AgentSession, bool) {
 	}
 
 	return c.agent.AgentSession, true
+}
+
+// Admits refuses a write to the issue key names where c is an agent session
+// whose bounds do not admit it, with tier.Bounds' sentinel; the owner's
+// writes reach every issue.
+func (c Caller) Admits(key string) error {
+	if c.agent == nil {
+		return nil
+	}
+
+	return c.agent.Bounds.Admits(key)
 }
 
 // callerKey keys the Caller a request was admitted under in its context.

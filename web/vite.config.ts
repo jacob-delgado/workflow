@@ -18,14 +18,16 @@ export default defineConfig({
   // scripts/check-bundle-size.sh, which reads the limit from here, the one
   // place it is set. So a jump in what the page carries stops the build to be
   // looked into; trim the page before raising it. It rose for Base UI's
-  // Dialog and Autocomplete in place of hand-rolled ARIA, and last for
-  // Settings' Approvals, the writes an agent parked for its owner, which
-  // took the chunk from 898 kB to about 903: a section of its own, with its
-  // operations' schemas, and nothing already carried to trim in its place.
+  // Dialog and Autocomplete in place of hand-rolled ARIA, for Settings'
+  // Approvals, the writes an agent parked for its owner, which took the
+  // chunk from 898 kB to about 903, and last for an agent session's
+  // projects beside Settings' section per repository, which together took
+  // it to about 910: each a part of a section with its operations' schemas,
+  // and nothing already carried to trim in its place.
   build: {
     outDir: '../internal/web/dist',
     emptyOutDir: true,
-    chunkSizeWarningLimit: 910,
+    chunkSizeWarningLimit: 912,
   },
   // `@/` is the src root. Cross-directory imports use it so a file that moves
   // between directories keeps its own imports intact; same-directory siblings

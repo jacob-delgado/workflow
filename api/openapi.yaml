@@ -3752,14 +3752,31 @@ components:
       description: >-
         An agent session as anyone may see it, never its token: an id its
         owner revokes it by, the name its owner gave it, the highest tier of
-        write it may make, and when it expires.
-      required: [id, name, tier, expires]
+        write it may make, the Jira projects and whether the forge's issues
+        its writes to an issue may reach, and when it expires.
+      required: [id, name, tier, projects, forge_issues, expires]
       properties:
         id: {type: string}
         name: {type: string}
         tier: {$ref: "#/components/schemas/GrantedTier"}
+        projects:
+          type: array
+          items: {$ref: "#/components/schemas/JiraProjectKey"}
+          description: >-
+            The Jira projects, by key, whose issues its writes may reach:
+            a comment, a move, an assignment, a worklog, a pull request's
+            link, or a pull request opened for a branch naming the issue.
+        forge_issues:
+          type: boolean
+          description: Whether its writes may reach an issue of the repository's forge.
         expires: {type: string, format: date-time}
       additionalProperties: false
+
+    JiraProjectKey:
+      type: string
+      description: A Jira project's key, the part of an issue's key before its number.
+      pattern: "^[A-Z][A-Z0-9_]+$"
+      maxLength: 64
 
     GrantedTier:
       type: string
@@ -3783,12 +3800,28 @@ components:
       type: object
       description: >-
         What an agent session is handed over with: a name to know it by, the
-        highest tier of write it may make, and how many hours it lasts, 8
-        when none are named.
+        highest tier of write it may make, the Jira projects and whether the
+        forge's issues its writes to an issue may reach, and how many hours
+        it lasts, 8 when none are named.
       required: [name, tier]
       properties:
         name: {type: string, minLength: 1, maxLength: 80}
         tier: {$ref: "#/components/schemas/GrantedTier"}
+        projects:
+          type: array
+          maxItems: 50
+          items: {$ref: "#/components/schemas/JiraProjectKey"}
+          description: >-
+            The Jira projects, by key, whose issues its writes may reach;
+            jira.project's alone when none are named. A write to an issue
+            of another project is refused 403 with not_granted.
+        forge_issues:
+          type: boolean
+          default: false
+          description: >-
+            Whether its writes may reach an issue of the repository's forge,
+            which on a public repository anyone reads. A write to a forge
+            issue without it is refused 403 with not_granted.
         hours: {type: integer, minimum: 1, maximum: 24}
       additionalProperties: false
 

@@ -60,7 +60,7 @@ func TestAnAgentSessionsWriteIsAuditedAsItsOwn(t *testing.T) {
 	var comments []commentCall
 
 	handler, _ := webtest.ServeAgent(t, agentWorld(log.recording(commentingDeps(&comments))),
-		edge.Grant{Name: agentName, Tier: tier.Notify, Life: agentLife})
+		edge.Grant{Name: agentName, Tier: tier.Notify, Bounds: projectBounds(), Life: agentLife})
 
 	// Act
 	answer := webtest.Send(t, handler, http.MethodPost, commentPath, `{"text":"hi"}`)
