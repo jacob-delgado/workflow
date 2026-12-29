@@ -127,7 +127,7 @@ func forgeScript(dir string, replies forgeReplies) string {
 	case replies.garbage:
 		return "#!/bin/sh\n" + record + "printf 'not a valid http response\\n'\n"
 	default:
-		return "#!/bin/sh\n" + tokenLookup(dir) + record +
+		return "#!/bin/sh\n" + environment(dir) + tokenLookup(dir) + record +
 			"for a in \"$@\"; do url=\"$a\"; done\n" +
 			"case \"$url\" in\n" +
 			"  *\"/search/issues\"*) f=search ;;\n" +
@@ -157,6 +157,27 @@ func tokenLookup(dir string) string {
 		"  printf 'stand-in-token\\n'\n" +
 		"  exit 0\n" +
 		"fi\n"
+}
+
+// environment is the stand-in's step that records the variables it was run
+// with, its last run's alone.
+func environment(dir string) string {
+	return "env > \"" + dir + "/environment\"\n"
+}
+
+// variable is the variable name as the fake's last run saw it, and whether
+// it was set at all.
+func (f *forgeCLI) variable(name string) (string, bool) {
+	data, _ := os.ReadFile(filepath.Join(f.dir, "environment"))
+
+	for line := range strings.Lines(string(data)) {
+		value, found := strings.CutPrefix(strings.TrimSuffix(line, "\n"), name+"=")
+		if found {
+			return value, true
+		}
+	}
+
+	return "", false
 }
 
 // tokenLookups is how many times the fake was asked for a token.
