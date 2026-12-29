@@ -15,6 +15,13 @@
 # and a mise-action step with no version, installing whatever mise is newest,
 # fails too.
 #
+# A version names a release, not the binary downloaded for it, which whoever
+# can replace the release's assets can change. So every mise-action step also
+# names, in `sha256:`, the binary it verifies before installing, and it must
+# be the one scripts/mise-binary-checksums.txt pins for min_version on the
+# step's runner: macOS (macos-arm64) for a job that runs on macos-*, and
+# Linux (linux-x64) for any other.
+#
 # Paths are read from the current directory, so `task` runs it from the repo
 # root and its own test runs it against a fixture tree.
 set -euo pipefail
@@ -74,10 +81,18 @@ workflow_steps() {
       return text
     }
     function close_step() {
-      if (open) print where "\t" version
+      # A step with no sha256 prints "-" for it, since read takes runs of
+      # tabs as one.
+      if (open) print where "\t" version "\t" summed "\t" (sum == "" ? "-" : sum) "\t" runner
       open = 0
     }
-    FNR == 1 { close_step() }
+    FNR == 1 { close_step(); runner = "" }
+    $0 ~ /^  [A-Za-z0-9_-]+:[ \t]*$/ { close_step(); runner = "" }
+    $0 ~ /^    runs-on:/ {
+      value = $0
+      sub(/^[ \t]*runs-on:/, "", value)
+      runner = unquote(value)
+    }
     open && $0 !~ /^[ \t]*(#.*)?$/ {
       if (indent($0) < key) {
         close_step()
@@ -86,12 +101,19 @@ workflow_steps() {
         sub(/^[ \t]*version:/, "", value)
         version = unquote(value)
         where = FILENAME ":" FNR
+      } else if ($0 ~ /^[ \t]*sha256:/) {
+        value = $0
+        sub(/^[ \t]*sha256:/, "", value)
+        sum = unquote(value)
+        summed = FILENAME ":" FNR
       }
     }
     !open && $0 ~ "^[ \t]*(-[ \t]+)?uses:[ \t]*" quotes "?jdx/mise-action@" {
       open = 1
       version = ""
+      sum = ""
       where = FILENAME ":" FNR
+      summed = where
       key = index($0, "uses:") - 1
     }
     END { close_step() }
@@ -105,7 +127,8 @@ steps="$(workflow_steps)"
   || fail "read no jdx/mise-action step under .github/workflows, so nothing was held to min_version"
 
 readonly floor="${floor_row#*$'\t'}"
-readonly copies="${steps}"$'\n'"${devcontainer_row}"
+step_versions="$(cut -f 1,2 <<<"${steps}")"
+readonly copies="${step_versions}"$'\n'"${devcontainer_row}"
 
 if [[ "${1:-}" == "--list" ]]; then
   while IFS=$'\t' read -r where version; do
@@ -137,4 +160,44 @@ if [[ -n "${drift}" ]]; then
   exit 1
 fi
 
-echo "check-mise-version: all ${count} copies install mise ${floor}, mise.toml's min_version."
+readonly checksums="scripts/mise-binary-checksums.txt"
+[[ -f "${checksums}" ]] || fail "no ${checksums}"
+
+# pinned prints the SHA-256 the checksums file pins for min_version's binary
+# on a platform, or nothing.
+#   pinned <platform>
+pinned() {
+  awk -v version="${floor}" -v platform="$1" '$1 == version && $2 == platform { print $3; exit }' "${checksums}"
+}
+
+# platform_of prints the platform a job's runs-on downloads mise for.
+#   platform_of <runs-on>
+platform_of() {
+  if [[ "$1" == macos-* ]]; then
+    echo macos-arm64
+  else
+    echo linux-x64
+  fi
+}
+
+unverified=""
+while IFS=$'\t' read -r _ _ summed sum runner; do
+  platform="$(platform_of "${runner}")"
+  want="$(pinned "${platform}")"
+  if [[ -z "${want}" ]]; then
+    fail "no ${platform} checksum pinned for mise ${floor} in ${checksums}"
+  elif [[ "${sum}" == - ]]; then
+    unverified+="  ${summed}: verifies no binary"$'\n'
+  elif [[ "${sum}" != "${want}" ]]; then
+    unverified+="  ${summed}: verifies ${sum}, not ${platform}'s pinned ${want}"$'\n'
+  fi
+done <<<"${steps}"
+
+if [[ -n "${unverified}" ]]; then
+  echo "check-mise-version: these mise-action steps do not verify the binary ${checksums} pins:" >&2
+  printf '%s' "${unverified}" >&2
+  echo "Give each step the sha256 of mise ${floor}'s binary for its runner, as ${checksums} pins it." >&2
+  exit 1
+fi
+
+echo "check-mise-version: all ${count} copies install mise ${floor}, mise.toml's min_version, each step its pinned binary."
