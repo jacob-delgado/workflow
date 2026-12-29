@@ -431,7 +431,7 @@ where the store keeps nothing, or where the audit cannot be read, when
 `configuration` (`path`, the file a save writes; `files`, every file read,
 the home directory's before the repository's; `tracker` — `jira`, or `forge` when no `jira.base_url`
 leaves the forge's issues as the tracker — `jira_url`, `jira_auth_mode`,
-`messaging_target`, `messaging_mode`, `world_readable`, then `missing` and
+`confluence_url`, `confluence_auth_mode`, `messaging_target`, `messaging_mode`, `world_readable`, then `missing` and
 `problems`: the required fields still empty and the values filled in wrong, each
 `null` when there are none), or `config_problem` when the file did not load; and
 `credentials` (over a file that loaded, `store`, where credentials are kept —
@@ -455,11 +455,13 @@ warnings too; `checked`, and with `--online`,
 `results`: `service`, `status` — `ok`, `missing`, `rejected`, `unreachable` or
 `unchecked` — `detail`; `through`, `gh` or `glab`, where the forge's check
 went through that tool's own login rather than with a token, left out
-otherwise; and, on Jira's result alone, `source`, where its token came from:
-`keychain_item`, `file`, `variable` or `program`, workflow's own, `none`, or,
-where workflow found none of its own, jira-cli's: `jira_cli_keyring`,
-`jira_cli_variable` or `jira_cli_netrc`, left out where Jira was not
-checked). It exits as the prose report does: a field missing,
+otherwise; and, on Jira's and Confluence's results alone, `source`, where
+its token came from: `keychain_item`, `file`, `variable` or `program`,
+workflow's own, `none`, or, for Jira where workflow found none of its own,
+jira-cli's: `jira_cli_keyring`, `jira_cli_variable` or `jira_cli_netrc`,
+left out where the service was not checked). The `results` are Jira's,
+Confluence's (`service` `confluence`), the messaging service's and the
+forge's, in that order. It exits as the prose report does: a field missing,
 a value filled in wrong or a file other users can reach exits 3. A `rejected`
 credential is one the service refused, or a Slack user token due a refresh
 whose store would not take the new pair, which `doctor` does not refresh, as
@@ -470,7 +472,8 @@ none — exits 3 as a
 answers with a redirect, or asks you to wait, is `unreachable` and exits 5: it
 never judged the credential. A check `doctor` could not make is `unchecked` and
 counts toward no exit status: a webhook, which only posting would test; Jira
-when the forge's issues are the tracker, since there is no Jira to ask; and a
+when the forge's issues are the tracker, since there is no Jira to ask;
+Confluence when `confluence.base_url` is unset; and a
 forge it cannot name — no repository remote, or a host other than
 `github.com`, a `ghe.com` tenant or `gitlab.com` with no `forge.kind` and
 `forge.host` for it. A `jira.base_url` that is not an https address, or http to

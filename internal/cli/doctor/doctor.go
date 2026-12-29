@@ -49,8 +49,9 @@ var (
 	// ErrCredentialMissing reports a service doctor had no credential to ask
 	// about: none is configured; Jira's keychain item, token_command or
 	// token_env gave none, jira-cli's token was not sent in their place, or
-	// the keychain keeps no item for a jira.headers value; or the Slack user
-	// token was never logged in.
+	// the keychain keeps no item for a jira.headers value; Confluence's
+	// keychain item or token source gave none; or the Slack user token was
+	// never logged in.
 	ErrCredentialMissing = errors.New("a credential is missing")
 	// errRefreshHeldBack reports a Slack user token due a refresh that a dry
 	// run holds back, since the refresh writes the new pair where it is kept.
@@ -60,8 +61,8 @@ var (
 	// that answered by refusing the credential.
 	ErrUnreachable = errors.New("the service could not be reached")
 	// errUnchecked reports a credential doctor could not ask about: a webhook,
-	// which only posting would test, a forge it cannot name, or a Jira that is
-	// not the tracker or sits at an address the client cannot use. It belongs to
+	// which only posting would test, a forge it cannot name, a Confluence
+	// not configured, or a Jira that is not the tracker or sits at an address the client cannot use. It belongs to
 	// no exit family, and credentialVerdict leaves it out of the run's verdict.
 	errUnchecked = errors.New("the credential could not be checked")
 )
@@ -89,8 +90,8 @@ func NewCmd(prompt cmdkit.Prompt) *cobra.Command {
 			"helper git keeps the remote's passwords with outside the keychain.\n\n" +
 			"Makes no network calls by default, so it is safe to run anywhere and\n" +
 			"tells you only that a credential is present. Add --online to ask Jira,\n" +
-			"your forge and Slack whether each credential works; a webhook is left\n" +
-			"unchecked. Add --json for the same facts as data, with the same masking.",
+			"Confluence, your forge and Slack whether each credential works; a webhook\n" +
+			"is left unchecked. Add --json for the same facts as data, with the same masking.",
 		Example: cmdkit.Examples(
 			`workflow doctor --online                              # ask each service whether its credential works`,
 			`workflow --request-log requests.log doctor --online   # a bug report's evidence`,
@@ -101,7 +102,8 @@ func NewCmd(prompt cmdkit.Prompt) *cobra.Command {
 		},
 	}
 
-	cmd.Flags().BoolVar(&online, "online", false, "ask Jira, the forge and Slack if each credential works (not a webhook)")
+	cmd.Flags().BoolVar(&online, "online", false,
+		"ask Jira, Confluence, the forge and Slack if each credential works (not a webhook)")
 	cmdkit.AddJSONFlag(cmd, &asJSON, "print the report as JSON")
 
 	return cmd
@@ -359,6 +361,8 @@ func reportConfiguration(out io.Writer, run doctorRun, remote string) error {
 	field(out, "Tracker", trackerLabel(cfg, remote))
 	field(out, "Jira", fmt.Sprintf("%s (%s)",
 		config.DisplayURL(cfg.Jira.BaseURL), run.jira.authMode(cfg.Jira, run.store)))
+	field(out, "Confluence", fmt.Sprintf("%s (%s)",
+		config.DisplayURL(cfg.Confluence.BaseURL), cfg.Confluence.AuthModeUnder(run.store)))
 	// The target, never the credential: a webhook URL is itself the secret, and
 	// this output is what the bug report template invites people to paste.
 	field(out, cfg.Messaging.Service(), fmt.Sprintf("%s (%s)", cfg.Messaging.Target(), cfg.Messaging.Mode()))

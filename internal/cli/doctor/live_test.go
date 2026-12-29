@@ -49,8 +49,8 @@ func TestDoctorOnlineNamesTheServiceItIsAskingAndHowFarItHasGot(t *testing.T) {
 	printed, _ := clitest.RunStreams(t, dir, prompt, "doctor", "--online")
 
 	// Assert
-	// Jira is the first of three checks, and none is done while it is asked.
-	if !checkingJira.MatchString(printed.Stderr) || !strings.Contains(printed.Stderr, "0 of 3") {
-		t.Errorf("doctor's live line = %q, want it checking Jira, 0 of 3", printed.Stderr)
+	// Jira is the first of four checks, and none is done while it is asked.
+	if !checkingJira.MatchString(printed.Stderr) || !strings.Contains(printed.Stderr, "0 of 4") {
+		t.Errorf("doctor's live line = %q, want it checking Jira, 0 of 4", printed.Stderr)
 	}
 }
