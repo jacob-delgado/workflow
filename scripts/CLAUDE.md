@@ -30,8 +30,9 @@ callers' tests. Four tests drive no script here: `lefthook_test.sh` runs
 `lefthook.yml`'s pre-commit hook with stand-in tools,
 `coverage-comment_test.sh` reads the script `ci.yml`'s Coverage comment job
 runs out of the workflow and runs it under node, and
-`release/packages-workflow_test.sh` reads the step `packages.yml` finds the
-latest release with out of the workflow and runs it under bash, and
+`release/packages-workflow_test.sh` reads the steps `packages.yml` finds and
+checks the latest release with out of the workflow and runs them under bash,
+and
 `release/release-workflow_test.sh` reads `release.yml`'s jobs, holding what
 each runs and which it waits on.
 `ci-gate_test.sh` also reads `ci.yml`'s jobs, holding ci-gate's `needs` and
@@ -148,13 +149,14 @@ as its status, so a gate that fails for the wrong reason fails the test.
 - **`release/`** belongs to the maintainer's release path, and the root's
   release rule covers it. `release-please.yml` runs `push-release-tag.sh`
   twice, as `decide` in its gate job and again in its tag job to push the
-  tag; `packages.yml` runs `package-manifests.sh` and `publish-packages.sh`;
-  and `ci.yml`'s Cross-compile job runs `package-manifests.sh` and
-  `check-formula.sh` on every pull request that changes code. `release.yml`
-  runs `check-release-tag.sh` in its first job, which every other job waits
-  on, and `install-build-tools.sh` in the job that builds the binaries; the
-  tasks it runs are `task check`, in a job of its own, and `task
-  release:binaries` and `task release:verify`.
+  tag; `packages.yml` runs `check-release-tag.sh` on the latest release's
+  tag, then `package-manifests.sh` and `publish-packages.sh`; and `ci.yml`'s
+  Cross-compile job runs `package-manifests.sh` and `check-formula.sh` on
+  every pull request that changes code. `release.yml` runs
+  `check-release-tag.sh` in its first job, which every other job waits on,
+  and `install-build-tools.sh` in the job that builds the binaries; the tasks
+  it runs are `task check`, in a job of its own, and `task release:binaries`
+  and `task release:verify`.
 
 ## Data files and their reasons
 

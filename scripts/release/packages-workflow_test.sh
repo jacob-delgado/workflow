@@ -8,7 +8,11 @@
 # takes no input, then, and its first step finds the latest release; every
 # later step reads the tag from that step. The step's script is read out of
 # packages.yml as the job runs it and run under bash with a stand-in for gh
-# that answers the latest release's tag.
+# that answers the latest release's tag. The next step, run the same way in a
+# repository built for each case, holds that release to main's
+# check-release-tag.sh before the tap can move to it, since the check in
+# release.yml is the tagged commit's own and a tag pushed by hand can name a
+# commit whose release.yml has none.
 #
 # Usage:
 #   scripts/release/packages-workflow_test.sh
@@ -20,15 +24,20 @@ readonly workflow="${here}/../../.github/workflows/packages.yml"
 # shellcheck source=../lib/testing.sh
 source "${here}/../lib/testing.sh"
 
-# The step's script, every line under its `run: |` indented past the key,
-# with that indentation taken off.
+# step_script prints a step's script, every line under its `run: |` indented
+# past the key, with that indentation taken off.
+#   step_script <step name>
+step_script() {
+  awk -v name="$1" '
+    $0 ~ "^ *- name: " && substr($0, index($0, ": ") + 2) == name { step = 1; next }
+    step && !indent && /^ *run: \|$/ { match($0, /^ */); indent = RLENGTH; next }
+    indent && /[^ ]/ { match($0, /^ */); if (RLENGTH <= indent) exit }
+    indent { print substr($0, indent + 3) }
+  ' "${workflow}"
+}
+
 readonly script="${workdir}/latest.sh"
-awk '
-  /^ *- name: Find the latest release$/ { step = 1; next }
-  step && !indent && /^ *run: \|$/ { match($0, /^ */); indent = RLENGTH; next }
-  indent && /[^ ]/ { match($0, /^ */); if (RLENGTH <= indent) exit }
-  indent { print substr($0, indent + 3) }
-' "${workflow}" >"${script}"
+step_script "Find the latest release" >"${script}"
 
 # A gh that answers the latest release's tag with GH_STUB_LATEST, or as
 # GitHub does when a repository has no release, with "missing".
@@ -81,5 +90,77 @@ count_case
 if grep -nE '^ *inputs:|inputs\.' "${workflow}"; then
   fail_case "a release named by hand" "packages.yml takes an input, which a run could publish in place of the latest"
 fi
+
+# release.yml's tag job is the tagged commit's own, so a tag pushed by hand
+# at a commit whose release.yml has none publishes a release nothing checked.
+# packages.yml always runs main's, so before the tap moves it runs main's
+# check-release-tag.sh on the latest release's tag, read out of the workflow
+# and run here in a repository whose origin/main is where the case puts it.
+readonly check_script="${workdir}/check.sh"
+step_script "Check the latest release is a release of main" >"${check_script}"
+
+# Every line the workflow names a step on, after the jobs begin.
+steps="$(grep -nE '^ *- (name|uses):' "${workflow}")"
+check_at="$(awk -F: '/Check the latest release is a release of main$/ { print $1; exit }' <<<"${steps}")"
+write_at="$(awk -F: '/Download the release.s checksums$/ { print $1; exit }' <<<"${steps}")"
+count_case
+if [[ -z "${check_at}" || -z "${write_at}" ]] || ((check_at > write_at)); then
+  fail_case "the release checked before the tap moves" \
+    "want the check before the release's checksums are downloaded, got lines '${check_at}' and '${write_at}'"
+fi
+count_case
+if ! grep -qE '^ +fetch-depth: 0$' "${workflow}"; then
+  fail_case "the release checked before the tap moves" "packages.yml's checkout leaves out main's history and its tags"
+fi
+
+# quiet_git runs git, keeping what it says out of the test's output.
+quiet_git() {
+  git "$@" >/dev/null 2>&1
+}
+
+# main_checkout makes a repository as packages.yml's checkout of main leaves
+# it: main holds one commit whose manifest names a version, origin/main at it,
+# and scripts/release/check-release-tag.sh beside it, untracked.
+#   main_checkout <dir> <manifest version>
+main_checkout() {
+  quiet_git init --initial-branch=main "$1"
+  quiet_git -C "$1" config user.name "Test"
+  quiet_git -C "$1" config user.email "test@example.com"
+  printf '{\n  ".": "%s"\n}\n' "$2" >"$1/.release-please-manifest.json"
+  quiet_git -C "$1" add .release-please-manifest.json
+  quiet_git -C "$1" commit -m "chore(main): release $2"
+  quiet_git -C "$1" update-ref refs/remotes/origin/main HEAD
+  mkdir -p "$1/scripts/release"
+  cp "${here}/check-release-tag.sh" "$1/scripts/release/"
+}
+
+# check_latest runs the step from a checkout, as Actions runs a bash step,
+# for the latest release's tag.
+#   check_latest <checkout> <tag>
+check_latest() {
+  mkdir -p "$1-runner"
+  cd "$1" && env TAG="$2" GITHUB_WORKSPACE="$1" RUNNER_TEMP="$1-runner" \
+    bash --noprofile --norc -eo pipefail "${check_script}"
+}
+
+released="${workdir}/released"
+main_checkout "${released}" 1.6.0
+quiet_git -C "${released}" tag v1.6.0
+expect_output pass "a release of main" "v1.6.0 is a release of main" check_latest "${released}" v1.6.0
+
+by_hand="${workdir}/by-hand"
+main_checkout "${by_hand}" 1.6.0
+quiet_git -C "${by_hand}" tag v99.0.0
+expect_output 1 "a tag pushed by hand at a commit of main" ".release-please-manifest.json holds 1.6.0" \
+  check_latest "${by_hand}" v99.0.0
+
+off_main="${workdir}/off-main"
+main_checkout "${off_main}" 1.6.0
+quiet_git -C "${off_main}" switch -c unreviewed
+quiet_git -C "${off_main}" commit --allow-empty -m "feat: never reviewed"
+quiet_git -C "${off_main}" tag v1.6.0
+quiet_git -C "${off_main}" switch main
+expect_output 1 "a tag pushed by hand at a commit off main" "is not on main" \
+  check_latest "${off_main}" v1.6.0
 
 finish_tests

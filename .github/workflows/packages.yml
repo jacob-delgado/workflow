@@ -18,6 +18,11 @@ name: Packages
 # newest one's, and the tap would never move to it. A prerelease is never the
 # latest, so no run publishes one.
 #
+# Nor does a run publish a release that is not a release of main: before the
+# formula is written, main's scripts/release/check-release-tag.sh checks the
+# latest release's tag. release.yml checks it too, but from the tagged
+# commit's own copy, which a tag pushed by hand at an older commit lacks.
+#
 # ONE-TIME REPO SETUP:
 #   1. Create the public repository jacob-delgado/homebrew-tap, with a README
 #      so its main exists. The homebrew- prefix is what lets
@@ -55,8 +60,11 @@ jobs:
     permissions:
       contents: read
     steps:
+      # fetch-depth: 0 so the checkout holds main's history and every tag,
+      # which the check of the latest release reads.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       # The release every later step works on.
@@ -67,6 +75,20 @@ jobs:
         run: |
           tag="$(gh release view --repo "${GITHUB_REPOSITORY}" --json tagName --jq .tagName)"
           echo "tag=${tag}" >>"${GITHUB_OUTPUT}"
+
+      # release.yml's tag job runs from the tagged commit's own release.yml, so
+      # a tag pushed by hand at a commit from before that job, or at one whose
+      # release.yml leaves it out, publishes a release nothing checked. This
+      # workflow always runs main's, so the tap never moves to a release
+      # main's check-release-tag.sh refuses: run here, in a worktree of the
+      # tag, with main's history beside it.
+      - name: Check the latest release is a release of main
+        env:
+          TAG: ${{ steps.latest.outputs.tag }}
+        run: |
+          git worktree add --quiet --detach "${RUNNER_TEMP}/release-tag" "refs/tags/${TAG}"
+          cd "${RUNNER_TEMP}/release-tag"
+          GITHUB_REF="refs/tags/${TAG}" "${GITHUB_WORKSPACE}/scripts/release/check-release-tag.sh"
 
       # The checksums people verify their downloads against, from the release
       # itself.
