@@ -317,36 +317,16 @@ func writeGuided(cmd *cobra.Command, path string, opts initOptions, guided guide
 		return err
 	}
 
+	secrets := guided.asked.secrets()
+
+	err = setup.KeepSecrets(cmd.Context(), guided.store, undo, secrets)
+	if err != nil {
+		return err
+	}
+
 	notes := cmdkit.NotesOf(cmd)
-
-	if guided.asked.keychain {
-		err = setup.KeepFor(cmd.Context(), guided.store, undo, guided.asked.answers.Jira)
-		if err != nil {
-			return err
-		}
-
-		notes.Note(fmt.Sprintf("Stored the Jira token in the keychain as %q; the file holds none.",
-			keychain.JiraToken(guided.cfg.Jira.BaseURL)))
-	}
-
-	if guided.asked.confluenceKept {
-		err = setup.KeepConfluenceFor(cmd.Context(), guided.store, undo, guided.asked.answers.Confluence)
-		if err != nil {
-			return err
-		}
-
-		notes.Note(fmt.Sprintf("Stored the Confluence token in the keychain as %q; the file holds none.",
-			keychain.ConfluenceToken(guided.cfg.Confluence.BaseURL)))
-	}
-
-	if guided.asked.webhookKept {
-		err = setup.KeepWebhookFor(cmd.Context(), guided.store, undo, guided.asked.answers.Webhook)
-		if err != nil {
-			return err
-		}
-
-		notes.Note(fmt.Sprintf("Stored the webhook in the keychain as %q; the file names it.",
-			keychain.Webhook(guided.cfg.Messaging.Webhook)))
+	for _, secret := range secrets {
+		notes.Note(fmt.Sprintf("Stored %s in the keychain as %q; the file %s.", secret.What, secret.Item, secret.InFile))
 	}
 
 	notes.Note(fmt.Sprintf("\nWrote %s (mode %#o). Run `workflow doctor` to check it again.", path, config.FileMode))
@@ -363,6 +343,26 @@ type guidedAsked struct {
 	keychain       bool
 	confluenceKept bool
 	webhookKept    bool
+}
+
+// secrets are the secrets the keychain is to keep once the file is written,
+// in the order setup's Guide keeps them.
+func (a guidedAsked) secrets() []setup.Secret {
+	var secrets []setup.Secret
+
+	if a.keychain {
+		secrets = append(secrets, setup.JiraSecret(a.answers.Jira))
+	}
+
+	if a.confluenceKept {
+		secrets = append(secrets, setup.ConfluenceSecret(a.answers.Confluence))
+	}
+
+	if a.webhookKept {
+		secrets = append(secrets, setup.WebhookSecret(a.answers.Webhook))
+	}
+
+	return secrets
 }
 
 // over is cfg with the answers in place of its own, without the Jira token

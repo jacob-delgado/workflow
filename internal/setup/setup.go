@@ -20,7 +20,6 @@ import (
 	"github.com/jacob-delgado/workflow/internal/config"
 	"github.com/jacob-delgado/workflow/internal/gitrepo"
 	"github.com/jacob-delgado/workflow/internal/jira"
-	"github.com/jacob-delgado/workflow/internal/keychain"
 )
 
 // Errors a setup reports. Callers tell them apart with errors.Is.
@@ -152,34 +151,9 @@ func Identify(user jira.User) string {
 	return user.DisplayName + " (" + user.Name + ")"
 }
 
-// Keep moves the token in settings into the OS keychain through store, under
-// the item for its address and under ctx, so the file reads it from there
-// rather than holding the secret. An empty token is refused with ErrNoToken
-// before store is asked: kept, it would replace whatever the keychain held for
-// the address.
-func Keep(
-	ctx context.Context, store func(ctx context.Context, service keychain.Service, secret string) error,
-	settings config.Jira,
-) (config.Jira, error) {
-	if store == nil {
-		return settings, ErrNoKeychain
-	}
-
-	if settings.Token == "" {
-		return settings, ErrNoToken
-	}
-
-	err := store(ctx, keychain.JiraToken(settings.BaseURL), settings.Token.Reveal())
-	if err != nil {
-		return settings, fmt.Errorf("storing the token in the keychain: %w", err)
-	}
-
-	return InKeychain(settings), nil
-}
-
 // InKeychain is settings with no source of their token, which the keychain
 // keeps, as the file a setup writes before the keychain keeps the token
-// (KeepFor) holds them.
+// (KeepSecrets, JiraSecret) holds them.
 func InKeychain(settings config.Jira) config.Jira {
 	settings.Token, settings.TokenCommand, settings.TokenEnv = "", "", ""
 
@@ -191,7 +165,7 @@ func InKeychain(settings config.Jira) config.Jira {
 const keptWebhookName = string(config.KindSlack)
 
 // WebhookInKeychain is messaging as the file a setup writes holds it where
-// the keychain keeps the webhook answered (KeepWebhookFor): named, with no
+// the keychain keeps the webhook answered (WebhookSecret): named, with no
 // URL.
 func WebhookInKeychain(messaging config.Messaging) config.Messaging {
 	messaging.Webhook, messaging.WebhookURL = keptWebhookName, ""
@@ -199,44 +173,10 @@ func WebhookInKeychain(messaging config.Messaging) config.Messaging {
 	return messaging
 }
 
-// KeepWebhookFor keeps the webhook answered in the keychain item for the
-// name WebhookInKeychain gives it, through store, under ctx, for the file a
-// setup just wrote, which names it. When the keychain does not keep it, undo
-// takes the write back, as KeepFor's does.
-func KeepWebhookFor(
-	ctx context.Context, store func(ctx context.Context, service keychain.Service, secret string) error, undo Undo,
-	webhook config.Secret,
-) error {
-	err := store(ctx, keychain.Webhook(keptWebhookName), webhook.Reveal())
-	if err != nil {
-		return errors.Join(fmt.Errorf("storing the webhook in the keychain: %w", err), undo())
-	}
-
-	return nil
-}
-
 // Undo takes back the write a setup made: a file it created goes, and a file
 // it replaced holds again what it held, at the owner-only mode every save
 // writes, unless the files changed since.
 type Undo func() error
-
-// KeepFor keeps the token answered in the keychain item for its address
-// through store, under ctx, for the file a setup just wrote, which reads it
-// from there. When the keychain does not keep the token, undo takes the write
-// back: a file the setup made goes, and one it replaced holds what it held
-// before, at the owner-only mode, so a setup that fails leaves the files as
-// they were. The keychain is touched only once the file is written.
-func KeepFor(
-	ctx context.Context, store func(ctx context.Context, service keychain.Service, secret string) error, undo Undo,
-	answered config.Jira,
-) error {
-	_, err := Keep(ctx, store, answered)
-	if err != nil {
-		return errors.Join(err, undo())
-	}
-
-	return nil
-}
 
 // Save writes cfg to the home file, replacing whatever is there, or the
 // file a link there points at, as a dotfiles checkout makes it. It holds the

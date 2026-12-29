@@ -125,25 +125,27 @@ func (g Guide) written(request Request, cfg config.Config) config.Config {
 // where it keeps them, under ctx, taking the write back with undo where it
 // refuses.
 func (g Guide) keep(ctx context.Context, undo Undo, request Request) error {
+	return KeepSecrets(ctx, g.StoreSecret, undo, g.secrets(request))
+}
+
+// secrets are the secrets request answers that the keychain keeps, in the
+// order it keeps them: the Jira token, the Confluence token, the webhook.
+func (g Guide) secrets(request Request) []Secret {
+	var secrets []Secret
+
 	if g.keepsToken(request) {
-		err := KeepFor(ctx, g.StoreSecret, undo, request.Answers.Jira)
-		if err != nil {
-			return err
-		}
+		secrets = append(secrets, JiraSecret(request.Answers.Jira))
 	}
 
 	if g.keepsConfluenceToken(request) {
-		err := KeepConfluenceFor(ctx, g.StoreSecret, undo, request.Answers.Confluence)
-		if err != nil {
-			return err
-		}
+		secrets = append(secrets, ConfluenceSecret(request.Answers.Confluence))
 	}
 
 	if g.keepsWebhook(request) {
-		return KeepWebhookFor(ctx, g.StoreSecret, undo, request.Answers.Webhook)
+		secrets = append(secrets, WebhookSecret(request.Answers.Webhook))
 	}
 
-	return nil
+	return secrets
 }
 
 // keepsWebhook reports whether the keychain keeps the webhook request

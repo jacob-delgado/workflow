@@ -237,16 +237,16 @@ func TestAConfluenceTokenTheKeychainRefusesTakesTheWriteBack(t *testing.T) {
 	answered := config.Confluence{BaseURL: confluenceAddress, Token: typedConfluenceToken}
 
 	// Act
-	err := setup.KeepConfluenceFor(t.Context(), refusingKeychain, undo, answered)
+	err := setup.KeepSecrets(t.Context(), refusingKeychain, undo, []setup.Secret{setup.ConfluenceSecret(answered)})
 
 	// Assert
 	if !errors.Is(err, errKeychainLocked) || !undone {
-		t.Errorf("KeepConfluenceFor = %v, undone %t; want the keychain's refusal and the write taken back", err,
+		t.Errorf("KeepSecrets = %v, undone %t; want the keychain's refusal and the write taken back", err,
 			undone)
 	}
 }
 
-func TestKeepConfluenceForRefusesAnEmptyTokenUnasked(t *testing.T) {
+func TestKeepSecretsRefusesAnEmptyConfluenceTokenUnasked(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
@@ -259,11 +259,12 @@ func TestKeepConfluenceForRefusesAnEmptyTokenUnasked(t *testing.T) {
 	}
 
 	// Act
-	err := setup.KeepConfluenceFor(t.Context(), kept.store, undo, config.Confluence{BaseURL: confluenceAddress})
+	err := setup.KeepSecrets(t.Context(), kept.store, undo,
+		[]setup.Secret{setup.ConfluenceSecret(config.Confluence{BaseURL: confluenceAddress})})
 
 	// Assert
 	if !errors.Is(err, setup.ErrNoToken) || !undone || len(kept) != 0 {
-		t.Errorf("KeepConfluenceFor = %v, undone %t, kept %v; want ErrNoToken, the write taken back and "+
+		t.Errorf("KeepSecrets = %v, undone %t, kept %v; want ErrNoToken, the write taken back and "+
 			"nothing kept", err, undone, kept)
 	}
 }
