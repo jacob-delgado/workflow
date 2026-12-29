@@ -5,7 +5,7 @@ import { mockConfig } from '@/dev/mockConfig.ts'
 import { useKeysStore } from '@/features/keyboard/keysApi.ts'
 import { fakeApi } from '@/test/fakeApi.ts'
 import { renderWithClient } from '@/test/renderWithClient.tsx'
-import { anEdit, inSection } from '@/test/settings.ts'
+import { anEdit, inSection, jiraBaseURL } from '@/test/settings.ts'
 import { SettingsPanel } from './SettingsPanel.tsx'
 
 // opened opens Settings over config, answering a save with what it was sent,
@@ -19,7 +19,7 @@ async function opened(config: Config = mockConfig): Promise<Request[]> {
     },
   })
   renderWithClient(<SettingsPanel />)
-  await screen.findByLabelText('Base URL')
+  await jiraBaseURL()
 
   return requests
 }

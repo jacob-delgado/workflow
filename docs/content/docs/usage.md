@@ -1127,7 +1127,7 @@ it would have written.
 ## Settings
 
 `S` on the Repositories pane opens Settings: the configuration the web's
-Settings edits, in the same eleven parts — Jira, messaging, the forge,
+Settings edits, in the same twelve parts — Jira, Confluence, messaging, the forge,
 commits, branches, pull requests, the store, Taskwarrior, timing, the terminal
 and the keyboard — a row per setting, with what the selected one does below. A
 credential is shown masked, as `****9999`, and typing a new one shows only a
@@ -1148,7 +1148,7 @@ are typed comma-separated, as the commit types are. The keyboard part lists
 every action the interface binds, each with the key it is moved to, or the
 default it keeps; `enter` types a key, and `D` puts its default back.
 
-`D` on a credential the file holds — the Jira token, the forge token,
+`D` on a credential the file holds — the Jira token, the Confluence token, the forge token,
 Slack's refresh token, the webhook URL, or a Jira header —
 asks first, then writes the file as Settings read it without that credential,
 at once: it cannot be undone, and removing the refresh token takes the access
@@ -1177,10 +1177,11 @@ repository's over your home's as described in
 is as Settings found it: one changed since — edited on disk, or saved from the
 web — is not written over, and `r` reads it again in place of your edits.
 Slack's user-token secrets are kept where the web's Settings keeps them, and so
-is a Jira token you type: where there is a keychain, in the keychain item for
-the Jira address, the file saved holding none, and Settings showing no token,
-variable or command the file holds, which the save keeps as it is; `workflow
-secret set jira` keeps one there from the command line. Once saved, workflow reopens in the same directory, as a switch to another
+is a Jira or Confluence token you type: where there is a keychain, in the
+keychain item for that service's address, the file saved holding none, and
+Settings showing no token, variable or command the file holds, which the save
+keeps as it is; `workflow secret set jira` and `workflow secret set
+confluence` keep one there from the command line. Once saved, workflow reopens in the same directory, as a switch to another
 one does, so what was saved applies at once; the session's Jira comments, Tasks
 view and Summary period go with it. When reopening would lose work — a commit
 message or pull request being written, an announcement waiting for CI, a comment

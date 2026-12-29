@@ -4,7 +4,7 @@ import type { Config } from '@/api/generated/types.gen.ts'
 import { mockConfig } from '@/dev/mockConfig.ts'
 import { fakeApi } from '@/test/fakeApi.ts'
 import { renderWithClient } from '@/test/renderWithClient.tsx'
-import { anEdit, inSection } from '@/test/settings.ts'
+import { anEdit, inSection, jiraBaseURL } from '@/test/settings.ts'
 import { SettingsPanel } from './SettingsPanel.tsx'
 
 // withHeader is the mock configuration with a Jira header stored.
@@ -24,7 +24,7 @@ async function opened(config: Config = mockConfig): Promise<Request[]> {
     },
   })
   renderWithClient(<SettingsPanel />)
-  await screen.findByLabelText('Base URL')
+  await jiraBaseURL()
 
   return requests
 }
@@ -97,7 +97,7 @@ test('a credential with nothing stored offers no removal', async () => {
 
   // Assert
   expect(screen.queryByRole('button', { name: 'Remove the webhook URL…', hidden: true })).toBeNull()
-  expect(removals).toHaveLength(2)
+  expect(removals).toHaveLength(3)
 })
 
 test('removing a stored header asks first, then saves without it', async () => {
@@ -200,7 +200,7 @@ async function oneRevision() {
     },
   })
   renderWithClient(<SettingsPanel />)
-  await screen.findByLabelText('Base URL')
+  await jiraBaseURL()
   const letGo = async () => {
     await waitFor(() => {
       expect(held.length).toBeGreaterThan(0)

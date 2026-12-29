@@ -4,6 +4,7 @@ import { Tab, TabList, TabPanel, Tabs } from '@/lib/baseui/Tabs.tsx'
 import { cn, contentMeasure } from '@/lib/utils.ts'
 import { BranchFieldset, CommitFieldset } from './fieldsets/CommitAndBranchFieldsets.tsx'
 import type { Register } from './fieldsets/Field.tsx'
+import { ConfluenceFieldset } from './fieldsets/ConfluenceFieldset.tsx'
 import { ForgeFieldset, PullRequestFieldset } from './fieldsets/ForgeAndPullRequestFieldsets.tsx'
 import { JiraFieldset } from './fieldsets/JiraFieldset.tsx'
 import { MessagingFieldset } from './fieldsets/MessagingFieldset.tsx'
@@ -39,6 +40,12 @@ const configSections: ConfigSection[] = [
     title: 'Jira',
     holds: ['jira', 'issues'],
     fieldsets: (fields) => <JiraFieldset {...fields} />,
+  },
+  {
+    id: 'confluence',
+    title: 'Confluence',
+    holds: ['confluence'],
+    fieldsets: (fields) => <ConfluenceFieldset {...fields} />,
   },
   {
     id: 'messaging',

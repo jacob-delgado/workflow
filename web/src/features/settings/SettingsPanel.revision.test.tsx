@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { mockConfig } from '@/dev/mockConfig.ts'
 import { fakeApi, keptBeside, refusedThenHeld, tryAgainShown } from '@/test/fakeApi.ts'
 import { appQueryClient, renderWithClient } from '@/test/renderWithClient.tsx'
-import { anEdit } from '@/test/settings.ts'
+import { anEdit, jiraBaseURL } from '@/test/settings.ts'
 import { SettingsPanel } from './SettingsPanel.tsx'
 
 // revisionedApi answers a read with the configuration at the revision "read-1",
@@ -36,7 +36,7 @@ test('a save is made over the revision its read returned', async () => {
   const requests = revisionedApi()
   const user = userEvent.setup()
   renderWithClient(<SettingsPanel />)
-  await screen.findByLabelText('Base URL')
+  await jiraBaseURL()
   await anEdit()
 
   // Act
@@ -52,7 +52,7 @@ test('the next save is made over the revision the last one wrote', async () => {
   const requests = revisionedApi()
   const user = userEvent.setup()
   renderWithClient(<SettingsPanel />)
-  await screen.findByLabelText('Base URL')
+  await jiraBaseURL()
   await anEdit()
   await user.click(screen.getByRole('button', { name: 'Save changes' }))
   await screen.findByText('Saved.')
@@ -104,7 +104,7 @@ async function saveRefusedAsChanged(...afterwards: Response[]) {
   const requests = configAnswers(configAt('read-1'), changedOnDisk(), ...afterwards)
   const user = userEvent.setup()
   renderWithClient(<SettingsPanel />)
-  await screen.findByLabelText('Base URL')
+  await jiraBaseURL()
   await anEdit()
   await user.click(screen.getByRole('button', { name: 'Save changes' }))
   const reload = await screen.findByRole('button', { name: 'Reload' })
@@ -119,17 +119,12 @@ function saveLine(): HTMLElement {
   return within(save.parentElement ?? document.body).getByRole('status')
 }
 
-// baseURL is the Base URL field.
-function baseURL(): Promise<HTMLInputElement> {
-  return screen.findByLabelText('Base URL')
-}
-
 test('a save refused because the file changed says so and offers Reload', async () => {
   // Arrange
   configAnswers(configAt('read-1'), changedOnDisk())
   const user = userEvent.setup()
   renderWithClient(<SettingsPanel />)
-  await screen.findByLabelText('Base URL')
+  await jiraBaseURL()
   await anEdit()
 
   // Act
@@ -152,7 +147,7 @@ test('Reload reads the file again into the form', async () => {
 
   // Assert
   await waitFor(async () => {
-    expect((await baseURL()).value).toBe(editedURL)
+    expect((await jiraBaseURL()).value).toBe(editedURL)
   })
   expect(screen.queryByRole('button', { name: 'Reload' })).toBeNull()
   expect(screen.queryByText(/changed after Settings read it/)).toBeNull()
@@ -168,7 +163,7 @@ test("Reload hands focus to the form's first field", async () => {
 
   // Assert
   await waitFor(async () => {
-    expect(document.activeElement).toBe(await baseURL())
+    expect(document.activeElement).toBe(await jiraBaseURL())
   })
 })
 
@@ -180,7 +175,7 @@ test('a save after Reload is made over the revision Reload read', async () => {
   )
   await user.click(reload)
   await waitFor(async () => {
-    expect((await baseURL()).value).toBe(editedURL)
+    expect((await jiraBaseURL()).value).toBe(editedURL)
   })
   await anEdit()
 
@@ -232,7 +227,7 @@ test.each([
   configAnswers(configAt('read-1'), refusal(status, code, detail))
   const user = userEvent.setup()
   renderWithClient(<SettingsPanel />)
-  await screen.findByLabelText('Base URL')
+  await jiraBaseURL()
   await anEdit()
 
   // Act
@@ -249,14 +244,14 @@ test('reopening Settings reads the file again before showing the form', async ()
   configAnswers(configAt('read-1'), configAt('read-2', editedURL))
   const client = appQueryClient()
   const view = renderWithClient(<SettingsPanel />, client)
-  await screen.findByLabelText('Base URL')
+  await jiraBaseURL()
   view.unmount()
 
   // Act
   renderWithClient(<SettingsPanel />, client)
 
   // Assert
-  expect((await baseURL()).value).toBe(editedURL)
+  expect((await jiraBaseURL()).value).toBe(editedURL)
 })
 
 // notValidOnDisk is the server's refusal of a read of a file on disk that is

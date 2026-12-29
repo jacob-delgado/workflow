@@ -50,6 +50,7 @@ test('Settings lists its sections, those that save on their own last', async () 
   // Assert
   expect(tabs).toEqual([
     'Jira',
+    'Confluence',
     'Messaging',
     'Forge and pull requests',
     'Commits and branches',
@@ -67,7 +68,7 @@ test('Settings opens on Jira, the other sections hidden', async () => {
   await opened()
 
   // Act & Assert
-  expect([shown('Base URL'), shown('Host'), shown('Request timeout')]).toEqual([true, false, false])
+  expect([shown('User'), shown('Host'), shown('Request timeout')]).toEqual([true, false, false])
 })
 
 test('choosing a section shows its settings in place of the last', async () => {
@@ -78,7 +79,7 @@ test('choosing a section shows its settings in place of the last', async () => {
   await userEvent.click(screen.getByRole('tab', { name: 'Forge and pull requests' }))
 
   // Assert
-  expect([shown('Base URL'), shown('Host'), shown('Title source')]).toEqual([false, true, true])
+  expect([shown('User'), shown('Host'), shown('Title source')]).toEqual([false, true, true])
 })
 
 test('edits in two sections are saved together', async () => {

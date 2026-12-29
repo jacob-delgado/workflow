@@ -19,6 +19,7 @@ import { expect, test } from '../support/fixtures.ts'
 // settingsSections are Settings' sections, in the order its list offers them.
 const settingsSections = [
   'Jira',
+  'Confluence',
   'Messaging',
   'Forge and pull requests',
   'Commits and branches',

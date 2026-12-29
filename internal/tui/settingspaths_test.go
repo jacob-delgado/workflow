@@ -24,6 +24,7 @@ func everySettingSet() config.Config {
 		Headers: map[string]config.Secret{"X-Every": "header-every-2222"},
 	}
 	cfg.Issues.Forge = true
+	cfg.Confluence = config.Confluence{BaseURL: "https://wiki.every.example", Token: "confluence-every-7777"}
 	cfg.Messaging = config.Messaging{
 		Kind: config.KindTeams, ClientID: "every-client",
 		RefreshToken: "xoxe-1-every-4444", WebhookURL: "https://hooks.every.example/5555", Channel: "#every",
@@ -50,6 +51,9 @@ func everySettingSet() config.Config {
 	return cfg
 }
 
+// tokenLabel is the label of each service's token, under its section.
+const tokenLabel = "Token"
+
 func TestEverySettingReadsTheValueItsPathHolds(t *testing.T) {
 	t.Parallel()
 
@@ -70,7 +74,7 @@ func TestEverySettingReadsTheValueItsPathHolds(t *testing.T) {
 
 	for _, row := range [][2]string{
 		{"Base URL", "https://jira.every.example"},
-		{"Token", "****1111"},
+		{tokenLabel, "****1111"},
 		{"User", "every-user"},
 		{"Project", "EVERY"},
 		{"Review status", "Every Review"},
@@ -78,6 +82,8 @@ func TestEverySettingReadsTheValueItsPathHolds(t *testing.T) {
 		{"Header X-Every", "****2222"},
 		{toggledOn, "Write comments in Markdown"},
 		{toggledOn, "List this repository's GitHub or GitLab issues"},
+		{"Base URL", "https://wiki.every.example"},
+		{tokenLabel, "****7777"},
 		{"Service", "Microsoft Teams"},
 		{"Client ID", "every-client"},
 		{"Refresh token", "****4444"},
@@ -88,7 +94,7 @@ func TestEverySettingReadsTheValueItsPathHolds(t *testing.T) {
 		{toggledOn, "Announce a pull request opened here once its CI passes"},
 		{"Kind", "GitLab"},
 		{"Host", "git.every.example"},
-		{"Token", "****6666"},
+		{tokenLabel, "****6666"},
 		{toggledOn, "Always reach the forge through gh or glab"},
 		{"Default scope", "every-scope"},
 		{"Types", "every"},
