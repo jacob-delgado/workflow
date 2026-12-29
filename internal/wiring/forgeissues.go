@@ -62,16 +62,16 @@ func trackerDeps(
 func forgeIssuesDeps(setup forgeSetup, connect func(context.Context) (forgeConnection, error)) seams.Jira {
 	return seams.Jira{
 		Search: func(ctx context.Context, _ string, _ int) (jira.SearchResult, error) {
-			return listForgeIssues(ctx, connect)
+			return flatPage(listForgeIssues(ctx, connect))
 		},
 		SearchLenient: func(ctx context.Context, _ string, _ int) (jira.SearchResult, error) {
-			return listForgeIssues(ctx, connect)
+			return flatPage(listForgeIssues(ctx, connect))
 		},
 		SearchAfter: func(ctx context.Context, _ string, after jira.Cursor) (jira.SearchResult, error) {
-			return forgeIssuesAfter(ctx, connect, after)
+			return flatPage(forgeIssuesAfter(ctx, connect, after))
 		},
 		Issue: func(ctx context.Context, issueKey jira.Key) (jira.IssueDetail, error) {
-			return readForgeIssue(ctx, connect, issueKey)
+			return flatDetail(readForgeIssue(ctx, connect, issueKey))
 		},
 		Transitions: func(context.Context, jira.Key) ([]jira.Transition, error) { return forgeIssueTransitions(), nil },
 		Transition: func(ctx context.Context, issueKey jira.Key, _ jira.Transition, _ []jira.FieldValue) error {
