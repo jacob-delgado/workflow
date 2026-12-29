@@ -550,3 +550,65 @@ func TestComposePullKeepsTheWholeNameOfALocalBaseChosen(t *testing.T) {
 		t.Errorf("ComposePull = %+v, %v, owners of %q; want %s kept whole", draft, err, owned, slashed)
 	}
 }
+
+// The base itself, ahead of the remote's copy, is never opened from: its
+// push would land the commits on the base with no review before the forge
+// refused a pull request into itself.
+func TestComposePullRefusesTheBaseItself(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	seams := pullSeams()
+	seams.Branch = func(context.Context) (gitrepo.Branch, error) {
+		branch := openable("main")
+		branch.Upstream, branch.PushRemote, branch.Ahead = originMain, baseRemote, 1
+
+		return branch, nil
+	}
+
+	// Act
+	_, _, err := loop.ComposePull(t.Context(), seams, options())
+
+	// Assert
+	if !errors.Is(err, loop.ErrOnBase) || !errors.Is(err, loop.ErrNothingToOpen) {
+		t.Errorf("ComposePull on main ahead of origin/main = %v, want ErrOnBase, a kind of ErrNothingToOpen", err)
+	}
+}
+
+// A base chosen does not make the remote's default branch one to open from,
+// nor a branch named as the base chosen.
+func TestComposePullRefusesTheBaseWhateverBaseIsChosen(t *testing.T) {
+	t.Parallel()
+
+	cases := map[string]struct{ checkedOut, chosen string }{
+		"the default branch onto another": {checkedOut: "main", chosen: chosenBase},
+		"the branch chosen as its base":   {checkedOut: chosenBase, chosen: chosenBase},
+	}
+
+	for name, each := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			// Arrange
+			seams := pullSeams()
+			seams.Branch = func(context.Context) (gitrepo.Branch, error) { return openable(each.checkedOut), nil }
+			seams.BranchOnto = func(_ context.Context, base string) (gitrepo.Branch, error) {
+				branch := openable(each.checkedOut)
+				branch.Base = base
+
+				return branch, nil
+			}
+
+			opts := options()
+			opts.Base = each.chosen
+
+			// Act
+			_, _, err := loop.ComposePull(t.Context(), seams, opts)
+
+			// Assert
+			if !errors.Is(err, loop.ErrOnBase) {
+				t.Errorf("ComposePull from %s onto %s = %v, want ErrOnBase", each.checkedOut, each.chosen, err)
+			}
+		})
+	}
+}
