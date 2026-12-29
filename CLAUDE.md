@@ -97,7 +97,7 @@ internal/ptytest/     a pseudo-terminal for a test to type at (tests only)
 internal/gittest/     the git a test starts: off a hook's repository and the developer's configuration, its maintenance off (tests only)
 internal/sanitize/    neutralizing terminal controls in server text
 internal/ttymode/     the mode a command-line prompt holds the terminal in: Ctrl+C a key, a hidden answer unechoed
-internal/ttymode/request/ the requests each system reads and sets a terminal's mode with, one file per system
+internal/ttymode/request/ the requests each system reads and sets a terminal's mode with, and the byte that turns a key off, one file per system
 internal/buildinfo/   which build is running, from what the Go toolchain stamps
 internal/testshape/   the Arrange-Act-Assert check behind cmd/testshape
 internal/docsgen/     the command reference behind cmd/docsgen, from the Cobra tree

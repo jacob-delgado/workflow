@@ -7,7 +7,8 @@
 // its answer in, and puts back the mode it found: a line at a time, edited as
 // the terminal edits one, with Ctrl+C a key that ends the line rather than a
 // signal, so the prompt, which no signal can wake from its read, is the one to
-// end the command; and, for a hidden answer, nothing typed echoed. It is the
+// end the command, and the terminal's other signal keys, Ctrl+Z and Ctrl+\,
+// left signals; and, for a hidden answer, nothing typed echoed. It is the
 // platform glue alone, in a package of its own, as filelock is.
 package ttymode
 
@@ -48,8 +49,10 @@ func Hidden(terminal *os.File) (Held, error) {
 
 // hold puts terminal in a prompt's mode, as adjust changes it, and is what it
 // found to put back. The line stays the terminal's to edit, Backspace and
-// all; its signals are off, so Ctrl+C reaches the read as a byte; and Ctrl+C
-// is the terminal's other end of a line, so the read has it at once.
+// all; Ctrl+C is its interrupt no more, so it reaches the read as a byte,
+// while Ctrl+Z still suspends and Ctrl+\ still quits, as they did at
+// x/term's ReadPassword, rather than going unseen into a hidden answer; and
+// Ctrl+C is the terminal's other end of a line, so the read has it at once.
 func hold(terminal *os.File, adjust func(mode *unix.Termios)) (Held, error) {
 	descriptor := int(terminal.Fd())
 
@@ -60,7 +63,7 @@ func hold(terminal *os.File, adjust func(mode *unix.Termios)) (Held, error) {
 
 	mode := *found
 	mode.Lflag |= unix.ICANON
-	mode.Lflag &^= unix.ISIG
+	mode.Cc[unix.VINTR] = request.Off
 	mode.Cc[unix.VEOL] = CtrlC
 	adjust(&mode)
 
