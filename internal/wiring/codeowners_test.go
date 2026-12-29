@@ -7,11 +7,14 @@ package wiring_test
 // is on, which decides among other things where the file is looked for.
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/jacob-delgado/workflow/internal/config"
+	"github.com/jacob-delgado/workflow/internal/gitrepo"
 )
 
 func TestCodeOwnersAreLookedForWhereTheRemotesForgeLooks(t *testing.T) {
@@ -52,5 +55,27 @@ func TestCodeOwnersAreLookedForWhereTheRemotesForgeLooks(t *testing.T) {
 				t.Errorf("CodeOwnersAt(main) = %+v, %t, %v; want found %t", owners, found, err, tt.found)
 			}
 		})
+	}
+}
+
+func TestACodeOwnersFileLargerThanAForgeReadsIsRefusedUnread(t *testing.T) {
+	// Arrange
+	keepGitUntranslated(t)
+
+	root := repository(t)
+	oversized := strings.Repeat("* @acme/reviewers\n", (3<<20)/len("* @acme/reviewers\n")+1)
+
+	write(t, filepath.Join(root, "CODEOWNERS"), oversized, 0o600)
+	git(t, root, "add", "CODEOWNERS")
+	git(t, root, "commit", "--quiet", "-m", "chore: name the owners")
+
+	gitSeams := wired(t, config.Default(), withRepository(onOrigin(root, remoteGitHub)), nil).Git
+
+	// Act
+	_, found, err := gitSeams.CodeOwnersAt(t.Context(), "main")
+
+	// Assert
+	if found || !errors.Is(err, gitrepo.ErrFileTooLarge) {
+		t.Errorf("CodeOwnersAt(main) = %t, %v; want a file over 3 MiB refused, not read", found, err)
 	}
 }

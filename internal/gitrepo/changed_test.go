@@ -147,13 +147,14 @@ func TestFileAtReadsTheFirstPathPresentAtTheRef(t *testing.T) {
 
 	// Arrange
 	repo := gitrepo.At(fakeRunner(t, map[string]reply{
-		verifyOriginRef:                      {out: []byte("0123abcd\n")},
-		"git -C /work show origin/main:a.md": {err: errNotIgnored},
-		"git -C /work show origin/main:b.md": {out: []byte("b\n")},
+		verifyOriginRef: {out: []byte("0123abcd\n")},
+		"git -C /work cat-file -s origin/main:a.md":   {err: errNotIgnored},
+		"git -C /work cat-file -s origin/main:b.md":   {out: []byte("2\n")},
+		"git -C /work cat-file blob origin/main:b.md": {out: []byte("b\n")},
 	}), workDir)
 
 	// Act
-	content, found, err := repo.FileAt(t.Context(), "origin/main", []string{markdownFile, "b.md", "c.md"})
+	content, found, err := repo.FileAt(t.Context(), "origin/main", []string{markdownFile, "b.md", "c.md"}, fileLimit)
 
 	// Assert
 	if err != nil || !found || string(content) != "b\n" {
@@ -166,12 +167,13 @@ func TestFileAtReadsHeadWhenTheRefIsMissing(t *testing.T) {
 
 	// Arrange
 	repo := gitrepo.At(fakeRunner(t, map[string]reply{
-		verifyOriginRef:               {err: errNoSuchRef},
-		"git -C /work show HEAD:a.md": {out: []byte("a\n")},
+		verifyOriginRef:                        {err: errNoSuchRef},
+		"git -C /work cat-file -s HEAD:a.md":   {out: []byte("2\n")},
+		"git -C /work cat-file blob HEAD:a.md": {out: []byte("a\n")},
 	}), workDir)
 
 	// Act
-	content, found, err := repo.FileAt(t.Context(), "origin/main", []string{markdownFile})
+	content, found, err := repo.FileAt(t.Context(), "origin/main", []string{markdownFile}, fileLimit)
 
 	// Assert
 	if err != nil || !found || string(content) != "a\n" {
@@ -184,12 +186,12 @@ func TestFileAtFindsNothingWhenNoPathIsPresent(t *testing.T) {
 
 	// Arrange
 	repo := gitrepo.At(fakeRunner(t, map[string]reply{
-		verifyOriginRef:                      {out: []byte("0123abcd\n")},
-		"git -C /work show origin/main:a.md": {err: errNotIgnored},
+		verifyOriginRef: {out: []byte("0123abcd\n")},
+		"git -C /work cat-file -s origin/main:a.md": {err: errNotIgnored},
 	}), workDir)
 
 	// Act
-	content, found, err := repo.FileAt(t.Context(), "origin/main", []string{markdownFile})
+	content, found, err := repo.FileAt(t.Context(), "origin/main", []string{markdownFile}, fileLimit)
 
 	// Assert
 	if err != nil || found || content != nil {
@@ -204,7 +206,7 @@ func TestFileAtRefusesARefThatReadsAsAnOption(t *testing.T) {
 	repo := gitrepo.At(fakeRunner(t, map[string]reply{}), workDir)
 
 	// Act
-	_, _, err := repo.FileAt(t.Context(), "-p", []string{markdownFile})
+	_, _, err := repo.FileAt(t.Context(), "-p", []string{markdownFile}, fileLimit)
 
 	// Assert
 	if !errors.Is(err, gitrepo.ErrOptionLikeRef) {
@@ -219,7 +221,7 @@ func TestAFileAtThatTimedOutSaysSo(t *testing.T) {
 	run, _ := hungRunner()
 
 	// Act
-	_, _, err := gitrepo.At(run, workDir).FileAt(t.Context(), "origin/main", []string{markdownFile})
+	_, _, err := gitrepo.At(run, workDir).FileAt(t.Context(), "origin/main", []string{markdownFile}, fileLimit)
 
 	// Assert
 	if !timedOutNotMissing(err) {
@@ -227,14 +229,14 @@ func TestAFileAtThatTimedOutSaysSo(t *testing.T) {
 	}
 }
 
-func TestAFileAtWhoseShowTimedOutSaysSo(t *testing.T) {
+func TestAFileAtWhoseReadTimedOutSaysSo(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
 	hung, _ := hungRunner()
 	verified := fakeRunner(t, map[string]reply{verifyOriginRef: {out: []byte("0123abcd\n")}})
 	run := func(ctx context.Context, name string, args ...string) ([]byte, error) {
-		if args[2] == "show" {
+		if args[2] == "cat-file" {
 			return hung(ctx, name, args...)
 		}
 
@@ -242,7 +244,7 @@ func TestAFileAtWhoseShowTimedOutSaysSo(t *testing.T) {
 	}
 
 	// Act
-	_, _, err := gitrepo.At(run, workDir).FileAt(t.Context(), "origin/main", []string{markdownFile})
+	_, _, err := gitrepo.At(run, workDir).FileAt(t.Context(), "origin/main", []string{markdownFile}, fileLimit)
 
 	// Assert
 	if !timedOutNotMissing(err) {

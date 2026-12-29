@@ -245,7 +245,8 @@ func TestCodeOwnersAtReadsTheDialectsFileAtTheBaseRemote(t *testing.T) {
 		readRemotes: forkClone(),
 		"git -C /work rev-parse --verify --quiet refs/remotes/upstream/main": {out: []byte("0123abcd\n")},
 		"git -C /work rev-parse --verify --quiet upstream/main^{commit}":     {out: []byte("0123abcd\n")},
-		"git -C /work show upstream/main:.github/CODEOWNERS":                 {out: []byte("*.go @owner/go\n")},
+		"git -C /work cat-file -s upstream/main:.github/CODEOWNERS":          {out: []byte("15\n")},
+		"git -C /work cat-file blob upstream/main:.github/CODEOWNERS":        {out: []byte("*.go @owner/go\n")},
 	}), workDir)
 
 	// Act

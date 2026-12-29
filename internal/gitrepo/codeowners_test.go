@@ -22,9 +22,10 @@ func TestCodeOwnersAtReadsTheDialectsFileAtOriginsBase(t *testing.T) {
 		readRemotes:      {err: errNoRef},
 		verifyOriginMain: {out: []byte("0123abcd\n")},
 		verifyOriginRef:  {out: []byte("0123abcd\n")},
-		"git -C /work show origin/main:CODEOWNERS":         {err: errNotIgnored},
-		"git -C /work show origin/main:docs/CODEOWNERS":    {err: errNotIgnored},
-		"git -C /work show origin/main:.gitlab/CODEOWNERS": {out: []byte("[Go] @ana\n*.go @org/team\n")},
+		"git -C /work cat-file -s origin/main:CODEOWNERS":           {err: errNotIgnored},
+		"git -C /work cat-file -s origin/main:docs/CODEOWNERS":      {err: errNotIgnored},
+		"git -C /work cat-file -s origin/main:.gitlab/CODEOWNERS":   {out: []byte("25\n")},
+		"git -C /work cat-file blob origin/main:.gitlab/CODEOWNERS": {out: []byte("[Go] @ana\n*.go @org/team\n")},
 	}), workDir)
 
 	// Act
@@ -46,9 +47,9 @@ func TestCodeOwnersAtFindsNoFile(t *testing.T) {
 		readRemotes:      {err: errNoRef},
 		verifyOriginMain: missing,
 		"git -C /work rev-parse --verify --quiet main^{commit}": {out: []byte("0123abcd\n")},
-		"git -C /work show main:.github/CODEOWNERS":             missing,
-		"git -C /work show main:CODEOWNERS":                     missing,
-		"git -C /work show main:docs/CODEOWNERS":                missing,
+		"git -C /work cat-file -s main:.github/CODEOWNERS":      missing,
+		"git -C /work cat-file -s main:CODEOWNERS":              missing,
+		"git -C /work cat-file -s main:docs/CODEOWNERS":         missing,
 	}), workDir)
 
 	// Act
@@ -68,7 +69,7 @@ func TestCodeOwnersAtReportsAReadThatTimedOut(t *testing.T) {
 		readRemotes:      {err: errNoRef},
 		verifyOriginMain: {out: []byte("0123abcd\n")},
 		verifyOriginRef:  {out: []byte("0123abcd\n")},
-		"git -C /work show origin/main:.github/CODEOWNERS": {err: proc.ErrTimedOut},
+		"git -C /work cat-file -s origin/main:.github/CODEOWNERS": {err: proc.ErrTimedOut},
 	}), workDir)
 
 	// Act
