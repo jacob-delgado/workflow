@@ -86,29 +86,42 @@ type Runners struct {
 	Via    string
 }
 
+// Approved is a write approved and run: the write as decided, and, for an
+// announcement that went out but whose claim the store could not confirm,
+// why, which every surface warns of as it does of its own announcement's.
+type Approved struct {
+	Write       store.PendingWrite
+	Unconfirmed error
+}
+
 // Approve decides the write shown, parked in parking's repository, approved,
 // and runs it: once, of every approver asking at once, and only while it
 // reads as it was shown. A write that cannot run here as it was parked is
 // refused before its approval is spent, and still waits. It answers the
 // write decided, and why the write failed where it ran and failed: the
 // approval is spent then.
-func Approve(ctx context.Context, parking seams.Parking, runners Runners, shown Shown) (store.PendingWrite, error) {
+func Approve(ctx context.Context, parking seams.Parking, runners Runners, shown Shown) (Approved, error) {
 	parked, err := refusedHere(ctx, parking, shown.ID)
 	if err != nil {
-		return store.PendingWrite{}, err
+		return Approved{}, err
 	}
 
 	err = runnable(ctx, runners, parked)
 	if err != nil {
-		return store.PendingWrite{}, err
+		return Approved{}, err
 	}
 
 	decided, err := parking.Decide(ctx, store.Approval{ID: shown.ID, Digest: shown.Digest, Decision: store.Approved})
 	if err != nil {
-		return store.PendingWrite{}, fmt.Errorf("approving the write: %w", err)
+		return Approved{}, fmt.Errorf("approving the write: %w", err)
 	}
 
-	return decided, run(ctx, runners, decided)
+	err = run(ctx, runners, decided)
+	if _, unconfirmed := loop.UnconfirmedReason(err); unconfirmed {
+		return Approved{Write: decided, Unconfirmed: err}, nil
+	}
+
+	return Approved{Write: decided, Unconfirmed: nil}, err
 }
 
 // Reject decides the write parked by writeID, in parking's repository,

@@ -3623,6 +3623,14 @@ components:
           format: date-time
           description: When it was approved or rejected; absent while it waits.
         digest: {type: string}
+        warning:
+          type: string
+          description: >-
+            Set only on approveWrite's answer for an announcement that went
+            out but whose claim the store could not confirm; the claim still
+            keeps it from going again, and the approval is not a failure.
+            Left out everywhere else.
+          example: "The store did not confirm it; it is not offered again."
     ApprovalRequest:
       type: object
       description: The digest of the write as the page showed it.

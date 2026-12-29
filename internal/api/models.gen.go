@@ -2606,6 +2606,11 @@ type PendingApproval struct {
 	// Text The whole text a post would send, as it would be sent; empty for a merge.
 	Text string `json:"text"`
 
+	// Warning Set only on approveWrite's answer for an announcement that went out but whose claim the store could not confirm; the claim still keeps it from going again, and the approval is not a failure. Left out everywhere else.
+	//
+	// Example: The store did not confirm it; it is not offered again.
+	Warning *string `json:"warning,omitempty"`
+
 	// WhenCiPasses An announcement asked for once its CI passes, which is approved only once CI at its head has passed; false otherwise.
 	WhenCiPasses bool `json:"when_ci_passes"`
 

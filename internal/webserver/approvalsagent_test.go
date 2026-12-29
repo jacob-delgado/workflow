@@ -180,3 +180,57 @@ func TestAnAgentsSummaryTooLongIsRefusedBeforeItParks(t *testing.T) {
 		t.Errorf("waiting = %+v, want nothing parked", waiting)
 	}
 }
+
+// approved approves the write shown as handler, sending its digest, failing
+// the test unless it was approved, and is the write as answered.
+func approved(t *testing.T, handler http.Handler, shown api.PendingApproval) api.PendingApproval {
+	t.Helper()
+
+	recorder := webtest.Send(t, handler, http.MethodPost, approvalsAt+"/"+shown.ID+"/approve",
+		`{"digest":"`+shown.Digest+`"}`)
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("approving = %d: %s, want 200", recorder.Code, recorder.Body.String())
+	}
+
+	return webtest.Decode[api.PendingApproval](t, recorder)
+}
+
+func TestAnApprovedAnnouncementTheStoreCouldNotConfirmCarriesAWarning(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	made := &sent{}
+	memory := &announceMemory{confirmErr: errStoreFull}
+	agent, sessions := servedTo(t, memory.bind(parkingDeps(store.New(t.TempDir(), store.ModeWrites), made)))
+	owner := asOwner(t, agent, sessions)
+	parkedBy(t, agent)
+	shown := parkedOn(t, owner)[0]
+
+	// Act
+	answer := approved(t, owner, shown)
+
+	// Assert
+	if made.count() != 1 || answer.Warning == nil || *answer.Warning != unconfirmed {
+		t.Errorf("approval = %+v after %d posts, want it posted once and warned %q", answer, made.count(), unconfirmed)
+	}
+}
+
+func TestAnApprovedAnnouncementTheStoreConfirmedCarriesNoWarning(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	made := &sent{}
+	memory := &announceMemory{}
+	agent, sessions := servedTo(t, memory.bind(parkingDeps(store.New(t.TempDir(), store.ModeWrites), made)))
+	owner := asOwner(t, agent, sessions)
+	parkedBy(t, agent)
+	shown := parkedOn(t, owner)[0]
+
+	// Act
+	answer := approved(t, owner, shown)
+
+	// Assert
+	if made.count() != 1 || answer.Warning != nil {
+		t.Errorf("approval = %+v after %d posts, want it posted once with no warning", answer, made.count())
+	}
+}

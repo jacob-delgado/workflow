@@ -69,7 +69,8 @@ var errNoMoment = fmt.Errorf("%w: the announcement names no moment", ErrNotParka
 
 // announce delivers the announcement approved, as it was shown, through the
 // CI gate and the store's claim, so one already posted elsewhere is not
-// posted again.
+// posted again: why it did not go, or loop.ErrUnconfirmed for one that went
+// whose claim the store could not confirm.
 func announce(ctx context.Context, runners Runners, approved store.PendingWrite) error {
 	moment, named := MomentOf(approved)
 	if !named {
@@ -86,13 +87,10 @@ func announce(ctx context.Context, runners Runners, approved store.PendingWrite)
 		Mentions: messaging.Mentions{},
 	}
 
-	went, err := loop.Deliver(ctx, loop.DeliverSeams{Post: runners.Post, CheckCI: runners.Forge.CheckStatus},
+	_, err = loop.Deliver(ctx, loop.DeliverSeams{Post: runners.Post, CheckCI: runners.Forge.CheckStatus},
 		runners.Memory, delivery)
-	if !went.Went() {
-		return err
-	}
 
-	return nil
+	return err
 }
 
 // merge merges the pull request approved by its method, only at the head

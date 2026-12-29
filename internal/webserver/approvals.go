@@ -13,6 +13,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/approval"
 	"github.com/jacob-delgado/workflow/internal/forge"
 	"github.com/jacob-delgado/workflow/internal/loop"
+	"github.com/jacob-delgado/workflow/internal/report"
 	"github.com/jacob-delgado/workflow/internal/seams"
 	"github.com/jacob-delgado/workflow/internal/store"
 	"github.com/jacob-delgado/workflow/internal/tier"
@@ -171,15 +172,16 @@ func (s *server) GetApproval(
 }
 
 // ApproveWrite approves the write parked by the id, as the digest says the
-// page showed it, and runs it here, once. A merge approved drops what the
-// server held of the forge, whether the forge took it or not.
+// page showed it, and runs it here, once, warning of an announcement that
+// went out whose claim the store could not confirm. A merge approved drops
+// what the server held of the forge, whether the forge took it or not.
 func (s *server) ApproveWrite(
 	ctx context.Context, request api.ApproveWriteRequestObject,
 ) (api.ApproveWriteResponseObject, error) {
 	decided, err := approval.Approve(ctx, s.deps.Store.Parking, s.approvalRunners(),
 		approval.Shown{ID: request.ID, Digest: request.Body.Digest})
 
-	if decided.Write == tier.MergePullRequest {
+	if decided.Write.Write == tier.MergePullRequest {
 		s.forgeAnswer.drop()
 	}
 
@@ -187,7 +189,17 @@ func (s *server) ApproveWrite(
 		return problem.Answer[api.ApproveWritedefaultApplicationProblemPlusJSONResponse](s.decisionRefusal(err)), nil
 	}
 
-	return api.ApproveWrite200JSONResponse(s.approvalDTO(decided)), nil
+	answer := s.approvalDTO(decided.Write)
+
+	if decided.Unconfirmed != nil {
+		// Why the store could not goes to the log alone, as an announcement
+		// of the owner's own: its error can name the file.
+		s.unexpected(decided.Unconfirmed)
+
+		answer.Warning = report.Optional(loop.UnconfirmedWarning)
+	}
+
+	return api.ApproveWrite200JSONResponse(answer), nil
 }
 
 // RejectWrite rejects the write parked by the id: nothing runs.

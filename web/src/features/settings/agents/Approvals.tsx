@@ -2,6 +2,7 @@ import { useId } from 'react'
 import { apiErrorMessage } from '@/api/apiError.ts'
 import type { PendingApproval } from '@/api/generated/types.gen.ts'
 import { useHealthStore } from '@/api/health.ts'
+import { withWarning } from '@/features/messaging/withWarning.ts'
 import { useSnapshotStore } from '@/api/snapshot.ts'
 import { Button } from '@/lib/Button.tsx'
 import { OutcomeLine, type Teller, useOutcome } from '@/lib/Outcome.tsx'
@@ -106,7 +107,8 @@ function momentWords(moment: string): string {
   return moment === 'merged' ? 'merged' : 'ready for review'
 }
 
-// doneWords are what an approval of asked says once it ran.
+// doneWords are what an approval of asked says once it ran, before the
+// server's warning of an announcement whose claim it could not confirm.
 function doneWords(asked: PendingApproval): string {
   switch (asked.write) {
     case 'announce':
@@ -160,7 +162,7 @@ function Decide({ asked, tell }: { asked: PendingApproval; tell: Teller }) {
   const dryRun = useHealthStore((state) => state.health?.dry_run === true)
   const approving = useAsyncAction(useApprove(), {
     fallback: 'The write was not approved. Try again.',
-    done: () => doneWords(asked),
+    done: (approved) => withWarning(doneWords(asked), approved.warning),
     onStart: tell.clear,
     onDone: tell.say,
   })
