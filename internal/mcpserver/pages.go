@@ -59,7 +59,7 @@ func (t tools) issuePages(ctx context.Context, input issueKeyInput) (pagesAnswer
 		Pages: []linkedPage{}, Links: []linkedPage{},
 		Untrusted: []string{
 			"pages[].title", "pages[].url", "pages[].summary", "pages[].page_id",
-			"links[].title", "links[].url", "links[].summary",
+			"links[].title", "links[].url", "links[].summary", "links[].page_id",
 		},
 	}
 

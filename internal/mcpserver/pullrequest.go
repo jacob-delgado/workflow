@@ -77,7 +77,10 @@ func (t tools) pullRequestOpen(ctx context.Context, _ noInput) (openAnswer, erro
 		return openAnswer{}, err
 	}
 
-	answer := openAnswer{Said: "open " + request.Title, Untrusted: []string{saidField, "opened.pull.title"}}
+	answer := openAnswer{Said: "open " + request.Title, Untrusted: []string{
+		saidField, "opened.pull.title", "opened.pull.url", "opened.warning", "opened.follow_ups[].issue_key",
+		"opened.follow_ups[].status",
+	}}
 	if t.deps.DryRun {
 		answer.Said = "dry run: would " + pushClause(branch) + answer.Said
 

@@ -94,7 +94,18 @@ func (t tools) branchRead(ctx context.Context, _ noInput) (branchAnswer, error) 
 		return branchAnswer{}, err
 	}
 
-	return branchAnswer{Branch: report.Branch(branch), Untrusted: []string{"branch.commits[].subject"}}, nil
+	return branchAnswer{Branch: report.Branch(branch), Untrusted: branchUntrusted()}, nil
+}
+
+// branchUntrusted are the fields of the branch that others chose: a commit's
+// subject, and every name of a branch or a remote, which a collaborator who
+// pushed a branch or the remote a clone came from chose, with the commands
+// that name them.
+func branchUntrusted() []string {
+	return []string{
+		"branch.name", "branch.base", "branch.base_remote", "branch.push_remote", "branch.upstream",
+		"branch.rebasing", "branch.issue_link", "branch.finish_commands[]", "branch.commits[].subject",
+	}
 }
 
 // reviewRead reads the checked-out branch's pull request and, while it is
@@ -104,8 +115,10 @@ func (t tools) branchRead(ctx context.Context, _ noInput) (branchAnswer, error) 
 // unknown: that is the store's to say, which workflow mcp never reads.
 func (t tools) reviewRead(ctx context.Context, _ noInput) (reviewAnswer, error) {
 	answer := reviewAnswer{Untrusted: []string{
-		"review.pull.title", "review.pull.url", "review.ci.checks[].name", "review.ci.checks[].reason",
-		"review.ci.checks[].stage", "review.ci.checks[].url",
+		"review.pull.title", "review.pull.url", "review.ci.checks[].id", "review.ci.checks[].name",
+		"review.ci.checks[].reason", "review.ci.checks[].stage", "review.ci.checks[].url", "review.issue.key",
+		"review.issue.url", "review.finish_refusal", "review.ci_error.detail", "review.ci_error.fields[].detail",
+		"ci_error",
 	}}
 
 	if t.deps.Git.Branch == nil || t.deps.Forge.FindPullRequest == nil {

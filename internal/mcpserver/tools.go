@@ -144,7 +144,8 @@ var (
 // told is err as the client is told it: a tool's own refusal as it is, and
 // any other failure in the words report gives its class, which never carry a
 // host, a path or a credential, with the problem code a script would read on
-// the web.
+// the web. Those words can quote a service, as a forge's reason for turning
+// the token down, so they are marked as quoting others, untrusted.
 func told(err error) error {
 	if errors.Is(err, errRefused) {
 		return err
@@ -152,5 +153,6 @@ func told(err error) error {
 
 	fault, _ := report.Classify(err, report.SharedFaults().All())
 
-	return fmt.Errorf("%w: %s: %s", errToolFailed, fault.Code, fault.Detail)
+	return fmt.Errorf("%w: %s: %s", errToolFailed, fault.Code,
+		quoted("workflow's words, which may quote the tracker or the forge", fault.Detail))
 }
