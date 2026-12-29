@@ -243,8 +243,11 @@ working tree you may have cloned from anyone, so only your home file may set
 them. Any other file that sets one is refused when it loads, and so is the
 current directory's file outside a repository; where there is a keychain, a
 `jira.token_command` or `jira.token_env` there is ignored with a warning
-instead, as every source of the Jira token in a file is. The error names the file and the
-setting, for example `/repo/.workflow.json: invalid .workflow.json:
+instead, as every source of the Jira token in a file is. Where there is no
+keychain, a repository's file over your home file may not set what a post is
+sent with either, `messaging.webhook_url` or a Slack user token's secrets,
+since a post carries what your Jira says of an issue and a webhook's URL is
+never shown. The error names the file and the setting, for example `/repo/.workflow.json: invalid .workflow.json:
 jira.token_command: only the home directory's file may set it`, and the exit
 status is 3. Move the setting to `~/.workflow.json`; the repository's file still
 layers over it. See [Configuration: Where it looks, and what

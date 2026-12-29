@@ -143,9 +143,12 @@ func TestAnnounceWhenGreenDrawsItsLiveLineInASCIIUnderUIASCII(t *testing.T) {
 	gate := t.TempDir()
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: clitest.OpenPull("Add login"), StatusGate: gate})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
-	clitest.WriteFile(t, repo, waitingConfig(webhook(t, &posts)))
+	// The webhook is the home file's, since a repository's file over one may
+	// not name where a post is sent.
+	clitest.WriteFile(t, repo,
+		`{"forge":{"cli":true,"kind":"github","host":"github.com"},"timing":{"ci_interval":"10ms"}}`)
 	home := t.TempDir()
-	clitest.WriteFile(t, home, `{"ui": {"ascii": true}}`)
+	clitest.WriteFile(t, home, `{"ui": {"ascii": true}, "messaging": {"webhook_url": "`+webhook(t, &posts)+`"}}`)
 
 	terminal := newShownSoFar()
 	released := make(chan struct{})

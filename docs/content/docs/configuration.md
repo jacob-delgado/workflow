@@ -95,6 +95,15 @@ kept for the address in effect, so a repository that points Jira somewhere
 else reads the token kept for that address, never the one kept for your home
 file's.
 
+**Only your home file says where a post goes** where there is no keychain.
+A repository's file read over your home file that sets `messaging.webhook_url`
+or a Slack user token's secrets (`client_secret`, `refresh_token`,
+`access_token`) is refused when it loads, naming the file and each setting:
+a post carries what your Jira says of an issue, and a webhook's URL is never
+shown, so a repository could otherwise send it anywhere unseen. Set them in
+`~/.workflow.json`. With no home file, the repository's file is the whole
+configuration and may set them.
+
 **Only your home file may run a program or read the environment.** Three
 settings do: `jira.token_command` runs a program, `jira.token_env` reads an
 environment variable and sends what it holds to Jira, and `taskwarrior.program`
@@ -128,7 +137,8 @@ with no `jira.base_url` to keep it under is refused there, saving nothing. A cre
 and can be removed. `workflow config init` in a repository, over a home file,
 starts from the home file's settings — a question left blank keeps the home
 file's answer — and `--template` writes an empty layer rather than blanks that
-would hide them. `--global` writes the home file.
+would hide them. With no keychain there, it asks for no webhook, whose URL
+only the home file may then hold. `--global` writes the home file.
 
 The terminal's Settings reopens workflow to apply a save. While a write is in
 flight, or when reopening would lose something, such as a commit message being

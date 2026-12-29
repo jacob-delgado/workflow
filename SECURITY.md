@@ -90,8 +90,10 @@ In scope:
 - The configuration's trust boundary. A `.workflow.json` in a repository, or in
   the current directory outside one, may have come from anyone, so it may not
   set what runs a program or reads the environment (`jira.token_command`,
-  `jira.token_env`, `taskwarrior.program`) and inherits no home credential for
-  an address it moves; only `~/.workflow.json` may. Each file is read one
+  `jira.token_env`, `taskwarrior.program`), nor, over a home file where no
+  keychain keeps credentials, what a post is sent with (a webhook's URL or a
+  Slack user token's secrets), and inherits no home credential for an
+  address it moves; only `~/.workflow.json` may. Each file is read one
   way alone: a key an object names twice, or spells in another letter case
   than the configuration's, is refused, and so is text holding a control
   character a terminal would obey. Where there is a keychain, every
