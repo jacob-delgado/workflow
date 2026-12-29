@@ -6,8 +6,6 @@ package wiring
 import (
 	"context"
 	"fmt"
-
-	"github.com/jacob-delgado/workflow/internal/config"
 )
 
 // onceConnected caches a connection once it succeeds, and retries after a
@@ -49,19 +47,20 @@ func onceConnected[T any](connect func(context.Context) (T, error)) func(context
 	}
 }
 
-// connectedWith caches a connection made with the settings in effect, and makes
-// a new one once they change — a token, host or kind saved in the web's
-// Settings reaches the next call rather than the next start. Like
-// onceConnected, it retries after a failure rather than remembering it, and
-// lets an asker stop waiting on another's connect when its context ends.
-func connectedWith[T any](
-	current func() config.Forge, connect func(context.Context, config.Forge) (T, error),
+// connectedWith caches a connection made under the edition of the settings in
+// effect, and makes a new one once another is — a token, host or kind saved
+// in the web's Settings, or a token a save kept in the keychain, reaches the
+// next call rather than the next start. Like onceConnected, it retries after
+// a failure rather than remembering it, and lets an asker stop waiting on
+// another's connect when its context ends.
+func connectedWith[T any, E comparable](
+	current func() E, connect func(context.Context, E) (T, error),
 ) func(context.Context) (T, error) {
 	var (
 		turn      = newConnecting()
 		cached    T
 		ok        bool
-		cachedFor config.Forge
+		cachedFor E
 	)
 
 	return func(ctx context.Context) (T, error) {
@@ -73,12 +72,12 @@ func connectedWith[T any](
 		}
 		defer turn.give()
 
-		settings := current()
-		if ok && settings == cachedFor {
+		edition := current()
+		if ok && edition == cachedFor {
 			return cached, nil
 		}
 
-		connection, err := connect(ctx, settings)
+		connection, err := connect(ctx, edition)
 		if err != nil {
 			var none T
 
@@ -87,7 +86,7 @@ func connectedWith[T any](
 			return none, err
 		}
 
-		cached, cachedFor, ok = connection, settings, true
+		cached, cachedFor, ok = connection, edition, true
 
 		return cached, nil
 	}
