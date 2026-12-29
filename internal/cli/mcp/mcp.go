@@ -46,19 +46,22 @@ func NewCmd() *cobra.Command {
 			"on standard output, which carries the protocol and nothing else. It ends,\n" +
 			"exit 0, once standard input ends and every write it began has landed.\n\n" +
 			"Its tools read the issue tracker, the branch, its pull request and CI, the\n" +
-			"review queue and the Summary, each in the shapes workflow --json prints. A\n" +
-			"write is offered only up to --tier: read offers none, local adds starting\n" +
-			"work on an issue, and notify adds the writes others are told of, a comment,\n" +
-			"a status change, an assignee, logged work and opening the pull request.\n" +
-			"An announcement, a Summary post and a merge are never made: from local up,\n" +
-			"their tools park each for you, to approve or reject with workflow approve or\n" +
-			"reject, or on the web page, and nothing parks where the store keeps nothing.\n" +
-			"Under --dry-run each write says what it would do and does none.\n\n" +
+			"review queue, the Summary and, where confluence.base_url is set, Confluence,\n" +
+			"each in the shapes workflow --json prints. A write is offered only up to\n" +
+			"--tier: read offers none, local adds starting work on an issue, and notify\n" +
+			"adds the writes others are told of, a comment, a status change, an\n" +
+			"assignee, logged work and opening the pull request. An announcement, a\n" +
+			"Summary post and a merge are never made: from local up, their tools park\n" +
+			"each for you, to approve or reject with workflow approve or reject, or on\n" +
+			"the web page, and nothing parks where the store keeps nothing. Under\n" +
+			"--dry-run each write says what it would do and does none.\n\n" +
 			"A write reaches a Jira issue only of a project --project names, or of\n" +
 			"jira.project where it names none, and a forge issue only with\n" +
 			"--forge-issues, which on a public repository anyone reads, so an\n" +
 			"instruction planted in what the agent reads cannot have it copy that\n" +
-			"into an issue anywhere else.",
+			"into an issue anywhere else. With Confluence set, such an instruction can\n" +
+			"still have it copy a page only you may read into an issue of a project\n" +
+			"--project allows, where people who cannot read the page will.",
 		Example: cmdkit.Examples(
 			`claude mcp add workflow -- workflow mcp                  # reads only, in Claude Code`,
 			`claude mcp add workflow -- workflow mcp --tier notify    # and the writes others are told of`,
@@ -107,7 +110,8 @@ func run(cmd *cobra.Command, grantName string, named bounds) error {
 	defer conn.CloseLog()
 
 	return mcpserver.Serve(cmd.Context(), cmdkit.InputOf(cmd), cmd.OutOrStdout(), mcpserver.Deps{
-		Jira: conn.Deps.Jira, Git: conn.Deps.Git, Forge: conn.Deps.Forge, Tasks: conn.Deps.Tasks,
+		Jira: conn.Deps.Jira, Git: conn.Deps.Git, Forge: conn.Deps.Forge, Confluence: conn.Confluence,
+		Tasks:  conn.Deps.Tasks,
 		Config: conn.Config, Now: time.Now, Grant: grant, DryRun: cmdkit.DryRunRequested(cmd),
 		Version: buildinfo.Current(), Projects: writableProjects(named.projects, conn.Config.Jira.Project),
 		ForgeIssues: named.forgeIssues, Record: conn.Auditing(cmdkit.NotesOf(cmd)), Parking: conn.Deps.Store.Parking,

@@ -247,6 +247,7 @@ linters:
             - github.com/jacob-delgado/workflow/internal/api
             - github.com/jacob-delgado/workflow/internal/approval
             - github.com/jacob-delgado/workflow/internal/config
+            - github.com/jacob-delgado/workflow/internal/confluence
             - github.com/jacob-delgado/workflow/internal/convention
             - github.com/jacob-delgado/workflow/internal/forge
             - github.com/jacob-delgado/workflow/internal/gitrepo

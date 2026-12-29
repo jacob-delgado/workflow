@@ -17,20 +17,23 @@ on standard output, which carries the protocol and nothing else. It ends,
 exit 0, once standard input ends and every write it began has landed.
 
 Its tools read the issue tracker, the branch, its pull request and CI, the
-review queue and the Summary, each in the shapes workflow --json prints. A
-write is offered only up to --tier: read offers none, local adds starting
-work on an issue, and notify adds the writes others are told of, a comment,
-a status change, an assignee, logged work and opening the pull request.
-An announcement, a Summary post and a merge are never made: from local up,
-their tools park each for you, to approve or reject with workflow approve or
-reject, or on the web page, and nothing parks where the store keeps nothing.
-Under --dry-run each write says what it would do and does none.
+review queue, the Summary and, where confluence.base_url is set, Confluence,
+each in the shapes workflow --json prints. A write is offered only up to
+--tier: read offers none, local adds starting work on an issue, and notify
+adds the writes others are told of, a comment, a status change, an
+assignee, logged work and opening the pull request. An announcement, a
+Summary post and a merge are never made: from local up, their tools park
+each for you, to approve or reject with workflow approve or reject, or on
+the web page, and nothing parks where the store keeps nothing. Under
+--dry-run each write says what it would do and does none.
 
 A write reaches a Jira issue only of a project --project names, or of
 jira.project where it names none, and a forge issue only with
 --forge-issues, which on a public repository anyone reads, so an
 instruction planted in what the agent reads cannot have it copy that
-into an issue anywhere else.
+into an issue anywhere else. With Confluence set, such an instruction can
+still have it copy a page only you may read into an issue of a project
+--project allows, where people who cannot read the page will.
 
 ```
 workflow mcp [flags]
