@@ -2403,8 +2403,9 @@ paths:
       description: >-
         Adds a task the way `task add` does: a description with attributes such
         as project:web or due:friday among its words. Answers the pending list
-        after the write. Refused with 422 when the line is empty, Taskwarrior
-        is not available, or Taskwarrior refuses the line, with its own words.
+        after the write. Refused with 422 when the line is empty or would
+        change Taskwarrior's configuration (see TaskLine), Taskwarrior is not
+        available, or Taskwarrior refuses the line, with its own words.
       tags: [tasks]
       requestBody:
         required: true
@@ -2421,8 +2422,9 @@ paths:
                 $ref: "#/components/schemas/TaskList"
         "422":
           description: >-
-            The line is empty, Taskwarrior is not available, or it refused the
-            line; nothing was added.
+            The line is empty or would change Taskwarrior's configuration,
+            Taskwarrior is not available, or it refused the line; nothing was
+            added.
           content:
             application/problem+json:
               schema: {$ref: "#/components/schemas/Problem"}
@@ -2685,6 +2687,7 @@ paths:
         +tag, or new words for its description — whatever context Taskwarrior
         has active. Answers the pending list after the write. Refused with 409
         when Taskwarrior changes nothing, and 422 when the line is empty or
+        would change Taskwarrior's configuration (see TaskLine), or
         Taskwarrior is not available or refuses the line, with its own words.
       tags: [tasks]
       parameters:
@@ -2710,7 +2713,9 @@ paths:
             application/problem+json:
               schema: {$ref: "#/components/schemas/Problem"}
         "422":
-          description: The line is empty, or Taskwarrior is not available or refused the change.
+          description: >-
+            The line is empty or would change Taskwarrior's configuration, or
+            Taskwarrior is not available or refused the change.
           content:
             application/problem+json:
               schema: {$ref: "#/components/schemas/Problem"}
@@ -4127,7 +4132,11 @@ components:
       type: object
       description: >-
         A line in Taskwarrior's own grammar: words, with attributes such as
-        project:web, due:friday or +tag among them.
+        project:web, due:friday or +tag among them. A word before any `--`
+        that starts rc. or rc:, in any case, which Taskwarrior would read as a
+        change to its configuration (another taskrc, its hooks, where its data
+        lives), is refused with 422 and nothing runs; after `--` it stays a
+        word.
       required: [line]
       properties:
         line:

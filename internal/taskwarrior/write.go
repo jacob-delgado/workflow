@@ -25,7 +25,11 @@ var revertedOperationsLine = regexp.MustCompile(`^The following (\d+) operations
 // Add creates a task from line, in Taskwarrior's own grammar, and returns the
 // new task's uuid.
 func (c Client) Add(ctx context.Context, line string) (string, error) {
-	words := strings.Fields(line)
+	words, err := grammarWords(line)
+	if err != nil {
+		return "", err
+	}
+
 	if len(words) == 0 {
 		return "", fmt.Errorf("%w: nothing to add", ErrRefused)
 	}
@@ -68,7 +72,43 @@ func (c Client) Annotate(ctx context.Context, uuid, text string) error {
 // Modify changes the task uuid names by line, in Taskwarrior's own grammar,
 // whatever the active context hides.
 func (c Client) Modify(ctx context.Context, uuid, line string) error {
-	return c.change(ctx, uuid, append([]string{"modify"}, strings.Fields(line)...)...)
+	words, err := grammarWords(line)
+	if err != nil {
+		return err
+	}
+
+	return c.change(ctx, uuid, append([]string{"modify"}, words...)...)
+}
+
+// grammarWords splits a line in Taskwarrior's own grammar into the words
+// handed to it, refusing one before any -- that Taskwarrior would read as a
+// change to its configuration: rc: names another taskrc, and rc.<name> sets
+// any setting, the hooks it runs and where its data lives among them. What
+// Taskwarrior reads and runs is the taskrc's to say, never a line's; after
+// --, every word is a word, so -- keeps one that only looks like an override.
+func grammarWords(line string) ([]string, error) {
+	words := strings.Fields(line)
+
+	for _, word := range words {
+		if word == "--" {
+			break
+		}
+
+		if overridesConfiguration(word) {
+			return nil, fmt.Errorf("%w: %q would change Taskwarrior's configuration; put -- before it to keep it a word",
+				ErrRefused, word)
+		}
+	}
+
+	return words, nil
+}
+
+// overridesConfiguration reports a word Taskwarrior reads as a change to its
+// configuration, in any case.
+func overridesConfiguration(word string) bool {
+	lower := strings.ToLower(word)
+
+	return strings.HasPrefix(lower, "rc.") || strings.HasPrefix(lower, "rc:")
 }
 
 // Undo reverts Taskwarrior's last change and says how many operations that

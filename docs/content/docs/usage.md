@@ -802,8 +802,12 @@ value therefore cannot hold a space — `project:"my web"` is two words, quotes
 and all — and an apostrophe, as in `don't`, needs no quoting. Words after `--`
 stay words, which is how the track line keeps a summary such as
 "Fix due:tomorrow" in the description rather than setting a due date; an
-annotation is taken as words throughout. A line Taskwarrior refuses stays open
-under its reason, to fix and send again.
+annotation is taken as words throughout. A word before any `--` that starts
+`rc.` or `rc:`, in any case, is refused before Taskwarrior runs: Taskwarrior
+would read it as a change to its configuration, such as another taskrc or
+hooks directory, and what it reads and runs is your taskrc's to say. Put `--`
+before such a word, as in `-- ship rc.2`, to keep it in the description. A
+line Taskwarrior refuses stays open under its reason, to fix and send again.
 
 **The Tasks pane** lists your pending tasks in Taskwarrior's active context,
 most urgent first: those for an issue the Issues pane lists, then the rest
