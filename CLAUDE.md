@@ -36,6 +36,7 @@ internal/cli/clitest/ running the command line for a test in a world of its own,
 internal/cli/status/  workflow status: where the work stands, gathered from each service and printed
 internal/cli/issues/  the commands over the issue tracker: issues and issue read, transition, assign, worklog and comment write
 internal/cli/pr/      the pull or merge request's flow: workflow pr, and workflow announce, which tells the team
+internal/cli/wiki/    workflow confluence: search Confluence by CQL, and read a page as text
 internal/cli/mcp/     workflow mcp: the tools served to a coding agent, wired to where it runs and held to its tier
 internal/cli/secret/  workflow secret: keeping a credential in the keychain, and removing it
 internal/cli/audit/   workflow audit: the writes the command line, the web and MCP recorded, newest first

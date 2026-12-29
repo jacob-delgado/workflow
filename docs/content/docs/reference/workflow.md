@@ -153,6 +153,7 @@ workflow [flags]
 * [workflow comment](../workflow_comment/)	 - Comment on an issue, in Jira or on the forge, with the text on standard input
 * [workflow completion](../workflow_completion/)	 - Generate the autocompletion script for the specified shell
 * [workflow config](../workflow_config/)	 - Create and inspect the configuration file
+* [workflow confluence](../workflow_confluence/)	 - Read Confluence: search it by CQL, or read a page as text
 * [workflow db-clean](../workflow_db-clean/)	 - Remove workflow's local data, the databases it keeps between sessions
 * [workflow doctor](../workflow_doctor/)	 - Report the repository, tooling, and configuration in effect
 * [workflow finish](../workflow_finish/)	 - Finish a merged branch: switch to its base, catch the base up, and delete the branch

@@ -15,6 +15,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/cli/pr"
 	"github.com/jacob-delgado/workflow/internal/cli/secret"
 	"github.com/jacob-delgado/workflow/internal/config"
+	"github.com/jacob-delgado/workflow/internal/confluence"
 	"github.com/jacob-delgado/workflow/internal/forge"
 	"github.com/jacob-delgado/workflow/internal/gitrepo"
 	"github.com/jacob-delgado/workflow/internal/jira"
@@ -122,6 +123,8 @@ func configurationErrors() []error {
 		cmdkit.ErrMessagingNotConfigured, errLoginNeedsConfig, errLoginOverWebhook, errLoginNotSlack,
 		issues.ErrWorklogNeedsJira, secret.ErrNoAddress, secret.ErrRepositoryAddress,
 		store.ErrNothingParks, parked.ErrParkingUnavailable, parked.ErrCannotRunHere,
+		confluence.ErrNotConfigured, confluence.ErrNoCredential, confluence.ErrBadAddress,
+		confluence.ErrUnauthorized, confluence.ErrForbidden,
 		slackauth.ErrRefreshRefused, slackauth.ErrExchangeRefused, slackauth.ErrNotAUserToken, slackauth.ErrAppOverridden,
 	}, config.KeyRefusals()...)
 }

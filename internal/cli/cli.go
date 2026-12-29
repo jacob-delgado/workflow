@@ -28,6 +28,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/cli/pr"
 	"github.com/jacob-delgado/workflow/internal/cli/secret"
 	"github.com/jacob-delgado/workflow/internal/cli/status"
+	"github.com/jacob-delgado/workflow/internal/cli/wiki"
 	"github.com/jacob-delgado/workflow/internal/config"
 	"github.com/jacob-delgado/workflow/internal/lifetime"
 	"github.com/jacob-delgado/workflow/internal/seams"
@@ -455,7 +456,7 @@ func openInterface(ctx context.Context, run RunInterface, input interfaceInput) 
 func subcommands(prompt cmdkit.Prompt) []*cobra.Command {
 	return []*cobra.Command{
 		newConfigCmd(prompt), doctor.NewCmd(prompt), status.NewCmd(prompt), newSummaryCmd(prompt), newReviewsCmd(),
-		newRepositoriesCmd(), issues.NewIssuesCmd(), issues.NewIssueCmd(),
+		newRepositoriesCmd(), issues.NewIssuesCmd(), issues.NewIssueCmd(), wiki.NewCmd(),
 		newBranchCmd(prompt), pr.NewCmd(prompt), newFinishCmd(prompt), pr.NewAnnounceCmd(prompt),
 		issues.NewCommentCmd(prompt), issues.NewTransitionCmd(prompt), issues.NewAssignCmd(prompt),
 		issues.NewWorklogCmd(prompt),
