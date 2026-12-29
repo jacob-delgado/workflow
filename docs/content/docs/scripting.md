@@ -9,8 +9,9 @@ The steps of the loop that a script or a shell prompt wants also run as
 commands, without the interface: `status`, `reviews`, `repositories`,
 `summary`, `issues`, `issue`, `branch`, `pr`, `finish`, `announce`, `comment`,
 `transition`, `assign` and `worklog`, beside `doctor`, `config`, `slack login`,
-`secret` and `db-clean`; `mcp`, which serves the same reads and writes to a
-coding agent over the Model Context Protocol; and `agents`, the help topic a
+`secret`, `db-clean` and `audit`, which lists the writes made; `mcp`, which
+serves the same reads and writes to a coding agent over the Model Context
+Protocol; and `agents`, the help topic a
 coding agent reads first, which `workflow help agents` prints. This page is what a script
 can rely on from them — the exit status, which stream carries what, the JSON shapes, and the
 flags that make a write safe to run unattended. Every command and flag is
@@ -38,6 +39,7 @@ git log -1 --format=%B | workflow comment PROJ-7 --yes   # the text on stdin, ne
 workflow transition PROJ-7 "In Review" --yes   # move it, unattended
 workflow assign PROJ-7 bo --yes        # hand it to bo
 workflow worklog PROJ-7 2h --comment "pairing" --yes   # log the time spent on it
+workflow audit --since 168h            # the writes made over the last week, newest first
 workflow --request-log requests.log doctor --online   # a bug report's evidence
 workflow -q branch PROJ-7 --yes        # only warnings and errors on stderr
 workflow --log-format json reviews 2>log.jsonl   # what it says, as JSON, a line an entry
@@ -149,6 +151,7 @@ gets the report as always.
 | `secret remove` | | the dry-run line, "Nothing removed.", "KEYCHAIN (ITEM) holds no KIND for ADDRESS (…) now", whether it held one or not |
 | `agents` | the guide for a coding agent, from `workflow help agents` or `workflow agents --help` | |
 | `mcp` | the Model Context Protocol's messages and nothing else, until standard input ends, when it exits 0 once every write it began has landed | the warnings any command gives of a credential, and the error it ends with: a configuration that does not parse exits 3 before anything is served |
+| `audit` | one line per write recorded, the newest first — when, done, failed or refused, `WRITE (TIER)`, the surface and who asked there, what it was made to and the repository — or the JSON | "No writes recorded since …" |
 | `db-clean` | the store's directory and each database file in it | the warning before `--all` removes `kept.db`, the dry-run line, "Nothing to remove.", "Nothing removed.", "Removed …" |
 | `workflow --web` | | the address it serves on, and with `--socket` where its socket is; with no configuration file, the ways to set one up (Settings, `workflow config init`); why the configuration did not load cleanly, and the cause of each failure it answers as `internal`, credentials masked |
 
@@ -213,7 +216,7 @@ answering them.
 ## JSON
 
 `--json`, or `-j`, is on the reads: `status`, `reviews`, `repositories`, `summary`,
-`issues`, `issue` and `doctor`; and on `pr`, for what it opened. `config show` prints JSON always. None of them carries a credential: `config show` masks
+`issues`, `issue`, `audit` and `doctor`; and on `pr`, for what it opened. `config show` prints JSON always. None of them carries a credential: `config show` masks
 each to its last four characters, and the others never print one.
 
 `workflow status --json` prints one object:
@@ -463,6 +466,32 @@ forge it cannot name — no repository remote, or a host other than
 this machine, or that carries a login, and a `forge.kind` that names neither
 forge, are refused when the file loads, so they fail the configuration and
 nothing is checked.
+
+`workflow audit --json` prints one object: `since`, the moment the list
+reaches back to, and `writes`, the newest first, each with `at` (RFC 3339, in
+UTC), `repository`, `surface` (`cli`, `web` or `mcp`), `actor` (on the web
+`owner` or `agent session NAME`, over MCP the client's name, empty on the
+command line), `write`, as the reference's `Tier:` lines name it, its `tier`,
+`subject` (an issue key, a branch, an API path or a channel, or empty) and
+`outcome` (`done`, `failed` or `refused`):
+
+```json
+{
+  "since": "2026-12-28T14:00:00Z",
+  "writes": [
+    {
+      "at": "2026-12-29T13:12:40Z",
+      "repository": "github.com/acme/api",
+      "surface": "mcp",
+      "actor": "claude-code",
+      "write": "addComment",
+      "tier": "notify",
+      "subject": "PROJ-7",
+      "outcome": "done"
+    }
+  ]
+}
+```
 
 `workflow config show` prints the configuration file's own shape, as
 [Configuration]({{< relref "/docs/configuration" >}}) describes it.

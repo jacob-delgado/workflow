@@ -265,7 +265,8 @@ address and the keychain alike. A way past an agent session's tier through
 the API, but by what the repository it can write runs, is a security bug.
 
 workflow records each write the command line, `--web` and `workflow mcp` make
-in `audit.db`; the terminal interface's are yours, and not recorded. A program that runs as you can edit or remove that
+in `audit.db`, which `workflow audit` lists; the terminal interface's are
+yours, and not recorded. A program that runs as you can edit or remove that
 file as you can, so it is a record of what was asked, not a proof of what was
 not.
 

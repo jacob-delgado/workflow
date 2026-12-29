@@ -91,6 +91,18 @@ names no sentinel of its own. Its tests drive the command through
 their own, as status's do; what each tool answers is `internal/mcpserver`'s
 to test.
 
+`workflow audit` lives as `internal/cli/audit` from the start: the command
+and the line and the JSON it prints of the writes the store's audit
+recorded. It reads the store's directory through `cmdkit.Environment` alone,
+never a configuration or a repository, so it lists every repository's
+writes. `cli.go` registers its one export, `audit.NewCmd`. Each write it
+lists was recorded through `cmdkit.Connection.Recorder` (`cmdkit/writes.go`)
+by the command that made it, after the write returned and never for one
+declined or under `--dry-run`; a command that adds a write records it there
+too, and names it in its annotations (`cmdkit.Makes`), which
+`TestEveryWriteCommandNamesAKnownWrite` holds every command to. Its tests
+live beside it, with a `TestMain` of their own, as secret's do.
+
 ## What a command prints
 
 - **stdout is the artifact**, and nothing else. It is written through
