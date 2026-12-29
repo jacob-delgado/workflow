@@ -323,6 +323,48 @@ func TestRedactURL(t *testing.T) {
 			raw:  "://not a url",
 			want: "://not a url",
 		},
+		"a password net/url refuses for a caret is masked": {
+			raw:  "https://user:pa^ss@git.example.com/o/r.git",
+			want: "https://xxxxx@git.example.com/o/r.git",
+		},
+		"a password net/url refuses for a brace is masked": {
+			raw:  "https://oauth2:token-abc{def@gitlab.example.com/o/r.git",
+			want: "https://xxxxx@gitlab.example.com/o/r.git",
+		},
+		"a password with a percent sign that escapes nothing is masked": {
+			raw:  "https://user:p%zz@git.example.com/o/r",
+			want: "https://xxxxx@git.example.com/o/r",
+		},
+		"a password beside a port net/url refuses is masked": {
+			raw:  "https://user:pass@git.example.com:44x/o/r",
+			want: "https://xxxxx@git.example.com:44x/o/r",
+		},
+		"an address with no scheme net/url refuses is left alone": {
+			raw:  "git@git.example.com:o/r.git",
+			want: "git@git.example.com:o/r.git",
+		},
+		// git and curl take any number of slashes after the scheme and send
+		// alice's password, where net/url reads her userinfo as the path.
+		"a password after three slashes is masked": {
+			raw:  "https:///alice:sekret@git.example.com/o/r.git",
+			want: "https:///xxxxx@git.example.com/o/r.git",
+		},
+		"a password after one slash and no path is masked": {
+			raw:  "https:/alice:sekret@git.example.com",
+			want: "https:/xxxxx@git.example.com",
+		},
+		"an @ in the path after three slashes is left alone": {
+			raw:  "https:///git.example.com/o/r@v1",
+			want: "https:///git.example.com/o/r@v1",
+		},
+		"an address with no slash after its scheme is left alone": {
+			raw:  "mailto:alice@example.com",
+			want: "mailto:alice@example.com",
+		},
+		"a relative address is left alone": {
+			raw:  "o/r@v1",
+			want: "o/r@v1",
+		},
 	}
 
 	for name, tt := range cases {

@@ -144,6 +144,45 @@ func TestDoctorNamesTheForgeAndItsAPI(t *testing.T) {
 	}
 }
 
+func TestDoctorMasksAPasswordInARemoteNetURLMisreads(t *testing.T) {
+	t.Parallel()
+
+	remotes := map[string]struct {
+		remote string
+		shown  string
+	}{
+		// Git sends a caret in a password as it is; net/url refuses it.
+		"a caret net/url refuses": {
+			remote: "https://alice:se^kret@github.com/owner/repo.git",
+			shown:  "https://xxxxx@github.com/owner/repo.git",
+		},
+		// Git sends alice's password; net/url reads it as the path.
+		"three slashes after the scheme": {
+			remote: "https:///alice:se^kret@github.com/owner/repo.git",
+			shown:  "https:///xxxxx@github.com/owner/repo.git",
+		},
+	}
+
+	for name, tt := range remotes {
+		for _, format := range [][]string{{"doctor"}, {"doctor", "--json"}} {
+			t.Run(name+"/"+strings.Join(format, " "), func(t *testing.T) {
+				t.Parallel()
+
+				// Arrange
+				dir := clitest.RepoWithRemote(t, tt.remote)
+
+				// Act
+				output, _ := clitest.Run(t, dir, format...)
+
+				// Assert
+				if strings.Contains(output, "se^kret") || !strings.Contains(output, tt.shown) {
+					t.Errorf("doctor printed the remote's password, or not %q:\n%s", tt.shown, output)
+				}
+			})
+		}
+	}
+}
+
 func TestDoctorSaysWhenThereIsNoRemote(t *testing.T) {
 	t.Parallel()
 
