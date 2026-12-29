@@ -513,10 +513,17 @@ in to another Jira than jira.base_url`. `workflow doctor --online` names the
 source as `jira-cli's keyring item`, `jira-cli's JIRA_API_TOKEN environment
 variable` or `jira-cli's machine in ~/.netrc`, never the token.
 
-Offline, `workflow doctor` and the terminal's status read nothing of
-jira-cli's, so where there is no keychain and no source of workflow's own is
-set they still name `jira.token` missing; `workflow doctor --online` is the
-check that asks.
+`workflow doctor` judges the configuration by the token every command would
+send. Where there is no keychain and no source of workflow's own is set, it
+looks for jira-cli's offline too, reading only jira-cli's configuration,
+`$JIRA_API_TOKEN` and the `.netrc`, so `jira.token` is named missing only
+where none would be sent, and the Jira line names jira-cli's sign-in. Under a
+keychain it reads no item offline, so it names the sign-in workflow's own
+item would use; `workflow doctor --online` reads the keychain and names the
+one sent, jira-cli's where it stands in. The terminal's status line reads
+nothing of jira-cli's: where there is no keychain and no source of
+workflow's own is set, it names `jira.token` missing even where jira-cli's
+token is sent.
 
 The Jira token is found the first time a command needs Jira, so one that never
 reaches it, such as `workflow reviews`, never runs its token command or reads
