@@ -80,7 +80,7 @@ func (f settingsForm) settings() []setting {
 	return slices.Concat(jiraSettings(f.noun, f.values(), f.value), confluenceSettings(f.values(), f.value),
 		messagingSettings(), forgeSettings(), commitSettings(), branchSettings(f.value),
 		pullRequestSettings(f.noun), storeAndTaskwarriorSettings(), timingSettings(), terminalSettings(),
-		keyboardSettings(f.actions))
+		keyboardSettings(f.actions), hereSettings(f.key, f.values()))
 }
 
 // tokenHint says where a service's token comes from, by the section that

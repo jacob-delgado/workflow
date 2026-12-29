@@ -1143,6 +1143,18 @@ its last does, and `esc` leaves it keeping nothing. `space` turns a setting on
 or off on its row, and `←` and `→` move a choice there; `ctrl+s` on the rows
 saves every edit together.
 
+Every part but the last is your home file's top level, which applies
+everywhere. Last, in a repository with a remote, comes **This repository**,
+under the key of that repository's section of the file, as
+`This repository — github.com/acme/api`
+([Configuration]({{< relref "/docs/configuration#one-file-and-a-section-per-repository" >}})):
+its Jira project, review status, channel, webhook and commit scope, each
+empty to take the setting everywhere, which the row's hint names, and the
+announcement and the forge's issues, each as everywhere, on or off with `←`
+and `→`. A save writes them into that section alone, dropping the section
+once nothing is left in it, and keeps every other section as the file holds
+it. Outside a repository with a remote there is no such part.
+
 Jira's views and headers and the branch prefixes are a row each, after them
 a row that adds one: `enter` there asks the new one's name and its value
 together (a view's JQL, a header's value, which is masked, a type's prefix),

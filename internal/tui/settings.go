@@ -48,8 +48,10 @@ type settingsForm struct {
 	// interface binds, which the fields are laid out with.
 	noun    string
 	actions []seams.KeyAction
-	fields  []setting
-	opened  int
+	// key is the section the rows of This repository edit; empty for none.
+	key    config.RepoKey
+	fields []setting
+	opened int
 	// read is the configuration as read, masked, in its JSON form, which a
 	// save sends back with the edits laid over it: read once, as the form
 	// opens, and told again by a removal that keeps the other edits.
@@ -96,7 +98,7 @@ func canEditSettings(deps Deps) bool {
 func (m Model) openSettings() (Model, tea.Cmd) {
 	m, opened := m.nextRound()
 	m.overlay = settingsForm{
-		noun: m.vocab.noun, opened: opened,
+		noun: m.vocab.noun, opened: opened, key: m.deps.Repositories.Here.RepositoryKey,
 		actions: KeyActions(m.vocab.noun, m.cfg.Messaging.Service(), nil),
 	}.laidOut()
 	read := m.deps.Settings.Read
@@ -132,10 +134,22 @@ func (msg settingsRead) apply(m Model) (Model, tea.Cmd) {
 	// round 0's.
 	values, err := seed(msg.cfg.Redacted(), msg.err)
 	form.read, _ = form.read.Answered(0, values, err)
+	form.key = spelledIn(msg.cfg, form.key)
 	form = form.laidOut()
 	form.path, form.shownPath, form.over = msg.cfg.Path, shownDir(m.deps, msg.cfg.Path), msg.over
 
 	return m.withAnswered(form), nil
+}
+
+// spelledIn is key as file spells its section, which a key matches whatever
+// the case of either, so the rows edit that section rather than add a second
+// the file would refuse; key as it is where file has no section for it.
+func spelledIn(file config.File, key config.RepoKey) config.RepoKey {
+	if spelled := file.For(key).Repository; spelled != "" {
+		return spelled
+	}
+
+	return key
 }
 
 // laidOut is the form with its rows laid out for what it holds, the cursor
@@ -151,6 +165,10 @@ func (f settingsForm) laidOut() settingsForm {
 func (f settingsForm) value(path string) any {
 	if edited, ok := f.edits[path]; ok {
 		return edited
+	}
+
+	if within, here := strings.CutPrefix(path, herePath); here {
+		return hereValue(sectionOf(f.values(), f.key), within)
 	}
 
 	return valueAt(f.values(), path)

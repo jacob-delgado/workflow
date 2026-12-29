@@ -110,7 +110,12 @@ section.
 the top level, naming both on stderr.
 
 A save writes the home file: Settings, the web's or the terminal's, writes the
-top level as you edit it, and keeps every section as the file holds it. A Jira
+top level as you edit it, and its **This repository** rows edit the section for
+the repository it works in, under the key the file spells it with — the Jira
+project and review status, the channel, the webhook, whether to announce once
+CI passes, the forge's issues and the commit scope, each left empty to take
+the top level's. A section left setting nothing is dropped; the rest of that
+section, and every other section, is kept as the file holds it. A Jira
 token you type where there is a keychain (macOS, or Linux with a Secret
 Service) goes to the keychain item for the Jira address, never into the file;
 a token typed with no address to keep it under, `jira.base_url` for Jira's and
