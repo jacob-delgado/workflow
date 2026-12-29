@@ -134,57 +134,80 @@ func TestWriteIgnoresTheKeychainWithJiraLeftOut(t *testing.T) {
 	}
 }
 
-func TestKeepRefusesAnEmptyToken(t *testing.T) {
+// keptNothing is an undo that notes it was called, taking nothing back.
+func keptNothing(undone *bool) setup.Undo {
+	return func() error {
+		*undone = true
+
+		return nil
+	}
+}
+
+func TestKeepSecretsRefusesAnEmptyToken(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
 	kept := &fakeKeychain{}
+	undone := false
 
 	// Act
-	_, err := setup.Keep(t.Context(), kept.store, config.Jira{BaseURL: jiraAddress})
+	err := setup.KeepSecrets(t.Context(), kept.store, keptNothing(&undone),
+		[]setup.Secret{setup.JiraSecret(config.Jira{BaseURL: jiraAddress})})
 
 	// Assert
-	if !errors.Is(err, setup.ErrNoToken) || kept.stored != "" {
-		t.Errorf("Keep = %v, keychain %q; want ErrNoToken and nothing stored", err, kept.stored)
+	if !errors.Is(err, setup.ErrNoToken) || kept.stored != "" || !undone {
+		t.Errorf("KeepSecrets = %v, keychain %q, undone %t; want ErrNoToken, nothing stored and the write taken "+
+			"back", err, kept.stored, undone)
 	}
 }
 
-func TestKeepWithoutAKeychainIsRefused(t *testing.T) {
+func TestKeepSecretsWithoutAKeychainIsRefused(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	settings := config.Jira{BaseURL: jiraAddress, Token: typedToken}
+	undone := false
+	secrets := []setup.Secret{setup.JiraSecret(config.Jira{BaseURL: jiraAddress, Token: typedToken})}
 
 	// Act
-	held, err := setup.Keep(t.Context(), nil, settings)
+	err := setup.KeepSecrets(t.Context(), nil, keptNothing(&undone), secrets)
 
 	// Assert
-	if !errors.Is(err, setup.ErrNoKeychain) || !reflect.DeepEqual(held, settings) {
-		t.Errorf("Keep = token kept in the settings %t, %v; want %v, the settings as they were",
-			held.Token == settings.Token, err, setup.ErrNoKeychain)
+	if !errors.Is(err, setup.ErrNoKeychain) || !undone {
+		t.Errorf("KeepSecrets = %v, undone %t; want %v and the write taken back", err, undone, setup.ErrNoKeychain)
 	}
 }
 
-func TestKeepKeepsTheTokenInTheItemForItsAddress(t *testing.T) {
+func TestKeepSecretsKeepsTheTokenInTheItemForItsAddress(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
 	kept := &fakeKeychain{}
+	undone := false
 	settings := config.Jira{BaseURL: "https://jira.other.example/", Token: typedToken, TokenCommand: "pass show jira"}
 
 	// Act
-	held, err := setup.Keep(t.Context(), kept.store, settings)
+	err := setup.KeepSecrets(t.Context(), kept.store, keptNothing(&undone), []setup.Secret{setup.JiraSecret(settings)})
 
 	// Assert
-	want := config.Jira{BaseURL: settings.BaseURL}
-	if err != nil || !reflect.DeepEqual(held, want) {
-		t.Errorf("Keep = a token %t, command %q, %v; want no source of the token left",
-			held.Token != "", held.TokenCommand, err)
+	if err != nil || undone || kept.service != "workflow-jira https://jira.other.example" || kept.stored != typedToken {
+		t.Errorf("KeepSecrets = %v, undone %t, the keychain kept %q under %q; want the token under the "+
+			"address's own item", err, undone, kept.stored, kept.service)
 	}
+}
 
-	if kept.service != "workflow-jira https://jira.other.example" || kept.stored != typedToken {
-		t.Errorf("the keychain kept %q under %q, want the token under the address's own item",
-			kept.stored, kept.service)
+func TestInKeychainLeavesNoSourceOfTheToken(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	settings := config.Jira{BaseURL: jiraAddress, Token: typedToken, TokenCommand: "pass show jira", TokenEnv: "JIRA"}
+
+	// Act
+	held := setup.InKeychain(settings)
+
+	// Assert
+	if want := (config.Jira{BaseURL: jiraAddress}); !reflect.DeepEqual(held, want) {
+		t.Errorf("InKeychain = a token %t, command %q, env %q; want no source of the token left",
+			held.Token != "", held.TokenCommand, held.TokenEnv)
 	}
 }
 
