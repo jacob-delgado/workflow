@@ -7040,3 +7040,90 @@ components:
         installed, no git user.email — so it was left out; or failed, when a
         source that is set up was asked and could not be read.
       enum: [read, not_set_up, failed]
+
+    ConfluenceKind:
+      type: string
+      description: >-
+        What a piece of Confluence content is: a page, a blog post, a comment,
+        an attachment, or other, for any type Confluence gives that is none of
+        those, such as a plugin's own content.
+      enum: [page, blogpost, comment, attachment, other]
+
+    ConfluencePageHit:
+      type: object
+      description: >-
+        A piece of content a Confluence search found. The shape `workflow
+        confluence search --json` and the MCP tool confluence_search answer
+        in; no --web operation serves it yet. Its title, space and address are
+        other people's text.
+      required: [id, kind, title, space_key, space_name, url, version]
+      properties:
+        id: {type: string, description: The number Confluence knows the content by.}
+        kind: {$ref: "#/components/schemas/ConfluenceKind"}
+        title: {type: string}
+        space_key: {type: string}
+        space_name: {type: string}
+        url:
+          type: string
+          description: >-
+            The content in Confluence's web interface, under confluence.base_url;
+            empty where Confluence gave no path under it.
+        version: {type: integer}
+        updated_at:
+          type: string
+          format: date-time
+          description: When its version was made; left out where Confluence gave no time.
+      additionalProperties: false
+
+    ConfluenceSearchPage:
+      type: object
+      description: >-
+        A page of what a CQL query found, the shape `workflow confluence search
+        --json` and the MCP tool confluence_search answer in; no --web
+        operation serves it yet.
+      required: [pages]
+      properties:
+        pages:
+          type: array
+          items: {$ref: "#/components/schemas/ConfluencePageHit"}
+        next:
+          type: string
+          x-omitempty: true
+          description: >-
+            The cursor of the page after this one, to ask for it with; left out
+            on the last page.
+      additionalProperties: false
+
+    ConfluencePage:
+      type: object
+      description: >-
+        A Confluence page or blog post as plain text, the shape `workflow
+        confluence page --json` and the MCP tool page_read answer in; no --web
+        operation serves it yet. Its title, space, address and text are other
+        people's.
+      required: [id, kind, title, space_key, space_name, url, version, text, cut]
+      properties:
+        id: {type: string}
+        kind: {$ref: "#/components/schemas/ConfluenceKind"}
+        title: {type: string}
+        space_key: {type: string}
+        space_name: {type: string}
+        url: {type: string, description: As ConfluencePageHit's.}
+        version: {type: integer}
+        updated_at:
+          type: string
+          format: date-time
+          description: When its version was made; left out where Confluence gave no time.
+        text:
+          type: string
+          description: >-
+            The page's storage format as plain text: headings marked with #,
+            lists indented, a table a line a row, a link as its text and its
+            address, a code macro in a fence, and a marker for an image or a
+            macro workflow does not know. At most 100000 characters.
+        cut:
+          type: boolean
+          description: >-
+            The text was cut: the page goes on past the bound, or its markup
+            could not be read on; the text's last line says which.
+      additionalProperties: false

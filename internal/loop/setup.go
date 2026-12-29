@@ -6,6 +6,7 @@ package loop
 import (
 	"errors"
 
+	"github.com/jacob-delgado/workflow/internal/confluence"
 	"github.com/jacob-delgado/workflow/internal/forge"
 	"github.com/jacob-delgado/workflow/internal/gitrepo"
 	"github.com/jacob-delgado/workflow/internal/jira"
@@ -71,6 +72,11 @@ func setUpCauses() []setUpCause {
 			"directory or switches to one, and workflow doctor names what it found."},
 		{taskwarrior.ErrNotConfigured, "Taskwarrior has never been run: run it once in a terminal so it creates " +
 			"its configuration; workflow doctor names the program."},
+		{confluence.ErrNoCredential, "Confluence has no token; keep it with `workflow secret set confluence`, " +
+			"or, where there is no keychain, set confluence.token, or check that confluence.token_command or " +
+			"confluence.token_env gives one — workflow doctor --online tests it"},
+		{confluence.ErrNotConfigured, "Confluence is not set up; set confluence.base_url to its address, " +
+			"then keep its token with `workflow secret set confluence`"},
 		{messaging.ErrNoCredential, "messaging has no credential; run workflow slack login to post to Slack " +
 			"with your user token, or keep a webhook with `workflow secret set webhook` and name it in " +
 			"messaging.webhook, or, where there is no keychain, set messaging.webhook_url (Settings on the web)"},

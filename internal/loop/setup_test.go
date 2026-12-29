@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jacob-delgado/workflow/internal/confluence"
 	"github.com/jacob-delgado/workflow/internal/forge"
 	"github.com/jacob-delgado/workflow/internal/gitrepo"
 	"github.com/jacob-delgado/workflow/internal/jira"
@@ -35,6 +36,8 @@ func TestEveryNotSetUpCauseSaysWhatToSet(t *testing.T) {
 		"another task program":    {cause: taskwarrior.ErrNotTaskwarrior, names: "taskwarrior.program"},
 		"a Taskwarrior never run": {cause: taskwarrior.ErrNotConfigured, names: "run it once"},
 		"no messaging credential": {cause: messaging.ErrNoCredential, names: "workflow slack login"},
+		"no Confluence token":     {cause: confluence.ErrNoCredential, names: "workflow secret set confluence"},
+		"no Confluence at all":    {cause: confluence.ErrNotConfigured, names: "confluence.base_url"},
 	}
 
 	for name, tt := range cases {

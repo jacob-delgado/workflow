@@ -147,6 +147,33 @@ func (e ChangeKind) Valid() bool {
 	}
 }
 
+// Defines values for ConfluenceKind.
+const (
+	ConfluenceKindAttachment ConfluenceKind = "attachment"
+	ConfluenceKindBlogpost   ConfluenceKind = "blogpost"
+	ConfluenceKindComment    ConfluenceKind = "comment"
+	ConfluenceKindOther      ConfluenceKind = "other"
+	ConfluenceKindPage       ConfluenceKind = "page"
+)
+
+// Valid indicates whether the value is a known member of the ConfluenceKind enum.
+func (e ConfluenceKind) Valid() bool {
+	switch e {
+	case ConfluenceKindAttachment:
+		return true
+	case ConfluenceKindBlogpost:
+		return true
+	case ConfluenceKindComment:
+		return true
+	case ConfluenceKindOther:
+		return true
+	case ConfluenceKindPage:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CredentialStore.
 const (
 	CredentialStoreFiles         CredentialStore = "files"
@@ -1757,6 +1784,58 @@ type ConfluenceConfig struct {
 
 	// TokenEnv An environment variable that holds the token, where there is no keychain. Held as token_command is.
 	TokenEnv *string `json:"token_env,omitempty"`
+}
+
+// ConfluenceKind What a piece of Confluence content is: a page, a blog post, a comment, an attachment, or other, for any type Confluence gives that is none of those, such as a plugin's own content.
+type ConfluenceKind string
+
+// ConfluencePage A Confluence page or blog post as plain text, the shape `workflow confluence page --json` and the MCP tool page_read answer in; no --web operation serves it yet. Its title, space, address and text are other people's.
+type ConfluencePage struct {
+	// Cut The text was cut: the page goes on past the bound, or its markup could not be read on; the text's last line says which.
+	Cut bool   `json:"cut"`
+	ID  string `json:"id"`
+
+	// Kind What a piece of Confluence content is: a page, a blog post, a comment, an attachment, or other, for any type Confluence gives that is none of those, such as a plugin's own content.
+	Kind      ConfluenceKind `json:"kind"`
+	SpaceKey  string         `json:"space_key"`
+	SpaceName string         `json:"space_name"`
+
+	// Text The page's storage format as plain text: headings marked with #, lists indented, a table a line a row, a link as its text and its address, a code macro in a fence, and a marker for an image or a macro workflow does not know. At most 100000 characters.
+	Text  string `json:"text"`
+	Title string `json:"title"`
+
+	// UpdatedAt When its version was made; left out where Confluence gave no time.
+	UpdatedAt *time.Time `json:"updated_at,omitempty"`
+
+	// URL As ConfluencePageHit's.
+	URL     string `json:"url"`
+	Version int    `json:"version"`
+}
+
+// ConfluencePageHit A piece of content a Confluence search found. The shape `workflow confluence search --json` and the MCP tool confluence_search answer in; no --web operation serves it yet. Its title, space and address are other people's text.
+type ConfluencePageHit struct {
+	// ID The number Confluence knows the content by.
+	ID string `json:"id"`
+
+	// Kind What a piece of Confluence content is: a page, a blog post, a comment, an attachment, or other, for any type Confluence gives that is none of those, such as a plugin's own content.
+	Kind      ConfluenceKind `json:"kind"`
+	SpaceKey  string         `json:"space_key"`
+	SpaceName string         `json:"space_name"`
+	Title     string         `json:"title"`
+
+	// UpdatedAt When its version was made; left out where Confluence gave no time.
+	UpdatedAt *time.Time `json:"updated_at,omitempty"`
+
+	// URL The content in Confluence's web interface, under confluence.base_url; empty where Confluence gave no path under it.
+	URL     string `json:"url"`
+	Version int    `json:"version"`
+}
+
+// ConfluenceSearchPage A page of what a CQL query found, the shape `workflow confluence search --json` and the MCP tool confluence_search answer in; no --web operation serves it yet.
+type ConfluenceSearchPage struct {
+	// Next The cursor of the page after this one, to ask for it with; left out on the last page.
+	Next  *string             `json:"next,omitempty"`
+	Pages []ConfluencePageHit `json:"pages"`
 }
 
 // CreateBranchRequest The issue to start work on by creating its branch.
