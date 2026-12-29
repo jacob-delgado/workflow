@@ -358,9 +358,9 @@ type Edit struct {
 // ErrChangedOnDisk, a credential the files read did not hold that would
 // land in a repository's file with ErrCredentialInRepository, and text a
 // load would refuse, a control character among it, with ErrInvalid; each
-// way nothing is written. A Jira or forge token typed is kept in the keychain
-// item for its address where KeepSecrets is wired, and refused with
-// ErrNoAddress where there is no address, and with ErrRepositoryAddress
+// way nothing is written. A Jira, Confluence or forge token typed is kept in
+// the keychain item for its address where KeepSecrets is wired, and refused
+// with ErrNoAddress where there is no address, and with ErrRepositoryAddress
 // where that address is not the home file's in a save to a repository's
 // file; Slack secrets typed are placed where PlaceSlackCredentials is; so
 // none lands in a file.

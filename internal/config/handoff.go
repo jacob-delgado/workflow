@@ -15,8 +15,9 @@ var ErrTokenNotKept = errors.New("the keychain did not keep the token typed; not
 
 // ErrNoAddress is a save's refusal, where a keychain keeps credentials: a
 // secret typed with no address to keep its item under, so nothing was
-// written. A Jira token needs jira.base_url, and a forge token a remote that
-// names its host or forge.host; the refusal names the key to set.
+// written. A Jira token needs jira.base_url, a Confluence token
+// confluence.base_url, and a forge token a remote that names its host or
+// forge.host; the refusal names the key to set.
 var ErrNoAddress = errors.New("a credential typed has no address to keep it under in the keychain, " +
 	"so nothing was saved")
 

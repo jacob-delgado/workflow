@@ -2081,11 +2081,12 @@ export type MessagingDestination = {
 };
 
 /**
- * The whole configuration file. On a read, the six secret fields and the Jira header values are masked; on a write, a masked or empty secret keeps the stored value, and null removes it.
+ * The whole configuration file. On a read, the seven secret fields and the Jira header values are masked; on a write, a masked or empty secret keeps the stored value, and null removes it.
  */
 export type Config = {
     version: string;
     jira: JiraConfig;
+    confluence: ConfluenceConfig;
     messaging: MessagingConfig;
     forge: ForgeConfig;
     ui: UiConfig;
@@ -2213,6 +2214,28 @@ export type JiraConfig = {
      * The status an issue moves to once its pull request is open, e.g. "In Review". Empty makes no offer.
      */
     review_status?: string;
+};
+
+/**
+ * The Confluence Data Center instance workflow reads pages from, with a personal access token of its own sent as Bearer to base_url alone. Optional: an empty base_url is no Confluence.
+ */
+export type ConfluenceConfig = {
+    /**
+     * The root of the instance, with its context path: an absolute https URL, or http to this machine, with no login, query or fragment.
+     */
+    base_url?: string;
+    /**
+     * Masked on read, or empty when none is stored; on write, empty or masked keeps the stored value and null removes it. Where a keychain keeps credentials, the token is the keychain item workflow-confluence <base_url> alone: a read shows none the file holds, and one typed is kept in that item, refused with 422 where base_url is empty.
+     */
+    token: string | null;
+    /**
+     * A program that prints the token, where there is no keychain. Held as Jira's token_command is: a save keeps it as the file holds it, and one carrying a value other than a read showed is refused 422.
+     */
+    token_command?: string;
+    /**
+     * An environment variable that holds the token, where there is no keychain. Held as token_command is.
+     */
+    token_env?: string;
 };
 
 export type MessagingConfig = {
@@ -3714,7 +3737,7 @@ export type UpdateConfigErrors = {
      */
     409: Problem;
     /**
-     * The configuration is invalid, or holds a ui.keys map the terminal interface would refuse to start on, or, saved to a repository's file, holds a credential the files it was read from do not hold (one typed into it, or one a read made before the files were removed holds) or a setting only the home directory's file may make (jira.token_command, jira.token_env, taskwarrior.program); or Slack refused the user token's secrets typed, the keychain could not be read, did not keep a token typed or would not store the Slack secrets typed, or another workflow was refreshing the Slack token; nothing was written.
+     * The configuration is invalid, or holds a ui.keys map the terminal interface would refuse to start on, or, saved to a repository's file, holds a credential the files it was read from do not hold (one typed into it, or one a read made before the files were removed holds) or a setting only the home directory's file may make (jira.token_command, jira.token_env, confluence.token_command, confluence.token_env, taskwarrior.program); or Slack refused the user token's secrets typed, the keychain could not be read, did not keep a token typed or would not store the Slack secrets typed, or another workflow was refreshing the Slack token; nothing was written.
      */
     422: Problem;
     /**

@@ -164,6 +164,25 @@ func TestConfigShowMasksTokens(t *testing.T) {
 	}
 }
 
+func TestConfigShowNeverPrintsTheConfluenceToken(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	dir := t.TempDir()
+
+	const secret = "confluence-test-token-not-real"
+
+	clitest.WriteFile(t, dir, `{"confluence": {"base_url": "https://wiki.example.com", "token": "`+secret+`"}}`)
+
+	// Act
+	output, err := clitest.Run(t, dir, "config", "show")
+
+	// Assert
+	if err != nil || strings.Contains(output, secret) || !strings.Contains(output, "https://wiki.example.com") {
+		t.Errorf("config show = %v, want confluence.base_url shown and its token masked:\n%s", err, output)
+	}
+}
+
 func TestHelpExplainsBothTokens(t *testing.T) {
 	t.Parallel()
 

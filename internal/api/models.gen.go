@@ -1716,10 +1716,13 @@ type CommitRequest struct {
 	Type string `json:"type"`
 }
 
-// Config The whole configuration file. On a read, the six secret fields and the Jira header values are masked; on a write, a masked or empty secret keeps the stored value, and null removes it.
+// Config The whole configuration file. On a read, the seven secret fields and the Jira header values are masked; on a write, a masked or empty secret keeps the stored value, and null removes it.
 type Config struct {
-	Branch      BranchConfig      `json:"branch"`
-	Commit      CommitConfig      `json:"commit"`
+	Branch BranchConfig `json:"branch"`
+	Commit CommitConfig `json:"commit"`
+
+	// Confluence The Confluence Data Center instance workflow reads pages from, with a personal access token of its own sent as Bearer to base_url alone. Optional: an empty base_url is no Confluence.
+	Confluence  ConfluenceConfig  `json:"confluence"`
 	Forge       ForgeConfig       `json:"forge"`
 	Issues      IssuesConfig      `json:"issues"`
 	Jira        JiraConfig        `json:"jira"`
@@ -1739,6 +1742,21 @@ type ConfiguredHooks struct {
 
 	// Runnable The hooks a run by hand can stand in for, git's own first in the order git documents them, then the configuration's own, sorted.
 	Runnable []string `json:"runnable"`
+}
+
+// ConfluenceConfig The Confluence Data Center instance workflow reads pages from, with a personal access token of its own sent as Bearer to base_url alone. Optional: an empty base_url is no Confluence.
+type ConfluenceConfig struct {
+	// BaseURL The root of the instance, with its context path: an absolute https URL, or http to this machine, with no login, query or fragment.
+	BaseURL *string `json:"base_url,omitempty"`
+
+	// Token Masked on read, or empty when none is stored; on write, empty or masked keeps the stored value and null removes it. Where a keychain keeps credentials, the token is the keychain item workflow-confluence <base_url> alone: a read shows none the file holds, and one typed is kept in that item, refused with 422 where base_url is empty.
+	Token *string `json:"token"`
+
+	// TokenCommand A program that prints the token, where there is no keychain. Held as Jira's token_command is: a save keeps it as the file holds it, and one carrying a value other than a read showed is refused 422.
+	TokenCommand *string `json:"token_command,omitempty"`
+
+	// TokenEnv An environment variable that holds the token, where there is no keychain. Held as token_command is.
+	TokenEnv *string `json:"token_env,omitempty"`
 }
 
 // CreateBranchRequest The issue to start work on by creating its branch.

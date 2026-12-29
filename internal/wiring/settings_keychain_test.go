@@ -73,6 +73,29 @@ func TestSettingsKeepsATypedJiraTokenInTheKeychainAlone(t *testing.T) {
 	}
 }
 
+func TestSettingsKeepsATypedConfluenceTokenInTheItemForItsAddress(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	const wiki = "https://wiki.example.com/confluence"
+
+	security := &fakeSecurity{}
+	path, deps := settingsUnder(t, `{"confluence": {"base_url": "`+wiki+`"}}`, onMacOS(security))
+	read, over, _ := deps.Settings.Read()
+	read.Confluence.Token = config.Secret(typedJiraToken)
+
+	// Act
+	_, _, err := deps.Settings.Save(t.Context(), read, nil, over)
+
+	// Assert
+	written, readErr := os.ReadFile(path)
+	if err != nil || readErr != nil || strings.Contains(string(written), typedJiraToken) ||
+		security.held() != typedJiraToken || !strings.Contains(security.line(), `"workflow-confluence `+wiki+`"`) {
+		t.Errorf("Save = %v; the file holds %q (%v), the keychain %q in %q; want the token in the item "+
+			"for %s alone", err, written, readErr, security.held(), security.line(), wiki)
+	}
+}
+
 func TestSettingsHandsTypedSlackSecretsToTheKeychain(t *testing.T) {
 	t.Parallel()
 

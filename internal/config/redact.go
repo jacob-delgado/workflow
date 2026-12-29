@@ -36,6 +36,8 @@ func (c Config) Redacted() Config {
 	redacted.Messaging.WebhookURL = redactSecret(c.Messaging.WebhookURL)
 	redacted.Jira.BaseURL = RedactURL(c.Jira.BaseURL)
 	redacted.Forge.Token = redactSecret(c.Forge.Token)
+	redacted.Confluence.Token = redactSecret(c.Confluence.Token)
+	redacted.Confluence.BaseURL = RedactURL(c.Confluence.BaseURL)
 
 	return redacted
 }
@@ -203,7 +205,7 @@ type credentialMask struct {
 func (c Config) credentialMasks() []credentialMask {
 	secrets := append([]Secret{
 		c.Jira.Token, c.Messaging.RefreshToken, c.Messaging.AccessToken,
-		c.Messaging.WebhookURL, c.Forge.Token,
+		c.Messaging.WebhookURL, c.Forge.Token, c.Confluence.Token,
 	},
 		slices.Collect(maps.Values(c.Jira.Headers))...)
 
@@ -237,6 +239,8 @@ const (
 	CredentialForgeToken   Credential = "forge.token"
 	CredentialWebhookURL   Credential = "messaging.webhook_url"
 	CredentialRefreshToken Credential = "messaging.refresh_token"
+	// CredentialConfluenceToken is the Confluence token.
+	CredentialConfluenceToken Credential = "confluence.token"
 )
 
 // KeepStored keeps each stored secret when its incoming field is empty or
@@ -250,6 +254,7 @@ func KeepStored(incoming, stored Config, removed []Credential) Config {
 	incoming.Messaging.AccessToken = keepSecret(incoming.Messaging.AccessToken, stored.Messaging.AccessToken)
 	incoming.Messaging.WebhookURL = keepSecret(incoming.Messaging.WebhookURL, stored.Messaging.WebhookURL)
 	incoming.Forge.Token = keepSecret(incoming.Forge.Token, stored.Forge.Token)
+	incoming.Confluence.Token = keepSecret(incoming.Confluence.Token, stored.Confluence.Token)
 	incoming.Jira.Headers = keepHeaders(incoming.Jira.Headers, stored.Jira.Headers)
 
 	for _, credential := range removed {
@@ -272,6 +277,8 @@ func (c Config) without(credential Credential) Config {
 		c.Messaging.WebhookURL = ""
 	case CredentialRefreshToken:
 		c.Messaging.RefreshToken, c.Messaging.AccessToken, c.Messaging.ExpiresAt = "", "", ""
+	case CredentialConfluenceToken:
+		c.Confluence.Token = ""
 	}
 
 	return c

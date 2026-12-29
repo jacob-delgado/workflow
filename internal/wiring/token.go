@@ -230,6 +230,9 @@ func itemFor(typed config.TypedSecret) (keychain.Service, bool) {
 		config.KeyForgeToken: func(typed config.TypedSecret) keychain.Service {
 			return keychain.ForgeToken(forge.Hostname(typed.Address))
 		},
+		config.KeyConfluenceToken: func(typed config.TypedSecret) keychain.Service {
+			return keychain.ConfluenceToken(typed.Address)
+		},
 		config.KeyWebhookURL: func(typed config.TypedSecret) keychain.Service { return keychain.Webhook(typed.Address) },
 		config.KeyJiraHeaders: func(typed config.TypedSecret) keychain.Service {
 			return keychain.JiraHeader(typed.Address, typed.Name)

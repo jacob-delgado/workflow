@@ -122,3 +122,14 @@ func Webhook(name string) Service {
 func JiraToken(base string) Service {
 	return Service(jiraItemPrefix + strings.TrimRight(base, "/"))
 }
+
+// confluenceItemPrefix begins the name of every item a Confluence token is
+// kept in; the address it is for completes it.
+const confluenceItemPrefix = "workflow-confluence "
+
+// ConfluenceToken is the item the token for the Confluence at base is kept
+// in: one item for each address, the address without its trailing slashes,
+// as JiraToken names Jira's.
+func ConfluenceToken(base string) Service {
+	return Service(confluenceItemPrefix + strings.TrimRight(base, "/"))
+}

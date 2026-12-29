@@ -122,9 +122,9 @@ func Parse(r io.Reader) (Config, error) {
 		return Default(), err
 	}
 
-	err = errors.Join(cfg.validateVersion(), cfg.validateJira(), cfg.validateForge(), cfg.validateTiming(),
-		cfg.validateBranch(), cfg.validateViews(), cfg.validateHeaders(), cfg.validateCommit(), cfg.validatePullRequest(),
-		cfg.validateMessaging(), cfg.validateUI(), cfg.validateTaskwarrior())
+	err = errors.Join(cfg.validateVersion(), cfg.validateJira(), cfg.validateConfluence(), cfg.validateForge(),
+		cfg.validateTiming(), cfg.validateBranch(), cfg.validateViews(), cfg.validateHeaders(), cfg.validateCommit(),
+		cfg.validatePullRequest(), cfg.validateMessaging(), cfg.validateUI(), cfg.validateTaskwarrior())
 	if err != nil {
 		return Default(), fmt.Errorf("%w: %w", ErrInvalid, err)
 	}

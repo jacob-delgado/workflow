@@ -197,6 +197,7 @@ type Config struct {
 	// first so `config init` writes it at the top of the file.
 	Version     string      `json:"version"`
 	Jira        Jira        `json:"jira"`
+	Confluence  Confluence  `json:"confluence"`
 	Messaging   Messaging   `json:"messaging"`
 	Forge       Forge       `json:"forge"`
 	UI          UI          `json:"ui"`
@@ -421,15 +422,18 @@ func (c Config) Problems() []string {
 // net/http would turn into an Authorization header competing with the
 // configured token. The error never quotes raw, which may carry that password.
 func CheckBaseURL(raw string) error {
-	return checkAddress(raw, addressRefusals{invalid: ErrInvalidBaseURL, login: ErrCredentialInBaseURL})
+	return checkAddress(raw, addressRefusals{invalid: ErrInvalidBaseURL, login: ErrCredentialInBaseURL, query: false})
 }
 
 // addressRefusals are the errors an address a credential is sent to is
 // refused with, each naming the key that sets it: one that is no usable
-// address, and one that carries a login.
+// address, and one that carries a login; and whether a query or a fragment
+// makes it no usable address, as for an address requests are built under
+// as a URL rather than by appending a path to its text.
 type addressRefusals struct {
 	invalid error
 	login   error
+	query   bool
 }
 
 // checkAddress reports whether raw can be an address a credential is sent
@@ -446,12 +450,27 @@ func checkAddress(raw string, refusals addressRefusals) error {
 		return refusals.login
 	}
 
+	err = checkWebAddress(parsed, refusals.invalid)
+	if err != nil {
+		return err
+	}
+
+	if refusals.query && (parsed.RawQuery != "" || parsed.ForceQuery || parsed.Fragment != "") {
+		return fmt.Errorf("%w: it carries a query or a fragment", refusals.invalid)
+	}
+
+	return nil
+}
+
+// checkWebAddress refuses parsed, with invalid, unless it is an absolute
+// https URL with a host, or an http one to this machine.
+func checkWebAddress(parsed *url.URL, invalid error) error {
 	if parsed.Host == "" || (parsed.Scheme != "https" && parsed.Scheme != "http") {
-		return refusals.invalid
+		return invalid
 	}
 
 	if parsed.Scheme == "http" && !httpx.OnThisMachine(parsed.Hostname()) {
-		return fmt.Errorf("%w: over http the token would cross the network in the clear", refusals.invalid)
+		return fmt.Errorf("%w: over http the token would cross the network in the clear", invalid)
 	}
 
 	return nil

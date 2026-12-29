@@ -1309,6 +1309,16 @@ export const zSetupResult = z.object({
     reopened: z.boolean()
 });
 
+/**
+ * The Confluence Data Center instance workflow reads pages from, with a personal access token of its own sent as Bearer to base_url alone. Optional: an empty base_url is no Confluence.
+ */
+export const zConfluenceConfig = z.object({
+    base_url: z.string().optional(),
+    token: z.string().nullable(),
+    token_command: z.string().optional(),
+    token_env: z.string().optional()
+});
+
 export const zMessagingConfig = z.object({
     kind: z.enum([
         '',
@@ -1443,11 +1453,12 @@ export const zJiraConfig = z.object({
 });
 
 /**
- * The whole configuration file. On a read, the six secret fields and the Jira header values are masked; on a write, a masked or empty secret keeps the stored value, and null removes it.
+ * The whole configuration file. On a read, the seven secret fields and the Jira header values are masked; on a write, a masked or empty secret keeps the stored value, and null removes it.
  */
 export const zConfig = z.object({
     version: z.string(),
     jira: zJiraConfig,
+    confluence: zConfluenceConfig,
     messaging: zMessagingConfig,
     forge: zForgeConfig,
     ui: zUiConfig,

@@ -42,6 +42,18 @@ func TestEachJiraAddressNamesAnItemOfItsOwn(t *testing.T) {
 	}
 }
 
+func TestTheConfluenceItemIsNamedForTheAddressWithoutTrailingSlashes(t *testing.T) {
+	t.Parallel()
+
+	// Act
+	got := keychain.ConfluenceToken("https://wiki.example.com/confluence//")
+
+	// Assert
+	if got != "workflow-confluence https://wiki.example.com/confluence" {
+		t.Errorf("ConfluenceToken = %q, want the address without its trailing slashes", got)
+	}
+}
+
 // A name is refused whatever is asked of its item, not only a store.
 func TestReadOfAnItemNamedWithAControlCharacterRunsNothing(t *testing.T) {
 	t.Parallel()

@@ -9,9 +9,12 @@ package config
 //
 // Jira is optional: with no jira.base_url the forge's own issues are the
 // tracker, so no Jira field is required. Once jira.base_url is set, Jira is
-// the tracker and its token is required with it.
+// the tracker and its token is required with it. Confluence is optional the
+// same way.
 func (c Config) Missing(store CredentialStore) []string {
-	return append(append(c.Jira.missing(store), c.Messaging.missing(store)...), c.Forge.missing()...)
+	missing := append(c.Jira.missing(store), c.Confluence.missing(store)...)
+
+	return append(append(missing, c.Messaging.missing(store)...), c.Forge.missing()...)
 }
 
 // missing names the Jira field still needed where store keeps credentials:
