@@ -112,7 +112,8 @@ func branchUntrusted() []string {
 // open, its CI: none found where there is no repository or forge to ask, as
 // the web finds none, and a CI read that failed said beside the pull request
 // rather than failing it. Whether a pull request found was announced is
-// unknown: that is the store's to say, which workflow mcp never reads.
+// the store's to say, as the web says it, and unknown where there is no
+// store, or it could not be read.
 func (t tools) reviewRead(ctx context.Context, _ noInput) (reviewAnswer, error) {
 	answer := reviewAnswer{Untrusted: []string{
 		"review.pull.title", "review.pull.url", "review.ci.checks[].id", "review.ci.checks[].name",
@@ -153,10 +154,26 @@ func (t tools) reviewRead(ctx context.Context, _ noInput) (reviewAnswer, error) 
 
 	answer.Review = report.Review(read)
 	if found {
-		answer.Review.Announced = api.ReviewAnnouncedUnknown
+		answer.Review.Announced = t.announced(ctx, pull)
 	}
 
 	return answer, nil
+}
+
+// announced is how pull, found, stands announced among the claims the
+// store holds, read under ctx: unknown without a store to read, or where it
+// could not be read, since the claim a post takes is what decides.
+func (t tools) announced(ctx context.Context, pull forge.PullRequest) api.ReviewAnnounced {
+	if t.deps.Announced == nil {
+		return api.ReviewAnnouncedUnknown
+	}
+
+	records, err := t.deps.Announced(ctx)
+	if err != nil {
+		return api.ReviewAnnouncedUnknown
+	}
+
+	return report.Announced(loop.StandingOf(records, pull, true))
 }
 
 // noForgeToAsk reports a forge read that found no forge to ask, as the web

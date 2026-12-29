@@ -43,6 +43,7 @@ import (
 
 	"github.com/jacob-delgado/workflow/internal/config"
 	"github.com/jacob-delgado/workflow/internal/lifetime"
+	"github.com/jacob-delgado/workflow/internal/loop"
 	"github.com/jacob-delgado/workflow/internal/seams"
 	"github.com/jacob-delgado/workflow/internal/tier"
 )
@@ -84,6 +85,10 @@ type Deps struct {
 	// asks for waits for the person to approve it, which no grant reaches;
 	// one that keeps nothing parks nothing, and the write is refused.
 	Parking seams.Parking
+	// Announced is every announcement the store holds a claim on, which
+	// review_read says the pull request's standing by; nil where there is no
+	// store to read, and the standing is unknown.
+	Announced func(ctx context.Context) ([]loop.AnnounceRecord, error)
 	// Version is the build serving, as the client is told.
 	Version string
 }

@@ -5,6 +5,7 @@ package mcpserver_test
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -12,7 +13,9 @@ import (
 	"github.com/jacob-delgado/workflow/internal/api"
 	"github.com/jacob-delgado/workflow/internal/forge"
 	"github.com/jacob-delgado/workflow/internal/gitrepo"
+	"github.com/jacob-delgado/workflow/internal/loop"
 	"github.com/jacob-delgado/workflow/internal/mcpserver"
+	"github.com/jacob-delgado/workflow/internal/messaging"
 	"github.com/jacob-delgado/workflow/internal/seams"
 )
 
@@ -162,5 +165,49 @@ func TestReviewQueueListsTheLongestWaitingFirst(t *testing.T) {
 
 	if !answer.Queue.Available || len(answer.Queue.Requests) != 2 || answer.Queue.Requests[0].Number != 8 {
 		t.Errorf("review_queue = %+v (failure %q), want #8, then #9", answer.Queue, failure(result))
+	}
+}
+
+// errStoreUnread is a store that could not be read.
+var errStoreUnread = errors.New("the store could not be read")
+
+func TestReviewReadSaysWhetherThePullRequestWasAnnounced(t *testing.T) {
+	t.Parallel()
+
+	ready := loop.Announced{Pull: 42, Moment: messaging.MomentReady}
+	for name, test := range map[string]struct {
+		records []loop.AnnounceRecord
+		err     error
+		want    api.ReviewAnnounced
+	}{
+		"posted": {
+			records: []loop.AnnounceRecord{{Made: ready, Generation: 1, Posted: true}}, want: api.ReviewAnnouncedPosted,
+		},
+		"unconfirmed": {
+			records: []loop.AnnounceRecord{{Made: ready, Generation: 1}}, want: api.ReviewAnnouncedUnconfirmed,
+		},
+		"none":   {records: nil, want: api.ReviewAnnouncedNone},
+		"unread": {err: errStoreUnread, want: api.ReviewAnnouncedUnknown},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			// Arrange
+			deps := reviewDeps(&[]string{})
+			deps.Announced = func(context.Context) ([]loop.AnnounceRecord, error) { return test.records, test.err }
+			session := serve(t, deps)
+
+			// Act
+			result := call(t, session, "review_read", map[string]any{})
+
+			// Assert
+			answer := structured[struct {
+				Review api.Review `json:"review"`
+			}](t, result)
+			if answer.Review.Announced != test.want {
+				t.Errorf("review_read's announced = %q (failure %q), want %q", answer.Review.Announced,
+					failure(result), test.want)
+			}
+		})
 	}
 }

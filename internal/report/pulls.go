@@ -6,6 +6,7 @@ package report
 import (
 	"github.com/jacob-delgado/workflow/internal/api"
 	"github.com/jacob-delgado/workflow/internal/forge"
+	"github.com/jacob-delgado/workflow/internal/loop"
 )
 
 // Pull is a pull request in the API's shape.
@@ -106,4 +107,16 @@ func OptionalTrue(flag bool) *bool {
 	}
 
 	return &flag
+}
+
+// Announced is how a pull request stands, announced, as a review says it:
+// posted, its post confirmed; unconfirmed, a post begun and never
+// confirmed; or none. A surface that could not read the store says unknown
+// itself.
+func Announced(standing loop.Standing) api.ReviewAnnounced {
+	return map[loop.Standing]api.ReviewAnnounced{
+		loop.StandingNone:        api.ReviewAnnouncedNone,
+		loop.StandingPosted:      api.ReviewAnnouncedPosted,
+		loop.StandingUnconfirmed: api.ReviewAnnouncedUnconfirmed,
+	}[standing]
 }

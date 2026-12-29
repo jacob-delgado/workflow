@@ -115,6 +115,7 @@ func run(cmd *cobra.Command, grantName string, named bounds) error {
 		Config: conn.Config, Now: time.Now, Grant: grant, DryRun: cmdkit.DryRunRequested(cmd),
 		Version: buildinfo.Current(), Projects: writableProjects(named.projects, conn.Config.Jira.Project),
 		ForgeIssues: named.forgeIssues, Record: conn.Auditing(cmdkit.NotesOf(cmd)), Parking: conn.Deps.Store.Parking,
+		Announced: conn.Deps.Store.Announced,
 	})
 }
 

@@ -375,7 +375,7 @@ func TestReviewReadWhereTheRemoteIsNoForgeFindsNone(t *testing.T) {
 	}
 }
 
-func TestReviewReadOfAPullFoundCannotSayWhetherItWasAnnounced(t *testing.T) {
+func TestReviewReadOfAPullFoundWithNoStoreCannotSayWhetherItWasAnnounced(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
@@ -386,7 +386,7 @@ func TestReviewReadOfAPullFoundCannotSayWhetherItWasAnnounced(t *testing.T) {
 
 	// Assert
 	if answer := structured[reviewOf](t, result); answer.Review.Announced != api.ReviewAnnouncedUnknown {
-		t.Errorf("review_read's announced = %q (failure %q), want unknown: workflow mcp reads no store",
+		t.Errorf("review_read's announced = %q (failure %q), want unknown: there is no store to read",
 			answer.Review.Announced, failure(result))
 	}
 }
