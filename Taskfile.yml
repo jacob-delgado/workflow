@@ -524,7 +524,7 @@ tasks:
       - scripts/check-go-version.sh
 
   lint:miseversion:
-    desc: Check that the mise version agrees across mise.toml, the workflows and the devcontainer
+    desc: Check that the mise version agrees across mise.toml, the workflows and the devcontainer, and each workflow verifies its binary
     cmds:
       - scripts/check-mise-version.sh
 

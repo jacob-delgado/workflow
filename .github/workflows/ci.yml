@@ -71,6 +71,7 @@ jobs:
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: 2026.10.8 # the mise binary itself; see min_version in mise.toml
+          sha256: c72477ae6c3a8e7d817a322f43da70e4643e75ee5c21265f1c19c894273b7428 # bin/mise, as scripts/mise-binary-checksums.txt pins it
           install_args: go task golangci-lint shellcheck shfmt typos actionlint hadolint taplo zizmor rumdl node jq
       - run: task lint
         if: needs.changes.outputs.docs != 'true'
@@ -101,6 +102,7 @@ jobs:
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: 2026.10.8 # the mise binary itself; see min_version in mise.toml
+          sha256: c72477ae6c3a8e7d817a322f43da70e4643e75ee5c21265f1c19c894273b7428 # bin/mise, as scripts/mise-binary-checksums.txt pins it
           install_args: go task jq lefthook
       - name: Find the Go version and build cache
         id: go
@@ -177,6 +179,7 @@ jobs:
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: 2026.10.8 # the mise binary itself; see min_version in mise.toml
+          sha256: c72477ae6c3a8e7d817a322f43da70e4643e75ee5c21265f1c19c894273b7428 # bin/mise, as scripts/mise-binary-checksums.txt pins it
           install_args: go task jq node lefthook
       - run: task test:scripts
 
@@ -201,6 +204,7 @@ jobs:
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: 2026.10.8 # the mise binary itself; see min_version in mise.toml
+          sha256: c72477ae6c3a8e7d817a322f43da70e4643e75ee5c21265f1c19c894273b7428 # bin/mise, as scripts/mise-binary-checksums.txt pins it
           install_args: go task jq lefthook go:github.com/rillig/gobco
       # Condition coverage. gobco reads every package with tests, and
       # scripts/gobco-report.sh fails on any it cannot read rather than drop
@@ -244,6 +248,7 @@ jobs:
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: 2026.10.8 # the mise binary itself; see min_version in mise.toml
+          sha256: c72477ae6c3a8e7d817a322f43da70e4643e75ee5c21265f1c19c894273b7428 # bin/mise, as scripts/mise-binary-checksums.txt pins it
           install_args: node task
       - run: task web:gen:check
       - run: task web:lint
@@ -287,6 +292,7 @@ jobs:
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: 2026.10.8 # the mise binary itself; see min_version in mise.toml
+          sha256: c72477ae6c3a8e7d817a322f43da70e4643e75ee5c21265f1c19c894273b7428 # bin/mise, as scripts/mise-binary-checksums.txt pins it
           install_args: node
       - name: Enable Corepack
         run: corepack enable
@@ -351,6 +357,7 @@ jobs:
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: 2026.10.8 # the mise binary itself; see min_version in mise.toml
+          sha256: c72477ae6c3a8e7d817a322f43da70e4643e75ee5c21265f1c19c894273b7428 # bin/mise, as scripts/mise-binary-checksums.txt pins it
           install_args: node
       - name: Enable Corepack
         run: corepack enable
@@ -407,6 +414,7 @@ jobs:
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: 2026.10.8 # the mise binary itself; see min_version in mise.toml
+          sha256: c72477ae6c3a8e7d817a322f43da70e4643e75ee5c21265f1c19c894273b7428 # bin/mise, as scripts/mise-binary-checksums.txt pins it
           install_args: go task node
       - name: Enable Corepack
         run: corepack enable
@@ -454,6 +462,7 @@ jobs:
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: 2026.10.8 # the mise binary itself; see min_version in mise.toml
+          sha256: c72477ae6c3a8e7d817a322f43da70e4643e75ee5c21265f1c19c894273b7428 # bin/mise, as scripts/mise-binary-checksums.txt pins it
           install_args: go jq node
       # Each absent when its job stopped before uploading it.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -532,6 +541,7 @@ jobs:
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: 2026.10.8 # the mise binary itself; see min_version in mise.toml
+          sha256: dd77de9a7574e38d8409fb06fa85e1581415896639d075987791d8c4e5a57b73 # bin/mise, as scripts/mise-binary-checksums.txt pins it
           install_args: go jq lefthook
       - name: Make a throwaway default keychain
         run: |
@@ -586,6 +596,7 @@ jobs:
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: 2026.10.8 # the mise binary itself; see min_version in mise.toml
+          sha256: c72477ae6c3a8e7d817a322f43da70e4643e75ee5c21265f1c19c894273b7428 # bin/mise, as scripts/mise-binary-checksums.txt pins it
           install_args: go jq
       - name: Install secret-tool, GNOME Keyring and a D-Bus daemon
         run: |
@@ -637,6 +648,7 @@ jobs:
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: 2026.10.8 # the mise binary itself; see min_version in mise.toml
+          sha256: c72477ae6c3a8e7d817a322f43da70e4643e75ee5c21265f1c19c894273b7428 # bin/mise, as scripts/mise-binary-checksums.txt pins it
           install_args: go task
       - run: task release:binaries
       - run: task release:verify
@@ -685,6 +697,7 @@ jobs:
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: 2026.10.8 # the mise binary itself; see min_version in mise.toml
+          sha256: c72477ae6c3a8e7d817a322f43da70e4643e75ee5c21265f1c19c894273b7428 # bin/mise, as scripts/mise-binary-checksums.txt pins it
           install_args: go task go:golang.org/x/vuln/cmd/govulncheck go:github.com/zricethezav/gitleaks/v8
       - run: task vuln
         if: needs.changes.outputs.docs != 'true'
@@ -707,6 +720,7 @@ jobs:
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: 2026.10.8 # the mise binary itself; see min_version in mise.toml
+          sha256: c72477ae6c3a8e7d817a322f43da70e4643e75ee5c21265f1c19c894273b7428 # bin/mise, as scripts/mise-binary-checksums.txt pins it
           install_args: go jq
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:

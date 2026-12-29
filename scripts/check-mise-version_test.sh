@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
 #
 # Tests for check-mise-version.sh: it passes when every workflow's mise-action
-# step and the devcontainer install mise.toml's min_version, and fails on any
-# copy that differs, on a mise-action step with no version, on a source it
-# cannot read, and when it read no mise-action at all.
+# step and the devcontainer install mise.toml's min_version, each step
+# verifying the binary its runner's platform downloads against the checksum
+# pinned for that version, and fails on any copy that differs, on a
+# mise-action step with no version, no sha256 or another platform's, on a
+# version with no checksum pinned, on a source it cannot read, and when it
+# read no mise-action at all.
 #
 # Usage:
 #   scripts/check-mise-version_test.sh
@@ -28,44 +31,59 @@ expect_named() {
   expect_output fail "$1" "$3" run_in "$2" "${check}"
 }
 
+# The SHA-256 of each platform's mise binary the fixtures pin.
+readonly linux_sum="1111111111111111111111111111111111111111111111111111111111111111"
+readonly macos_sum="2222222222222222222222222222222222222222222222222222222222222222"
+
 # tree writes mise.toml, two workflows holding three mise-action steps between
-# them, and the devcontainer's install script into a fresh directory. Each
-# workflow also sets a `version:` on another action, which is not mise's.
+# them, two on Linux runners and one on macOS, each with the binary's SHA-256
+# for its runner, the checksums pinned for min_version, and the devcontainer's
+# install script into a fresh directory. Each workflow also sets a `version:`
+# on another action, which is not mise's.
 #   tree <dir> <min_version> <ci lint> <ci test> <release> <devcontainer>
 tree() {
   local dir="$1" floor="$2" lint="$3" test="$4" release="$5" devcontainer="$6"
-  mkdir -p "${dir}/.github/workflows" "${dir}/.devcontainer"
+  mkdir -p "${dir}/.github/workflows" "${dir}/.devcontainer" "${dir}/scripts"
   printf 'min_version = "%s"\n\n[tools]\ngo = "1.27.1"\n' "${floor}" >"${dir}/mise.toml"
+  printf '# the pins\n%s linux-x64 %s\n%s macos-arm64 %s\n' "${floor}" "${linux_sum}" "${floor}" "${macos_sum}" \
+    >"${dir}/scripts/mise-binary-checksums.txt"
   cat >"${dir}/.github/workflows/ci.yml" <<EOF
 jobs:
   lint:
+    runs-on: ubuntu-latest
     steps:
       - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
         with:
           version: ${lint} # the mise binary itself
+          sha256: ${linux_sum}
       - uses: example/other-action@v1
         with:
           version: 0.0.1
       - run: task lint
   test:
+    runs-on: macos-26
     steps:
       - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
         with:
           cache: false
+          sha256: "${macos_sum}"
           version: "${test}"
       - run: task test
 EOF
   cat >"${dir}/.github/workflows/release.yml" <<EOF
 jobs:
   release:
+    runs-on: ubuntu-latest
     steps:
       - name: Provision the toolchain
         if: always()
         uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
         with:
           version: '${release}'
+          sha256: '${linux_sum}'
           cache: false
   docs:
+    runs-on: ubuntu-latest
     steps:
       - uses: example/other-action@v1
         with:
@@ -84,13 +102,13 @@ expect pass "every copy agrees" "${agree}"
 workflow="${workdir}/workflow"
 tree "${workflow}" 2026.9.3 2026.9.3 2026.9.3 2026.9.4 2026.9.3
 expect_named "one workflow edited alone" "${workflow}" \
-  ".github/workflows/release.yml:8: 2026.9.4"
+  ".github/workflows/release.yml:9: 2026.9.4"
 
 # A version in quotes is still a version, and still has to match.
 quoted="${workdir}/quoted"
 tree "${quoted}" 2026.9.3 2026.9.3 2026.9.2 2026.9.3 2026.9.3
 expect_named "a quoted version that differs" "${quoted}" \
-  ".github/workflows/ci.yml:16: 2026.9.2"
+  ".github/workflows/ci.yml:20: 2026.9.2"
 
 # The devcontainer downloads a different mise than the floor.
 devcontainer="${workdir}/devcontainer"
@@ -119,6 +137,27 @@ jobs:
 EOF
 expect_named "a mise-action step with no version" "${unpinned}" \
   ".github/workflows/pages.yml:4"
+
+# A mise-action step that names no checksum installs whatever binary it
+# downloads.
+unsummed="${workdir}/unsummed"
+tree "${unsummed}" 2026.9.3 2026.9.3 2026.9.3 2026.9.3 2026.9.3
+sed -i "/sha256: '${linux_sum}'/d" "${unsummed}/.github/workflows/release.yml"
+expect_named "a mise-action step with no sha256" "${unsummed}" \
+  ".github/workflows/release.yml:7: verifies no binary"
+
+# The Linux binary's checksum on a macOS runner verifies nothing it installs.
+crossed="${workdir}/crossed"
+tree "${crossed}" 2026.9.3 2026.9.3 2026.9.3 2026.9.3 2026.9.3
+sed -i "s/sha256: \"${macos_sum}\"/sha256: \"${linux_sum}\"/" "${crossed}/.github/workflows/ci.yml"
+expect_named "another platform's checksum" "${crossed}" \
+  "verifies ${linux_sum}, not macos-arm64's pinned ${macos_sum}"
+
+# A floor raised without the binary's checksums pinned for it.
+unpinned_sums="${workdir}/unpinned-sums"
+tree "${unpinned_sums}" 2026.9.3 2026.9.3 2026.9.3 2026.9.3 2026.9.3
+sed -i 's/^2026.9.3 /2026.9.2 /' "${unpinned_sums}/scripts/mise-binary-checksums.txt"
+expect_named "no checksums pinned for min_version" "${unpinned_sums}" "no linux-x64 checksum pinned for mise 2026.9.3"
 
 # Workflows that use no mise-action leave nothing to compare: refuse to pass.
 none="${workdir}/none"
