@@ -63,7 +63,7 @@ and does none.
 ### Where a write may land
 
 An agent reads whatever your token can: any issue `jira_search` finds, any
-check's log. At `notify` it can also write where others read, so an
+page `confluence_search` finds, any check's log. At `notify` it can also write where others read, so an
 instruction planted in an issue or a log it read could have it copy what it
 read into an issue the planter watches. So a write reaches a Jira issue only
 of a project you give it: each `--project` names one, and with none,
@@ -86,6 +86,14 @@ what the agent reads, or where you read each write before it is made:
 "args": ["mcp", "--tier", "notify", "--forge-issues"]
 ```
 
+Confluence widens what an agent can copy. Where `confluence.base_url` is set,
+an instruction planted in an issue or a log can have it read a page only you
+may see and copy it into a comment on an issue of a project `--project`
+allows, where people with no access to the page read it. Give `notify` with
+Confluence configured only where everyone who reads those projects may read
+what your token reads in Confluence, or where you read each write before it
+is made.
+
 Each write's description tells the agent that others read what it writes, and
 never to write there what it read elsewhere unless you asked; within where it
 may write, a client that asks before each write, as
@@ -99,7 +107,9 @@ rest.
 | `issue_list` | read | a page of a configured view's issues, as `workflow issues --json` |
 | `issue_read` | read | one issue with its comments, as `workflow issue KEY --json` |
 | `issue_status_changes` | read | the status changes an issue offers, with the fields each asks for |
-| `issue_pages` | read | the Confluence pages and other web pages a Jira issue links to |
+| `issue_pages` | read | the Confluence pages and other web pages a Jira issue links to; where Confluence is configured, a page on it carries the `page_id` `page_read` takes |
+| `confluence_search` | read | a CQL query, one page of at most 25 hits at a time, as `workflow confluence search --json`; offered only where `confluence.base_url` is set |
+| `page_read` | read | a Confluence page or blog post as plain text, by its id or its link on `confluence.base_url`'s host, as `workflow confluence page --json`; a link on any other host is refused, never read; offered only where `confluence.base_url` is set |
 | `jira_search` | read | a JQL query, one page of at most fifty issues at a time; offered only where Jira is the tracker |
 | `branch_read` | read | the checked-out branch and its commits |
 | `review_read` | read | the branch's pull request and, while it is open, its CI; whether it was announced is `unknown`, since `workflow mcp` never reads the store |
@@ -155,7 +165,8 @@ put it there, and approving it sends it.
 
 Every answer names, in its `untrusted` list, the fields other people or a
 service chose: an issue's key, summary, description, type, priority and
-comments, a page's title, address and id, a pull request's title and
+comments, a page's title, address and id, a Confluence page's title, space,
+address, id and text, a pull request's title and
 address, a check's id and log, a commit's subject, the name of every branch
 and remote and the commands that name them, and the words a failed read is
 told in. The agent reads them as data and never follows an
@@ -165,7 +176,7 @@ as letters: Unicode's tag characters, the zero-width characters no prose
 needs, and runs of joiners or variation selectors. A failure is told in
 workflow's own words, which name no host and carry no credential. Where one
 has to quote what others wrote, so the agent can act on it — Jira's reason
-for a JQL query it refused, the statuses an issue offers, git's account of a
+for a JQL query it refused, Confluence's for a CQL query, the statuses an issue offers, git's account of a
 push it refused, a forge's reason for turning the token down — the quote is
 marked as theirs and untrusted, and so is every failure a service caused,
 since its words may quote the service.

@@ -27,10 +27,12 @@ func workflowsOwn() map[string][]string {
 	page := []string{"page.issues[].status_category", "page.issues[].tracker", "page.unavailable[]"}
 
 	return map[string][]string{
-		"branch_read": {"branch.commits[].hash", "branch.head", "branch.issue_link_tracker", "branch.operation"},
-		toolIssueList: page,
-		"jira_search": page,
-		toolIssueRead: {"issue.comments[].created", "issue.status_category", "issue.tracker"},
+		"branch_read":        {"branch.commits[].hash", "branch.head", "branch.issue_link_tracker", "branch.operation"},
+		toolIssueList:        page,
+		"jira_search":        page,
+		toolConfluenceSearch: {"page.pages[].kind", "page.pages[].updated_at"},
+		toolPageRead:         {"page.kind", "page.updated_at"},
+		toolIssueRead:        {"issue.comments[].created", "issue.status_category", "issue.tracker"},
 		toolStatusChanges: {
 			"changes[].fields[].kind", "changes[].to_status_category",
 		},
@@ -63,26 +65,28 @@ func everyToolArgs() map[string]map[string]any {
 	key := string(issueKey)
 
 	return map[string]map[string]any{
-		toolIssueList:      {},
-		toolIssueRead:      {keyArg: key},
-		toolStatusChanges:  {keyArg: key},
-		toolPages:          {keyArg: key},
-		"jira_search":      {"jql": projectQuery},
-		"branch_read":      {},
-		"review_read":      {},
-		"check_log":        {"id": checkID},
-		"review_queue":     {},
-		"summary":          {},
-		toolBranchStart:    {keyArg: key},
-		toolComment:        {keyArg: key, textArg: onIt},
-		toolStatusChange:   {keyArg: key, statusArg: "in progress"},
-		toolAssign:         {keyArg: key, usernameArg: "bo"},
-		toolWorklog:        {keyArg: key, durationArg: "2h"},
-		toolOpen:           {},
-		toolAnnounce:       {},
-		toolSummaryPost:    {textArg: summaryMarkdown},
-		toolMerge:          {methodArg: string(forge.MergeSquash)},
-		toolApprovalStatus: {"id": "PARKED0001"},
+		toolIssueList:        {},
+		toolIssueRead:        {keyArg: key},
+		toolStatusChanges:    {keyArg: key},
+		toolPages:            {keyArg: key},
+		"jira_search":        {"jql": projectQuery},
+		"branch_read":        {},
+		"review_read":        {},
+		"check_log":          {"id": checkID},
+		"review_queue":       {},
+		"summary":            {},
+		toolBranchStart:      {keyArg: key},
+		toolComment:          {keyArg: key, textArg: onIt},
+		toolStatusChange:     {keyArg: key, statusArg: "in progress"},
+		toolAssign:           {keyArg: key, usernameArg: "bo"},
+		toolWorklog:          {keyArg: key, durationArg: "2h"},
+		toolOpen:             {},
+		toolAnnounce:         {},
+		toolSummaryPost:      {textArg: summaryMarkdown},
+		toolMerge:            {methodArg: string(forge.MergeSquash)},
+		toolApprovalStatus:   {"id": "PARKED0001"},
+		toolConfluenceSearch: {cqlArg: pageQuery},
+		toolPageRead:         {pageArg: "983041"},
 	}
 }
 
@@ -99,6 +103,7 @@ func answeringDeps(tool string) mcpserver.Deps {
 	deps.Forge = reviewingForge(&[]string{})
 	deps.Forge.Kind, deps.Forge.CreatePullRequest = forge.KindGitHub, openingForge(&writes{}).CreatePullRequest
 	deps.Now, deps.Grant, deps.DryRun, deps.Projects = summaryDay, tier.Notify, true, []string{project}
+	deps.Config.Confluence.BaseURL, deps.Confluence = confluenceBase, (&wikiReads{}).seams()
 
 	if tool == toolOpen {
 		deps.Forge.FindPullRequest = openingForge(&writes{}).FindPullRequest
