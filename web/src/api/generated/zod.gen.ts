@@ -559,6 +559,10 @@ export const zOpenPullRequestRequest = z.object({
     labels: z.array(z.string()).optional()
 });
 
+export const zProof = z.object({
+    proof: z.string().regex(/^[0-9a-f]{64}$/)
+});
+
 export const zHealth = z.object({
     version: z.string(),
     dry_run: z.boolean(),
@@ -1521,6 +1525,15 @@ export const zGetHealthResponse = zHealth;
  * The contract.
  */
 export const zGetContractResponse = z.string();
+
+export const zProveSessionQuery = z.object({
+    challenge: z.string().regex(/^[0-9a-f]{32}$/)
+});
+
+/**
+ * The proof.
+ */
+export const zProveSessionResponse = zProof;
 
 /**
  * The views, which may be empty.

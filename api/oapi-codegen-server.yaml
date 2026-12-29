@@ -5,7 +5,9 @@
 # The two streaming operations are excluded: streamEvents (/api/events) is a
 # Server-Sent Events stream and startRun (POST /api/runs) newline-delimited
 # JSON, neither of which the strict, one-response-object handler shape can
-# express, so the server hand-writes their handlers. Both stay in the spec — the
+# express, so the server hand-writes their handlers. So is proveSession
+# (/api/proof), which the request boundary answers itself with the session it
+# holds, before any directory's server. All three stay in the spec — the
 # request validator checks them and the TypeScript client still types them.
 # getContract (/api/openapi.yaml) is excluded too: the request boundary
 # answers it with the document it checks every request against, which the
@@ -21,5 +23,6 @@ output-options:
     - streamEvents
     - startRun
     - getContract
+    - proveSession
 compatibility:
   always-prefix-enum-values: true

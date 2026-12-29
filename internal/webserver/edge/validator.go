@@ -130,8 +130,9 @@ type OperationServer func(writer http.ResponseWriter, request *http.Request, ope
 // admit checks each request against the contract, routing it once, and
 // against the tier its caller was granted, before serve takes it, carrying
 // its caller; one the contract or the grant does not admit is answered here,
-// with the house error envelope. Every operation of the contract asks for a
-// session, so a request served carries the owner or an agent session.
+// with the house error envelope. Every operation of the contract but
+// proveSession asks for a session, so a request served carries the owner or
+// an agent session, or, for the proof alone, no caller at all.
 func (c contract) admit(serve OperationServer) http.Handler {
 	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		route, parameters, err := c.router.FindRoute(request)

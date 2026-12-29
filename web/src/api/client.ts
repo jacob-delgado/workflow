@@ -1,7 +1,7 @@
 import { HeldBack } from './apiError.ts'
 import { client } from './generated/client.gen.ts'
 import { useHealthStore } from './health.ts'
-import { adoptSession, useSessionStore } from './session.ts'
+import { adoptSession, useSessionStore, whenProven } from './session.ts'
 import { nextFrame, useSnapshotStore } from './snapshot.ts'
 
 // The session the address the page was opened at carries, or the one kept
@@ -32,6 +32,24 @@ client.interceptors.response.use((response) => {
   }
 
   return response
+})
+
+// stoppedHold is what a request says once the page has forgotten its session,
+// since what answered at its address could not prove it holds it.
+const stoppedHold =
+  'Held back: the workflow --web this page was opened from has stopped, so nothing was sent.'
+
+// While no run has proven it holds the page's session, since the event stream
+// dropped, every request waits here, before it leaves the browser, the session
+// and its body with it: it goes on once the run proves itself, and is held
+// back for good once the page forgets the session, since whatever answers the
+// address once a run stops is no run of workflow's.
+client.interceptors.request.use(async (request) => {
+  if (!(await whenProven())) {
+    throw new HeldBack(stoppedHold)
+  }
+
+  return request
 })
 
 // dryRunHold is what a write says when --dry-run holds it back. It becomes the

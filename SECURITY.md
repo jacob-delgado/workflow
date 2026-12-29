@@ -62,7 +62,15 @@ In scope:
   `build/`, and every file under `.github/workflows/`.
 - The `workflow --web` surface: the local server it binds to `127.0.0.1` (the
   REST API `api/openapi.yaml` describes, and its event stream), and the
-  browser app in `web/` that the release binary embeds and serves.
+  browser app in `web/` that the release binary embeds and serves. A tab left
+  open once its run stops sends nothing until whatever answers at its address
+  proves, without the tab presenting it, that it holds the tab's session, and
+  forgets the session when it cannot or takes more than five seconds; a way
+  for another account listening on the port afterward to learn the session,
+  or what is typed into a tab that was not reloaded, is a security bug. A tab
+  reloaded once the run stops loads whatever page answers at its address, so
+  it is out of scope: that page is not workflow's, and it can read a session
+  the tab had not yet forgotten and everything typed into it.
 - The published release binaries and their checksums and attestations, and
   the Homebrew formula written from them.
 - Credential handling in particular — anything that writes a Jira, forge or

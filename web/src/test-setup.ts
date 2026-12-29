@@ -1,3 +1,4 @@
+import { webcrypto } from 'node:crypto'
 import { cleanup } from '@testing-library/react'
 import { afterEach, beforeEach, vi } from 'vitest'
 import './api/client.ts'
@@ -22,6 +23,11 @@ globalThis.EventSource = FakeEventSource as unknown as typeof EventSource
 
 // jsdom has no matchMedia either, and the theme hook queries it on mount.
 installMatchMedia()
+
+// jsdom's crypto has no subtle, which a browser gives a page in a secure
+// context, as the loopback address is: the page proves its server with it
+// (api/proof.ts). Node's own stands in.
+Object.defineProperty(globalThis.crypto, 'subtle', { value: webcrypto.subtle, configurable: true })
 
 // jsdom lays nothing out, so it has nothing to scroll into view.
 Element.prototype.scrollIntoView = function scrollIntoView() {}

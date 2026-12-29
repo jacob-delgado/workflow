@@ -36,8 +36,11 @@ func Handler(dryRun bool, sessions *Sessions, assets fs.FS, serve OperationServe
 	// so a request presenting no session learns nothing of what serve would
 	// do with it; the app is not, since its paths are not in the spec, so only
 	// the /api subtree passes through the validator.
+	// The proof is the boundary's own, answered with the owner's session,
+	// before any directory's server: the contract asks no session for it.
 	admitted := spec.admitting(sessions)
 	root := http.NewServeMux()
+	root.Handle("GET /api/proof", admitted.admit(sessions.Owner().prove))
 	root.Handle("/api/", admitted.admit(serve))
 	root.Handle("GET "+contractPath, admitted.admit(serveContract))
 	root.Handle("/", spaHandler(assets))

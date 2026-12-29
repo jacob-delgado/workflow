@@ -42,7 +42,16 @@ none and needs the printed address again. A tab the browser duplicates from
 it carries a copy, and a browser that restores its tabs may keep it on disk,
 where it is of no use once the run ends. A page opened without it, or after
 the server was started again, says to open the address the running server
-printed. Treat that address as you would a password while
+printed. Once its updates stop, a tab sends nothing, its session least of
+all, until whatever answers at its address proves it is the run that made
+the session, without the tab presenting it: a run that stopped no longer
+holds its port, and another account on the machine could listen there
+next. Anything that cannot prove it within five seconds is no run of yours,
+so the tab forgets its session and says the server has stopped. Do not reload
+a tab once its run has stopped: the page a reload loads is whatever answers
+at the address, which could be another account's, and could read the session
+before the tab forgets it and everything you type into it. Close the tab and
+open the address the next run prints instead. Treat that address as you would a password while
 the server runs; it is no use once the run ends. With no `.workflow.json` to read, it
 says so on stderr and serves anyway: **Settings** sets a first one up (see
 [Setting up](#setting-up)), as `workflow config init` does at a prompt.
@@ -1036,7 +1045,10 @@ describes each answer's fields, and every other request the API serves.
 Every request presents the run's session, the part of the printed address
 after `#session=`, as `Authorization: Bearer <session>`; one without it is
 answered `401` with code `unauthorized`. The event stream, which a browser's
-`EventSource` opens with no header of its own, also takes it as `?session=`.
+`EventSource` opens with no header of its own, also takes it as `?session=`. `GET /api/proof?challenge=<32 hex digits>` alone takes
+none: it answers the HMAC-SHA256 of `workflow-session-proof:` and the
+challenge, keyed with the session, which is how the page tells its run from
+whatever listens at the port once the run stops.
 
 ```sh
 session=…  # the part after #session= in the address workflow --web printed

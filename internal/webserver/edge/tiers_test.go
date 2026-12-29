@@ -117,6 +117,13 @@ func TestEveryOperationOfTheContractAsksForASession(t *testing.T) {
 
 	// Assert
 	for _, operation := range operations {
+		// proveSession alone asks for none, by design: a page asks it before
+		// it presents its session again, to learn the run that answers still
+		// holds that session, and it answers only a proof keyed on the owner's.
+		if operation.id == "proveSession" {
+			continue
+		}
+
 		// An empty requirement admits a request that presents nothing: one
 		// no grant would be checked against.
 		if len(operation.security) == 0 || slices.ContainsFunc(operation.security,

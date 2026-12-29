@@ -142,6 +142,44 @@ paths:
             application/yaml:
               schema: {type: string}
         default: {$ref: "#/components/responses/Problem"}
+  /api/proof:
+    get:
+      operationId: proveSession
+      x-tier: read
+      summary: Proof that this run holds the page's session, asked without presenting it.
+      description: >-
+        The session proven by the run that holds it, without the page
+        presenting it: the HMAC-SHA256 of "workflow-session-proof:" followed
+        by the challenge, keyed with the session. A page whose event stream
+        dropped asks this before it presents its session again, since a run
+        that stopped no longer holds its address, and whatever listens there
+        next would be handed the session, and every secret typed into the
+        page after it, by a page that took it for its server. A proof that
+        does not match is not this run: the page forgets its session. The
+        boundary answers it itself, before any directory's server, and it
+        is the one operation that asks for no session.
+      tags: [meta]
+      security: []
+      parameters:
+        - name: challenge
+          in: query
+          required: true
+          description: >-
+            Sixteen random bytes the page chose for this ask alone, in
+            lowercase hexadecimal.
+          schema: {type: string, pattern: "^[0-9a-f]{32}$"}
+      responses:
+        "200":
+          description: The proof.
+          headers:
+            Cache-Control:
+              description: no-store, so no proof is ever answered from a cache.
+              schema: {type: string}
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Proof"
+        default: {$ref: "#/components/responses/Problem"}
 
   /api/views:
     get:
@@ -4505,6 +4543,17 @@ components:
             type: string
           description: Label names to add to the pull request.
       additionalProperties: false
+
+    Proof:
+      type: object
+      required: [proof]
+      properties:
+        proof:
+          type: string
+          pattern: "^[0-9a-f]{64}$"
+          description: >-
+            HMAC-SHA256 of "workflow-session-proof:" and the challenge, keyed
+            with the session, in lowercase hexadecimal.
 
     Health:
       type: object

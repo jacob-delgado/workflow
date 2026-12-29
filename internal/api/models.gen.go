@@ -2495,6 +2495,12 @@ type Problem struct {
 // ProblemCode A stable, machine-readable reason. not_set_up is a service with nothing set up to ask — no credential, no forge the base remote names, no Taskwarrior installed, no git user.email — whose detail says how to set it up; unprocessable is a request or a setting that cannot be used as it is; rate_limited is an upstream asking to be asked again later, unreachable one that could not be reached at all; unauthorized is a request that presented no session, another run's, or an agent session that has ended; not_granted is a write an agent session presented is not granted, whose detail says whether its tier's ceiling or the owner alone is why; ci_failed is an announcement refused because a check failed on its pull request; announced_unconfirmed is an announcement whose post began, here or elsewhere, and was never confirmed, so it may have gone out and is not posted again unasked; not_claimed is an announcement the store could not claim, so nothing was posted.
 type ProblemCode string
 
+// Proof defines model for Proof.
+type Proof struct {
+	// Proof HMAC-SHA256 of "workflow-session-proof:" and the challenge, keyed with the session, in lowercase hexadecimal.
+	Proof string `json:"proof"`
+}
+
 // PullRequest defines model for PullRequest.
 type PullRequest struct {
 	Approvals        int                  `json:"approvals"`
@@ -3418,6 +3424,12 @@ type RemoveLocalDataParamsScope string
 type ForgetPersonParams struct {
 	// Owner The forge owner, a user or org/team.
 	Owner OwnerName `form:"owner" json:"owner"`
+}
+
+// ProveSessionParams defines parameters for ProveSession.
+type ProveSessionParams struct {
+	// Challenge Sixteen random bytes the page chose for this ask alone, in lowercase hexadecimal.
+	Challenge string `form:"challenge" json:"challenge"`
 }
 
 // GetPullRequestDraftParams defines parameters for GetPullRequestDraft.

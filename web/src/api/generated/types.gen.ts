@@ -986,6 +986,13 @@ export type OpenPullRequestRequest = {
     labels?: Array<string>;
 };
 
+export type Proof = {
+    /**
+     * HMAC-SHA256 of "workflow-session-proof:" and the challenge, keyed with the session, in lowercase hexadecimal.
+     */
+    proof: string;
+};
+
 export type Health = {
     /**
      * The binary's version, or a short commit for a dev build.
@@ -2568,6 +2575,36 @@ export type GetContractResponses = {
 };
 
 export type GetContractResponse = GetContractResponses[keyof GetContractResponses];
+
+export type ProveSessionData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Sixteen random bytes the page chose for this ask alone, in lowercase hexadecimal.
+         */
+        challenge: string;
+    };
+    url: '/api/proof';
+};
+
+export type ProveSessionErrors = {
+    /**
+     * An RFC 9457 problem details object describing the failure.
+     */
+    default: Problem;
+};
+
+export type ProveSessionError = ProveSessionErrors[keyof ProveSessionErrors];
+
+export type ProveSessionResponses = {
+    /**
+     * The proof.
+     */
+    200: Proof;
+};
+
+export type ProveSessionResponse = ProveSessionResponses[keyof ProveSessionResponses];
 
 export type ListViewsData = {
     body?: never;
