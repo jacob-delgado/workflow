@@ -10,11 +10,13 @@ package wiring_test
 // that opener for each platform, with the URL as one argument of its own.
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jacob-delgado/workflow/internal/config"
 	"github.com/jacob-delgado/workflow/internal/proc"
@@ -100,6 +102,57 @@ func TestOpenURLReportsAnOpenerThatFails(t *testing.T) {
 	// Assert
 	if err == nil || !strings.Contains(err.Error(), "opening "+checkURL) {
 		t.Errorf("OpenURL(%q) = %v, want the opener's failure, naming the address", checkURL, err)
+	}
+}
+
+func TestOpenURLReportsNoOpenerToRun(t *testing.T) {
+	// Arrange
+	const checkURL = "https://ci.example.com/checks/42"
+
+	t.Setenv("PATH", t.TempDir())
+
+	open := wired(t, config.Default(), onOrigin(t.TempDir(), ""), nil).OpenURL
+
+	// Act
+	err := open(t.Context(), checkURL)
+
+	// Assert
+	if !errors.Is(err, proc.ErrNotFound) || !strings.Contains(err.Error(), "opening "+checkURL) {
+		t.Errorf("OpenURL(%q) = %v, want no opener found, naming the address", checkURL, err)
+	}
+}
+
+func TestOpenURLReturnsWhileWhatTheOpenerStartedRunsOn(t *testing.T) {
+	cases := map[string]string{
+		// gio and xdg-open hand the address to a browser they start, which
+		// keeps the output the opener was given open for as long as it runs.
+		"a browser left running": "sleep 20 &\nexit 0\n",
+		// xdg-open's generic mode runs $BROWSER in the foreground, so the
+		// opener itself runs for as long as the browser does.
+		"an opener that stays": "exec sleep 20\n",
+	}
+
+	for name, rest := range cases {
+		t.Run(name, func(t *testing.T) {
+			// Arrange
+			dir := t.TempDir()
+			record := filepath.Join(dir, "opened")
+			installOpeners(t, dir, "#!/bin/sh\nprintf '%s\\n' \"$@\" >> \""+record+"\"\n"+rest)
+
+			open := wired(t, config.Default(), onOrigin(t.TempDir(), ""), nil).OpenURL
+			started := time.Now()
+
+			// Act
+			err := open(t.Context(), "https://ci.example.com/checks/42")
+
+			// Assert
+			opened, _ := os.ReadFile(record)
+
+			if err != nil || time.Since(started) > 5*time.Second || len(opened) == 0 {
+				t.Errorf("OpenURL = %v after %v, opener saw %q; want it opened and returned at once",
+					err, time.Since(started), opened)
+			}
+		})
 	}
 }
 

@@ -178,13 +178,21 @@ var errUnsafeBrowserURL = errors.New("refusing to open a non-http(s) URL")
 
 // openInBrowser opens a URL through the platform's own opener, so a check's page
 // on the forge is one keypress away from its line in the interface.
+//
+// It does not wait on the browser the opener starts, nor on an opener that
+// runs one in the foreground: only on an opener that fails at once.
 func (e Environment) openInBrowser(ctx context.Context, raw string) error {
 	target, err := safeBrowserURL(raw)
 	if err != nil {
 		return err
 	}
 
-	_, err = e.runCommand(ctx, BrowserCommand(runtime.GOOS, target))
+	opener, err := e.found(BrowserCommand(runtime.GOOS, target))
+	if err != nil {
+		return fmt.Errorf("opening %s: %w", target, err)
+	}
+
+	err = proc.Launch(ctx, opener)
 	if err != nil {
 		return fmt.Errorf("opening %s: %w", target, err)
 	}
