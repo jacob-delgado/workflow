@@ -141,7 +141,9 @@ func (v repositoriesView) workingIn(place seams.Place) []string {
 		lines = append(lines, field("base", sanitize.Line(place.Base.Host+"/"+place.Base.Path)))
 	}
 
-	return append(lines, field("configuration", shownFiles(v.home, place.Config)))
+	shown := configShown{home: v.home, path: place.Config, key: place.RepositoryKey}
+
+	return append(lines, field("configuration", shown.Line(v.kit.marks.separator)))
 }
 
 // labelWidth is how wide the Working in block's names are drawn, the longest
@@ -167,14 +169,26 @@ func origin(place seams.Place) string {
 	return sanitize.Line(place.Remote.Host + "/" + place.Remote.Path)
 }
 
-// shownFiles is the configuration files that apply, each written from home,
-// the repository's over home's.
-func shownFiles(home string, files config.Files) string {
-	if files == (config.Files{}) {
+// configShown is the configuration in effect as a view names it: the home
+// file at path, and the key of the repository's section of it, where one
+// applies.
+type configShown struct {
+	home, path string
+	key        config.RepoKey
+}
+
+// Line is the home file written from home and, after separator, the
+// section's key.
+func (c configShown) Line(separator string) string {
+	if c.path == "" {
 		return "none, so the defaults apply"
 	}
 
-	return config.Files{Repo: shownFrom(home, files.Repo), Home: shownFrom(home, files.Home)}.String()
+	if c.key == "" {
+		return shownFrom(c.home, c.path)
+	}
+
+	return shownFrom(c.home, c.path) + separator + sanitize.Line(string(c.key))
 }
 
 // line is one row: the cursor, whether it is a favorite, the directory, and

@@ -176,15 +176,23 @@ type server struct {
 	deps Deps
 	info Info
 
-	// files are where the configuration files live, fixed at construction from
-	// the trusted locations the process resolved. The write endpoint always
-	// saves here and never to a path from the request body, so a client cannot
-	// redirect the write — the file location is the server's to decide, not the
-	// caller's.
-	files config.Files
+	// path is the home file, fixed at construction from the trusted location
+	// the process resolved; empty where there was none. The write endpoint
+	// always saves here and never to a path from the request body, so a
+	// client cannot redirect the write — the file location is the server's to
+	// decide, not the caller's. key is the repository whose section of it
+	// applies here, which a file read or written is laid over the top level
+	// for.
+	path string
+	key  config.RepoKey
 
-	mu  sync.RWMutex
-	cfg config.Config
+	mu sync.RWMutex
+	// file is the home file as last read or written, unmasked, every
+	// section as it is written, which Settings edits; cfg is the
+	// configuration in effect, file with key's section laid over its top
+	// level, under mu with it.
+	file config.File
+	cfg  config.Config
 
 	// saves lets one save of the configuration run at a time, from its check
 	// of the basis to its take-up, while mu is held only for those two: Slack
@@ -383,27 +391,27 @@ type Access struct {
 	Files *handover.Run
 }
 
-// startingPoint is the configuration the server starts from, with the revision
-// of the file it stands for, both from one read of the file at cfg.Path: an
-// edit made since the process read cfg is taken up, never paired with the
-// revision of a configuration it replaced, or a save over the first read would
-// overwrite it. With no file there, cfg stands at the no-file revision. With a
-// file that has turned invalid since the process read it, cfg, which the
-// process read, also stands at the no-file revision, rather than at a revision
-// learned by reading the file again: reads answer 422 until the file is fixed,
-// and the first read that finds it valid takes it up.
-func startingPoint(cfg config.Config) (config.Config, config.Revision, error) {
-	loaded, seen, err := config.LoadLayersAt(cfg.Layers())
+// startingPoint is the home file the server starts from, with the revision
+// it stands for, both from one read of the file at cfg.Path: an edit made
+// since the process read cfg is taken up, never paired with the revision of
+// a configuration it replaced, or a save over the first read would overwrite
+// it. With no file there, cfg stands at the no-file revision. With a file
+// that has turned invalid since the process read it, cfg, which the process
+// read, also stands at the no-file revision, rather than at a revision
+// learned by reading the file again: reads answer 422 until the file is
+// fixed, and the first read that finds it valid takes it up.
+func startingPoint(cfg config.Config) (config.File, config.Revision, error) {
+	loaded, seen, err := config.ReadFile(cfg.Path)
 	if errors.Is(err, config.ErrInvalid) {
-		return cfg, config.Revision{}, nil
+		return config.File{Config: cfg}, config.Revision{}, nil
 	}
 
 	if err != nil {
-		return config.Config{}, config.Revision{}, err
+		return config.File{}, config.Revision{}, err
 	}
 
 	if !seen.Exists() {
-		return cfg, seen, nil
+		return config.File{Config: cfg}, seen, nil
 	}
 
 	return loaded, seen, nil

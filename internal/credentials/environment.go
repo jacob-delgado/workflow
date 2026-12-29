@@ -16,8 +16,8 @@ import (
 
 // SlackAPIVariable names the environment variable that points every Slack
 // Web API request at another address than Slack's own: a fake under test, or
-// a proxy. It is never a configuration key, since a repository's
-// .workflow.json must not be able to send a Slack token anywhere.
+// a proxy. It is never a configuration key: no file sends a Slack token
+// anywhere but Slack, and the environment is set by whoever runs workflow.
 const SlackAPIVariable = "WORKFLOW_SLACK_API"
 
 // SlackAPIIgnored reports that store leaves address, what SlackAPIVariable

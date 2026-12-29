@@ -37,8 +37,11 @@ Claude Code reads:
 ```
 
 It runs in the directory the client starts it in, with the configuration
-that applies there, as any command does: a `.workflow.json` that does not
-parse stops it with exit 3 before it serves anything. `workflow doctor`
+that applies there, as any command does: your home file with its section for
+that repository laid over the top level. A `.workflow.json` in the repository
+is never read, so a repository an agent works in cannot widen what it may
+write. A home file that does not parse stops it with exit 3 before it serves
+anything. `workflow doctor`
 says what is set up. The client starts and stops it; you never run it
 yourself.
 
@@ -67,7 +70,12 @@ page `confluence_search` finds, any check's log. At `notify` it can also write w
 instruction planted in an issue or a log it read could have it copy what it
 read into an issue the planter watches. So a write reaches a Jira issue only
 of a project you give it: each `--project` names one, and with none,
-`jira.project` is the one. With neither, every write to a Jira issue is
+`jira.project` in effect there is the one, a repository's section's over the
+top level's. Which section applies follows the repository's base remote,
+which anyone who can edit its `.git/config`, an agent working there among
+them, can point at another of your repositories, making that section's
+project the bound; it can never name a project you did not configure.
+`--project` pins the bound outright. With neither, every write to a Jira issue is
 refused, and so is opening the pull request of a branch that names one. Give
 the projects you work in:
 

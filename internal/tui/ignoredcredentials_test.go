@@ -53,25 +53,25 @@ func homeToken() credentials.IgnoredSource {
 	return credentials.IgnoredSource{Where: credentials.WhereHomeFile, What: config.KeyJiraToken}
 }
 
-// repositoryProgram is a token command in the repository's file, a source
-// the keychain ignores.
-func repositoryProgram() credentials.IgnoredSource {
-	return credentials.IgnoredSource{Where: credentials.WhereRepositoryFile, What: config.KeyJiraTokenCommand}
+// homeProgram is a token command in the home file, a source the keychain
+// ignores.
+func homeProgram() credentials.IgnoredSource {
+	return credentials.IgnoredSource{Where: credentials.WhereHomeFile, What: config.KeyJiraTokenCommand}
 }
 
 func TestIgnoredCredentialsAreNoticedAtStart(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	escaping := credentials.IgnoredSource{Where: credentials.WhereRepositoryFile, What: "jira.headers.\x1b]52;c;eA==\a"}
+	escaping := credentials.IgnoredSource{Where: credentials.WhereHomeFile, What: "jira.headers.\x1b]52;c;eA==\a"}
 
 	// Act
-	model := opened(t, reposWorld(), credentials.Ignored{homeToken(), repositoryProgram(), escaping})
+	model := opened(t, reposWorld(), credentials.Ignored{homeToken(), homeProgram(), escaping})
 
 	// Assert
 	view := model.View().Content
 	requireScreen(t, view, "Ignoring 3 credentials outside the keychain (workflow doctor lists them): "+
-		"jira.token in ~/.workflow.json; jira.token_command in ~/src/api/.workflow.json")
+		"jira.token in ~/.workflow.json; jira.token_command in ~/.workflow.json")
 	refuseScreen(t, view, "\x1b]52", "\a")
 }
 
@@ -110,11 +110,11 @@ func TestNothingIgnoredNoticesNothing(t *testing.T) {
 	refuseScreen(t, model.View().Content, "Ignoring")
 }
 
-// webWorld is a world working in web's root, whose own file is read beside
-// the home file.
+// webWorld is a world working in web's root, under the home file's section
+// for web.
 func webWorld() *world {
 	web := webPlace()
-	web.Config = config.Files{Repo: webRoot + "/.workflow.json", Home: anaHome + "/.workflow.json"}
+	web.Config, web.RepositoryKey = anaHome+"/.workflow.json", "github.com/acme/web"
 	arriving := reposWorld()
 	arriving.dirs.here = web
 
@@ -127,7 +127,7 @@ func TestASwitchNoticesTheIgnoredCredentialsOfTheNewDirectory(t *testing.T) {
 	// Arrange
 	moved := typing(t, opened(t, reposWorld(), nil), reposKey, "j", switchDirKey)
 	left, _ := pressed(t, moved, keyEnter)
-	arrived := arrivedWith(t, webWorld(), credentials.Ignored{repositoryProgram()}, left.Destination())
+	arrived := arrivedWith(t, webWorld(), credentials.Ignored{homeProgram()}, left.Destination())
 
 	// Act
 	looked := typing(t, arrived, refreshKey)
@@ -135,17 +135,17 @@ func TestASwitchNoticesTheIgnoredCredentialsOfTheNewDirectory(t *testing.T) {
 	// Assert
 	requireScreen(t, looked.View().Content,
 		"Ignoring 1 credential outside the keychain (workflow doctor lists them): "+
-			"jira.token_command in ~/src/web/.workflow.json")
+			"jira.token_command in ~/.workflow.json")
 }
 
 func TestTheDirectoryLeftCarriesNoNoticeAcrossASwitch(t *testing.T) {
 	t.Parallel()
 
-	// Act: open where the repository's file names a token command
-	working := opened(t, reposWorld(), credentials.Ignored{repositoryProgram()})
+	// Act: open where the home file names a token command
+	working := opened(t, reposWorld(), credentials.Ignored{homeProgram()})
 
 	// Assert: it is noticed there
-	requireScreen(t, working.View().Content, "jira.token_command in ~/src/api/.workflow.json")
+	requireScreen(t, working.View().Content, "jira.token_command in ~/.workflow.json")
 
 	// Act: switch to a directory whose configuration names none
 	left, _ := pressed(t, typing(t, working, reposKey, "j", switchDirKey), keyEnter)

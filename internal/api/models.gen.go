@@ -329,9 +329,8 @@ func (e HealthForgeKind) Valid() bool {
 
 // Defines values for IgnoredCredentialWhere.
 const (
-	IgnoredCredentialWhereEnvironment    IgnoredCredentialWhere = "environment"
-	IgnoredCredentialWhereHomeFile       IgnoredCredentialWhere = "home_file"
-	IgnoredCredentialWhereRepositoryFile IgnoredCredentialWhere = "repository_file"
+	IgnoredCredentialWhereEnvironment IgnoredCredentialWhere = "environment"
+	IgnoredCredentialWhereHomeFile    IgnoredCredentialWhere = "home_file"
 )
 
 // Valid indicates whether the value is a known member of the IgnoredCredentialWhere enum.
@@ -340,8 +339,6 @@ func (e IgnoredCredentialWhere) Valid() bool {
 	case IgnoredCredentialWhereEnvironment:
 		return true
 	case IgnoredCredentialWhereHomeFile:
-		return true
-	case IgnoredCredentialWhereRepositoryFile:
 		return true
 	default:
 		return false
@@ -503,9 +500,8 @@ func (e OnlookerWatch) Valid() bool {
 
 // Defines values for OnlookerWhere.
 const (
-	OnlookerWhereEnvironment    OnlookerWhere = "environment"
-	OnlookerWhereHomeFile       OnlookerWhere = "home_file"
-	OnlookerWhereRepositoryFile OnlookerWhere = "repository_file"
+	OnlookerWhereEnvironment OnlookerWhere = "environment"
+	OnlookerWhereHomeFile    OnlookerWhere = "home_file"
 )
 
 // Valid indicates whether the value is a known member of the OnlookerWhere enum.
@@ -514,8 +510,6 @@ func (e OnlookerWhere) Valid() bool {
 	case OnlookerWhereEnvironment:
 		return true
 	case OnlookerWhereHomeFile:
-		return true
-	case OnlookerWhereRepositoryFile:
 		return true
 	default:
 		return false
@@ -1725,7 +1719,7 @@ type CommitRequest struct {
 	Type string `json:"type"`
 }
 
-// Config The whole configuration file. On a read, the seven secret fields and the Jira header values are masked; on a write, a masked or empty secret keeps the stored value, and null removes it.
+// Config The whole home file, ~/.workflow.json: its top level, which applies everywhere, and a section for each repository that differs from it. On a read, the seven secret fields and the Jira header values are masked; on a write, a masked or empty secret keeps the stored value, and null removes it.
 type Config struct {
 	Branch BranchConfig `json:"branch"`
 	Commit CommitConfig `json:"commit"`
@@ -1737,11 +1731,14 @@ type Config struct {
 	Jira        JiraConfig        `json:"jira"`
 	Messaging   MessagingConfig   `json:"messaging"`
 	PullRequest PullRequestConfig `json:"pull_request"`
-	Store       StoreConfig       `json:"store"`
-	Taskwarrior TaskwarriorConfig `json:"taskwarrior"`
-	Timing      TimingConfig      `json:"timing"`
-	UI          UIConfig          `json:"ui"`
-	Version     string            `json:"version"`
+
+	// Repositories A section for each repository that differs from the top level, by its key: its base remote's host and path, as github.com/acme/api, matched whatever the case of its path. A section holds only what may differ between repositories, and applies over the top level in that repository alone: an object merges key by key, anything else replaces the top level's, and what it leaves out is the top level's. A save that leaves repositories out keeps every section as the file holds it; one that sends it writes exactly the sections sent.
+	Repositories *map[string]RepositorySettings `json:"repositories,omitempty"`
+	Store        StoreConfig                    `json:"store"`
+	Taskwarrior  TaskwarriorConfig              `json:"taskwarrior"`
+	Timing       TimingConfig                   `json:"timing"`
+	UI           UIConfig                       `json:"ui"`
+	Version      string                         `json:"version"`
 }
 
 // ConfiguredHooks The hooks lefthook configures: those a run by hand can run, and those only git runs. A name is the configuration's own, as lefthook takes it back.
@@ -1857,7 +1854,7 @@ type CreatedWorktree struct {
 // CredentialStore Where workflow keeps credentials here: keychain is the macOS keychain, secret_service a Linux desktop's Secret Service, which a source the files, the environment or a program would give is ignored beside; files is the configuration files, the environment and programs, where there is no keychain.
 type CredentialStore string
 
-// Credentials Where workflow keeps credentials here, each source of one the configuration files name that a keychain leaves ignored in the configuration in effect, and everyone besides its services who can see a credential here: a switch, a setup, a save in Settings, or an edit of the file the server takes up, reads them again.
+// Credentials Where workflow keeps credentials here, each source of one the home file names that a keychain leaves ignored in the configuration in effect, and everyone besides its services who can see a credential here: a switch, a setup, a save in Settings, or an edit of the file the server takes up, reads them again.
 type Credentials struct {
 	// Ignored Each source a keychain leaves unread, never read, run or moved, by where it is, then what it is, each once; empty where there is no keychain, or nothing for one to ignore.
 	Ignored []IgnoredCredential `json:"ignored"`
@@ -2103,11 +2100,11 @@ type IgnoredCredential struct {
 	// Example: jira.token
 	What string `json:"what"`
 
-	// Where home_file is the home directory's .workflow.json, repository_file the repository's, environment the environment workflow runs in.
+	// Where home_file is the home directory's .workflow.json, environment the environment workflow runs in.
 	Where IgnoredCredentialWhere `json:"where"`
 }
 
-// IgnoredCredentialWhere home_file is the home directory's .workflow.json, repository_file the repository's, environment the environment workflow runs in.
+// IgnoredCredentialWhere home_file is the home directory's .workflow.json, environment the environment workflow runs in.
 type IgnoredCredentialWhere string
 
 // Issue defines model for Issue.
@@ -2165,7 +2162,7 @@ type IssueTracker string
 
 // IssuesConfig defines model for IssuesConfig.
 type IssuesConfig struct {
-	// Forge List the issues assigned to you on this repository's own forge, GitHub or GitLab, beside Jira's. Set per repository, over the home file's default.
+	// Forge List the issues assigned to you on this repository's own forge, GitHub or GitLab, beside Jira's. A repository's section may set it over the top level's.
 	Forge *bool `json:"forge,omitempty"`
 }
 
@@ -2457,14 +2454,14 @@ type Onlooker struct {
 	// Example: $HTTPS_PROXY
 	What string `json:"what"`
 
-	// Where home_file is the home directory's .workflow.json, repository_file the repository's, environment the environment workflow runs in.
+	// Where home_file is the home directory's .workflow.json, environment the environment workflow runs in.
 	Where OnlookerWhere `json:"where"`
 }
 
 // OnlookerWatch proxy is a proxy every request with a credential goes through to a host NO_PROXY does not name; certificates, a bundle of certificates workflow trusts in place of, or beside, the system's; slack_address, an address off this machine the files send the Slack secrets to, where messaging posts to Slack with a user token; readable, a credential a file or a variable holds where there is no keychain, which every program you run can read.
 type OnlookerWatch string
 
-// OnlookerWhere home_file is the home directory's .workflow.json, repository_file the repository's, environment the environment workflow runs in.
+// OnlookerWhere home_file is the home directory's .workflow.json, environment the environment workflow runs in.
 type OnlookerWhere string
 
 // OpenPullRequestRequest The pull request to open for the checked-out branch.
@@ -2638,14 +2635,17 @@ type Place struct {
 	// Base The host and path of the repository pull requests merge into, when that is not origin's, as in a fork's clone; absent otherwise.
 	Base *string `json:"base,omitempty"`
 
-	// Config The configuration files that apply, each written from your home, the repository's first; empty when the defaults apply.
-	Config []string `json:"config"`
+	// Config The home file, ~/.workflow.json, the one configuration file workflow reads, written from your home; empty when there is none and the defaults apply.
+	Config string `json:"config"`
 
 	// Dir The directory, as an absolute path.
 	Dir string `json:"dir"`
 
 	// Origin Origin's host and path, as github.com/acme/api, or empty when there is none.
 	Origin string `json:"origin"`
+
+	// RepositoryKey The key of the home file's section for this repository, its base remote's host and path, as github.com/acme/api, whether or not the file has one; empty outside a repository, or where the base remote names no repository on a forge.
+	RepositoryKey string `json:"repository_key"`
 
 	// Root The repository's root, or empty outside a repository.
 	Root string `json:"root"`
@@ -2867,6 +2867,43 @@ type Repositories struct {
 	WorktreesError string `json:"worktrees_error"`
 }
 
+// RepositoryIssues defines model for RepositoryIssues.
+type RepositoryIssues struct {
+	// Forge Absent takes the top level's; false turns it off over a top level's true.
+	Forge *bool `json:"forge,omitempty"`
+}
+
+// RepositoryJira defines model for RepositoryJira.
+type RepositoryJira struct {
+	// Project The repository's Jira project key; empty takes the top level's.
+	Project      *string     `json:"project,omitempty"`
+	ReviewStatus *string     `json:"review_status,omitempty"`
+	Views        *[]JiraView `json:"views,omitempty"`
+}
+
+// RepositoryMessaging defines model for RepositoryMessaging.
+type RepositoryMessaging struct {
+	// AutoAnnounce Absent takes the top level's; false turns it off over a top level's true.
+	AutoAnnounce *bool `json:"auto_announce,omitempty"`
+
+	// Channel The channel the repository's team reads; empty takes the top level's.
+	Channel  *string   `json:"channel,omitempty"`
+	Channels *[]string `json:"channels,omitempty"`
+
+	// Webhook The name of another webhook the keychain keeps, to post the repository's updates through.
+	Webhook *string `json:"webhook,omitempty"`
+}
+
+// RepositorySettings What a repository's section of the home file may set over the top level. No credential, no address a credential is sent to and no program is among them.
+type RepositorySettings struct {
+	Branch      *BranchConfig        `json:"branch,omitempty"`
+	Commit      *CommitConfig        `json:"commit,omitempty"`
+	Issues      *RepositoryIssues    `json:"issues,omitempty"`
+	Jira        *RepositoryJira      `json:"jira,omitempty"`
+	Messaging   *RepositoryMessaging `json:"messaging,omitempty"`
+	PullRequest *PullRequestConfig   `json:"pull_request,omitempty"`
+}
+
 // Rerun defines model for Rerun.
 type Rerun struct {
 	// Reran Whether the forge re-ran anything; false when the failure had no job to restart.
@@ -3014,12 +3051,12 @@ type Seed struct {
 	Issues IssuesPage `json:"issues"`
 }
 
-// SetupOffer The first-run setup offered where the server works.
+// SetupOffer The first-run setup offered while there is no ~/.workflow.json.
 type SetupOffer struct {
 	// CredentialStore Where workflow keeps credentials here: keychain is the macOS keychain, secret_service a Linux desktop's Secret Service, which a source the files, the environment or a program would give is ignored beside; files is the configuration files, the environment and programs, where there is no keychain.
 	CredentialStore CredentialStore `json:"credential_store"`
 
-	// Needed No configuration file applies where the server works, so one can be set up.
+	// Needed There is no ~/.workflow.json yet, so one can be set up.
 	Needed bool `json:"needed"`
 
 	// Path The file a setup writes, ~/.workflow.json, as an absolute path; empty where no home directory is known, which a setup refuses.
@@ -3110,7 +3147,7 @@ type Snapshot struct {
 	// Example: ["feat","fix","docs"]
 	CommitTypes []string `json:"commit_types"`
 
-	// Credentials Where workflow keeps credentials here, each source of one the configuration files name that a keychain leaves ignored in the configuration in effect, and everyone besides its services who can see a credential here: a switch, a setup, a save in Settings, or an edit of the file the server takes up, reads them again.
+	// Credentials Where workflow keeps credentials here, each source of one the home file names that a keychain leaves ignored in the configuration in effect, and everyone besides its services who can see a credential here: a switch, a setup, a save in Settings, or an edit of the file the server takes up, reads them again.
 	Credentials Credentials `json:"credentials"`
 
 	// Here The directory the server works in, as an absolute path, so a page notices a switch made elsewhere and reads again.

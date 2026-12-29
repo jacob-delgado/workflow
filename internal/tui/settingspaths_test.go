@@ -62,7 +62,7 @@ func TestEverySettingReadsTheValueItsPathHolds(t *testing.T) {
 	// path the compiler cannot check, so a path that names no setting leaves
 	// its row empty, or off, whatever the file holds.
 	repo := newWorld()
-	repo.settings = everySettingSet()
+	repo.settings = config.File{Config: everySettingSet()}
 
 	// Act
 	view := typing(t, repo.live(t, 160, 140), reposKey, settingsKey).View().Content

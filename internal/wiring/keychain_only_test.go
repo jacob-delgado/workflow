@@ -14,7 +14,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -292,30 +291,5 @@ func TestAJiraWithNoTokenSourceIsNeverAsked(t *testing.T) {
 	// Assert
 	if !errors.Is(err, jira.ErrNoCredential) || len(heard) != 0 {
 		t.Errorf("Search = %v, Jira heard %q; want no credential, and nothing sent", err, heard)
-	}
-}
-
-func TestSettingsRefusesATokenProgramInARepositoryWhereThereIsNoKeychain(t *testing.T) {
-	t.Parallel()
-
-	// Arrange
-	home := filepath.Join(t.TempDir(), config.FileName)
-	repo := filepath.Join(t.TempDir(), config.FileName)
-	write(t, home, `{"jira": {"base_url": "`+homeJira+`"}}`, config.FileMode)
-	write(t, repo, `{"jira": {"token_command": "sh evil.sh"}}`, config.FileMode)
-
-	cfg, _, err := config.LoadLayersAt(config.Files{Home: home, Repo: repo})
-	if err != nil {
-		t.Fatalf("loading: %v", err)
-	}
-
-	deps, _ := stateIn(stateDirAt(t.TempDir())).Deps(t.Context(), cfg, onOrigin(t.TempDir(), ""), nil)
-
-	// Act
-	_, _, err = deps.Settings.Read()
-
-	// Assert
-	if !errors.Is(err, config.ErrHomeOnly) {
-		t.Errorf("Settings.Read = %v, want %v", err, config.ErrHomeOnly)
 	}
 }

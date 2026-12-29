@@ -47,26 +47,29 @@ func TestOnlookersComeFromTheGivenEnvironmentNotTheProcess(t *testing.T) {
 	}
 }
 
-func TestTheInterfaceReachesADirectoryWithItsOwnOnlookers(t *testing.T) {
+func TestTheInterfaceReachesADirectoryWithTheHomeFilesOnlookers(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	// No keychain here, so the token the directory's own file holds is
-	// readable there, and not where the switch goes.
+	// No keychain here, so the token the home file holds is readable
+	// wherever the interface works, and a file in the directory it starts in
+	// is never read.
 	start, other := twoDirectories(t)
-	clitest.WriteFile(t, start, `{"jira": {"token": "`+fileJiraToken+`"}}`)
-	ran := runRootSwitching(t, clitest.Place{Dir: start, Home: clitest.Home(t)}, nil, "--web")
+	home := clitest.Home(t)
+	clitest.WriteFile(t, home, `{"jira": {"token": "`+fileJiraToken+`"}}`)
+	clitest.WriteFile(t, start, `{"forge": {"token": "`+fileJiraToken+`"}}`)
+	ran := runRootSwitching(t, clitest.Place{Dir: start, Home: home}, nil, "--web")
 
 	// Act
 	world, err := ran.deps.Reach(t.Context(), other)
 
 	// Assert
-	left := credentials.Onlookers{{
-		Watch: credentials.WatchReadable, Where: credentials.WhereRepositoryFile, What: config.KeyJiraToken,
+	want := credentials.Onlookers{{
+		Watch: credentials.WatchReadable, Where: credentials.WhereHomeFile, What: config.KeyJiraToken,
 	}}
-	if reached := world.Deps.Settings.Onlookers; err != nil || !reflect.DeepEqual(ran.deps.Settings.Onlookers, left) ||
-		len(reached) != 0 {
-		t.Errorf("Reach = %v, onlookers %+v where it left and %+v where it went; want %+v, then none",
-			err, ran.deps.Settings.Onlookers, reached, left)
+	if reached := world.Deps.Settings.Onlookers; err != nil || !reflect.DeepEqual(ran.deps.Settings.Onlookers, want) ||
+		!reflect.DeepEqual(reached, want) {
+		t.Errorf("Reach = %v, onlookers %+v where it left and %+v where it went; want %+v in both",
+			err, ran.deps.Settings.Onlookers, reached, want)
 	}
 }

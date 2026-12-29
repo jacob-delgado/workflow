@@ -83,3 +83,20 @@ func TestASlackStoreWhoseKeychainWasCutShortReadsNothing(t *testing.T) {
 		t.Errorf("load = %v, want %v and no file read in the keychain's place", err, keychain.ErrProbeCutShort)
 	}
 }
+
+func TestSettingsWhoseKeychainWasCutShortReadsNothing(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	path := writeConfig(t, `{"jira": {"project": "PROJ"}}`)
+	deps, _ := keeping(processEnvironment(), unansweredLinux()).Deps(gaveUp(t), config.Config{Path: path},
+		onOrigin(t.TempDir(), ""), nil)
+
+	// Act
+	read, _, err := deps.Settings.Read()
+
+	// Assert
+	if err == nil || read.Jira.Project != "" {
+		t.Errorf("Settings.Read = %+v, %v; want nothing read, no store known to show it under", read.Jira, err)
+	}
+}

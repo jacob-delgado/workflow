@@ -49,7 +49,7 @@ func TestSaveFollowsAHomeFileThatIsALink(t *testing.T) {
 	_, err := where.Save(cfg)
 
 	// Assert
-	saved, _, loadErr := config.LoadLayersAt(config.Files{Home: target})
+	saved, _, loadErr := config.ReadFile(target)
 	if err != nil || loadErr != nil || saved.Jira.BaseURL != jiraAddress {
 		t.Errorf("Save through a linked home file = %v; the file it names loads %+v (%v); want it written there",
 			err, saved.Jira, loadErr)

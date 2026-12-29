@@ -42,12 +42,12 @@ func settingsOn(t *testing.T, contents string, system keychain.Memo, remote stri
 
 	path := writeConfig(t, contents)
 
-	cfg, _, err := config.LoadLayersAt(config.Files{Home: path})
+	cfg, _, err := config.ReadFile(path)
 	if err != nil {
 		t.Fatalf("reading the configuration: %v", err)
 	}
 
-	deps, _ := keeping(placing(t), system).Deps(t.Context(), cfg, onOrigin(t.TempDir(), remote), nil)
+	deps, _ := keeping(placing(t), system).Deps(t.Context(), cfg.Config, onOrigin(t.TempDir(), remote), nil)
 
 	return path, deps
 }
@@ -139,7 +139,7 @@ func TestSettingsSaveOfWhatItReadKeepsTheTokenSourcesAsTheFileHoldsThem(t *testi
 	_, _, err := deps.Settings.Save(t.Context(), read, nil, over)
 
 	// Assert
-	onDisk, _, readErr := config.LoadLayersAt(config.Files{Home: path})
+	onDisk, _, readErr := config.ReadFile(path)
 	if err != nil || readErr != nil || onDisk.Jira.TokenEnv != "JIRA_TOKEN" ||
 		onDisk.Jira.TokenCommand != "pass show jira" {
 		t.Errorf("Save = %v; the file holds token_env %q, token_command %q (%v); want both as it held them",
@@ -159,7 +159,7 @@ func TestASaveInSettingsKeepsTheConfluenceTokenEnvAndCommandAsTheFilesHoldThem(t
 	_, _, err := deps.Settings.Save(t.Context(), read, nil, over)
 
 	// Assert
-	onDisk, _, readErr := config.LoadLayersAt(config.Files{Home: path})
+	onDisk, _, readErr := config.ReadFile(path)
 	if err != nil || readErr != nil || onDisk.Confluence.TokenEnv != wikiVariable ||
 		onDisk.Confluence.TokenCommand != "pass show wiki" {
 		t.Errorf("Save = %v; the file holds token_env %q, token_command %q (%v); want both as it held them",

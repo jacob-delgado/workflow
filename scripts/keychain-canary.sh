@@ -29,7 +29,8 @@
 # through the platform's own tool. Then, in two rounds, one whose messaging is a webhook
 # and one a Slack user token, as no file may name both, every other source of
 # a credential is planted with a canary of its own: each secret key in the
-# home file, jira.token and confluence.token in the repository's, the six
+# home file, jira.token and confluence.token in a .workflow.json of the
+# repository's own, which is never read, the six
 # forge variables, the variables jira.token_env and confluence.token_env
 # name, the jira.token_command and confluence.token_command program, and gh,
 # glab,
@@ -42,7 +43,8 @@
 # doctor --online read the Jira, Confluence and forge tokens from their
 # items, each
 # planted source is named once on the stderr of config show and of status
-# (which loads more than once) and once among doctor's Ignored rows, no
+# (which loads more than once) and once among doctor's Ignored rows, doctor
+# names the repository's own file as not read, no
 # marker was left, no kept canary is in any file under the work directory or
 # anything printed, the request log among them (grep -a, so the SQLite store
 # is read as text), and no planted canary is in anything printed; a webhook
@@ -391,7 +393,6 @@ prove_round() {
     confluence.token_env confluence.token_command forge.token "$@"; do
     sources+=("${key} in ~/.workflow.json")
   done
-  sources+=("jira.token in ${repo}/.workflow.json" "confluence.token in ${repo}/.workflow.json")
   for variable in "${forge_variables[@]}"; do sources+=("\$${variable} in the environment"); done
 
   prove_kept_alone "${round}" "${sources[@]}"
@@ -416,6 +417,9 @@ prove_kept_alone() {
     grep -qF "the keychain item ${item}" "${out}/${round}-online.out" \
       || problem "${round}: doctor --online did not read ${item}"
   done
+
+  grep -qF "Not read:      ${repo}/.workflow.json (ignored:" "${out}/${round}-doctor.out" \
+    || problem "${round}: doctor did not name the repository's .workflow.json as not read"
 
   local configured statused listed
   for source in "$@"; do

@@ -81,14 +81,14 @@ says how to set it up. `.workflow.json` looks like this:
 }
 ```
 
-workflow reads `.workflow.json` from the current directory or the nearest
-directory above it, no higher than the repository root, and falls back to your
-home directory. **A file found there is layered over the one in your home
-directory**, setting by setting, so a repository's file holds only what that
-repository changes — `{"jira": {"project": "OSS"}}`, say — and inherits the
-rest, tokens included, without a copy of them. A token goes only where it was
-written for: a repository's file that points Jira, Confluence, the forge or the
-messaging service somewhere else inherits none of your home file's credentials for it.
+workflow reads `~/.workflow.json` alone: a `.workflow.json` in a repository
+or any other directory is never read, and `workflow doctor` names one it finds.
+What differs between repositories goes in a section of the home file under
+`repositories`, keyed by the base remote's host and path —
+`{"repositories": {"github.com/acme/api": {"jira": {"project": "API"}}}}`, say —
+laid over the top level in that repository alone. A section holds only what
+differs between repositories and is no credential, so a cloned repository can
+change no setting at all.
 
 workflow keeps a little state between sessions on disk, never a secret;
 [What is kept between sessions][kept] says what, where, and how to turn it off.

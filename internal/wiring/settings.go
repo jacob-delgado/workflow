@@ -18,15 +18,15 @@ import (
 	"github.com/jacob-delgado/workflow/internal/store"
 )
 
-// settingsDeps reads and changes the configuration files and the local data,
+// settingsDeps reads and changes the home file at path and the local data,
 // for the terminal's Settings and Local data. Slack user-token secrets and a
 // Jira token typed into Settings are kept where controls keep them, under the
 // context the save is made under, and a save holds the save locks they name.
 // A read shows what controls' store reads, every source a keychain ignores
 // taken out.
-func (e Environment) settingsDeps(files config.Files, controls Controls) seams.Settings {
+func (e Environment) settingsDeps(path string, controls Controls) seams.Settings {
 	editor := &configEditor{
-		files: files, locks: controls.SaveLocks, store: controls.Credentials,
+		path: path, locks: controls.SaveLocks, store: controls.Credentials,
 		place: controls.PlaceSlackCredentials, keep: controls.KeepSecrets, remoteHost: controls.RemoteHost,
 	}
 
@@ -64,11 +64,11 @@ func (e Environment) SetupDeps(
 	}
 }
 
-// configEditor is the configuration as the terminal's Settings last read it,
+// configEditor is the home file as the terminal's Settings last read it,
 // unmasked, so a save can keep each credential Settings was shown masked. It
 // never hands a credential to the interface.
 type configEditor struct {
-	files config.Files
+	path  string
 	locks config.SaveLocks
 	store config.CredentialStore
 	place func(ctx context.Context, cfg config.Config) error
@@ -78,46 +78,47 @@ type configEditor struct {
 	remoteHost string
 
 	mu   sync.Mutex
-	last config.Config
+	last config.File
 	over config.Revision
 }
 
-// read reads the files as they are now, keeping what was read for the save
-// made over it, and answers it masked, without a source the store ignores,
-// which the save keeps as the files hold it. It reads under the lock a save holds,
+// read reads the home file as it is now, keeping what was read for the save
+// made over it, and answers it masked, its top level without a source the
+// store ignores, which the save keeps as the file holds it, and every
+// repository's section as written. It reads under the lock a save holds,
 // so a read begun before a save cannot keep its older revision after the
 // save's, which would refuse the next save as changed on disk; a read made
 // meanwhile waits for the save, its Slack refresh included.
-func (e *configEditor) read() (config.Config, config.Revision, error) {
+func (e *configEditor) read() (config.File, config.Revision, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 
-	cfg, over, err := config.LoadLayersAt(e.files)
+	file, over, err := config.ReadFile(e.path)
 	if err != nil {
-		return config.Config{}, config.Revision{}, fmt.Errorf("reading %s: %w", e.files, err)
+		return config.File{}, config.Revision{}, fmt.Errorf("reading %s: %w", e.path, err)
 	}
 
-	shown, _, err := credentials.Apply(cfg, e.store)
+	shown, _, err := credentials.Apply(file.Config, e.store)
 	if err != nil {
-		return config.Config{}, config.Revision{}, fmt.Errorf("reading %s: %w", e.files, err)
+		return config.File{}, config.Revision{}, fmt.Errorf("reading %s: %w", e.path, err)
 	}
 
-	e.last, e.over = cfg, over
+	e.last, e.over = file, over
 
-	return shown.Redacted(), over, nil
+	return config.File{Config: shown, Repositories: file.Repositories}.Redacted(), over, nil
 }
 
 // save writes edited over the read at over, which must be the last one made:
 // its masked credentials stand for that read's. Each credential in removed is
 // written empty. A credential is kept under ctx.
 func (e *configEditor) save(
-	ctx context.Context, edited config.Config, removed []config.Credential, over config.Revision,
-) (config.Config, config.Revision, error) {
+	ctx context.Context, edited config.File, removed []config.Credential, over config.Revision,
+) (config.File, config.Revision, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 
 	if over != e.over {
-		return config.Config{}, config.Revision{}, fmt.Errorf("%s: %w", e.files, config.ErrChangedOnDisk)
+		return config.File{}, config.Revision{}, fmt.Errorf("%s: %w", e.path, config.ErrChangedOnDisk)
 	}
 
 	// Settings edits no source of the Jira or the Confluence token, and a
@@ -128,18 +129,19 @@ func (e *configEditor) save(
 	edited.Confluence.TokenCommand = e.last.Confluence.TokenCommand
 
 	saved, written, err := config.SaveEdit(config.Edit{
-		Files: e.files, Locks: e.locks, Read: e.last, Over: over, Edited: edited, Removed: removed,
+		Path: e.path, Locks: e.locks, Read: e.last, Over: over, Edited: edited, Removed: removed,
 		PlaceSlackCredentials: placeUnder(ctx, e.place),
 		KeepSecrets:           keepUnder(ctx, e.keep),
 		RemoteHost:            e.remoteHost,
 	})
 	if err != nil {
-		return config.Config{}, config.Revision{}, err
+		return config.File{}, config.Revision{}, err
 	}
 
 	e.last, e.over = saved, written
+	shown := config.File{Config: credentials.Shown(saved.Config, e.store), Repositories: saved.Repositories}
 
-	return credentials.Shown(saved, e.store).Redacted(), written, nil
+	return shown.Redacted(), written, nil
 }
 
 // keepUnder is keep bound to ctx, as config.SaveEdit takes it, or nil where

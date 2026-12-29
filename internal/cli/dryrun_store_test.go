@@ -83,7 +83,7 @@ func issueListKept(t *testing.T, dir string) clitest.Place {
 	where := clitest.Place{Dir: dir, Home: clitest.Home(t)}
 	process := clitest.EnvironmentFor(t, where).Process
 
-	cfg, err := config.Load(where.Dir, where.Home)
+	cfg, err := config.Load(where.Home, "")
 	if err != nil {
 		t.Fatalf("loading the configuration: %v", err)
 	}

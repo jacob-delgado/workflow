@@ -45,6 +45,9 @@ type rootRun struct {
 	nexts  []tui.Next
 	// read is what the interface read from the input it was handed.
 	read string
+	// firstEnded, where set, is called as the first interface ends, before
+	// what it asks for next is made.
+	firstEnded func()
 	// env is the Environment the run was handed, which a switch moves on.
 	env     cmdkit.Environment
 	servers int
@@ -74,6 +77,10 @@ func (r *rootRun) runInterface(_ context.Context, model tui.Model, in io.Reader,
 	r.read = string(read)
 
 	fmt.Fprint(out, interfaceWrote)
+
+	if r.firstEnded != nil && r.interfaces == 1 {
+		r.firstEnded()
+	}
 
 	if len(r.nexts) == 0 {
 		return tui.Next{}, nil
@@ -160,7 +167,17 @@ func runRootAt(t *testing.T, where clitest.Place, args ...string) *rootRun {
 func runRootSwitching(t *testing.T, where clitest.Place, nexts []tui.Next, args ...string) *rootRun {
 	t.Helper()
 
-	ran := rootRun{nexts: nexts, env: clitest.EnvironmentFor(t, where)}
+	return runRootSwitchingAfter(t, where, nexts, nil, args...)
+}
+
+// runRootSwitchingAfter is runRootSwitching, with firstEnded called as the
+// first interface ends, before the switch it asks for is made.
+func runRootSwitchingAfter(
+	t *testing.T, where clitest.Place, nexts []tui.Next, firstEnded func(), args ...string,
+) *rootRun {
+	t.Helper()
+
+	ran := rootRun{nexts: nexts, env: clitest.EnvironmentFor(t, where), firstEnded: firstEnded}
 
 	ran.stdout, ran.stderr, ran.err = executeRootIn(t, ran.env, ran.runInterface, ran.serveWebAt, args...)
 

@@ -49,19 +49,18 @@ function PlaceFacts({ place }: { place: Place }) {
       )}
       <dt className="text-muted-foreground">Configuration</dt>
       <dd>
-        {place.config.length === 0 ? (
+        {place.config === '' ? (
           'None, so the defaults apply'
         ) : (
-          <ul className="flex flex-col">
-            {place.config.map((file, index) => (
-              <li key={file} className="font-mono">
-                {file}
-                {index === 0 && place.config.length > 1 ? (
-                  <span className="font-sans text-muted-foreground"> over</span>
-                ) : null}
-              </li>
-            ))}
-          </ul>
+          <>
+            <span className="font-mono">{place.config}</span>
+            {place.repository_key === '' ? null : (
+              <>
+                <span className="text-muted-foreground">, section </span>
+                <span className="font-mono">{place.repository_key}</span>
+              </>
+            )}
+          </>
         )}
       </dd>
     </dl>

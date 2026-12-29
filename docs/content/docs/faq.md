@@ -34,8 +34,8 @@ that holds the detail.
 
 Run `workflow doctor`. It makes no network calls. It reports the version, the
 repository and its forge, the tools it finds (git, lefthook, `gh`, `glab`,
-Taskwarrior), where the store keeps its files, the configuration files in
-effect, and every required field that is empty or invalid. It ends with
+Taskwarrior), where the store keeps its files, the configuration file and the
+section of it in effect, any other `.workflow.json` it does not read, and every required field that is empty or invalid. It ends with
 `Credentials were not checked. Add --online to ask Jira, your forge and Slack; a
 webhook is left unchecked.` Then run `workflow doctor --online` to ask each
 service whether its credential works and where each one came from. Its output
@@ -149,22 +149,21 @@ and exits 2, and `workflow config init --template` writes a blank file to fill
 in yourself. See [Install: First run]({{< relref "/docs/install#first-run" >}})
 and [Using workflow: Setting up]({{< relref "/docs/usage#setting-up" >}}).
 
-### Where does workflow look for `.workflow.json`, and which file wins?
+### Where does workflow look for `.workflow.json`?
 
-workflow looks in the current directory first, then in each directory above it
-up to the repository root (the directory holding `.git`), and then in your home
-directory. Outside a repository, it reads only the current directory's file and
-your home file. When both a nearer file and your home file exist, the nearer one
-is layered over the home one setting by setting: objects merge key by key, and
-anything else it sets, such as a list, a string or an explicit `false`, replaces
-the home value. So keep your Jira address, token and messaging in
-`~/.workflow.json`, and keep only what a repository changes in its own file,
-such as `{ "jira": { "project": "OSS" } }`. `workflow doctor` names the files in
-effect on its `Configuration:` line (for example
-`/repo/.workflow.json over /home/you/.workflow.json`), and
-`workflow config show` names them on stderr. See [Configuration: Where it looks,
-and what
-wins]({{< relref "/docs/configuration#where-it-looks-and-what-wins" >}}).
+In your home directory alone: `~/.workflow.json` is the one file workflow
+reads, wherever it runs. A `.workflow.json` in a repository or any other
+directory is never read, and `workflow doctor` names one it finds on a
+`Not read:` line, so a file left from an older workflow is noticed. What a
+repository changes goes in a section of the home file under `repositories`,
+keyed by its base remote's host and path, such as
+`{"repositories": {"github.com/acme/api": {"jira": {"project": "API"}}}}`,
+and applies over the top level in that repository alone. `workflow doctor`
+names the file and the section in effect on its `Configuration:` line (for
+example `/home/you/.workflow.json, section github.com/acme/api`), and
+`workflow config show` names them on stderr. See [Configuration: One file,
+and a section per
+repository]({{< relref "/docs/configuration#one-file-and-a-section-per-repository" >}}).
 
 ### `config init` says "configuration file already exists". How do I start over?
 
@@ -215,8 +214,8 @@ set](#should-i-use-a-slack-user-token-or-an-incoming-webhook),
 [`jira.views`](#the-issues-pane-shows-only-issues-assigned-to-me-how-do-i-see-a-sprint-a-team-filter-or-unassigned-work),
 and [`ui.color` and
 `ui.motion`](#the-borders-show-as-boxes-or-question-marks-or-i-want-no-colors-or-animation-what-do-i-set);
-a setting only the home file may set has [its own entry in this
-section](#my-repositorys-workflowjson-is-refused-with-only-the-home-directorys-file-may-set-it-why).
+a setting a repository's section may not set has [its own entry in this
+section](#my-home-file-is-refused-with-only-the-home-files-top-level-may-set-it-why).
 See [Configuration: Fields]({{< relref "/docs/configuration#fields" >}}).
 
 ### Why is my configuration file refused, or flagged by doctor, for its permissions?
@@ -234,27 +233,19 @@ exits 3. `workflow config init` writes the file with mode `0600`, so this
 usually means the file was made or copied by hand. See [Configuration: Keeping
 the tokens safe]({{< relref "/docs/configuration#keeping-the-tokens-safe" >}}).
 
-### My repository's `.workflow.json` is refused with "only the home directory's file may set it". Why?
+### My home file is refused with "only the home file's top level may set it". Why?
 
-Five settings run a program or read your environment: `jira.token_command`,
-`jira.token_env`, `confluence.token_command`, `confluence.token_env` and
-`taskwarrior.program`. A repository's file is part of a working tree you may
-have cloned from anyone, so only your home file may set them. Any other file
-that sets one is refused when it loads, and so is the current directory's
-file outside a repository; where there is a keychain, a `token_command` or
-`token_env` there, Jira's or Confluence's, is ignored with a warning instead,
-as every source of either token in a file is. Where there is no
-keychain, a repository's file over your home file may not set what a post is
-sent with either, `messaging.webhook_url` or a Slack user token's secrets,
-since a post carries what your Jira says of an issue and a webhook's URL is
-never shown. Nor may it set `store.disabled` other than your home file does,
-since the store keeps the audit of what a coding agent working in the
-repository wrote, and that agent can edit the repository's file. The error
-names the file and the setting, for example `/repo/.workflow.json: invalid .workflow.json:
-jira.token_command: only the home directory's file may set it`, and the exit
-status is 3. Move the setting to `~/.workflow.json`; the repository's file still
-layers over it. See [Configuration: Where it looks, and what
-wins]({{< relref "/docs/configuration#where-it-looks-and-what-wins" >}}).
+A repository's section of the home file may set only what differs between
+repositories and is no credential, no address a credential is sent to and no
+program: `jira.project`, `jira.views`, `jira.review_status`,
+`messaging.channel`, `messaging.channels`, `messaging.webhook`,
+`messaging.auto_announce`, `issues.forge`, `branch`, `commit` and
+`pull_request.title_source`. Anything else in a section is refused when the
+file loads, naming the setting in full, for example
+`repositories.github.com/acme/api.jira.base_url: only the home file's top
+level may set it`, and the exit status is 3. Move the setting to the top level of
+`~/.workflow.json`. See [Configuration: One file, and a section per
+repository]({{< relref "/docs/configuration#one-file-and-a-section-per-repository" >}}).
 
 ## Credentials and the keychain
 
@@ -305,9 +296,8 @@ under `$XDG_CONFIG_HOME`, else `~/.config/.jira/.config.yml`), with
 reads them, and sends jira-cli's token as jira-cli does, Bearer or HTTP Basic
 beside its login, from jira-cli's keyring item where there is a keychain,
 else from `$JIRA_API_TOKEN` or `~/.netrc`. It does so only where jira-cli's
-server is the same scheme, host and port as `jira.base_url`, and only where
-that address is your home file's, never another a repository's file sets;
-not for `auth_type: mtls`; and never in place of a
+server is the same scheme, host and port as `jira.base_url`; not for
+`auth_type: mtls`; and never in place of a
 keychain that is locked or a `token_command` that fails. Where it does not,
 the "no Jira token" error and `workflow doctor --online` say why. `workflow
 doctor --online` names `jira-cli's keyring item`, its `JIRA_API_TOKEN`
@@ -315,27 +305,6 @@ variable or its `.netrc` machine as the source, never the token. Where there
 is a keychain, `$JIRA_API_TOKEN` is ignored, with a warning. See
 [Configuration: jira-cli's
 token]({{< relref "/docs/configuration#jira-clis-token" >}}).
-
-### A repository's file changes the Jira, forge or messaging address, and now there is no token. Why?
-
-A credential is inherited only by the address it was written for. A repository's
-file that changes `jira.base_url` does not inherit the home file's `jira.token`,
-`token_command`, `token_env` or `headers`, and one that changes
-`confluence.base_url` does not inherit any of the Confluence token's sources.
-One that changes `forge.host` does
-not inherit `forge.token`, and one that changes `messaging.kind` does not
-inherit the webhook or the Slack user token. This keeps a cloned repository from
-sending your token to an address of its choosing; with no token, a Jira call
-fails with `no Jira token to send`. jira-cli's token is never sent to an
-address a repository's file sets other than the home file's, even jira-cli's
-own server. Keep a token for the new address yourself.
-Where there is a keychain, the token is the keychain item kept for the address
-in effect, which Settings or `config init` can fill. Settings refuses to write any
-other new credential into a repository's file, and a token in your home file is
-not inherited at the new address either, so write the token into the
-repository's file by hand and keep that file out of git. See [Configuration:
-Where it looks, and what
-wins]({{< relref "/docs/configuration#where-it-looks-and-what-wins" >}}).
 
 ### Does workflow use the keychain on Linux?
 
@@ -960,8 +929,7 @@ webhook]({{< relref "/docs/configuration#slack-a-user-token-or-a-webhook" >}}).
 
 It points every Slack request that carries the user token at another address
 than `https://slack.com/api`, such as a fake Slack in a test or a proxy in front
-of Slack. It is only an environment variable, never a `.workflow.json` key, so a
-repository's file can't send your token anywhere. It takes an `https://`
+of Slack. It is only an environment variable, never a `.workflow.json` key. It takes an `https://`
 address, or `http://` only to `127.0.0.1`, `::1` or `localhost`. Anything else
 is refused with `WORKFLOW_SLACK_API must be an https:// address, or http:// to
 this machine (127.0.0.1, ::1 or localhost)`, and nothing is sent. Where a
@@ -1155,8 +1123,8 @@ Open the Repositories pane (`9`). It lists where you are, the repository's
 worktrees and your favorites. `s` switches to the row under the cursor, `g`
 opens a picker to browse to any directory (`../web`, `~/src/web`), and `f` adds
 or removes a favorite. Every switch asks `Switch to DIR?` first, then opens
-workflow again in that directory with its own repository, forge and
-configuration files. Favorites are kept in `kept.db` by path alone, so with
+workflow again in that directory with its own repository, forge and section
+of your home file. Favorites are kept in `kept.db` by path alone, so with
 `store.disabled` there are none. From a script, `workflow repositories --json`
 prints the same list. See [Using workflow:
 Repositories]({{< relref "/docs/usage#repositories" >}}).
@@ -1257,9 +1225,9 @@ workflow asks each `task` on `PATH` for its version and keeps the first that
 answers as Taskwarrior 3.5.0 or newer. If none does, doctor says
 `task on PATH is not Taskwarrior (go-task?)`; set `taskwarrior.program` to
 Taskwarrior's absolute path in `~/.workflow.json`, for example
-`"taskwarrior": { "program": "/opt/homebrew/bin/task" }`. A repository's file
-may not set it (`taskwarrior.program: only the home directory's file may set
-it`), and a relative path such as `bin/task` is refused.
+`"taskwarrior": { "program": "/opt/homebrew/bin/task" }`, at its top level: a
+repository's section may not set it, and a relative path such as `bin/task`
+is refused.
 `installed but never run` means Taskwarrior has no taskrc yet: run it once in a
 terminal, by the path doctor names, and answer its question. Either change
 applies the next time workflow starts or switches directory. See [Configuration:

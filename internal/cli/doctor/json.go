@@ -23,6 +23,7 @@ type doctorReport struct {
 	Store         storeFacts       `json:"store"`
 	Configuration *configFacts     `json:"configuration,omitempty"`
 	ConfigProblem string           `json:"config_problem,omitempty"`
+	IgnoredFiles  []string         `json:"ignored_files"`
 	Credentials   credentialsFacts `json:"credentials"`
 }
 
@@ -36,10 +37,12 @@ type toolFacts struct {
 	Detail   string `json:"detail,omitempty"`
 }
 
-// configFacts is the configuration in effect.
+// configFacts is the configuration in effect: the home file it was read
+// from, and the key of the section of it laid over its top level here,
+// empty where none is.
 type configFacts struct {
 	Path            string   `json:"path"`
-	Files           []string `json:"files"`
+	Section         string   `json:"section"`
 	Tracker         string   `json:"tracker"`
 	JiraURL         string   `json:"jira_url"`
 	JiraAuthMode    string   `json:"jira_auth_mode"`
@@ -72,6 +75,7 @@ func runDoctorJSON(ctx context.Context, out io.Writer, run doctorRun) error {
 
 	report := doctorReport{
 		Version: buildinfo.Current(), Repository: repository, Tooling: tooling, Store: storeFactsFor(ctx, run),
+		IgnoredFiles: leftoverFiles(run),
 	}
 
 	// Like the prose report, it checks no credential when the file did not
@@ -101,7 +105,7 @@ func configurationFacts(run doctorRun) (configFacts, error) {
 
 	return configFacts{
 		Path:            cfg.Path,
-		Files:           cfg.Layers().Each(),
+		Section:         string(cfg.Repository),
 		Tracker:         trackerOf(cfg.Jira),
 		JiraURL:         config.DisplayURL(cfg.Jira.BaseURL),
 		JiraAuthMode:    run.jira.authMode(cfg.Jira, run.store).String(),
@@ -123,8 +127,8 @@ func credentialFacts(ctx context.Context, run doctorRun, remote string) (credent
 	store, _ := run.store.Spelled()
 	facts := credentialsFacts{
 		Store: store, Why: whyKept(run.keychain),
-		Ignored:   ignoredAsData(run.ignored, run.cfg.Layers(), run.env.Process.Home),
-		Onlookers: onlookersAsData(run.onlookers, run.cfg.Layers(), run.env.Process.Home),
+		Ignored:   ignoredAsData(run.ignored, run.cfg.Path, run.env.Process.Home),
+		Onlookers: onlookersAsData(run.onlookers, run.cfg.Path, run.env.Process.Home),
 	}
 
 	if !run.online {

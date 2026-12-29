@@ -47,7 +47,7 @@ func TestJiraHeadersAreRead(t *testing.T) {
 	write(t, workDir, `{"jira": {"headers": {"CF-Access-Client-Id": "gateway-id"}}}`)
 
 	// Act
-	cfg, err := config.Load(workDir, t.TempDir())
+	cfg, err := config.Load(workDir, "")
 	if err != nil {
 		t.Fatalf("Load returned %v, want nil", err)
 	}
@@ -98,7 +98,7 @@ func TestTimingIsParsedWhenSet(t *testing.T) {
 	write(t, workDir, `{"timing": {"request_timeout": "45s", "ci_interval": "3m"}}`)
 
 	// Act
-	cfg, err := config.Load(workDir, t.TempDir())
+	cfg, err := config.Load(workDir, "")
 	if err != nil {
 		t.Fatalf("Load returned %v, want nil", err)
 	}
@@ -254,7 +254,7 @@ func TestSavedTemplateLoadsBack(t *testing.T) {
 	}
 
 	// Act
-	cfg, err := config.Load(workDir, t.TempDir())
+	cfg, err := config.Load(workDir, "")
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
@@ -374,7 +374,7 @@ func TestSlackAnnouncementTemplateIsRead(t *testing.T) {
 	write(t, workDir, `{"messaging": {"webhook_url": "`+webhookURL+`", "announcement": "{author}: {title}"}}`)
 
 	// Act
-	cfg, err := config.Load(workDir, t.TempDir())
+	cfg, err := config.Load(workDir, "")
 	if err != nil {
 		t.Fatalf("Load returned %v, want nil", err)
 	}

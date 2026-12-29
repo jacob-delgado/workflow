@@ -85,3 +85,20 @@ func TestConfigInitTemplateRunsNoProgramAHomeLaidOutAsABareRepositoryNames(t *te
 			"fsmonitor never run (ran: %t)", err, printed.Stderr, statErr == nil)
 	}
 }
+
+func TestConfigInitTemplateWhereTheHomeDirectoryIsNotThereSaysWhy(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	home := filepath.Join(t.TempDir(), "gone")
+	where := clitest.Place{Dir: t.TempDir(), Home: home}
+
+	// Act
+	_, err := clitest.RunStreamsAt(t, where, clitest.UnusedPrompt(t), "config", "init", "--template")
+
+	// Assert
+	path := filepath.Join(home, config.FileName)
+	if !errors.Is(err, fs.ErrNotExist) || !strings.Contains(err.Error(), path) {
+		t.Errorf("config init --template = %v, want it to name %s, which could not be made", err, path)
+	}
+}

@@ -55,11 +55,9 @@
 # (FEAT-14) and store.go (FEAT-67) as they crossed the default budget; 14 is
 # ui.go, the terminal's section moved out of config.go to carry the validation
 # it had gone without; 15 is taskwarrior.go, the optional Taskwarrior
-# integration's program and switch; 16 is layers.go, which finds the home and
-# repository files and reads and saves the repository's as a layer over home;
-# 17 is trust.go, what a repository's file may take from the home file and set
-# itself, which layers.go carried until the settings only the home file may
-# set joined the credentials a moved section withholds; 18 is lock.go, the
+# integration's program and switch; 16 is file.go, the home file as it is
+# read and written whole, its revision and its save; 17 is trust.go, the
+# refusal of a file someone else could have written; 18 is lock.go, the
 # lock a save holds from its revision check through its rename, which is how
 # the configuration is saved and changes with nothing else; 19 is saved.go, a
 # write a save made with what its file held before, so a write the keychain or
@@ -71,8 +69,11 @@
 # Slack once the file is written, which changes with how a credential is kept,
 # not how a file is written, and left save.go at 546 lines; 22 is
 # confluence.go, the optional Confluence section, its address check and what
-# it still needs, a section of its own as Jira's is.
-internal/config 22
+# it still needs, a section of its own as Jira's is; 23 is repositories.go,
+# the home file's section per repository, its key and what a section may set,
+# laid over the top level, which changes with what may differ between
+# repositories, not with how the file is read or written.
+internal/config 23
 
 # internal/demo — the made-up world the docs' recordings run the real
 # interfaces over, spelled one file per service it fakes (Jira, the forge and

@@ -131,7 +131,7 @@ func (f settingsForm) askToRemove(removal credentialRemoval) lastLook {
 
 // readWithout is the configuration as read, its credentials masked, with a
 // header removed: what a removal writes, the form's edits left out.
-func (f settingsForm) readWithout(removal credentialRemoval) (config.Config, error) {
+func (f settingsForm) readWithout(removal credentialRemoval) (config.File, error) {
 	values := maps.Clone(f.values())
 
 	if removal.header != "" {
@@ -146,7 +146,7 @@ func (f settingsForm) readWithout(removal credentialRemoval) (config.Config, err
 
 	read, err := json.Marshal(values)
 	if err != nil {
-		return config.Config{}, fmt.Errorf("writing the configuration: %w", err)
+		return config.File{}, fmt.Errorf("writing the configuration: %w", err)
 	}
 
 	return parsed(read)
@@ -167,7 +167,7 @@ func (f settingsForm) removalFailed(err error) settingsForm {
 type settingsRemoved struct {
 	round   int
 	removal credentialRemoval
-	saved   config.Config
+	saved   config.File
 	over    config.Revision
 	err     error
 }

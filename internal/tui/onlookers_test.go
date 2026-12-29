@@ -49,7 +49,7 @@ func TestOnlookersAreNoticedAtStart(t *testing.T) {
 
 	// Arrange
 	escaping := credentials.Onlooker{
-		Watch: credentials.WatchReadable, Where: credentials.WhereRepositoryFile, What: "jira.headers.\x1b]52;c;eA==\a",
+		Watch: credentials.WatchReadable, Where: credentials.WhereHomeFile, What: "jira.headers.\x1b]52;c;eA==\a",
 	}
 
 	// Act

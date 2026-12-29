@@ -110,7 +110,7 @@ func (r *firstRun) deps(t *testing.T) webserver.Deps {
 	deps.Reach = func(_ context.Context, dir string) (webserver.World, error) {
 		r.reached = append(r.reached, dir)
 
-		cfg, err := config.Load(dir, r.where.HomeDir)
+		cfg, err := config.Load(r.where.HomeDir, "")
 		next := deps
 		next.Settings.Setup = seams.Setup{}
 
@@ -250,7 +250,7 @@ func TestSetupKeepsTheTokenInTheFileWhereThereIsNoKeychain(t *testing.T) {
 	// Assert
 	result := webtest.Decode[api.SetupResult](t, recorder)
 
-	cfg, _, err := config.LoadLayersAt(config.Files{Home: result.Path})
+	cfg, _, err := config.ReadFile(result.Path)
 	if err != nil || cfg.Jira.Token.Reveal() != setupToken || run.stored != "" {
 		t.Errorf("wrote %+v (%v), keychain %q; want the token in the file alone", cfg.Jira, err, run.stored)
 	}

@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
 	"time"
 
 	"github.com/jacob-delgado/workflow/internal/filelock"
@@ -30,11 +29,10 @@ const (
 	saveLockDirMode = 0o700
 )
 
-// SaveLocks are the cross-process locks a save of the configuration files
-// holds from its revision check through its rename, so two workflows saving
-// over one revision never both write: one for each file a save reads, kept
-// in workflow's state directory under a name made from the file's path, so
-// nothing is added beside a file in a working tree.
+// SaveLocks are the cross-process locks a save of the home file holds from
+// its revision check through its rename, so two workflows saving over one
+// revision never both write: kept in workflow's state directory under a name
+// made from the file the path leads to, so nothing is added beside the file.
 type SaveLocks struct {
 	dir string
 }
@@ -45,66 +43,41 @@ func SaveLocksIn(dir string) SaveLocks {
 	return SaveLocks{dir: dir}
 }
 
-// Hold takes the lock of each file files names, the home file's first, so two
-// holders never wait on each other, and the func it returns lets them go.
-// Another holder, in this workflow or another, is waited on for no longer
-// than saveLockWait, then refused with ErrSaveLocked.
-func (l SaveLocks) Hold(files Files) (func(), error) {
-	// With no state directory there is nowhere outside the working tree to keep
-	// a lock, so the save takes none, and two workflows saving at once can each
-	// pass the revision check.
+// Hold takes the lock of the file at path, and the func it returns lets it
+// go. Another holder, in this workflow or another, is waited on for no
+// longer than saveLockWait, then refused with ErrSaveLocked.
+func (l SaveLocks) Hold(path string) (func(), error) {
+	// With no state directory there is nowhere to keep a lock, so the save
+	// takes none, and two workflows saving at once can each pass the revision
+	// check.
 	if l.dir == "" {
 		return func() {}, nil
 	}
 
-	paths, err := l.lockPaths(files)
+	lock, err := l.lockPath(path)
 	if err != nil {
 		return nil, err
 	}
 
-	var held []*os.File
-
-	release := func() {
-		for _, file := range held {
-			_ = file.Close()
-		}
+	file, err := takeSaveLock(lock)
+	if err != nil {
+		return nil, err
 	}
 
-	for _, path := range paths {
-		file, err := takeSaveLock(path)
-		if err != nil {
-			release()
-
-			return nil, err
-		}
-
-		held = append(held, file)
-	}
-
-	return release, nil
+	return func() { _ = file.Close() }, nil
 }
 
-// lockPaths are the lock files for what files names, in the order they are
-// taken: one for each file the links lead to, so a file reached two ways is
-// locked once.
-func (l SaveLocks) lockPaths(files Files) ([]string, error) {
-	var paths []string
-
-	for _, path := range files.Each() {
-		target, err := followLinks(path)
-		if err != nil {
-			return nil, fmt.Errorf("locking %s: %w", path, err)
-		}
-
-		sum := sha256.Sum256([]byte(target))
-		lock := filepath.Join(l.dir, "config-"+hex.EncodeToString(sum[:16])+".lock")
-
-		if !slices.Contains(paths, lock) {
-			paths = append(paths, lock)
-		}
+// lockPath is the lock file for the file at path: the one its links lead to,
+// so a file reached two ways is locked alike.
+func (l SaveLocks) lockPath(path string) (string, error) {
+	target, err := followLinks(path)
+	if err != nil {
+		return "", fmt.Errorf("locking %s: %w", path, err)
 	}
 
-	return paths, nil
+	sum := sha256.Sum256([]byte(target))
+
+	return filepath.Join(l.dir, "config-"+hex.EncodeToString(sum[:16])+".lock"), nil
 }
 
 // takeSaveLock opens the lock file at path and takes its lock, looking again
@@ -132,7 +105,7 @@ func takeSaveLock(path string) (*os.File, error) {
 // waitForSaveLock takes the lock on file, looking again every saveLockPoll
 // while another holds it, for no longer than saveLockWait.
 func waitForSaveLock(file *os.File) error {
-	// The wait takes no context, since SaveLayers is no seam and takes none, so
+	// The wait takes no context, since Save is no seam and takes none, so
 	// a caller that leaves still waits it out.
 	deadline := time.Now().Add(saveLockWait)
 

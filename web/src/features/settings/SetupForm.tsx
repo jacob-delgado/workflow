@@ -113,9 +113,9 @@ function SetupForm({
           Set up workflow
         </h2>
         <p className="text-sm text-muted-foreground">
-          No .workflow.json applies here yet. Answer what workflow config init asks, and workflow
-          writes {offer.shown}, the one configuration file it reads, and works with it. Leave a
-          question blank to skip it.
+          No configuration file yet. Answer what workflow config init asks, and workflow writes{' '}
+          {offer.shown}, the one configuration file it reads, and works with it. Leave a question
+          blank to skip it.
         </p>
       </div>
       <form

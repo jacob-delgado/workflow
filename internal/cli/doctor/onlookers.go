@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/jacob-delgado/workflow/internal/config"
 	"github.com/jacob-delgado/workflow/internal/credentials"
 )
 
@@ -26,7 +25,7 @@ type onlookerFacts struct {
 
 // onlookersAsData is each onlooker as the JSON report gives it, its file
 // written from home, or nil for none.
-func onlookersAsData(onlookers credentials.Onlookers, files config.Files, home string) []onlookerFacts {
+func onlookersAsData(onlookers credentials.Onlookers, path, home string) []onlookerFacts {
 	if len(onlookers) == 0 {
 		return nil
 	}
@@ -34,7 +33,7 @@ func onlookersAsData(onlookers credentials.Onlookers, files config.Files, home s
 	facts := make([]onlookerFacts, 0, len(onlookers))
 	for _, onlooker := range onlookers {
 		facts = append(facts, onlookerFacts{
-			Watch: onlooker.Watch.Spelled(), Where: onlooker.Where.Spelled(), File: onlooker.Where.File(files, home),
+			Watch: onlooker.Watch.Spelled(), Where: onlooker.Where.Spelled(), File: onlooker.Where.File(path, home),
 			What: onlooker.What, At: onlooker.At, Fix: onlooker.Fix(),
 		})
 	}
@@ -52,7 +51,7 @@ func reportOnlookers(out io.Writer, run doctorRun) {
 
 	label := "Seen by:"
 	for _, onlooker := range run.onlookers {
-		fmt.Fprintf(out, "%-*s %s\n", labelWidth, label, onlooker.Seen(run.cfg.Layers(), run.env.Process.Home))
+		fmt.Fprintf(out, "%-*s %s\n", labelWidth, label, onlooker.Seen(run.cfg.Path, run.env.Process.Home))
 		fmt.Fprintf(out, "%-*s   %s\n", labelWidth, "", onlooker.Fix())
 
 		label = ""

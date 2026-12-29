@@ -187,13 +187,13 @@ func TestHandlerTakesUpAnEditMadeBeforeItWasBuilt(t *testing.T) {
 	path := filepath.Join(t.TempDir(), config.FileName)
 	webtest.Rewrite(t, path, fileAtStart)
 
-	cfg, _, err := config.LoadLayersAt(config.Files{Home: path})
+	cfg, _, err := config.ReadFile(path)
 	if err != nil {
 		t.Fatalf("loading the file: %v", err)
 	}
 
 	webtest.Rewrite(t, path, editedFile)
-	handler := webtest.ServeWith(t, webserver.Deps{}, cfg, webserver.Info{})
+	handler := webtest.ServeWith(t, webserver.Deps{}, cfg.Config, webserver.Info{})
 
 	// Act: read the configuration
 	read := webtest.Get(t, handler, "/api/config")

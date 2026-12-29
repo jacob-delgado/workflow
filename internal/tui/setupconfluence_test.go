@@ -88,7 +88,7 @@ func TestSetUpKeepsConfluencesTokenInTheKeychainItemForItsAddress(t *testing.T) 
 		t.Fatalf("wrote %q (%v), want no Confluence token in the file", contents, err)
 	}
 
-	cfg, _, err := config.LoadLayersAt(config.Files{Repo: path})
+	cfg, _, err := config.ReadFile(path)
 	if err != nil || cfg.Confluence.BaseURL != firstRunConfluence ||
 		run.kept[keychain.ConfluenceToken(firstRunConfluence)] != firstRunConfluenceToken {
 		t.Errorf("wrote %+v (%v), want Confluence's address, its token in its keychain item",
@@ -126,7 +126,7 @@ func TestSetUpLeavesConfluenceOutWhenAsked(t *testing.T) {
 	drain(t, written, cmd)
 
 	// Assert
-	cfg, _, err := config.LoadLayersAt(config.Files{Home: run.where.Path()})
+	cfg, _, err := config.ReadFile(run.where.Path())
 	if err != nil || cfg.Confluence.Configured() || len(run.kept) != 1 {
 		t.Errorf("wrote %+v (%v), keychain %d items; want Confluence left out, Jira's token alone kept",
 			cfg.Redacted().Confluence, err, len(run.kept))

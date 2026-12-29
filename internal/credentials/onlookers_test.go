@@ -118,7 +118,7 @@ func TestTheSentenceOfAProxyCarriesNoLogin(t *testing.T) {
 	onlookers := onlookersOf(config.Config{}, config.CredentialStoreFiles, getenv)
 
 	// Act
-	said := onlookers[0].Sentence(config.Files{}, anasHome)
+	said := onlookers[0].Sentence("", anasHome)
 
 	// Assert
 	if strings.Contains(said, proxyLogin) || strings.Contains(said, "ana:") || !strings.Contains(said, proxyHost) {
@@ -205,7 +205,7 @@ func TestABundlesPathReachesNoTerminalAsASequence(t *testing.T) {
 	onlookers := onlookersOf(config.Config{}, config.CredentialStoreFiles, getenv)
 
 	// Act
-	said := onlookers[0].Sentence(config.Files{}, anasHome)
+	said := onlookers[0].Sentence("", anasHome)
 
 	// Assert
 	if strings.ContainsFunc(said, unicode.IsControl) || strings.ContainsFunc(onlookers[0].At, unicode.IsControl) {
@@ -288,7 +288,7 @@ func TestTheFilesLeaveEveryCredentialTheyHoldReadable(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	cfg := layered(t, readableHome, `{"forge": {"token": "repo-forge-token"}}`)
+	cfg := homeWith(t, readableHome, `{"forge": {"token": "repo-forge-token"}}`)
 	getenv := environment(map[string]string{"JIRA_PAT": "variable-token", githubTokenName: forgeVariable, "GH_TOKEN": ""})
 
 	// Act
@@ -296,9 +296,9 @@ func TestTheFilesLeaveEveryCredentialTheyHoldReadable(t *testing.T) {
 
 	// Assert
 	want := credentials.Onlookers{
+		readable(credentials.WhereHomeFile, config.KeyForgeToken),
 		readable(credentials.WhereHomeFile, config.KeyJiraHeaders+".X-Team"),
 		readable(credentials.WhereHomeFile, config.KeyJiraToken),
-		readable(credentials.WhereRepositoryFile, config.KeyForgeToken),
 		readable(credentials.WhereEnvironment, "$"+githubTokenName),
 		readable(credentials.WhereEnvironment, "$JIRA_PAT"),
 	}
@@ -311,7 +311,7 @@ func TestAVariableNamedTwiceIsReadableOnce(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	cfg := layered(t, `{"jira": {"base_url": "`+jiraURL+`", "token_env": "`+githubTokenName+`"}}`, `{}`)
+	cfg := homeWith(t, `{"jira": {"base_url": "`+jiraURL+`", "token_env": "`+githubTokenName+`"}}`, `{}`)
 	getenv := environment(map[string]string{githubTokenName: forgeVariable})
 
 	// Act
@@ -332,7 +332,7 @@ func TestAKeychainLeavesNoCredentialReadable(t *testing.T) {
 			t.Parallel()
 
 			// Arrange
-			cfg := layered(t, readableHome, `{}`)
+			cfg := homeWith(t, readableHome, `{}`)
 			getenv := environment(map[string]string{"JIRA_PAT": "variable-token", githubTokenName: forgeVariable})
 
 			// Act
@@ -350,7 +350,7 @@ func TestNothingIsSeenWhereNoOneLookedForAKeychain(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	cfg := layered(t, readableHome, `{}`)
+	cfg := homeWith(t, readableHome, `{}`)
 	getenv := environment(map[string]string{proxyName: proxyHost, certFileName: certFile})
 
 	// Act
@@ -366,7 +366,7 @@ func TestOnlookersComeInTheOrderOfHowTheyWatch(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	cfg := layered(t, `{"jira": {"base_url": "`+jiraURL+`", "token": "home-token-1234"},
+	cfg := homeWith(t, `{"jira": {"base_url": "`+jiraURL+`", "token": "home-token-1234"},
   "messaging": {"client_id": "`+slackClient+`"}}`, `{}`)
 	getenv := environment(map[string]string{
 		"GITLAB_TOKEN": forgeVariable, credentials.SlackAPIVariable: "https://slack.example.net/",
@@ -413,7 +413,7 @@ func TestAnOnlookerBesideItsNameIsSetOffByCommas(t *testing.T) {
 			t.Parallel()
 
 			// Act
-			seen := given.onlooker.Seen(config.Files{Home: anasFile}, anasHome)
+			seen := given.onlooker.Seen(anasFile, anasHome)
 
 			// Assert
 			if !strings.HasPrefix(seen, given.want) || !strings.HasSuffix(seen, ".") {
@@ -426,7 +426,7 @@ func TestAnOnlookerBesideItsNameIsSetOffByCommas(t *testing.T) {
 func TestEveryOnlookerIsNamedWithWhatToDo(t *testing.T) {
 	t.Parallel()
 
-	files := config.Files{Home: anasFile, Repo: apiFile}
+	files := anasFile
 	cases := map[credentials.Watch]struct {
 		onlooker   credentials.Onlooker
 		named, fix string
@@ -496,7 +496,7 @@ func TestAHostReachesNoTerminalAsASequence(t *testing.T) {
 				t.Fatalf("Onlookers = %+v, want the one %s names", onlookers, given.variable)
 			}
 
-			named := onlookers[0].Named(config.Files{}, anasHome)
+			named := onlookers[0].Named("", anasHome)
 			if strings.ContainsAny(named, "\u202e\u009b") || strings.Contains(named, "\x9b") {
 				t.Errorf("Named = %q, at %q; want no control character nor direction mark", named, onlookers[0].At)
 			}

@@ -27,12 +27,6 @@ var errNoToken = errors.New("no token")
 // errNoTokenConfigured is no source of the Jira token set at all.
 var errNoTokenConfigured = errors.New("no token configured")
 
-// ErrRepositoryChoseJira reports a jira.base_url a repository's file set:
-// jira-cli's token, which workflow did not keep for that address itself, is
-// never sent where a repository chose.
-var ErrRepositoryChoseJira = errors.New("jira.base_url comes from a repository's file, " +
-	"and a repository never chooses where jira-cli's token goes")
-
 // errNoJiraCLI is a machine with no configuration of jira-cli's to read: no
 // file where jira-cli reads one, or no absolute path to it.
 var errNoJiraCLI = errors.New("no configuration of jira-cli's")
@@ -344,18 +338,15 @@ func foundNone(settings config.Jira, origin credentials.Origin, err error) bool 
 // Jira, signed in as jira-cli signs in: beside its login by HTTP Basic, or
 // alone as Bearer, where workflow's own lookup found none. It is refused
 // where readJiraCLI finds no configuration of jira-cli's, or cannot read it;
-// where a repository's file chose the address; where jira-cli signs in to
-// another Jira or as workflow cannot; and where jiraCLIToken finds none.
+// where jira-cli signs in to another Jira or as workflow cannot; and where
+// jiraCLIToken finds none. The address is always the home file's, the one
+// configuration file workflow reads.
 func (e Environment) jiraCLICredential(
 	ctx context.Context, settings config.Jira,
 ) (config.Jira, credentials.Origin, error) {
 	read, err := e.readJiraCLI()
 	if err != nil {
 		return settings, credentials.Origin{}, err
-	}
-
-	if !settings.AddressFromHome {
-		return settings, credentials.Origin{}, ErrRepositoryChoseJira
 	}
 
 	auth, err := read.For(settings.BaseURL)

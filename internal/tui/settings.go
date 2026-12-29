@@ -111,7 +111,7 @@ func (m Model) openSettings() (Model, tea.Cmd) {
 // settingsRead is the configuration read, masked, or why it was not.
 type settingsRead struct {
 	opened int
-	cfg    config.Config
+	cfg    config.File
 	over   config.Revision
 	err    error
 }
@@ -430,15 +430,15 @@ func (f settingsForm) save(m Model) (Model, tea.Cmd) {
 
 // checked is the edited configuration, held to the standard a file on disk
 // is, and to the keymap the interface starts on.
-func (f settingsForm) checked() (config.Config, error) {
+func (f settingsForm) checked() (config.File, error) {
 	cfg, err := f.edited()
 	if err != nil {
-		return config.Config{}, err
+		return config.File{}, err
 	}
 
 	err = CheckKeys(cfg.UI.Keys)
 	if err != nil {
-		return config.Config{}, fmt.Errorf("%w: %w", errSettingsKeymap, err)
+		return config.File{}, fmt.Errorf("%w: %w", errSettingsKeymap, err)
 	}
 
 	return cfg, nil

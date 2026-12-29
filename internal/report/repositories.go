@@ -6,7 +6,6 @@ package report
 import (
 	"context"
 	"path/filepath"
-	"slices"
 
 	"github.com/jacob-delgado/workflow/internal/api"
 	"github.com/jacob-delgado/workflow/internal/gitrepo"
@@ -133,16 +132,9 @@ func lookAt(
 // placeDTO is a place as the API answers it, each path also written from
 // home.
 func placeDTO(place seams.Place, home string) api.Place {
-	config := place.Config.Each()
-	slices.Reverse(config)
-
-	shownConfig := make([]string, 0, len(config))
-	for _, file := range config {
-		shownConfig = append(shownConfig, workdirs.Shown(file, home))
-	}
-
 	dto := api.Place{
-		Dir: place.Dir, Shown: workdirs.Shown(place.Dir, home), Origin: originOf(place), Config: shownConfig,
+		Dir: place.Dir, Shown: workdirs.Shown(place.Dir, home), Origin: originOf(place),
+		Config: workdirs.Shown(place.Config, home), RepositoryKey: string(place.RepositoryKey),
 	}
 
 	if place.Base.Host != "" {

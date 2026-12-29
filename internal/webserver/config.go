@@ -33,7 +33,7 @@ func (s *server) GetConfig(
 
 	// This read, GetKeys' and each frame of the event stream take up a hand
 	// edit; every other read and write keeps the configuration in effect.
-	cfg, read, err := s.reread()
+	file, read, err := s.reread()
 	if errors.Is(err, config.ErrInvalid) {
 		return api.GetConfig422ApplicationProblemPlusJSONResponse(problem.New(api.ProblemCodeUnprocessable,
 			"the configuration file on disk is not valid, so the configuration in effect stands; "+
@@ -44,7 +44,7 @@ func (s *server) GetConfig(
 		return problem.Answer[api.GetConfigdefaultApplicationProblemPlusJSONResponse](s.fault(err)), nil
 	}
 
-	out, err := s.shown(cfg)
+	out, err := s.shown(file)
 	if err != nil {
 		return problem.Answer[api.GetConfigdefaultApplicationProblemPlusJSONResponse](s.fault(err)), nil
 	}
@@ -52,20 +52,20 @@ func (s *server) GetConfig(
 	return api.GetConfig200JSONResponse{Body: out, Headers: api.GetConfig200ResponseHeaders{ETag: read.etag()}}, nil
 }
 
-// reread takes up the configuration file when it is at a revision other than
-// the one the server last read or wrote, with the sources a keychain ignores
-// in it, and returns the configuration in effect with what it stands for. The file is read once, so the revision taken
-// up is always that of the configuration taken up with it. A file that is not
-// valid is refused, and the configuration in effect stands. So it does for a
-// file that is gone, which is remembered as gone, so a save made over that read
-// puts it back.
-func (s *server) reread() (config.Config, basis, error) {
+// reread takes up the home file when it is at a revision other than the one
+// the server last read or wrote, with the sources a keychain ignores in it,
+// and returns the file as it stands, every section as written, with what it
+// stands for. The file is read once, so the revision taken up is always that
+// of the file taken up with it. A file that is not valid is refused, and the
+// configuration in effect stands. So it does for a file that is gone, which
+// is remembered as gone, so a save made over that read puts it back.
+func (s *server) reread() (config.File, basis, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	cfg, current, err := config.LoadLayersAt(s.files)
+	file, current, err := config.ReadFile(s.path)
 	if err != nil {
-		return config.Config{}, basis{}, err
+		return config.File{}, basis{}, err
 	}
 
 	switch {
@@ -74,12 +74,12 @@ func (s *server) reread() (config.Config, basis, error) {
 	case !current.Exists():
 		s.gone = true
 	default:
-		s.putInEffect(cfg, current)
-		s.ignored = append(credentials.IgnoredIn(cfg, s.deps.Credentials), s.ignored.FromEnvironment()...)
-		s.onlookers = s.deps.Settings.Lookout.Onlookers(cfg)
+		s.putInEffect(file, current)
+		s.ignored = append(credentials.IgnoredIn(s.cfg, s.deps.Credentials), s.ignored.FromEnvironment()...)
+		s.onlookers = s.deps.Settings.Lookout.Onlookers(s.cfg)
 	}
 
-	return s.cfg, basis{seen: s.seen, gone: s.gone}, nil
+	return s.file, basis{seen: s.seen, gone: s.gone}, nil
 }
 
 // takeUpEdit takes up an edit made to the configuration file since the
@@ -88,12 +88,12 @@ func (s *server) reread() (config.Config, basis, error) {
 // cannot be read, leaves the configuration in effect standing, which a read
 // of the configuration refuses, saying why.
 func (s *server) takeUpEdit() config.Config {
-	cfg, _, err := s.reread()
+	_, _, err := s.reread()
 	if err != nil {
 		return s.config()
 	}
 
-	return cfg
+	return s.config()
 }
 
 // placeSlackCredentials is the wiring's keeping of typed Slack user-token
@@ -124,16 +124,16 @@ func (s *server) keepSecrets(ctx context.Context) func(typed []config.TypedSecre
 	return func(typed []config.TypedSecret) error { return s.deps.KeepSecrets(ctx, typed) }
 }
 
-// shown is cfg as a read of the configuration shows it, where credentials
-// are kept here: without a source a keychain ignores, which a save keeps as
-// the file holds it.
-func (s *server) shown(cfg config.Config) (api.Config, error) {
-	applied, _, err := credentials.Apply(cfg, s.deps.Credentials)
+// shown is file as a read of the configuration shows it, where credentials
+// are kept here: its top level without a source a keychain ignores, which a
+// save keeps as the file holds it, and every section as written.
+func (s *server) shown(file config.File) (api.Config, error) {
+	applied, _, err := credentials.Apply(file.Config, s.deps.Credentials)
 	if err != nil {
 		return api.Config{}, err
 	}
 
-	return configDTO(applied)
+	return configDTO(config.File{Config: applied, Repositories: file.Repositories})
 }
 
 // adoptMessaging hands messaging settings newly in effect to every post after
@@ -170,8 +170,8 @@ var errSlackRefused = errors.New("slack refused the typed user token")
 // updateConfig writes the configuration file, but only over the revision
 // If-Match names, so a change made since that read, on disk or by another
 // tab's save, is refused with 409. Saves from this server are serialized, and
-// a save holds the save locks from its check through its write
-// (config.SaveLayers), so one another workflow makes meanwhile is waited for
+// a save holds the save lock from its check through its write
+// (config.Save), so one another workflow makes meanwhile is waited for
 // and then refused; a hand edit landing on disk between the two, or any
 // change where there is no state directory to keep the locks in,
 // is still written over. A save another workflow keeps waiting longer than a
@@ -251,8 +251,7 @@ func (s *server) writeOver(ctx context.Context, posted api.Config, over basis) a
 // over: saving again, not reading again, answers it.
 func unsavable(err error) (string, bool) {
 	switch {
-	case errors.Is(err, errHeldSetting), errors.Is(err, config.ErrNoAddress),
-		errors.Is(err, config.ErrRepositoryAddress):
+	case errors.Is(err, errHeldSetting), errors.Is(err, config.ErrNoAddress):
 		return err.Error(), true
 	case errors.Is(err, errSlackRefused):
 		return "Slack refused the client ID or the refresh token; check them, then save again", true
@@ -265,9 +264,6 @@ func unsavable(err error) (string, bool) {
 			"unlock it, then save again", true
 	case errors.Is(err, slackauth.ErrLocked):
 		return "another workflow is refreshing the Slack token, so nothing was saved; save again in a minute", true
-	case errors.Is(err, config.ErrCredentialInRepository) || errors.Is(err, config.ErrHomeOnly):
-		return "a credential, a token command or variable, a task program or store.disabled is kept in " +
-			"the home directory's file, never in the repository's; set it there", true
 	default:
 		return "", false
 	}
@@ -361,28 +357,29 @@ func (s *server) paneSections() []api.PaneSection {
 // at a time, but mu is held only to check the basis and to take the save up,
 // not while Slack or the keychain is asked to keep a secret typed.
 func (s *server) save(
-	ctx context.Context, posted api.Config, incoming config.Config, over basis,
-) (config.Config, config.Revision, error) {
+	ctx context.Context, posted api.Config, incoming config.File, over basis,
+) (config.File, config.Revision, error) {
 	s.saves.Lock()
 	defer s.saves.Unlock()
 
-	read, err := s.inEffectAt(over)
+	read, err := s.readAt(over)
 	if err != nil {
-		return config.Config{}, config.Revision{}, err
+		return config.File{}, config.Revision{}, err
 	}
 
-	held, err := holdSettings(posted, incoming, read, credentials.Shown(read, s.deps.Credentials))
+	held, err := holdSettings(posted, incoming.Config, read.Config, credentials.Shown(read.Config, s.deps.Credentials))
 	if err != nil {
-		return config.Config{}, config.Revision{}, err
+		return config.File{}, config.Revision{}, err
 	}
 
 	saved, written, err := config.SaveEdit(config.Edit{
-		Files: s.files, Locks: s.deps.SaveLocks, Read: read, Over: over.file(), Edited: held, Removed: removedIn(posted),
+		Path: s.path, Locks: s.deps.SaveLocks, Read: read, Over: over.file(),
+		Edited: config.File{Config: held, Repositories: sectionsSaved(posted, incoming, read)}, Removed: removedIn(posted),
 		PlaceSlackCredentials: s.placeSlackCredentials(ctx), KeepSecrets: s.keepSecrets(ctx),
 		RemoteHost: s.deps.RemoteHost,
 	})
 	if err != nil {
-		return config.Config{}, config.Revision{}, err
+		return config.File{}, config.Revision{}, err
 	}
 
 	s.takeUpSaved(saved, written, over)
@@ -390,18 +387,18 @@ func (s *server) save(
 	return saved, written, nil
 }
 
-// inEffectAt is the configuration in effect when it is the one the read over
-// stood for, and config.ErrChangedOnDisk when it is not.
-func (s *server) inEffectAt(over basis) (config.Config, error) {
+// readAt is the home file as last read or written when it is the one the
+// read over stood for, and config.ErrChangedOnDisk when it is not.
+func (s *server) readAt(over basis) (config.File, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	if over != (basis{seen: s.seen, gone: s.gone}) {
-		return config.Config{}, fmt.Errorf(
+		return config.File{}, fmt.Errorf(
 			"the configuration in effect is not the one read at %s: %w", over.etag(), config.ErrChangedOnDisk)
 	}
 
-	return s.cfg, nil
+	return s.file, nil
 }
 
 // takeUpSaved makes what a save made over the read over wrote the
@@ -409,7 +406,7 @@ func (s *server) inEffectAt(over basis) (config.Config, error) {
 // took up an edit on disk while the save was being made stands, as the newer
 // of the two: mu is not held across the save, so that reread can follow the
 // write.
-func (s *server) takeUpSaved(saved config.Config, written config.Revision, over basis) {
+func (s *server) takeUpSaved(saved config.File, written config.Revision, over basis) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -420,14 +417,15 @@ func (s *server) takeUpSaved(saved config.Config, written config.Revision, over 
 	s.putInEffect(saved, written)
 }
 
-// putInEffect makes cfg, read or written at revision, the configuration in effect,
-// and hands its forge and messaging settings to every call after it. It runs
-// under mu.
-func (s *server) putInEffect(cfg config.Config, revision config.Revision) {
+// putInEffect makes file, read or written at revision, the file the server
+// holds, and it, with the section that applies here laid over its top level,
+// the configuration in effect; and hands its forge and messaging settings to
+// every call after it. It runs under mu.
+func (s *server) putInEffect(file config.File, revision config.Revision) {
 	before := s.cfg.Forge
-	s.cfg, s.seen, s.gone = cfg, revision, false
-	s.adoptForge(before, cfg.Forge)
-	s.adoptMessaging(cfg.Messaging)
+	s.file, s.cfg, s.seen, s.gone = file, file.For(s.key), revision, false
+	s.adoptForge(before, s.cfg.Forge)
+	s.adoptMessaging(s.cfg.Messaging)
 }
 
 // basis is what a read of the configuration stood for: the revision of the
@@ -486,13 +484,13 @@ func basisIn(ifMatch string) (basis, error) {
 	return basis{seen: seen, gone: gone}, nil
 }
 
-// configDTO maps a configuration onto its wire shape, masked, through the shared
+// configDTO maps a home file onto its wire shape, masked, through the shared
 // JSON form the two representations were designed to agree on.
 //
 // Neither step fails, since both types hold only what encoding/json always
 // encodes, and the one's JSON always fits the other.
-func configDTO(cfg config.Config) (api.Config, error) {
-	data, err := json.Marshal(cfg.Redacted())
+func configDTO(file config.File) (api.Config, error) {
+	data, err := json.Marshal(file.Redacted())
 	if err != nil {
 		return api.Config{}, fmt.Errorf("marshaling the configuration: %w", err)
 	}
@@ -551,6 +549,17 @@ func holdSettings(posted api.Config, incoming, inEffect, shown config.Config) (c
 	return incoming, nil
 }
 
+// sectionsSaved are the sections a save writes: those posted, or, where the
+// save leaves them out, those read, so a client that knows nothing of
+// sections never drops one.
+func sectionsSaved(posted api.Config, incoming, read config.File) map[config.RepoKey]config.RepositorySettings {
+	if posted.Repositories == nil {
+		return read.Repositories
+	}
+
+	return incoming.Repositories
+}
+
 // removedIn are the credentials a posted configuration removes: each sent as
 // null.
 func removedIn(posted api.Config) []config.Credential {
@@ -571,12 +580,12 @@ func removedIn(posted api.Config) []config.Credential {
 	return removed
 }
 
-// fromDTO decodes a configuration written over the API through Parse, so it is
+// fromDTO decodes a home file written over the API through Parse, so it is
 // held to exactly the standard a file on disk is.
-func fromDTO(in api.Config) (config.Config, error) {
+func fromDTO(in api.Config) (config.File, error) {
 	data, err := json.Marshal(in)
 	if err != nil {
-		return config.Config{}, fmt.Errorf("encoding the posted configuration: %w", err)
+		return config.File{}, fmt.Errorf("encoding the posted configuration: %w", err)
 	}
 
 	return config.Parse(bytes.NewReader(data))

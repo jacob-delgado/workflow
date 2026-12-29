@@ -53,7 +53,7 @@ func fileKeepingSlack(t *testing.T) config.Config {
 		RefreshToken: keptRefresh, AccessToken: keptAccess, ExpiresAt: "2026-09-30T20:00:00Z",
 	}
 
-	_, err := config.SaveLayers(config.SaveLocks{}, config.Files{Home: cfg.Path}, cfg, config.Revision{})
+	_, err := config.Save(config.SaveLocks{}, cfg.Path, config.File{Config: cfg}, config.Revision{})
 	if err != nil {
 		t.Fatalf("writing the configuration: %v", err)
 	}
@@ -126,7 +126,7 @@ func TestSlackSecretsSavedInSettingsArePlacedAndKeptOutOfTheFile(t *testing.T) {
 		t.Fatalf("placed %d configurations, want the one carrying the typed refresh token", len(placed))
 	}
 
-	written, _, err := config.LoadLayersAt(config.Files{Home: cfg.Path})
+	written, _, err := config.ReadFile(cfg.Path)
 	if err != nil || written.Messaging.HoldsUserTokenSecrets() || written.Messaging.ClientID != slackApp {
 		t.Errorf("the file reads %+v, %v; want the client ID and no secret", written.Messaging, err)
 	}
@@ -154,7 +154,7 @@ func TestSlackSecretsSentBackMaskedAreKeptAsTheyWere(t *testing.T) {
 		}
 	}
 
-	written, _, err := config.LoadLayersAt(config.Files{Home: cfg.Path})
+	written, _, err := config.ReadFile(cfg.Path)
 	held := written.Messaging
 
 	kept := held.RefreshToken == keptRefresh && held.AccessToken == keptAccess &&
@@ -188,7 +188,7 @@ func TestSlackSecretsTypedOverAFileThatKeepsThemArePlacedAlone(t *testing.T) {
 			saved.Code, placed, saved.Body.String())
 	}
 
-	written, _, err := config.LoadLayersAt(config.Files{Home: cfg.Path})
+	written, _, err := config.ReadFile(cfg.Path)
 	if err != nil || written.Messaging.RefreshToken == typedRefresh {
 		t.Errorf("the file keeps %+v (%v); want the typed refresh token kept out of it", written.Messaging, err)
 	}

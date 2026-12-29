@@ -17,19 +17,16 @@ import (
 	"github.com/jacob-delgado/workflow/internal/webserver/webtest"
 )
 
-// ignoringDeps are deps for a Mac whose home file and repository's file
-// each name a source of the Jira token the keychain ignores, the home at
-// /home/ana and the repository under it.
+// ignoringDeps are deps for a Mac whose home file names two sources of the
+// Jira token the keychain ignores, the home at /home/ana.
 func ignoringDeps() webserver.Deps {
 	deps := webtest.FilledDeps()
 	deps.Credentials = config.CredentialStoreMacOSKeychain
 	deps.Repositories.Home = "/home/ana"
-	deps.Repositories.Here.Config = config.Files{
-		Home: "/home/ana/.workflow.json", Repo: "/home/ana/src/api/.workflow.json",
-	}
+	deps.Repositories.Here.Config = "/home/ana/.workflow.json"
 	deps.Settings.Ignored = credentials.Ignored{
 		{Where: credentials.WhereHomeFile, What: config.KeyJiraToken},
-		{Where: credentials.WhereRepositoryFile, What: config.KeyJiraTokenEnv},
+		{Where: credentials.WhereHomeFile, What: config.KeyJiraTokenEnv},
 	}
 
 	return deps
@@ -65,7 +62,7 @@ func TestSnapshotCarriesTheIgnoredCredentials(t *testing.T) {
 
 	// Assert
 	got := webtest.FirstSnapshot(t, recorder.Body.String()).Credentials
-	want := []string{homeJiraToken, "repository_file ~/src/api/.workflow.json jira.token_env"}
+	want := []string{homeJiraToken, "home_file ~/.workflow.json jira.token_env"}
 
 	if got.Store == nil || *got.Store != api.CredentialStoreKeychain || !reflect.DeepEqual(shownIgnored(got), want) {
 		t.Errorf("credentials = %v, %q; want keychain, %q", got.Store, shownIgnored(got), want)
@@ -143,7 +140,7 @@ func TestAHandEditTakenUpListsTheSourcesItNames(t *testing.T) {
 	path := filepath.Join(home, config.FileName)
 	webtest.Rewrite(t, path, `{"jira": {"base_url": "https://jira.example.com"}}`)
 
-	cfg, _, err := config.LoadLayersAt(config.Files{Home: path})
+	cfg, _, err := config.ReadFile(path)
 	if err != nil {
 		t.Fatalf("loading the served file: %v", err)
 	}
@@ -151,8 +148,8 @@ func TestAHandEditTakenUpListsTheSourcesItNames(t *testing.T) {
 	deps := webtest.FilledDeps()
 	deps.Credentials = config.CredentialStoreMacOSKeychain
 	deps.Repositories.Home = home
-	deps.Repositories.Here.Config = config.Files{Home: path}
-	handler := webtest.ServeWith(t, deps, cfg, webserver.Info{})
+	deps.Repositories.Here.Config = path
+	handler := webtest.ServeWith(t, deps, cfg.Config, webserver.Info{})
 	webtest.Rewrite(t, path, `{"jira": {"base_url": "https://jira.example.com", "token": "`+handEditedToken+`"}}`)
 
 	// Act
@@ -177,7 +174,7 @@ func TestAHandEditTakenUpKeepsTheEnvironmentsSources(t *testing.T) {
 	path := filepath.Join(home, config.FileName)
 	webtest.Rewrite(t, path, `{"jira": {"base_url": "https://jira.example.com"}}`)
 
-	cfg, _, err := config.LoadLayersAt(config.Files{Home: path})
+	cfg, _, err := config.ReadFile(path)
 	if err != nil {
 		t.Fatalf("loading the served file: %v", err)
 	}
@@ -185,11 +182,11 @@ func TestAHandEditTakenUpKeepsTheEnvironmentsSources(t *testing.T) {
 	deps := webtest.FilledDeps()
 	deps.Credentials = config.CredentialStoreMacOSKeychain
 	deps.Repositories.Home = home
-	deps.Repositories.Here.Config = config.Files{Home: path}
+	deps.Repositories.Here.Config = path
 	deps.Settings.Ignored = credentials.Ignored{
 		{Where: credentials.WhereEnvironment, What: "$" + credentials.SlackAPIVariable},
 	}
-	handler := webtest.ServeWith(t, deps, cfg, webserver.Info{})
+	handler := webtest.ServeWith(t, deps, cfg.Config, webserver.Info{})
 	webtest.Rewrite(t, path, `{"jira": {"base_url": "https://jira.example.com", "token": "`+handEditedToken+`"}}`)
 
 	// Act

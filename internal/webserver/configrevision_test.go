@@ -42,12 +42,12 @@ func servedFile(t *testing.T, contents string, info webserver.Info) (http.Handle
 	path := filepath.Join(t.TempDir(), config.FileName)
 	webtest.Rewrite(t, path, contents)
 
-	cfg, _, err := config.LoadLayersAt(config.Files{Home: path})
+	cfg, _, err := config.ReadFile(path)
 	if err != nil {
 		t.Fatalf("loading the served file: %v", err)
 	}
 
-	return webtest.ServeWith(t, webserver.Deps{}, cfg, info), path
+	return webtest.ServeWith(t, webserver.Deps{}, cfg.Config, info), path
 }
 
 // deleteFile deletes the file at path, as a deletion made outside the browser
@@ -334,66 +334,6 @@ func TestASaveOverAnEarlierDeletionOfTheFileIsRefused(t *testing.T) {
 
 	if got := onDisk(t, path); got != "" {
 		t.Errorf("the file holds %q, want it still gone", got)
-	}
-}
-
-// servedLayers serves a home file holding home with a repository's file
-// holding repo over it, read as the process reads them at startup, and
-// returns the handler with the files.
-func servedLayers(t *testing.T, home, repo string) (http.Handler, config.Files) {
-	t.Helper()
-
-	files := config.Files{
-		Home: filepath.Join(t.TempDir(), config.FileName), Repo: filepath.Join(t.TempDir(), config.FileName),
-	}
-	webtest.Rewrite(t, files.Home, home)
-	webtest.Rewrite(t, files.Repo, repo)
-
-	cfg, _, err := config.LoadLayersAt(files)
-	if err != nil {
-		t.Fatalf("loading the served files: %v", err)
-	}
-
-	return webtest.ServeWith(t, webserver.Deps{}, cfg, webserver.Info{}), files
-}
-
-func TestASaveOverLayersNowGoneKeepsTheHomeFilesSettingsOutOfTheRepositoryFile(t *testing.T) {
-	t.Parallel()
-
-	// A read that found both files gone serves what they held, and a save over
-	// it can write only the repository's file, which takes neither a
-	// credential nor a program to run from the home file's.
-	cases := map[string]string{
-		"a credential":    `{"jira": {"base_url": "https://file.example.com", "token": "` + fileToken + `"}}`,
-		"a token command": `{"jira": {"base_url": "https://file.example.com", "token_command": "pass show jira"}}`,
-	}
-
-	for name, home := range cases {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-
-			// Arrange
-			handler, files := servedLayers(t, home, `{"jira": {"project": "OSS"}}`)
-			for _, path := range files.Each() {
-				deleteFile(t, path)
-			}
-
-			read := webtest.Get(t, handler, "/api/config")
-
-			// Act
-			recorder := webtest.PutConfigOver(t, handler, read.Body.String(), etagOf(read))
-
-			// Assert
-			refusedWith(t, recorder, http.StatusUnprocessableEntity, api.ProblemCodeUnprocessable, files.Repo)
-
-			if detail := webtest.Decode[api.Problem](t, recorder).Detail; !strings.Contains(detail, "home directory's file") {
-				t.Errorf("detail = %q, want it to say the home directory's file keeps the setting", detail)
-			}
-
-			if got := onDisk(t, files.Repo); got != "" {
-				t.Errorf("the repository's file holds %q, want it still gone", got)
-			}
-		})
 	}
 }
 

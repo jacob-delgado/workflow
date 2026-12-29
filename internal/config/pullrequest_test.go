@@ -18,7 +18,7 @@ func TestTheTitleSourceIsRead(t *testing.T) {
 	write(t, workDir, `{"pull_request": {"title_source": "issue"}}`)
 
 	// Act
-	cfg, err := config.Load(workDir, t.TempDir())
+	cfg, err := config.Load(workDir, "")
 	if err != nil {
 		t.Fatalf("Load returned %v, want nil", err)
 	}
@@ -37,7 +37,7 @@ func TestAnUnknownTitleSourceIsRefused(t *testing.T) {
 	write(t, workDir, `{"pull_request": {"title_source": "headline"}}`)
 
 	// Act
-	_, err := config.Load(workDir, t.TempDir())
+	_, err := config.Load(workDir, "")
 
 	// Assert
 	if !errors.Is(err, config.ErrInvalid) || !errors.Is(err, config.ErrInvalidPullRequest) {

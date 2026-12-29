@@ -69,7 +69,7 @@ func (e Environment) Deps(
 	})
 	messagingSettings := &liveMessaging{settings: cfg.Messaging}
 	messagingSet := messagingSetup{
-		settings: messagingSettings.current, files: cfg.Layers(), store: credentialStore,
+		settings: messagingSettings.current, path: cfg.Path, store: credentialStore,
 		httpTransport: httpTransport, log: log, env: e,
 	}
 	slack := directory.New(slackUserClient(messagingSet), time.Now)
@@ -107,7 +107,7 @@ func (e Environment) Deps(
 		Store:        storeDeps(e.onDisk(cfg), cfg, where),
 		Tasks:        e.taskDeps(cfg.Taskwarrior),
 		Repositories: e.repositoriesDeps(cfg, where),
-		Settings:     e.settingsDeps(cfg.Layers(), controls),
+		Settings:     e.settingsDeps(cfg.Path, controls),
 		Clock:        nil,
 		CIInterval:   cfg.CIInterval(),
 		Credentials:  credentialStore,

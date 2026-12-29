@@ -8,7 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jacob-delgado/workflow/internal/config"
 	"github.com/jacob-delgado/workflow/internal/credentials"
 )
 
@@ -23,7 +22,7 @@ func TestApplyUnderTheKeychainIgnoresAHeadersValueInAFile(t *testing.T) {
 			t.Parallel()
 
 			// Arrange
-			cfg := layered(t, headerHome, `{}`)
+			cfg := homeWith(t, headerHome, `{}`)
 
 			// Act
 			applied, ignored, err := credentials.Apply(cfg, store)
@@ -50,7 +49,7 @@ func TestAHeadersValueIsKeptWithSecretSetJiraHeader(t *testing.T) {
 	source := credentials.IgnoredSource{Where: credentials.WhereHomeFile, What: "jira.headers.X-Gateway"}
 
 	// Act
-	said := source.Sentence(config.Files{Home: anasFile}, anasHome)
+	said := source.Sentence(anasFile, anasHome)
 
 	// Assert
 	if !strings.Contains(said, "`workflow secret set jira-header X-Gateway`") ||

@@ -42,7 +42,7 @@ func TestAWebhookNameIsValidated(t *testing.T) {
 			write(t, dir, `{"messaging": `+tt.messaging+`}`)
 
 			// Act
-			_, err := config.Load(dir, t.TempDir())
+			_, err := config.Load(dir, "")
 
 			// Assert
 			refused := errors.Is(err, config.ErrInvalid) && strings.Contains(err.Error(), config.KeyWebhook)
@@ -128,9 +128,9 @@ func TestATypedWebhookIsKeptForItsName(t *testing.T) {
 			t.Parallel()
 
 			// Arrange
-			files := config.Files{Home: write(t, t.TempDir(), tt.home)}
+			files := write(t, t.TempDir(), tt.home)
 
-			read, revision, err := config.LoadLayersAt(files)
+			read, revision, err := config.ReadFile(files)
 			if err != nil {
 				t.Fatalf("reading: %v", err)
 			}
@@ -142,7 +142,7 @@ func TestATypedWebhookIsKeptForItsName(t *testing.T) {
 
 			// Act
 			_, _, err = config.SaveEdit(config.Edit{
-				Files: files, Read: read, Over: revision, Edited: edited,
+				Path: files, Read: read, Over: revision, Edited: edited,
 				KeepSecrets: func(typed []config.TypedSecret) error {
 					handed = typed
 

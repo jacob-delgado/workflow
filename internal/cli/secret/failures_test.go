@@ -40,37 +40,23 @@ func TestSecretSetWithNoFileAndNoAddressIsAConfigurationError(t *testing.T) {
 	}
 }
 
-func TestSecretSetOverAFileThatDoesNotParseIsAConfigurationError(t *testing.T) {
+func TestSecretSetOverAHomeFileThatDoesNotParseIsAConfigurationError(t *testing.T) {
 	t.Parallel()
 
-	cases := map[string]struct {
-		home, repository string
-	}{
-		"the home file":       {home: "{", repository: `{"jira": {"base_url": "` + jiraAt + `"}}`},
-		"a repository's file": {home: `{"jira": {"base_url": "` + jiraAt + `"}}`, repository: "{"},
-	}
+	// Arrange
+	kept := newKeyring()
+	where := clitest.HomeAndRepository(t)
+	where.Keychain = onMacOS(kept)
+	clitest.WriteFile(t, where.Home, "{")
 
-	for name, tt := range cases {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
+	// Act
+	_, err := clitest.RunStreamsAt(t, where, clitest.UnusedPrompt(t), "secret", "set", "jira")
 
-			// Arrange
-			kept := newKeyring()
-			where := clitest.HomeAndRepository(t)
-			where.Keychain = onMacOS(kept)
-			clitest.WriteFile(t, where.Home, tt.home)
-			clitest.WriteFile(t, where.Dir, tt.repository)
+	// Assert
+	wantExit(t, err, 3)
 
-			// Act
-			_, err := clitest.RunStreamsAt(t, where, clitest.UnusedPrompt(t), "secret", "set", "jira")
-
-			// Assert
-			wantExit(t, err, 3)
-
-			if kept.runs() != 0 {
-				t.Errorf("the keychain was run %d times, want none", kept.runs())
-			}
-		})
+	if kept.runs() != 0 {
+		t.Errorf("the keychain was run %d times, want none", kept.runs())
 	}
 }
 

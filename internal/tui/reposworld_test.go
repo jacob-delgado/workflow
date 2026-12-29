@@ -8,7 +8,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/jacob-delgado/workflow/internal/config"
 	"github.com/jacob-delgado/workflow/internal/forge"
 	"github.com/jacob-delgado/workflow/internal/gitrepo"
 	"github.com/jacob-delgado/workflow/internal/seams"
@@ -61,7 +60,7 @@ func apiPlace() seams.Place {
 	return seams.Place{
 		Dir: apiCmd, Root: apiRoot,
 		Remote: forge.Repo{Kind: forge.KindGitHub, Host: "github.com", Path: "acme/api"},
-		Config: config.Files{Repo: apiRoot + "/.workflow.json", Home: anaHome + "/.workflow.json"},
+		Config: anaHome + "/.workflow.json", RepositoryKey: "github.com/acme/api",
 	}
 }
 

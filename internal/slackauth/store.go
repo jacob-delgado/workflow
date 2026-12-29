@@ -39,11 +39,6 @@ const (
 	unparsedAdvice   = "fix the file, as workflow doctor says, then try again"
 )
 
-// ErrAppOverridden reports a login whose app a repository's own file would
-// override with another app's client ID, so the secrets kept would be refreshed
-// for the wrong app there.
-var ErrAppOverridden = errors.New("the repository's own configuration file names another Slack app")
-
 // keepTries is how many times a new pair is saved before it is given up: the
 // file's save is refused when an edit lands between its read and its write,
 // and a try after that reads the file again.
@@ -157,7 +152,7 @@ func (s Store) keepTrying(save func() error) error {
 // credential is read from anywhere else meanwhile.
 func Choose(finding keychain.Finding, cfg config.Config, locks config.SaveLocks) Store {
 	if finding.Stage() == keychain.StageAbsent {
-		return FileStore(locks, cfg.Layers())
+		return FileStore(locks, cfg.Path)
 	}
 
 	item, err := finding.Item(keychain.Slack)
@@ -165,7 +160,7 @@ func Choose(finding keychain.Finding, cfg config.Config, locks config.SaveLocks)
 		return Unreachable(err)
 	}
 
-	return KeychainStore(item, locks, cfg.Layers())
+	return KeychainStore(item, locks, cfg.Path)
 }
 
 // Unreachable is a store in a keychain that cannot be reached, for the
@@ -181,23 +176,20 @@ func Unreachable(err error) Store {
 	}
 }
 
-// FileStore keeps the credentials in one of the configuration files: the one
-// that already holds them, or else the home directory's, so a first login
-// puts no secret in a file in a working tree that can do without one. It
-// rewrites only their fields and keeps every other setting as it is, under
-// locks, as config.SaveLayers holds them.
-func FileStore(locks config.SaveLocks, files config.Files) Store {
-	path := secretsFile(files)
-	prove := func(context.Context) error { return proveFile(files, path) }
+// FileStore keeps the credentials in the home file at path. It rewrites only
+// their fields and keeps every other setting, every repository's section
+// among them, as it is, under locks, as config.Save holds them.
+func FileStore(locks config.SaveLocks, path string) Store {
+	prove := func(context.Context) error { return proveFile(path) }
 
 	return Store{
 		where: "the configuration file " + path,
 		load:  func(context.Context) (Credentials, error) { return loadFile(path) },
 		save: func(_ context.Context, credentials Credentials) error {
-			return saveFile(locks, files, path, holding(credentials))
+			return saveFile(locks, path, holding(credentials))
 		},
 		login: func(_ context.Context, clientID string, credentials Credentials) error {
-			return saveFile(locks, files, path, func(messaging config.Messaging) config.Messaging {
+			return saveFile(locks, path, func(messaging config.Messaging) config.Messaging {
 				return naming(clientID)(holding(credentials)(messaging))
 			})
 		},
@@ -205,50 +197,8 @@ func FileStore(locks config.SaveLocks, files config.Files) Store {
 	}
 }
 
-// RefuseAppOverride refuses, with ErrAppOverridden, a login for the app
-// clientID that would name it in the home file, beside the secrets or the
-// keychain that keeps them, while the repository's own file names another app,
-// whose client ID wins wherever that file is read. A login checks this before
-// spending the refresh token typed.
-func RefuseAppOverride(files config.Files, clientID string) error {
-	named := secretsFile(files)
-	if files.Repo == "" || named == files.Repo {
-		return nil
-	}
-
-	own, err := readSecrets(files.Repo)
-	if err != nil {
-		return err
-	}
-
-	if own.ClientID == "" || own.ClientID == clientID {
-		return nil
-	}
-
-	return fmt.Errorf("%w: %s sets messaging.client_id to %q, which wins there over the app %q a login names in %s; "+
-		"remove it from that file, or set it to %q, then run the login again", ErrAppOverridden, files.Repo, own.ClientID,
-		clientID, named, clientID)
-}
-
-// secretsFile is the file of files the credentials are kept in.
-func secretsFile(files config.Files) string {
-	for _, path := range []string{files.Repo, files.Home} {
-		held, err := readSecrets(path)
-		if err == nil && held.RefreshToken != "" {
-			return path
-		}
-	}
-
-	if files.Home != "" {
-		return files.Home
-	}
-
-	return files.Repo
-}
-
-// readSecrets reads the user token's fields from the one file at path, on
-// their own: a repository's file can be a few settings over the home
-// directory's, and need not be a configuration by itself.
+// readSecrets reads the user token's fields from the file at path, on their
+// own, as a load of them needs nothing else of it.
 func readSecrets(path string) (config.Messaging, error) {
 	//nolint:gosec // the path is the user's own config file, by design
 	contents, err := os.ReadFile(path)
@@ -287,44 +237,29 @@ func loadFile(path string) (Credentials, error) {
 	return Credentials{RefreshToken: messaging.RefreshToken, AccessToken: messaging.AccessToken, ExpiresAt: expires}, nil
 }
 
-// saveFile writes the messaging settings change makes into path, one of
-// files, over the revision it read, so an edit landing between the read and
-// the write is refused rather than lost. The repository's file is written as
-// the layer it is; the home file is written whole, as itself. The write holds
-// locks, as config.SaveLayers does.
-func saveFile(
-	locks config.SaveLocks, files config.Files, path string, change func(config.Messaging) config.Messaging,
-) error {
-	layers := savedLayers(files, path)
-
-	cfg, revision, err := config.LoadLayersAt(layers)
+// saveFile writes the messaging settings change makes into the home file at
+// path, over the revision it read, so an edit landing between the read and
+// the write is refused rather than lost. The file is written whole, every
+// repository's section as it was. The write holds locks, as config.Save
+// does.
+func saveFile(locks config.SaveLocks, path string, change func(config.Messaging) config.Messaging) error {
+	file, revision, err := config.ReadFile(path)
 	if err != nil {
 		return err
 	}
 
-	cfg.Messaging = change(cfg.Messaging)
+	file.Messaging = change(file.Messaging)
 
-	_, err = config.SaveLayers(locks, layers, cfg, revision)
+	_, err = config.Save(locks, path, file, revision)
 
 	return err
 }
 
-// savedLayers are the layers a save into path, one of files, reads and
-// writes: the repository's file as the layer it is over the home file, and
-// the home file whole, as itself.
-func savedLayers(files config.Files, path string) config.Files {
-	if path == files.Home {
-		return config.Files{Home: path}
-	}
-
-	return files
-}
-
-// proveFile proves that path, one of files, would take the save of a pair:
-// the layers its save reads parse, as the save would refuse them otherwise,
-// and a file can be made beside it. The file itself is left as it is.
-func proveFile(files config.Files, path string) error {
-	_, _, err := config.LoadLayersAt(savedLayers(files, path))
+// proveFile proves that the home file at path would take the save of a
+// pair: it parses, as the save would refuse it otherwise, and a file can be
+// made beside it. The file itself is left as it is.
+func proveFile(path string) error {
+	_, _, err := config.ReadFile(path)
 	if err != nil {
 		return err
 	}

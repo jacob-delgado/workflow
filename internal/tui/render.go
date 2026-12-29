@@ -336,7 +336,7 @@ func messagingLabel(service string) string {
 // configStatus is what the status block says of the configuration: the
 // glyphs and styles, the configuration and why it could not be read, your
 // home its files are written from, the key that sets one up, and whether a
-// first run can set one up here.
+// first run can set up ~/.workflow.json from the terminal.
 type configStatus struct {
 	kit     renderKit
 	cfg     config.Config
@@ -365,7 +365,8 @@ func (c configStatus) block(width int) string {
 	label := c.kit.styles.label
 
 	lines := []string{
-		label.Render("config ") + shownFiles(c.home, c.cfg.Layers()),
+		label.Render("config ") +
+			configShown{home: c.home, path: c.cfg.Path, key: c.cfg.Repository}.Line(c.kit.marks.separator),
 		label.Render("jira   ") + sanitize.Line(config.DisplayURL(c.cfg.Jira.BaseURL)) +
 			label.Render(c.kit.marks.separator+c.cfg.Jira.AuthModeUnder(c.store).String()),
 		label.Render(messagingLabel(c.cfg.Messaging.Service())) + sanitize.Line(c.cfg.Messaging.Target()) +

@@ -64,7 +64,7 @@ func TestWriteKeepsTheTokenOutOfTheFileWhereThereIsAKeychain(t *testing.T) {
 		t.Fatalf("reading what was written: %v", err)
 	}
 
-	cfg, _, err := config.LoadLayersAt(config.Files{Home: written.Path})
+	cfg, _, err := config.ReadFile(written.Path)
 	if err != nil || strings.Contains(string(contents), typedToken) || cfg.Jira.Token != "" {
 		t.Errorf("the file holds the token (%v):\n%s", err, contents)
 	}
@@ -88,7 +88,7 @@ func TestWriteKeepsTheTokenInAPrivateFileWhereThereIsNoKeychain(t *testing.T) {
 	}
 
 	// Assert
-	cfg, _, err := config.LoadLayersAt(config.Files{Home: written.Path})
+	cfg, _, err := config.ReadFile(written.Path)
 	if err != nil || cfg.Jira.Token.Reveal() != typedToken || written.Keychain {
 		t.Errorf("wrote %+v (%v), keychain %t; want the token in the file alone", cfg.Redacted().Jira, err,
 			written.Keychain)
@@ -205,7 +205,7 @@ func TestWriteWithAnEmptyTokenLeavesTheKeychainAlone(t *testing.T) {
 	written, err := guide.Write(t.Context(), request)
 
 	// Assert
-	cfg, _, loadErr := config.LoadLayersAt(config.Files{Home: written.Path})
+	cfg, _, loadErr := config.ReadFile(written.Path)
 	if err != nil || stored || written.Keychain || written.Path != guide.Where.Path() || loadErr != nil ||
 		cfg.Jira.BaseURL != jiraAddress || cfg.Jira.Token != "" {
 		t.Errorf("Write = %+v, %v, keychain called %t; wrote %+v (%v); want the home file written with Jira's "+

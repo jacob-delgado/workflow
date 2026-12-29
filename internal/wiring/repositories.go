@@ -6,6 +6,7 @@ package wiring
 import (
 	"context"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -125,11 +126,12 @@ func parsedRemote(where Workspace) (forge.Repo, bool) {
 
 // repositoriesDeps is what a surface asks of the directories it can work in:
 // where this session works, and any other directory read the same way, with
-// the configuration files that would apply there, each read under the context
-// it is asked under; and the desktop's folder dialog, where it offers one.
+// the home file and the key of the section of it that would apply there,
+// each read under the context it is asked under; and the desktop's folder
+// dialog, where it offers one.
 func (e Environment) repositoriesDeps(cfg config.Config, where Workspace) seams.Repositories {
 	return seams.Repositories{
-		Here: placeOf(where, cfg.Layers()),
+		Here: placeOf(where, cfg.Path),
 		Home: e.Home,
 		Look: func(ctx context.Context, dir string) (seams.Place, error) {
 			err := workdirs.Check(dir)
@@ -137,11 +139,9 @@ func (e Environment) repositoriesDeps(cfg config.Config, where Workspace) seams.
 				return seams.Place{}, err
 			}
 
-			// No configuration file there or above is not a failure: the
-			// defaults apply, as they would on switching.
-			files, _ := config.Locate(dir, e.Home)
-
-			return placeOf(e.Locate(ctx, dir), files), nil
+			// No home file is not a failure: the defaults apply, as they
+			// would on switching.
+			return placeOf(e.Locate(ctx, dir), homeFileIn(e.Home)), nil
 		},
 		Subdirectories: workdirs.List,
 		Worktrees:      e.worktreesOf(where),
@@ -182,17 +182,54 @@ func (e Environment) worktreesOf(where Workspace) func(context.Context) ([]gitre
 	}
 }
 
-// placeOf is a workspace as a surface reads it, with the configuration files
-// that apply there.
-func placeOf(where Workspace, files config.Files) seams.Place {
+// placeOf is a workspace as a surface reads it, with the home file at path,
+// "" for none, and the key of the section of it that applies there.
+func placeOf(where Workspace, path string) seams.Place {
 	root := ""
 	if where.Repository {
 		root = where.Root
 	}
 
 	remote, _ := parsedRemote(where)
+	key, _ := where.SettingsKey()
 
-	return seams.Place{Dir: where.Dir, Root: root, Remote: remote, Base: forkBase(where), Config: files}
+	return seams.Place{
+		Dir: where.Dir, Root: root, Remote: remote, Base: forkBase(where), Config: path, RepositoryKey: key,
+	}
+}
+
+// homeFileIn is the home file in home, or "" where there is none.
+func homeFileIn(home string) string {
+	path := config.HomePath(home)
+
+	// No home directory names no path, which os.Stat refuses like any other.
+	_, err := os.Stat(path)
+	if err != nil {
+		return ""
+	}
+
+	return path
+}
+
+// SettingsKey is the key of the home file's section for the repository where
+// is in: the base remote's host and path, upstream's in a fork's clone, so a
+// fork's clone and a direct one share the section; the host lowercased and
+// without a port, so an ssh clone and an https one agree. There is none, and
+// false, outside a repository or where the base remote names no repository
+// on a forge, as a local path does.
+func (w Workspace) SettingsKey() (config.RepoKey, bool) {
+	if !w.Repository || w.Base.URL == "" {
+		return "", false
+	}
+
+	repo, err := forge.ParseRemote(w.Base.URL)
+	if err != nil {
+		return "", false
+	}
+
+	key, err := config.RepositoryKey(forge.Hostname(repo.Host), repo.Path)
+
+	return key, err == nil
 }
 
 // forkBase is the base remote's host and path when it is not origin, and zero

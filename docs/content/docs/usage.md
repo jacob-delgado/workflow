@@ -408,7 +408,7 @@ tracker in effect.
 
 **Beside Jira**, a repository whose project tracks its work on GitHub or
 GitLab can list those issues too: `{"issues": {"forge": true}}` in that
-repository's `.workflow.json`, layered over your home file, puts the issues
+repository's section of your home file puts the issues
 assigned to you on its forge at the head of the first issue list, numbered
 (`#42`) where Jira's are keyed (`PROJ-12`). Each issue goes to its own tracker:
 a forge issue offers what one does without Jira, and a Jira issue everything
@@ -983,8 +983,9 @@ only while the task is still going.
 The Repositories pane (`9`) is where workflow works, relative to what it
 changes: the directory it was started in, the repository that directory is
 in and the path within it, origin's host and path — and, in a fork's clone,
-the base's beside it — and the configuration files that apply there — the repository's over your home's — each written
-from your home, as `~/src/api`. Outside a repository it says so, and the
+the base's beside it — and the configuration that applies there, your home
+file and the key of its section for that repository, each path written from
+your home, as `~/src/api`. Outside a repository it says so, and the
 panes that need one say what they have no data for.
 
 Below that is the directory you work in, as the list's first row, then the
@@ -1031,10 +1032,10 @@ DIR?" and does nothing until `enter`; `esc` stays, or from the picker goes back
 to it. `enter` on a row switches nothing, so a double press cannot ask and then
 switch at once. A switch ends the interface and opens it again in that
 directory, wired to it as if workflow had been started there: its repository,
-its forge, the configuration files that apply there and the store's keys all
-follow. A directory not there, a configuration file there that did not load,
-or one whose `ui.keys` the interface would refuse, leaves it where it was,
-saying why, as the web's switch does.
+its forge, the section of your home file that applies there and the store's
+keys all follow. A directory not there, or a home file that no longer loads or
+whose `ui.keys` the interface would refuse, leaves it where it was, saying
+why, as the web's switch does.
 
 What belongs to the session rather than the repository goes with you: the
 comments you were writing on Jira issues, when the directory switched to uses

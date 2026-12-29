@@ -148,7 +148,7 @@ type world struct {
 	localFiles      []store.DataFile
 	localDataErr    error
 	removeErr       error
-	settings        config.Config
+	settings        config.File
 	readSettingsErr error
 	saveSettingsErr error
 	fetchErr        error
@@ -317,7 +317,7 @@ func newWorld() *world {
 		},
 		pageSize:   50,
 		localFiles: localFiles(),
-		settings:   settingsFile(),
+		settings:   config.File{Config: settingsFile()},
 		detail: jira.IssueDetail{
 			Issue: jira.Issue{Key: issueKey}, Reporter: reporter, Description: "Tokens reach the log.",
 			Comments: []jira.Comment{

@@ -273,15 +273,19 @@ credentials. It is **read, essentially never written** — the only writers are
 `workflow config init` and the web's `PUT /api/config`, and that write always
 goes to the server-fixed path, never one a request supplies.
 
-- **Sections** (top-level JSON keys): `version`, `jira`, `messaging`, `forge`,
-  `ui`, `timing`, `branch`, `commit`, `pull_request`, `store`.
-- **Discovery and precedence**: `config.Load(workDir, homeDir)` looks in the
-  working tree first — walking **up to the repository root** (the directory
-  holding `.git`), never past it — and then in the home directory. The
-  repository's file is **layered over** the home file: an object in both is
-  merged key by key, and anything else the repository sets — a list, a string,
-  an explicit `false` — replaces the home file's. A section the repository
-  points somewhere else inherits none of the home file's credentials for it.
+- **Top-level keys**: `version`, `jira`, `confluence`, `messaging`, `forge`,
+  `issues`, `ui`, `timing`, `branch`, `commit`, `pull_request`, `store`,
+  `taskwarrior`, and `repositories`.
+- **One file, a section per repository**: `config.Load(homeDir, key)` reads
+  `~/.workflow.json` alone; a `.workflow.json` anywhere else is never read.
+  `config.File` is the file as written: its top level, and `repositories`, a
+  section per repository keyed by its base remote's host and path
+  (`Workspace.SettingsKey`). `File.For(key)` lays that repository's section
+  over the top level — an object merges key by key, anything else replaces —
+  and a section may set only what differs between repositories and is no
+  credential, address or program, refused otherwise with `ErrTopLevelOnly`.
+  A save writes the `File`, never the `Config` in effect, so no section's
+  value is copied into the top level.
 - **Strictness**: the decoder rejects unknown keys, so a misspelled field is an
   error rather than a silently unset credential; the file is decoded *over* the
   defaults, so an omitted field keeps its default. A short validation chain

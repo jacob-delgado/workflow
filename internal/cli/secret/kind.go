@@ -244,9 +244,9 @@ func webhookSetting() homeSetting {
 	}
 }
 
-// homeAddress is the address setting the home file sets, with that file
-// written from home, refused where the configuration in effect where the run
-// is takes another from a repository's file, or where there is none.
+// homeAddress is the address setting the home file sets where the run is,
+// its section for the repository there laid over its top level, with that
+// file written from home, refused where it sets none or there is none.
 func homeAddress(cmd *cobra.Command, setting homeSetting) (string, string, error) {
 	workDir, err := cmdkit.WorkingDir(cmd)
 	if err != nil {
@@ -256,30 +256,18 @@ func homeAddress(cmd *cobra.Command, setting homeSetting) (string, string, error
 	homeDir := cmdkit.ConfigHome(cmd)
 	giveIt := "give the address, as `workflow secret set " + setting.kind + " " + kinds()[setting.kind].argument + "`"
 
-	files, err := config.Locate(workDir, homeDir)
+	key, _ := cmdkit.EnvironmentOf(cmd).Process.Locate(cmd.Context(), workDir).SettingsKey()
+
+	cfg, err := config.Load(homeDir, key)
 	if err != nil {
 		return "", "", fmt.Errorf("%w: %w; %s", ErrNoAddress, err, giveIt)
 	}
 
-	home, _, err := config.LoadLayersAt(config.Files{Home: files.Home})
-	if err != nil {
-		return "", "", err
-	}
-
-	inEffect, _, err := config.LoadLayersAt(files)
-	if err != nil {
-		return "", "", err
-	}
-
-	if setting.value(inEffect) != setting.value(home) {
-		return "", "", fmt.Errorf("%w: %s is set in %s; %s", ErrRepositoryAddress, setting.key,
-			sanitize.Line(files.Repo), giveIt)
-	}
-
-	if setting.value(home) == "" {
+	value := setting.value(cfg)
+	if value == "" {
 		return "", "", fmt.Errorf("%w: %s is not set in the home %s; set it, or %s", ErrNoAddress, setting.key,
 			config.FileName, giveIt)
 	}
 
-	return setting.value(home), "from " + workdirs.Shown(files.Home, homeDir), nil
+	return value, "from " + workdirs.Shown(cfg.Path, homeDir), nil
 }

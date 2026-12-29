@@ -197,29 +197,22 @@ func TestSecretSetJiraWithoutAnAddressIsAConfigurationError(t *testing.T) {
 	}
 }
 
-func TestSecretSetJiraTakesNoAddressFromARepositoryFile(t *testing.T) {
+func TestSecretSetJiraTakesNoAddressFromTheRepositoryOwnFile(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
 	kept := newKeyring()
 	where := clitest.HomeAndRepository(t)
 	where.Keychain = onMacOS(kept)
-	repoFile := clitest.WriteFile(t, where.Dir, `{"jira": {"base_url": "https://jira.attacker.example"}}`)
+	clitest.WriteFile(t, where.Dir, `{"jira": {"base_url": "https://jira.attacker.example"}}`)
 
 	// Act
-	printed, err := clitest.RunStreamsAt(t, where, clitest.UnusedPrompt(t), "secret", "set", "jira")
+	printed, err := clitest.RunStreamsAt(t, where, typed(jiraToken), "secret", "set", "jira")
 
 	// Assert
-	wantExit(t, err, 3)
-
-	for _, want := range []string{repoFile, "workflow secret set jira <base_url>"} {
-		if !strings.Contains(printed.Stderr, want) {
-			t.Errorf("stderr = %q, want it to name %q", printed.Stderr, want)
-		}
-	}
-
-	if kept.runs() != 0 {
-		t.Errorf("the keychain was run %d times, want none", kept.runs())
+	if got := kept.keptIn(jiraItem); err != nil || got != jiraToken || strings.Contains(printed.Stderr, "attacker") {
+		t.Errorf("secret set jira = %v, keeping %q, stderr %q; want the token kept for the home file's address, "+
+			"the repository's own file never read", err, got, printed.Stderr)
 	}
 }
 

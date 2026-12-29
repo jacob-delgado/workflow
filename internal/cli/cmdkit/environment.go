@@ -69,24 +69,24 @@ func newWarned() *warnedSources {
 }
 
 // WarnCredentials warns, on stderr, of each source of a credential in
-// ignored, read from files, and of each address off this machine in
-// onlookers the files send a secret to, that this run has not warned of
+// ignored, read from the home file at path, and of each address off this
+// machine in onlookers the files send a secret to, that this run has not warned of
 // yet: one warning each, never a value or a login, which --quiet keeps. The
 // other onlookers, a proxy, certificates and the credentials every program
 // can read, hold for every command a machine runs, so doctor, the terminal's
 // footer and the web's banner name them instead.
 func WarnCredentials(
-	cmd *cobra.Command, files config.Files, ignored credentials.Ignored, onlookers credentials.Onlookers,
+	cmd *cobra.Command, path string, ignored credentials.Ignored, onlookers credentials.Onlookers,
 ) {
 	env := EnvironmentOf(cmd)
 
 	for _, source := range ignored {
-		warnOnce(cmd, source.Sentence(files, env.Process.Home))
+		warnOnce(cmd, source.Sentence(path, env.Process.Home))
 	}
 
 	for _, onlooker := range onlookers {
 		if onlooker.Watch == credentials.WatchSlackAddress {
-			warnOnce(cmd, onlooker.Sentence(files, env.Process.Home))
+			warnOnce(cmd, onlooker.Sentence(path, env.Process.Home))
 		}
 	}
 }
@@ -198,9 +198,9 @@ func relativeToWorkingDir(path string) bool {
 	return !filepath.IsAbs(path)
 }
 
-// LoadFromEnvironment loads the configuration that applies where cmd runs,
-// searching up from its working directory to the repository root and then
-// the home directory, as it is shown where credentials are kept here, and
+// LoadFromEnvironment loads the configuration that applies where cmd runs:
+// the home file, with the section of it for the repository its working
+// directory is in, as it is shown where credentials are kept here, and
 // warns as WarnCredentials does. A missing
 // or unreadable file, or a working directory that cannot be named, is
 // reported through the error.
@@ -212,7 +212,7 @@ func LoadFromEnvironment(cmd *cobra.Command) (config.Config, error) {
 
 	process := EnvironmentOf(cmd).Process
 	loaded, err := LoadCredentialed(cmd.Context(), process, process.Locate(cmd.Context(), workDir))
-	WarnCredentials(cmd, loaded.Read.Layers(), loaded.Ignored, loaded.Onlookers)
+	WarnCredentials(cmd, loaded.Read.Path, loaded.Ignored, loaded.Onlookers)
 
 	return loaded.Shown, err
 }

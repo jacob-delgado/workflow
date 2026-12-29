@@ -105,10 +105,10 @@ func exitFamilies() []exitFamily {
 // incomplete — a credential or an address not set, or set unusably — shared,
 // holding a credential a service would not accept, or a ui.keys map the
 // interface refuses, a Slack login the messaging section cannot take, whose
-// app a repository's file would override, whose code Slack will not exchange
-// or whose credentials Slack will not refresh, a worklog with no Jira to log it in, a store that keeps
-// nothing for an agent's write to wait in, and a repository with no
-// remote to name the forge, or one on a host neither it nor forge.kind names:
+// code Slack will not exchange or whose credentials Slack will not refresh, a
+// worklog with no Jira to log it in, a store that keeps nothing for an
+// agent's write to wait in, and a repository with no remote to name the
+// forge, or one on a host neither it nor forge.kind names:
 // what the user fixes in the file, the environment, a login or the
 // repository's remotes. A command meeting a credential that is not there
 // exits as doctor does, reading the same file.
@@ -121,11 +121,11 @@ func configurationErrors() []error {
 		jira.ErrUnauthorized, jira.ErrForbidden, forge.ErrUnauthorized, messaging.ErrRejected,
 		doctor.ErrCredentialRejected, doctor.ErrCredentialMissing, doctor.ErrIncomplete, doctor.ErrInvalid, doctor.ErrShared,
 		cmdkit.ErrMessagingNotConfigured, errLoginNeedsConfig, errLoginOverWebhook, errLoginNotSlack,
-		issues.ErrWorklogNeedsJira, secret.ErrNoAddress, secret.ErrRepositoryAddress,
+		issues.ErrWorklogNeedsJira, secret.ErrNoAddress,
 		store.ErrNothingParks, parked.ErrParkingUnavailable, parked.ErrCannotRunHere,
 		confluence.ErrNotConfigured, confluence.ErrNoCredential, confluence.ErrBadAddress,
 		confluence.ErrUnauthorized, confluence.ErrForbidden,
-		slackauth.ErrRefreshRefused, slackauth.ErrExchangeRefused, slackauth.ErrNotAUserToken, slackauth.ErrAppOverridden,
+		slackauth.ErrRefreshRefused, slackauth.ErrExchangeRefused, slackauth.ErrNotAUserToken,
 	}, config.KeyRefusals()...)
 }
 

@@ -17,12 +17,7 @@ test('names each ignored source and where it is', () => {
         onlookers: [],
         ignored: [
           { where: 'home_file', file: '~/.workflow.json', what: 'jira.token', fix: keepJira },
-          {
-            where: 'repository_file',
-            file: '~/src/api/.workflow.json',
-            what: 'jira.token_env',
-            fix: keepJira,
-          },
+          { where: 'home_file', file: '~/.workflow.json', what: 'jira.token_env', fix: keepJira },
           { where: 'environment', what: '$GITHUB_TOKEN', fix: keepForge },
         ],
       },
@@ -38,7 +33,7 @@ test('names each ignored source and where it is', () => {
   const sources = screen.getAllByRole('listitem').map((item) => item.textContent)
   expect(sources).toEqual([
     'jira.token in ~/.workflow.json: Keep it with workflow secret set jira, then remove it from there.',
-    'jira.token_env in ~/src/api/.workflow.json: Keep it with workflow secret set jira, then remove it from there.',
+    'jira.token_env in ~/.workflow.json: Keep it with workflow secret set jira, then remove it from there.',
     '$GITHUB_TOKEN in the environment: Keep it with workflow secret set forge, then unset it.',
   ])
 })

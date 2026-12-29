@@ -65,8 +65,6 @@ sources() {
     fi
     for key in "${keys[@]}"; do echo "${key} in ~/.workflow.json"; done
     flaw warn-twice && echo "jira.token in ~/.workflow.json"
-    echo "jira.token in ${PWD}/.workflow.json"
-    echo "confluence.token in ${PWD}/.workflow.json"
     for name in GH_ENTERPRISE_TOKEN GH_TOKEN GITHUB_ENTERPRISE_TOKEN GITHUB_TOKEN GITLAB_TOKEN GLAB_TOKEN; do
       echo "\$${name} in the environment"
     done
@@ -84,6 +82,10 @@ doctor() {
     echo "Credentials:   the Secret Service (/usr/bin/secret-tool) alone"
   else
     echo "Credentials:   files, the environment and programs, since there is no D-Bus session"
+  fi
+  if [[ -f "${PWD}/.workflow.json" ]] && ! flaw miss-ignored-file; then
+    echo "Not read:      ${PWD}/.workflow.json (ignored: only ~/.workflow.json is read; move its settings" \
+      "into the repositories section there)"
   fi
   rows | awk 'NR == 1 { print "Ignored:       " $0; next } { print "               " $0 }'
 }
@@ -202,6 +204,7 @@ expect_refused keychain online-elsewhere "webhook: doctor --online did not read 
 expect_refused keychain online-elsewhere \
   "webhook: doctor --online did not read workflow-confluence http://127.0.0.1:9"
 expect_refused keychain miss-row "webhook: doctor did not list forge.token in ~/.workflow.json once"
+expect_refused keychain miss-ignored-file "webhook: doctor did not name the repository's .workflow.json as not read"
 expect_refused keychain fail-config "webhook-config exited 1, not 0"
 expect_refused keychain fail-doctor "webhook-doctor exited 1, not 0"
 expect_refused keychain fail-status "webhook-status exited 1, not 0"

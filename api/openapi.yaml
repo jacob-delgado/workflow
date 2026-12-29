@@ -1231,11 +1231,11 @@ paths:
         has been deleted leaves the configuration in effect as it was, and a
         write puts the file back. The ETag names that configuration, even when
         its file is gone, and a write sends it back in If-Match. With no
-        configuration file where the server works, it answers 404: a first one
-        is set up through /api/config/setup. A file made where none applied
-        when the server started or switched there — by hand, by config init,
-        or by a setup that could not take it up — is taken up by the read, as
-        a switch does, and read; one the server cannot take up answers 409.
+        ~/.workflow.json, it answers 404: a first one is set up through
+        /api/config/setup. One made since the server found none — by hand, by
+        config init, or by a setup that could not take it up — is taken up by
+        the read, as a switch does, and read; one the server cannot take up
+        answers 409.
       tags: [config]
       responses:
         "200":
@@ -1249,16 +1249,16 @@ paths:
                 $ref: "#/components/schemas/Config"
         "404":
           description: >-
-            No configuration file applies where the server works; set one up
-            through /api/config/setup, or with workflow config init.
+            There is no ~/.workflow.json yet; set one up through
+            /api/config/setup, or with workflow config init.
           content:
             application/problem+json:
               schema: {$ref: "#/components/schemas/Problem"}
         "409":
           description: >-
-            A configuration file was made where none applied, and the server
-            could not take it up: a write is in flight, or the directory could
-            not be wired again. Read it again, or restart workflow --web.
+            A ~/.workflow.json was made since the server found none, and the
+            server could not take it up: a write is in flight, or the directory
+            could not be wired again. Read it again, or restart workflow --web.
           content:
             application/problem+json:
               schema: {$ref: "#/components/schemas/Problem"}
@@ -1279,8 +1279,10 @@ paths:
       x-switch: true
       summary: Write the configuration file, and reopen the server with it.
       description: >-
-        Replaces the configuration file, but only while it is still at the
-        revision If-Match names, so a change made since that read, on disk or
+        Replaces the home file, ~/.workflow.json, its top level and every
+        repository's section as the body holds them (a section the body
+        leaves out is removed, and one that sets nothing is dropped), but only
+        while it is still at the revision If-Match names, so a change made since that read, on disk or
         by another tab's save, refuses the write with 409. The check and the
         write are not one step, so a change landing between the two is written
         over. A secret field
@@ -1290,8 +1292,8 @@ paths:
         replaces it, and null removes it — every one but
         messaging.access_token, which goes with the refresh token. Where a keychain keeps credentials (macOS, or Linux
         with secret-tool and a Secret Service), a new jira.token is kept in
-        the keychain item for jira.base_url rather than in the file, whichever
-        file it is; one the keychain will not keep, or one typed with no
+        the keychain item for jira.base_url rather than in the file; one the
+        keychain will not keep, or one typed with no
         jira.base_url to keep it under, is refused with 422, as a new
         forge.token is for the host the repository's remote points at, or
         forge.host with no remote, and a new messaging.webhook_url for
@@ -1302,7 +1304,7 @@ paths:
         jira.token_env, jira.token_command, confluence.token,
         confluence.token_env, confluence.token_command,
         messaging.refresh_token, messaging.access_token, messaging.webhook_url,
-        forge.token or jira.headers value the files hold, which the keychain leaves unread; a save keeps them as the
+        forge.token or jira.headers value the file holds, which the keychain leaves unread; a save keeps them as the
         file holds them. A Jira header left out of jira.headers is removed. The body is validated the same way a file read is,
         and its ui.keys map is checked as the terminal interface checks one
         before it starts; a body that fails either is rejected with 422. What
@@ -1312,11 +1314,11 @@ paths:
         and a body carrying a value for one other than a read showed, which
         is none where the keychain leaves it unread, is rejected with 422
         naming it. With
-        no configuration file where the server works there is none to write
-        over, and it answers 404: a first one is set up through
-        /api/config/setup. A file made there that the server has not taken up
-        is not written over either, and answers 409: a read takes it up.
-        Once written, the server reopens with the files that apply, wiring the
+        no ~/.workflow.json there is none to write over, and it answers 404: a
+        first one is set up through /api/config/setup. One made since the
+        server found none, which it has not taken up, is not written over
+        either, and answers 409: a read takes it up.
+        Once written, the server reopens with the file, wiring the
         directory again as a switch to it does, so every setting saved applies
         at once: open event streams end, asking the page to reconnect, and an
         announcement held for CI is dropped, unposted. A save made while
@@ -1364,29 +1366,27 @@ paths:
                 $ref: "#/components/schemas/Config"
         "404":
           description: >-
-            No configuration file applies where the server works; nothing was
-            written. Set one up through /api/config/setup.
+            There is no ~/.workflow.json yet; nothing was written. Set one up
+            through /api/config/setup.
           content:
             application/problem+json:
               schema: {$ref: "#/components/schemas/Problem"}
         "409":
           description: >-
             The configuration file changed since the revision If-Match names,
-            edited on disk or saved from another tab, or a file was made where
-            none applied, which the server has not taken up; nothing was
-            written. Read it again, then make the change again.
+            edited on disk or saved from another tab, or a ~/.workflow.json
+            was made since the server found none, which it has not taken up;
+            nothing was written. Read it again, then make the change again.
           content:
             application/problem+json:
               schema: {$ref: "#/components/schemas/Problem"}
         "422":
           description: >-
             The configuration is invalid, or holds a ui.keys map the terminal
-            interface would refuse to start on, or, saved to a repository's
-            file, holds a credential the files it was read from do not hold
-            (one typed into it, or one a read made before the files were
-            removed holds) or a setting only the home directory's file may
-            make (jira.token_command, jira.token_env, confluence.token_command,
-            confluence.token_env, taskwarrior.program); or
+            interface would refuse to start on, or a repository's section
+            holds a setting only the top level may make, or is keyed by what
+            is no host and path, or would make the configuration invalid where
+            it applies; or
             Slack refused the user token's secrets typed, the keychain could
             not be read, did not keep a token typed or would not store
             the Slack secrets typed, or another workflow was refreshing the
@@ -1426,13 +1426,12 @@ paths:
     get:
       operationId: getSetup
       x-tier: read
-      summary: Whether a first configuration file is needed here, and the file it would be.
+      summary: Whether ~/.workflow.json is yet to be set up, and where it would be.
       description: >-
-        Says whether no configuration file applies where the server works, so
-        Settings offers to set one up rather than edit one; the file a setup
-        writes, ~/.workflow.json, the one configuration file workflow reads,
-        wherever the server works; and where the Jira token is kept: the
-        keychain where there is one, the file where there is none. Reading
+        Says whether there is no ~/.workflow.json yet, the one configuration
+        file workflow reads, so Settings offers to set one up rather than edit
+        one; the path a setup writes it to; and where the Jira token is kept:
+        the keychain where there is one, the file where there is none. Reading
         works under --dry-run.
       tags: [config]
       responses:
@@ -1460,10 +1459,10 @@ paths:
         blank Jira or Confluence address or webhook leaves that part out. Once the file is written the
         server works with it, as after a switch: open event streams end,
         asking the page to reconnect, and every read after answers with it.
-        No answer carries a credential. Refused with 409 while a configuration
-        file applies here or one is at ~/.workflow.json, which it never writes
-        over, or while another write is in flight, and with 403 under
-        --dry-run, by the guard every write passes.
+        No answer carries a credential. Refused with 409 once there is a
+        ~/.workflow.json, which it never writes over, or while another write
+        is in flight, and with 403 under --dry-run, by the guard every write
+        passes.
       tags: [config]
       requestBody:
         required: true
@@ -1480,9 +1479,9 @@ paths:
                 $ref: "#/components/schemas/SetupResult"
         "409":
           description: >-
-            A configuration file already applies where the server works, or
-            one is at ~/.workflow.json, or another write is in flight, which
-            would keep the file from being taken up; nothing was written. A
+            There is a ~/.workflow.json already, or another write is in
+            flight, which would keep the file from being taken up; nothing was
+            written. A
             file made since the server started (by hand, by config init, or by
             a setup that could not be taken up) is taken up, so Settings edits
             it. One setup runs at a time: of two sent at once, one writes and
@@ -3002,8 +3001,9 @@ paths:
       summary: Where the server works, and your favorite directories.
       description: >-
         The directory the server works in, the repository it is in and the
-        path within it, origin's host and path, and the configuration files
-        that apply there; then your favorite directories, each with what is
+        path within it, origin's host and path, the home file and the key of
+        the repository's section of it that applies there; then your favorite
+        directories, each with what is
         there now. Each directory is also written from your home, as
         ~/src/api. Favorites are read from the store's kept file and looked at
         on disk each time.
@@ -3026,8 +3026,8 @@ paths:
       summary: Switch the directory the server works in.
       description: >-
         Wires the directory named as the server's first was wired — its
-        repository, forge, the configuration files that apply there and the
-        store's keys — and serves from it from then on; open event streams
+        repository, forge, the home file with the repository's section of it
+        that applies there and the store's keys — and serves from it from then on; open event streams
         end, asking the page to reconnect, and every read after answers for
         the new directory. Refused with 404 when the directory is not there,
         422 when it is not a directory or its configuration's ui.keys would
@@ -3625,7 +3625,7 @@ components:
       description: >-
         A directory the server works in, as it is now. Each path is also
         written from your home, as ~/src/api, for showing.
-      required: [dir, shown, root, root_shown, within, origin, config]
+      required: [dir, shown, root, root_shown, within, origin, config, repository_key]
       properties:
         dir: {type: string, description: "The directory, as an absolute path."}
         shown: {type: string, description: "The directory written from your home."}
@@ -3645,11 +3645,18 @@ components:
             The host and path of the repository pull requests merge into, when
             that is not origin's, as in a fork's clone; absent otherwise.
         config:
-          type: array
+          type: string
           description: >-
-            The configuration files that apply, each written from your home,
-            the repository's first; empty when the defaults apply.
-          items: {type: string}
+            The home file, ~/.workflow.json, the one configuration file
+            workflow reads, written from your home; empty when there is none
+            and the defaults apply.
+        repository_key:
+          type: string
+          description: >-
+            The key of the home file's section for this repository, its base
+            remote's host and path, as github.com/acme/api, whether or not the
+            file has one; empty outside a repository, or where the base remote
+            names no repository on a forge.
       additionalProperties: false
 
     Favorite:
@@ -5036,8 +5043,8 @@ components:
     Credentials:
       type: object
       description: >-
-        Where workflow keeps credentials here, each source of one the
-        configuration files name that a keychain leaves ignored in the
+        Where workflow keeps credentials here, each source of one the home
+        file names that a keychain leaves ignored in the
         configuration in effect, and everyone besides its services who can
         see a credential here: a switch, a setup, a save in Settings, or an
         edit of the file the server takes up, reads them again.
@@ -5075,9 +5082,9 @@ components:
         where:
           type: string
           description: >-
-            home_file is the home directory's .workflow.json, repository_file
-            the repository's, environment the environment workflow runs in.
-          enum: [home_file, repository_file, environment]
+            home_file is the home directory's .workflow.json, environment the
+            environment workflow runs in.
+          enum: [home_file, environment]
         file:
           type: string
           description: >-
@@ -5124,9 +5131,9 @@ components:
         where:
           type: string
           description: >-
-            home_file is the home directory's .workflow.json, repository_file
-            the repository's, environment the environment workflow runs in.
-          enum: [home_file, repository_file, environment]
+            home_file is the home directory's .workflow.json, environment the
+            environment workflow runs in.
+          enum: [home_file, environment]
         file:
           type: string
           description: >-
@@ -6348,9 +6355,11 @@ components:
     Config:
       type: object
       description: >-
-        The whole configuration file. On a read, the seven secret fields and the
-        Jira header values are masked; on a write, a masked or empty secret keeps
-        the stored value, and null removes it.
+        The whole home file, ~/.workflow.json: its top level, which applies
+        everywhere, and a section for each repository that differs from it.
+        On a read, the seven secret fields and the Jira header values are
+        masked; on a write, a masked or empty secret keeps the stored value,
+        and null removes it.
       required: [version, jira, confluence, messaging, forge, ui, timing, branch, commit, pull_request, store, taskwarrior, issues]
       properties:
         version: {type: string}
@@ -6366,16 +6375,82 @@ components:
         store: {$ref: "#/components/schemas/StoreConfig"}
         taskwarrior: {$ref: "#/components/schemas/TaskwarriorConfig"}
         issues: {$ref: "#/components/schemas/IssuesConfig"}
+        repositories:
+          type: object
+          description: >-
+            A section for each repository that differs from the top level, by
+            its key: its base remote's host and path, as github.com/acme/api,
+            matched whatever the case of its path. A section holds only what
+            may differ between repositories, and applies over the top level
+            in that repository alone: an object merges key by key, anything
+            else replaces the top level's, and what it leaves out is the top
+            level's. A save that leaves repositories out keeps every section
+            as the file holds it; one that sends it writes exactly the
+            sections sent.
+          additionalProperties: {$ref: "#/components/schemas/RepositorySettings"}
+          x-omitempty: true
+      additionalProperties: false
+
+    RepositorySettings:
+      type: object
+      description: >-
+        What a repository's section of the home file may set over the top
+        level. No credential, no address a credential is sent to and no
+        program is among them.
+      properties:
+        jira: {$ref: "#/components/schemas/RepositoryJira"}
+        messaging: {$ref: "#/components/schemas/RepositoryMessaging"}
+        issues: {$ref: "#/components/schemas/RepositoryIssues"}
+        branch: {$ref: "#/components/schemas/BranchConfig"}
+        commit: {$ref: "#/components/schemas/CommitConfig"}
+        pull_request: {$ref: "#/components/schemas/PullRequestConfig"}
+      additionalProperties: false
+
+    RepositoryJira:
+      type: object
+      properties:
+        project: {type: string, description: "The repository's Jira project key; empty takes the top level's."}
+        views:
+          type: array
+          items: {$ref: "#/components/schemas/JiraView"}
+          nullable: true
+          x-omitempty: true
+        review_status: {type: string}
+      additionalProperties: false
+
+    RepositoryMessaging:
+      type: object
+      properties:
+        channel: {type: string, description: "The channel the repository's team reads; empty takes the top level's."}
+        channels:
+          type: array
+          items: {type: string}
+          nullable: true
+          x-omitempty: true
+        webhook:
+          type: string
+          description: The name of another webhook the keychain keeps, to post the repository's updates through.
+        auto_announce:
+          type: boolean
+          description: Absent takes the top level's; false turns it off over a top level's true.
+      additionalProperties: false
+
+    RepositoryIssues:
+      type: object
+      properties:
+        forge:
+          type: boolean
+          description: Absent takes the top level's; false turns it off over a top level's true.
       additionalProperties: false
 
     SetupOffer:
       type: object
-      description: The first-run setup offered where the server works.
+      description: The first-run setup offered while there is no ~/.workflow.json.
       required: [needed, path, shown, credential_store]
       properties:
         needed:
           type: boolean
-          description: No configuration file applies where the server works, so one can be set up.
+          description: There is no ~/.workflow.json yet, so one can be set up.
         path:
           type: string
           description: >-
@@ -6812,8 +6887,8 @@ components:
           type: boolean
           description: >-
             List the issues assigned to you on this repository's own forge,
-            GitHub or GitLab, beside Jira's. Set per repository, over the home
-            file's default.
+            GitHub or GitLab, beside Jira's. A repository's section may set it
+            over the top level's.
       additionalProperties: false
 
     TaskwarriorConfig:

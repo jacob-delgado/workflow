@@ -21,12 +21,12 @@ const (
 )
 
 // readHome writes homeFile alone and reads it back, as an editor is seeded.
-func readHome(t *testing.T) (config.Files, config.Config, config.Revision) {
+func readHome(t *testing.T) (string, config.File, config.Revision) {
 	t.Helper()
 
-	files := config.Files{Home: write(t, t.TempDir(), homeFile)}
+	files := write(t, t.TempDir(), homeFile)
 
-	cfg, revision, err := config.LoadLayersAt(files)
+	cfg, revision, err := config.ReadFile(files)
 	if err != nil {
 		t.Fatalf("reading the home file: %v", err)
 	}
@@ -35,10 +35,10 @@ func readHome(t *testing.T) (config.Files, config.Config, config.Revision) {
 }
 
 // reread reads the files again, as the next session would.
-func reread(t *testing.T, files config.Files) config.Config {
+func reread(t *testing.T, files string) config.File {
 	t.Helper()
 
-	cfg, _, err := config.LoadLayersAt(files)
+	cfg, _, err := config.ReadFile(files)
 	if err != nil {
 		t.Fatalf("reading the saved file: %v", err)
 	}
@@ -55,7 +55,7 @@ func TestSaveEditKeepsAStoredTokenSentBackMasked(t *testing.T) {
 	edited.Jira.Project = ossProject
 
 	// Act
-	_, _, err := config.SaveEdit(config.Edit{Files: files, Read: read, Over: revision, Edited: edited})
+	_, _, err := config.SaveEdit(config.Edit{Path: files, Read: read, Over: revision, Edited: edited})
 
 	// Assert
 	saved := reread(t, files)
@@ -74,7 +74,7 @@ func TestSaveEditTakesATokenTypedInPlaceOfTheMask(t *testing.T) {
 	edited.Jira.Token = typedToken
 
 	// Act
-	_, _, err := config.SaveEdit(config.Edit{Files: files, Read: read, Over: revision, Edited: edited})
+	_, _, err := config.SaveEdit(config.Edit{Path: files, Read: read, Over: revision, Edited: edited})
 
 	// Assert
 	if saved := reread(t, files); err != nil || saved.Jira.Token.Reveal() != typedToken {
@@ -88,13 +88,13 @@ func TestSaveEditRefusesFilesChangedSinceTheRead(t *testing.T) {
 	// Arrange
 	files, read, revision := readHome(t)
 
-	err := os.WriteFile(files.Home, []byte(`{"jira": {"project": "ELSE"}}`), config.FileMode)
+	err := os.WriteFile(files, []byte(`{"jira": {"project": "ELSE"}}`), config.FileMode)
 	if err != nil {
 		t.Fatalf("changing the file: %v", err)
 	}
 
 	// Act
-	_, _, err = config.SaveEdit(config.Edit{Files: files, Read: read, Over: revision, Edited: read.Redacted()})
+	_, _, err = config.SaveEdit(config.Edit{Path: files, Read: read, Over: revision, Edited: read.Redacted()})
 
 	// Assert
 	if !errors.Is(err, config.ErrChangedOnDisk) {
@@ -120,7 +120,7 @@ func TestSaveEditHandsTypedSlackSecretsToBePlaced(t *testing.T) {
 
 	// Act
 	_, _, err := config.SaveEdit(config.Edit{
-		Files: files, Read: read, Over: revision, Edited: edited, PlaceSlackCredentials: place,
+		Path: files, Read: read, Over: revision, Edited: edited, PlaceSlackCredentials: place,
 	})
 
 	// Assert
@@ -134,9 +134,9 @@ func TestSaveEditPlacesASlackRefreshTokenTypedOverAFileHoldingOne(t *testing.T) 
 	t.Parallel()
 
 	// Arrange
-	files := config.Files{Home: write(t, t.TempDir(), slackUserHome)}
+	files := write(t, t.TempDir(), slackUserHome)
 
-	read, revision, err := config.LoadLayersAt(files)
+	read, revision, err := config.ReadFile(files)
 	if err != nil {
 		t.Fatalf("reading the home file: %v", err)
 	}
@@ -154,7 +154,7 @@ func TestSaveEditPlacesASlackRefreshTokenTypedOverAFileHoldingOne(t *testing.T) 
 
 	// Act
 	_, _, err = config.SaveEdit(config.Edit{
-		Files: files, Read: read, Over: revision, Edited: edited, PlaceSlackCredentials: place,
+		Path: files, Read: read, Over: revision, Edited: edited, PlaceSlackCredentials: place,
 	})
 
 	// Assert
@@ -176,10 +176,10 @@ func TestSaveEditWithNowhereToPlaceSlackSecretsKeepsThemInTheFile(t *testing.T) 
 	edited.Messaging.AccessToken = "xoxe.xoxp-stale"
 
 	// Act
-	_, _, err := config.SaveEdit(config.Edit{Files: files, Read: read, Over: revision, Edited: edited})
+	_, _, err := config.SaveEdit(config.Edit{Path: files, Read: read, Over: revision, Edited: edited})
 
 	// Assert
-	saved, readErr := os.ReadFile(files.Home)
+	saved, readErr := os.ReadFile(files)
 	if err != nil || readErr != nil || !strings.Contains(string(saved), typedRefresh) ||
 		strings.Contains(string(saved), "xoxe.xoxp-stale") {
 		t.Errorf("saved %v, %v; want the typed secret in the file and no access token", err, readErr)
@@ -195,14 +195,14 @@ func TestSaveEditPlacesNothingOverFilesChangedSinceTheRead(t *testing.T) {
 	edited.Messaging.RefreshToken = typedRefresh
 	placed := false
 
-	err := os.WriteFile(files.Home, []byte(`{"jira": {"project": "ELSE"}}`), config.FileMode)
+	err := os.WriteFile(files, []byte(`{"jira": {"project": "ELSE"}}`), config.FileMode)
 	if err != nil {
 		t.Fatalf("changing the file: %v", err)
 	}
 
 	// Act
 	_, _, err = config.SaveEdit(config.Edit{
-		Files: files, Read: read, Over: revision, Edited: edited,
+		Path: files, Read: read, Over: revision, Edited: edited,
 		PlaceSlackCredentials: func(config.Config) error {
 			placed = true
 
@@ -243,9 +243,9 @@ func TestSaveEditPlacesNothingOverFilesItCannotRead(t *testing.T) {
 	edited.Messaging.RefreshToken = typedRefresh
 	placed := false
 
-	err := os.Remove(files.Home)
+	err := os.Remove(files)
 	if err == nil {
-		err = os.Mkdir(files.Home, 0o700)
+		err = os.Mkdir(files, 0o700)
 	}
 
 	if err != nil {
@@ -254,7 +254,7 @@ func TestSaveEditPlacesNothingOverFilesItCannotRead(t *testing.T) {
 
 	// Act
 	_, _, err = config.SaveEdit(config.Edit{
-		Files: files, Read: read, Over: revision, Edited: edited,
+		Path: files, Read: read, Over: revision, Edited: edited,
 		PlaceSlackCredentials: func(config.Config) error {
 			placed = true
 
@@ -276,12 +276,12 @@ func TestSaveEditRemovingTheJiraTokenWritesAFileWithNoToken(t *testing.T) {
 
 	// Act
 	_, _, err := config.SaveEdit(config.Edit{
-		Files: files, Read: read, Over: revision, Edited: read.Redacted(),
+		Path: files, Read: read, Over: revision, Edited: read.Redacted(),
 		Removed: []config.Credential{config.CredentialJiraToken},
 	})
 
 	// Assert
-	written, readErr := os.ReadFile(files.Home)
+	written, readErr := os.ReadFile(files)
 	if err != nil || readErr != nil || strings.Contains(string(written), homeToken) || reread(t, files).Jira.Token != "" {
 		t.Errorf("err %v, %v; the file still holds the token: %t; want it written without the token",
 			err, readErr, strings.Contains(string(written), homeToken))
@@ -368,9 +368,9 @@ func TestSaveEditRemovingTheSlackSecretsPlacesNothing(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	files := config.Files{Home: write(t, t.TempDir(), slackUserHome)}
+	files := write(t, t.TempDir(), slackUserHome)
 
-	read, revision, err := config.LoadLayersAt(files)
+	read, revision, err := config.ReadFile(files)
 	if err != nil {
 		t.Fatalf("reading the home file: %v", err)
 	}
@@ -379,7 +379,7 @@ func TestSaveEditRemovingTheSlackSecretsPlacesNothing(t *testing.T) {
 
 	// Act
 	_, _, err = config.SaveEdit(config.Edit{
-		Files: files, Read: read, Over: revision, Edited: read.Redacted(),
+		Path: files, Read: read, Over: revision, Edited: read.Redacted(),
 		Removed: []config.Credential{config.CredentialRefreshToken},
 		PlaceSlackCredentials: func(config.Config) error {
 			placed = true

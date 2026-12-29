@@ -47,12 +47,12 @@ func halfLoggedIn(t *testing.T) config.Config {
 		t.Fatalf("writing the configuration: %v", err)
 	}
 
-	cfg, _, err := config.LoadLayersAt(config.Files{Home: path})
+	cfg, _, err := config.ReadFile(path)
 	if err != nil {
 		t.Fatalf("loading the configuration: %v", err)
 	}
 
-	return cfg
+	return cfg.Config
 }
 
 func TestAUserTokenNotSetUpIsReportedBeforeAnythingIsSent(t *testing.T) {
@@ -104,12 +104,12 @@ func runOut(t *testing.T) config.Config {
 		t.Fatalf("writing the configuration: %v", err)
 	}
 
-	cfg, _, err := config.LoadLayersAt(config.Files{Home: path})
+	cfg, _, err := config.ReadFile(path)
 	if err != nil {
 		t.Fatalf("loading the configuration: %v", err)
 	}
 
-	return cfg
+	return cfg.Config
 }
 
 func TestARefreshSlackDidNotJudgeIsNoTokenItRefused(t *testing.T) {

@@ -28,14 +28,18 @@ const (
 	home    = "/home/dev"
 	repo    = "/home/dev/src/workflow"
 	workdir = "/home/dev/src/workflow/internal"
+	// origin is the repository's origin, its host and path, which is also the
+	// key of its section of the home file.
+	origin = "github.com/owner/workflow"
 )
 
 // workingIn is a view of the repository under home, its origin on GitHub and
-// its configuration in both files, its favorites read by favorites.
+// its configuration the home file's section for it, its favorites read by
+// favorites.
 func workingIn(favorites func(context.Context) ([]string, error)) report.RepositoriesView {
 	here := seams.Place{
 		Dir: workdir, Root: repo, Remote: forge.Repo{Host: "github.com", Path: "owner/workflow", Kind: forge.KindGitHub},
-		Config: config.Files{Home: filepath.Join(home, config.FileName), Repo: filepath.Join(repo, config.FileName)},
+		Config: filepath.Join(home, config.FileName), RepositoryKey: origin,
 	}
 
 	return report.RepositoriesView{
@@ -56,13 +60,13 @@ func TestTheRepositoriesReportSaysWhereItWorksWrittenFromHome(t *testing.T) {
 
 	here := answer.Here
 	if here.Dir != workdir || here.Shown != "~/src/workflow/internal" || here.Root != repo ||
-		here.RootShown != "~/src/workflow" || here.Within != "internal" || here.Origin != "github.com/owner/workflow" {
+		here.RootShown != "~/src/workflow" || here.Within != "internal" || here.Origin != origin {
 		t.Errorf("Here = %+v, want the directory, its root and origin, each written from home", here)
 	}
 
-	want := []string{"~/src/workflow/" + config.FileName, "~/" + config.FileName}
-	if !reflect.DeepEqual(here.Config, want) {
-		t.Errorf("Here.Config = %v, want the repository's file before home's: %v", here.Config, want)
+	if here.Config != "~/"+config.FileName || here.RepositoryKey != origin {
+		t.Errorf("Here.Config, RepositoryKey = %q, %q; want the home file written from home, and the section's key",
+			here.Config, here.RepositoryKey)
 	}
 }
 

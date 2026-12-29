@@ -14,6 +14,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -30,6 +32,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/sanitize"
 	"github.com/jacob-delgado/workflow/internal/tier"
 	"github.com/jacob-delgado/workflow/internal/wiring"
+	"github.com/jacob-delgado/workflow/internal/workdirs"
 )
 
 // Errors doctor reports. Callers distinguish them with errors.Is.
@@ -84,8 +87,9 @@ func NewCmd(prompt cmdkit.Prompt) *cobra.Command {
 		Short:       "Report the repository, tooling, and configuration in effect",
 		Long: "Report the git repository this session is in, which external\n" +
 			"programs are installed, where the store keeps its files — or why it\n" +
-			"keeps none — which " + config.FileName + " is in effect, which\n" +
-			"required fields are still empty, and where credentials are kept,\n" +
+			"keeps none — the home " + config.FileName + " and the section of it in\n" +
+			"effect, any other " + config.FileName + " found here, which it never\n" +
+			"reads, which required fields are still empty, and where credentials are kept,\n" +
 			"with each source a keychain leaves ignored. It warns of a credential\n" +
 			"helper git keeps the remote's passwords with outside the keychain.\n\n" +
 			"Makes no network calls by default, so it is safe to run anywhere and\n" +
@@ -149,6 +153,10 @@ type doctorRun struct {
 	dirErr  error
 	cfg     config.Config
 	loadErr error
+	// where is the workspace the directory is in, whose repository's root,
+	// beside the directory itself, a leftover .workflow.json is looked for
+	// in.
+	where wiring.Workspace
 	// store is where credentials are kept here, which the configuration is
 	// read as, by what was found of the keychain; ignored is every source of
 	// a credential the files name that the keychain leaves unread; onlookers
@@ -180,7 +188,8 @@ func (run *doctorRun) load(ctx context.Context) error {
 		return run.dirErr
 	}
 
-	loaded, err := cmdkit.LoadCredentialed(ctx, run.env.Process, run.env.Process.Locate(ctx, run.dir))
+	run.where = run.env.Process.Locate(ctx, run.dir)
+	loaded, err := cmdkit.LoadCredentialed(ctx, run.env.Process, run.where)
 	run.cfg, run.store, run.keychain, run.ignored = loaded.Shown, loaded.Store(), loaded.Keychain, loaded.Ignored
 	run.onlookers = loaded.Onlookers
 
@@ -351,13 +360,18 @@ func branchLabel(facts repositoryFacts) string {
 // of the report rather than a failure to produce one: "there is no
 // configuration file" is exactly what someone running doctor is asking about.
 func reportConfiguration(out io.Writer, run doctorRun, remote string) error {
+	for _, leftover := range leftoverFiles(run) {
+		field(out, "Not read", leftover+" (ignored: only ~/"+config.FileName+
+			" is read; move its settings into the repositories section there)")
+	}
+
 	if run.loadErr != nil {
 		return reportLoadError(out, run.loadErr)
 	}
 
 	cfg := run.cfg
 
-	field(out, "Configuration", cfg.Layers().String())
+	field(out, "Configuration", configurationLabel(cfg))
 	field(out, "Tracker", trackerLabel(cfg, remote))
 	field(out, "Jira", fmt.Sprintf("%s (%s)",
 		config.DisplayURL(cfg.Jira.BaseURL), run.jira.authMode(cfg.Jira, run.store)))
@@ -374,6 +388,63 @@ func reportConfiguration(out io.Writer, run doctorRun, remote string) error {
 	reportRequirements(out, cfg.Path, review)
 
 	return review.err()
+}
+
+// configurationLabel names the home file cfg was read from, and the section
+// of it laid over its top level here, where one is.
+func configurationLabel(cfg config.Config) string {
+	if cfg.Repository == "" {
+		return cfg.Path
+	}
+
+	return cfg.Path + ", section " + string(cfg.Repository)
+}
+
+// leftoverFiles are the .workflow.json files in the directory run was run
+// from, or in any directory above it up to the root of the repository it is
+// in, which workflow never reads: only the home file is. Each is written from
+// home. A file is looked for, never read; one at the home file's path is the
+// home file.
+func leftoverFiles(run doctorRun) []string {
+	home := run.env.Process.Home
+	leftovers := []string{}
+
+	for _, dir := range upToRoot(run.where.Dir, run.where.Root) {
+		path := filepath.Join(dir, config.FileName)
+
+		_, err := os.Lstat(path)
+		if err == nil && path != config.HomePath(home) {
+			leftovers = append(leftovers, workdirs.Shown(path, home))
+		}
+	}
+
+	return leftovers
+}
+
+// upToRoot is dir, then each directory above it up to root, the root of the
+// repository dir is in; none where there is no dir, as a working directory
+// that cannot be named leaves. Locate reads both with every link resolved,
+// and root as dir outside a repository, so dir is root or within it; where
+// it is not, dir and root alone are looked in, as no walk would end at root.
+func upToRoot(dir, root string) []string {
+	if dir == "" {
+		return nil
+	}
+
+	dir, root = filepath.Clean(dir), filepath.Clean(root)
+
+	within, err := filepath.Rel(root, dir)
+	if err != nil || !filepath.IsLocal(within) {
+		return []string{dir, root}
+	}
+
+	dirs := []string{dir}
+	for dir != root {
+		dir = filepath.Dir(dir)
+		dirs = append(dirs, dir)
+	}
+
+	return dirs
 }
 
 // The trackers configuration.tracker names: Jira, or, with no jira.base_url,
@@ -485,8 +556,8 @@ func (facts storeFacts) label() string {
 }
 
 // field writes one aligned "Label: value" line, its value drawn as one line
-// that obeys no terminal control, since much of it comes from the
-// configuration a repository's file may set.
+// that obeys no terminal control, since much of it comes from what a server
+// or a file may set.
 func field(out io.Writer, label, value string) {
 	fmt.Fprintf(out, "%-*s %s\n", labelWidth, label+":", sanitize.Line(value))
 }

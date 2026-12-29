@@ -5,12 +5,10 @@ package credentials_test
 
 // The Confluence token is read as Jira's is: where a keychain keeps
 // credentials every source of it the files name is ignored, named with the
-// command that keeps it; where the files keep them, a repository's file never
-// names its program or its variable, and what the files hold is readable to
-// every program you run, as the proxy is sent it.
+// command that keeps it; where the files keep them, what the files hold is
+// readable to every program you run, as the proxy is sent it.
 
 import (
-	"errors"
 	"reflect"
 	"strings"
 	"testing"
@@ -35,7 +33,7 @@ func TestAKeychainIgnoresEveryConfluenceTokenSourceTheFilesName(t *testing.T) {
 			t.Parallel()
 
 			// Arrange
-			cfg := layered(t, confluenceEverySource, `{}`)
+			cfg := homeWith(t, confluenceEverySource, `{}`)
 
 			// Act
 			applied, ignored, err := credentials.Apply(cfg, store)
@@ -64,7 +62,7 @@ func TestAnIgnoredConfluenceTokenIsKeptWithSecretSetConfluence(t *testing.T) {
 	source := credentials.IgnoredSource{Where: credentials.WhereHomeFile, What: config.KeyConfluenceTokenEnv}
 
 	// Act
-	said := source.Sentence(config.Files{Home: anasFile}, anasHome)
+	said := source.Sentence(anasFile, anasHome)
 
 	// Assert
 	want := "Keep it with `workflow secret set confluence`, then remove it from there."
@@ -73,28 +71,11 @@ func TestAnIgnoredConfluenceTokenIsKeptWithSecretSetConfluence(t *testing.T) {
 	}
 }
 
-func TestTheFilesRefuseAConfluenceTokenCommandARepositoryNames(t *testing.T) {
-	t.Parallel()
-
-	// Arrange
-	cfg := layered(t, `{"confluence": {"base_url": "`+wikiURL+`"}}`,
-		`{"confluence": {"token_command": "sh evil.sh", "token_env": "AWS_SECRET_ACCESS_KEY"}}`)
-
-	// Act
-	_, _, err := credentials.Apply(cfg, config.CredentialStoreFiles)
-
-	// Assert
-	if !errors.Is(err, config.ErrHomeOnly) || !strings.Contains(err.Error(), config.KeyConfluenceTokenCommand) ||
-		!strings.Contains(err.Error(), config.KeyConfluenceTokenEnv) {
-		t.Errorf("Apply = %v, want ErrHomeOnly naming both Confluence token sources", err)
-	}
-}
-
 func TestAReadableConfluenceTokenIsSeenByEveryProgram(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	cfg := layered(t, confluenceEverySource, `{}`)
+	cfg := homeWith(t, confluenceEverySource, `{}`)
 	getenv := environment(map[string]string{"WIKI_TOKEN": "wiki-variable-token"})
 
 	// Act
@@ -150,14 +131,14 @@ func TestAKeychainIgnoresTheConfluenceTokenInARepositoryFile(t *testing.T) {
 			t.Parallel()
 
 			// Arrange
-			cfg := layered(t, `{"confluence": {"base_url": "`+wikiURL+`"}}`,
+			cfg := homeWith(t, `{"confluence": {"base_url": "`+wikiURL+`"}}`,
 				`{"confluence": {"token": "confluence-test-token-not-real"}}`)
 
 			// Act
 			applied, ignored, err := credentials.Apply(cfg, store)
 
 			// Assert
-			want := credentials.Ignored{{Where: credentials.WhereRepositoryFile, What: config.KeyConfluenceToken}}
+			want := credentials.Ignored{{Where: credentials.WhereHomeFile, What: config.KeyConfluenceToken}}
 			if err != nil || !reflect.DeepEqual(ignored, want) || applied.Confluence.Token != "" {
 				t.Errorf("Apply = %v, ignoring %+v, token left %t; want %+v ignored and no token",
 					err, ignored, applied.Confluence.Token != "", want)

@@ -97,7 +97,7 @@ func ConnectLeniently(cmd *cobra.Command) (Connection, error) {
 	// on the screen; stderr is behind the one and beside the point of the
 	// other.
 	if cmd.HasParent() {
-		WarnCredentials(cmd, conn.Config.Layers(), conn.Deps.Settings.Ignored, conn.Deps.Settings.Onlookers)
+		WarnCredentials(cmd, conn.Config.Path, conn.Deps.Settings.Ignored, conn.Deps.Settings.Onlookers)
 	}
 
 	return conn, nil
@@ -110,8 +110,8 @@ func ConnectLeniently(cmd *cobra.Command) (Connection, error) {
 func ConnectAt(ctx context.Context, cmd *cobra.Command, dir string, requestLog *wiring.RequestLog) Connection {
 	process := EnvironmentOf(cmd).Process
 	where := process.Locate(ctx, dir)
-	// The files are located once, here, so a repository's file made while the
-	// connection lives is not seen until the next one.
+	// The home file is read once, here, so an edit made while the connection
+	// lives is not seen until the next one.
 	loaded, loadErr := LoadCredentialed(ctx, process, where)
 	cfg := loaded.Read
 	deps, controls := process.Deps(ctx, cfg, where, requestLog)
@@ -150,13 +150,15 @@ func (c Credentialed) Store() config.CredentialStore {
 	return credentials.StoreOf(c.Keychain)
 }
 
-// LoadCredentialed is the configuration that applies where is, credentialed
-// where credentials are kept here, found under ctx; or a repository's file
-// naming what only the home file may, refused where there is no keychain.
-// What could not be read, or a keychain looked for under ctx and cut short,
-// is why.
+// LoadCredentialed is the configuration that applies where is: the home
+// file, with the section of it for where's repository laid over its top
+// level, credentialed where credentials are kept here, found under ctx. What
+// could not be read, or a keychain looked for under ctx and cut short, is
+// why.
 func LoadCredentialed(ctx context.Context, process wiring.Environment, where wiring.Workspace) (Credentialed, error) {
-	cfg, err := config.Load(where.Dir, process.Home)
+	key, _ := where.SettingsKey()
+
+	cfg, err := config.Load(process.Home, key)
 	if err != nil {
 		return Credentialed{Read: cfg, Shown: cfg}, err
 	}

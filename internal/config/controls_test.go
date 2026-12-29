@@ -19,7 +19,7 @@ import (
 // channelKey is the key of the channel a user token posts to.
 const channelKey = "messaging.channel"
 
-func TestARepositoryFileHoldingATerminalControlIsRefusedNamingTheSetting(t *testing.T) {
+func TestAHomeFileHoldingATerminalControlIsRefusedNamingTheSetting(t *testing.T) {
 	t.Parallel()
 
 	cases := map[string]struct{ file, key string }{
@@ -53,10 +53,10 @@ func TestARepositoryFileHoldingATerminalControlIsRefusedNamingTheSetting(t *test
 			t.Parallel()
 
 			// Arrange
-			files := layeredOver(t, `{}`, testCase.file)
+			path := write(t, t.TempDir(), testCase.file)
 
 			// Act
-			_, _, err := config.LoadLayersAt(files)
+			_, _, err := config.ReadFile(path)
 
 			// Assert
 			refused := slices.ContainsFunc(config.FieldErrors(err), func(field config.FieldError) bool {
@@ -64,7 +64,7 @@ func TestARepositoryFileHoldingATerminalControlIsRefusedNamingTheSetting(t *test
 			})
 			if !errors.Is(err, config.ErrControlCharacter) || !errors.Is(err, config.ErrInvalid) || !refused ||
 				!strings.Contains(err.Error(), testCase.key) || strings.ContainsFunc(err.Error(), unicode.IsControl) {
-				t.Errorf("LoadLayersAt = %q; want ErrControlCharacter refusing %s, with no control character",
+				t.Errorf("ReadFile = %q; want ErrControlCharacter refusing %s, with no control character",
 					err, testCase.key)
 			}
 		})
@@ -101,25 +101,20 @@ func TestSaveEditRefusesTextHoldingATerminalControlAndWritesNothing(t *testing.T
 	t.Parallel()
 
 	// Arrange
-	const repo = `{"jira": {"project": "OSS"}}`
+	const home = `{"messaging": {"client_id": "x"}}`
 
-	files := layeredOver(t, `{"messaging": {"client_id": "x"}}`, repo)
-
-	read, revision, err := config.LoadLayersAt(files)
-	if err != nil {
-		t.Fatalf("reading the files: %v", err)
-	}
+	files, read, revision := readHomeHolding(t, home)
 
 	edited := read.Redacted()
 	edited.Messaging.Channel = controlledChannel
 
 	// Act
-	_, _, err = config.SaveEdit(config.Edit{Files: files, Read: read, Over: revision, Edited: edited})
+	_, _, err := config.SaveEdit(config.Edit{Path: files, Read: read, Over: revision, Edited: edited})
 
 	// Assert
-	written, readErr := os.ReadFile(files.Repo)
-	if !refusesTheControlInTheChannel(err) || readErr != nil || string(written) != repo {
-		t.Errorf("SaveEdit = %v, and the repository's file holds %q, %v; "+
+	written, readErr := os.ReadFile(files)
+	if !refusesTheControlInTheChannel(err) || readErr != nil || string(written) != home {
+		t.Errorf("SaveEdit = %v, and the home file holds %q, %v; "+
 			"want the channel refused for its control and the file as it was", err, written, readErr)
 	}
 }

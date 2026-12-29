@@ -75,7 +75,7 @@ func TestWriteWithoutAKeychainKeepsTheWebhookInTheFile(t *testing.T) {
 	written, err := guide.Write(t.Context(), webhookAnswered())
 
 	// Assert
-	cfg, _, readErr := config.LoadLayersAt(config.Files{Home: written.Path})
+	cfg, _, readErr := config.ReadFile(written.Path)
 	if err != nil || readErr != nil || cfg.Messaging.WebhookURL.Reveal() != answeredWebhook ||
 		cfg.Messaging.Webhook != "" {
 		t.Errorf("Write = %v (%v), messaging %+v; want the webhook's URL in the file, unnamed",

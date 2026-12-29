@@ -22,21 +22,19 @@ type stored struct {
 }
 
 // KeychainStore keeps the credentials in item, one line of JSON in the
-// keychain, and a login's app in the one of files the secrets would be read
-// from were the file to keep them: the home directory's where there is one,
-// which every directory reads, as every directory reads the keychain. A
-// login's naming holds locks, as config.SaveLayers does.
-func KeychainStore(item keychain.Item, locks config.SaveLocks, files config.Files) Store {
+// keychain, and a login's app in the home file at path. A login's naming
+// holds locks, as config.Save does.
+func KeychainStore(item keychain.Item, locks config.SaveLocks, path string) Store {
 	probe := item.Under(keychain.SlackProbe)
 
 	return Store{
 		where: item.Where(),
 		load:  func(ctx context.Context) (Credentials, error) { return loadKeychain(ctx, item) },
 		save:  func(ctx context.Context, credentials Credentials) error { return saveKeychain(ctx, item, credentials) },
-		login: keychainLogin(item, locks, files),
+		login: keychainLogin(item, locks, path),
 		prove: func(ctx context.Context) error { return proveKeychain(ctx, probe) },
 		proveLogin: func(ctx context.Context) error {
-			err := proveFile(files, secretsFile(files))
+			err := proveFile(path)
 			if err != nil {
 				return err
 			}
@@ -60,19 +58,17 @@ func proveKeychain(ctx context.Context, probe keychain.Item) error {
 	return probe.Delete(ctx)
 }
 
-// keychainLogin is a login that names its app in the one of files the secrets
-// would be read from, then keeps its credentials in item, and takes the naming
+// keychainLogin is a login that names its app in the home file at path, then
+// keeps its credentials in item, and takes the naming
 // back when the keychain refuses them: so a pair is never kept without its
 // app, and an app is left named only for the pair it is for.
 func keychainLogin(
-	item keychain.Item, locks config.SaveLocks, files config.Files,
+	item keychain.Item, locks config.SaveLocks, path string,
 ) func(context.Context, string, Credentials) error {
 	return func(ctx context.Context, clientID string, credentials Credentials) error {
-		path := secretsFile(files)
-
 		var before config.Messaging
 
-		err := saveFile(locks, files, path, func(messaging config.Messaging) config.Messaging {
+		err := saveFile(locks, path, func(messaging config.Messaging) config.Messaging {
 			before = messaging
 
 			return naming(clientID)(messaging)
@@ -83,7 +79,7 @@ func keychainLogin(
 
 		err = saveKeychain(ctx, item, credentials)
 		if err != nil {
-			return errors.Join(err, saveFile(locks, files, path, renaming(before)))
+			return errors.Join(err, saveFile(locks, path, renaming(before)))
 		}
 
 		return nil

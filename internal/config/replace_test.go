@@ -30,11 +30,11 @@ func TestASaveIntoADirectoryItCannotWriteKeepsThePreviousFile(t *testing.T) {
 	sealDirectory(t, dir)
 
 	// Act
-	_, err := config.SaveLayers(config.SaveLocks{}, config.Files{Home: path}, savedConfig(), read)
+	_, err := config.Save(config.SaveLocks{}, path, config.File{Config: savedConfig()}, read)
 
 	// Assert
 	if err == nil {
-		t.Error("SaveLayers into a directory it cannot write = nil, want the failure")
+		t.Error("Save into a directory it cannot write = nil, want the failure")
 	}
 
 	if got := fileContents(t, path); got != readContents {
@@ -51,14 +51,14 @@ func TestASaveReplacesTheFileRatherThanWritingIntoIt(t *testing.T) {
 	before := lstat(t, path)
 
 	// Act
-	_, err := config.SaveLayers(config.SaveLocks{}, config.Files{Home: path}, savedConfig(), read)
+	_, err := config.Save(config.SaveLocks{}, path, config.File{Config: savedConfig()}, read)
 	// Assert
 	if err != nil {
-		t.Fatalf("SaveLayers: %v", err)
+		t.Fatalf("Save: %v", err)
 	}
 
 	if os.SameFile(before, lstat(t, path)) {
-		t.Error("SaveLayers wrote into the file it found, want a new file in its place")
+		t.Error("Save wrote into the file it found, want a new file in its place")
 	}
 }
 
@@ -115,17 +115,17 @@ func TestASaveThroughALinkReplacesTheFileItPointsAt(t *testing.T) {
 			read := revisionOf(t, path)
 
 			// Act
-			_, err := config.SaveLayers(config.SaveLocks{}, config.Files{Home: path}, savedConfig(), read)
+			_, err := config.Save(config.SaveLocks{}, path, config.File{Config: savedConfig()}, read)
 			// Assert
 			if err != nil {
-				t.Fatalf("SaveLayers: %v", err)
+				t.Fatalf("Save: %v", err)
 			}
 
 			if mode := lstat(t, path).Mode(); mode&fs.ModeSymlink == 0 {
 				t.Errorf("%s is %v after the save, want the link kept", path, mode)
 			}
 
-			saved, _, err := config.LoadLayersAt(config.Files{Home: target})
+			saved, _, err := config.ReadFile(target)
 			if err != nil || saved.Jira.BaseURL != savedURL {
 				t.Errorf("the linked file reads back as Jira at %q (%v), want the saved configuration", saved.Jira.BaseURL, err)
 			}
@@ -139,8 +139,8 @@ func TestSaveToAnEmptyPathWritesNothing(t *testing.T) {
 		"ReplaceFile": func(cfg config.Config) error {
 			return replaceFile("", cfg)
 		},
-		"SaveLayers": func(cfg config.Config) error {
-			_, err := config.SaveLayers(config.SaveLocks{}, config.Files{Home: ""}, cfg, config.Revision{})
+		"Save": func(cfg config.Config) error {
+			_, err := config.Save(config.SaveLocks{}, "", config.File{Config: cfg}, config.Revision{})
 
 			return err
 		},

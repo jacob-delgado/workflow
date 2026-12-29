@@ -427,7 +427,7 @@ export const getConfigQueryKey = (options?: Options<GetConfigData>) => createQue
 /**
  * The configuration in effect, with secrets masked.
  *
- * Reads the configuration file on each request, so an edit made to it on disk since the server last read or wrote it (by hand, or by `workflow config init --force`) becomes the configuration in effect. A file that has been deleted leaves the configuration in effect as it was, and a write puts the file back. The ETag names that configuration, even when its file is gone, and a write sends it back in If-Match. With no configuration file where the server works, it answers 404: a first one is set up through /api/config/setup. A file made where none applied when the server started or switched there — by hand, by config init, or by a setup that could not take it up — is taken up by the read, as a switch does, and read; one the server cannot take up answers 409.
+ * Reads the configuration file on each request, so an edit made to it on disk since the server last read or wrote it (by hand, or by `workflow config init --force`) becomes the configuration in effect. A file that has been deleted leaves the configuration in effect as it was, and a write puts the file back. The ETag names that configuration, even when its file is gone, and a write sends it back in If-Match. With no ~/.workflow.json, it answers 404: a first one is set up through /api/config/setup. One made since the server found none — by hand, by config init, or by a setup that could not take it up — is taken up by the read, as a switch does, and read; one the server cannot take up answers 409.
  */
 export const getConfigOptions = (options?: Options<GetConfigData>) => queryOptions<GetConfigResponse, GetConfigError, GetConfigResponse, ReturnType<typeof getConfigQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -465,9 +465,9 @@ export const getKeysOptions = (options?: Options<GetKeysData>) => queryOptions<G
 export const getSetupQueryKey = (options?: Options<GetSetupData>) => createQueryKey('getSetup', options);
 
 /**
- * Whether a first configuration file is needed here, and the file it would be.
+ * Whether ~/.workflow.json is yet to be set up, and where it would be.
  *
- * Says whether no configuration file applies where the server works, so Settings offers to set one up rather than edit one; the file a setup writes, ~/.workflow.json, the one configuration file workflow reads, wherever the server works; and where the Jira token is kept: the keychain where there is one, the file where there is none. Reading works under --dry-run.
+ * Says whether there is no ~/.workflow.json yet, the one configuration file workflow reads, so Settings offers to set one up rather than edit one; the path a setup writes it to; and where the Jira token is kept: the keychain where there is one, the file where there is none. Reading works under --dry-run.
  */
 export const getSetupOptions = (options?: Options<GetSetupData>) => queryOptions<GetSetupResponse, GetSetupError, GetSetupResponse, ReturnType<typeof getSetupQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -705,7 +705,7 @@ export const getRepositoriesQueryKey = (options?: Options<GetRepositoriesData>) 
 /**
  * Where the server works, and your favorite directories.
  *
- * The directory the server works in, the repository it is in and the path within it, origin's host and path, and the configuration files that apply there; then your favorite directories, each with what is there now. Each directory is also written from your home, as ~/src/api. Favorites are read from the store's kept file and looked at on disk each time.
+ * The directory the server works in, the repository it is in and the path within it, origin's host and path, the home file and the key of the repository's section of it that applies there; then your favorite directories, each with what is there now. Each directory is also written from your home, as ~/src/api. Favorites are read from the store's kept file and looked at on disk each time.
  */
 export const getRepositoriesOptions = (options?: Options<GetRepositoriesData>) => queryOptions<GetRepositoriesResponse, GetRepositoriesError, GetRepositoriesResponse, ReturnType<typeof getRepositoriesQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {

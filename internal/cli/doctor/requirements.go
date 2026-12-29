@@ -45,12 +45,8 @@ func reviewConfiguration(cfg config.Config, store config.CredentialStore, jira j
 
 	review := configReview{missing: jira.missing(cfg.Missing(store)), problems: problems}
 
-	for _, path := range cfg.Layers().Each() {
-		if mode, shared := config.SharedMode(path); shared {
-			review.mode, review.shared, review.sharedPath = mode, true, path
-
-			break
-		}
+	if mode, shared := config.SharedMode(cfg.Path); shared {
+		review.mode, review.shared, review.sharedPath = mode, true, cfg.Path
 	}
 
 	return review

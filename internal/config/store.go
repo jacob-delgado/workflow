@@ -17,8 +17,7 @@ type Store struct {
 	// code owner as not linked and offers no link, and workflow announce and
 	// the web tag no one. No favorites are kept, and no write is recorded in
 	// the audit. For a machine where no workflow state should touch the
-	// disk. Only the home directory's file may set it, since the audit is
-	// what a repository's file, which an agent working there can edit, must
-	// not switch off.
+	// disk. It is set at the top level of the home file alone, since the
+	// audit is what a repository's section must not switch off.
 	Disabled bool `json:"disabled"`
 }

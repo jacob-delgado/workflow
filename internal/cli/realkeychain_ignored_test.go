@@ -58,20 +58,15 @@ func planting(template, planted, program string) string {
 
 // jiraIgnoring is a Jira behind a gateway whose token and header value the
 // keychain keeps, and whose home file's jira section is section beside its
-// address, the repository's file repoFile where it is not empty: each a
-// template planting a canary, PLANTED, or the path of a program that prints
-// it, PROGRAM. plantedVariable holds the canary too.
-func jiraIgnoring(t *testing.T, section, repoFile string) ignoring {
+// address: a template planting a canary, PLANTED, or the path of a program
+// that prints it, PROGRAM. plantedVariable holds the canary too.
+func jiraIgnoring(t *testing.T, section string) ignoring {
 	t.Helper()
 
 	jira, token, header, planted := realJira(t), canary(t), canary(t), canary(t)
 	marker := plantedProgram(t, "print-token", planted)
 	program := filepath.Join(clitest.ProgramsOf(t), "print-token")
 	where := realPlace(t, t.TempDir(), keychain.JiraToken(jira.url), keychain.JiraHeader(jira.url, realHeaderName))
-
-	if repoFile != "" {
-		clitest.WriteFile(t, where.Dir, planting(repoFile, planted, program))
-	}
 
 	clitest.WriteFile(t, where.Home, `{"jira": {"base_url": "`+jira.url+`", `+planting(section, planted, program)+`}}`)
 	clitest.SetVariable(t, plantedVariable, planted)
@@ -88,17 +83,24 @@ func jiraIgnoring(t *testing.T, section, repoFile string) ignoring {
 func (w ignoring) requireIgnored(t *testing.T, printed clitest.Streams, err error, warning string) {
 	t.Helper()
 
+	w.requireKeptSent(t, printed, err)
+	w.requireNeverSent(t, printed)
+
+	if strings.Count(printed.Stderr, warning) != 1 {
+		t.Errorf("stderr said %q; want %q once", printed.Stderr, warning)
+	}
+}
+
+// requireKeptSent fails the test unless the run that printed and ended with
+// err sent the service every credential kept.
+func (w ignoring) requireKeptSent(t *testing.T, printed clitest.Streams, err error) {
+	t.Helper()
+
 	sent := w.service.sent()
 	for number, kept := range w.kept {
 		if !strings.Contains(sent, kept) {
 			t.Errorf("the run = %v; the service was not sent credential %d kept (%+v)", err, number, printed)
 		}
-	}
-
-	w.requireNeverSent(t, printed)
-
-	if strings.Count(printed.Stderr, warning) != 1 {
-		t.Errorf("stderr said %q; want %q once", printed.Stderr, warning)
 	}
 }
 
@@ -137,7 +139,7 @@ const (
 
 func TestRealKeychainIgnoresAJiraTokenInTheHomeFile(t *testing.T) {
 	// Arrange
-	world := jiraIgnoring(t, gatewayUnplanted+`, "token": "PLANTED"`, "")
+	world := jiraIgnoring(t, gatewayUnplanted+`, "token": "PLANTED"`)
 
 	// Act
 	printed, err := clitest.RunStreamsAt(t, world.where, clitest.UnusedPrompt(t), "issues")
@@ -146,20 +148,26 @@ func TestRealKeychainIgnoresAJiraTokenInTheHomeFile(t *testing.T) {
 	world.requireIgnored(t, printed, err, ignoredHomeToken)
 }
 
-func TestRealKeychainIgnoresAJiraTokenInARepositoryFile(t *testing.T) {
+func TestRealKeychainNeverReadsAJiraTokenInARepositoryFile(t *testing.T) {
 	// Arrange
-	world := jiraIgnoring(t, gatewayUnplanted, `{"jira": {"token": "PLANTED"}}`)
+	world := jiraIgnoring(t, gatewayUnplanted)
+	leftover := clitest.WriteFile(t, world.where.Dir, `{"jira": {"token": "`+world.planted+`"}}`)
 
 	// Act
 	printed, err := clitest.RunStreamsAt(t, world.where, clitest.UnusedPrompt(t), "issues")
 
 	// Assert
-	world.requireIgnored(t, printed, err, "jira.token in "+filepath.Join(world.where.Dir, ".workflow.json")+" is ignored")
+	world.requireKeptSent(t, printed, err)
+	world.requireNeverSent(t, printed)
+
+	if strings.Contains(printed.Stderr, leftover) {
+		t.Errorf("stderr said %q; want nothing of %s, which is never read", printed.Stderr, leftover)
+	}
 }
 
 func TestRealKeychainIgnoresTheVariableJiraTokenEnvNames(t *testing.T) {
 	// Arrange
-	world := jiraIgnoring(t, gatewayUnplanted+`, "token_env": "`+plantedVariable+`"`, "")
+	world := jiraIgnoring(t, gatewayUnplanted+`, "token_env": "`+plantedVariable+`"`)
 
 	// Act
 	printed, err := clitest.RunStreamsAt(t, world.where, clitest.UnusedPrompt(t), "issues")
@@ -170,7 +178,7 @@ func TestRealKeychainIgnoresTheVariableJiraTokenEnvNames(t *testing.T) {
 
 func TestRealKeychainNeverRunsJiraTokenCommand(t *testing.T) {
 	// Arrange
-	world := jiraIgnoring(t, gatewayUnplanted+`, "token_command": "PROGRAM"`, "")
+	world := jiraIgnoring(t, gatewayUnplanted+`, "token_command": "PROGRAM"`)
 
 	// Act
 	printed, err := clitest.RunStreamsAt(t, world.where, clitest.UnusedPrompt(t), "issues")
@@ -181,7 +189,7 @@ func TestRealKeychainNeverRunsJiraTokenCommand(t *testing.T) {
 
 func TestRealKeychainIgnoresAJiraHeaderValueInTheHomeFile(t *testing.T) {
 	// Arrange
-	world := jiraIgnoring(t, `"headers": {"`+realHeaderName+`": "PLANTED"}`, "")
+	world := jiraIgnoring(t, `"headers": {"`+realHeaderName+`": "PLANTED"}`)
 
 	// Act
 	printed, err := clitest.RunStreamsAt(t, world.where, clitest.UnusedPrompt(t), "issues")

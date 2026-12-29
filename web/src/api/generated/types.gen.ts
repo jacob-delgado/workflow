@@ -116,9 +116,13 @@ export type Place = {
      */
     base?: string;
     /**
-     * The configuration files that apply, each written from your home, the repository's first; empty when the defaults apply.
+     * The home file, ~/.workflow.json, the one configuration file workflow reads, written from your home; empty when there is none and the defaults apply.
      */
-    config: Array<string>;
+    config: string;
+    /**
+     * The key of the home file's section for this repository, its base remote's host and path, as github.com/acme/api, whether or not the file has one; empty outside a repository, or where the base remote names no repository on a forge.
+     */
+    repository_key: string;
 };
 
 /**
@@ -1167,7 +1171,7 @@ export type Snapshot = {
 };
 
 /**
- * Where workflow keeps credentials here, each source of one the configuration files name that a keychain leaves ignored in the configuration in effect, and everyone besides its services who can see a credential here: a switch, a setup, a save in Settings, or an edit of the file the server takes up, reads them again.
+ * Where workflow keeps credentials here, each source of one the home file names that a keychain leaves ignored in the configuration in effect, and everyone besides its services who can see a credential here: a switch, a setup, a save in Settings, or an edit of the file the server takes up, reads them again.
  */
 export type Credentials = {
     /**
@@ -1189,9 +1193,9 @@ export type Credentials = {
  */
 export type IgnoredCredential = {
     /**
-     * home_file is the home directory's .workflow.json, repository_file the repository's, environment the environment workflow runs in.
+     * home_file is the home directory's .workflow.json, environment the environment workflow runs in.
      */
-    where: 'home_file' | 'repository_file' | 'environment';
+    where: 'home_file' | 'environment';
     /**
      * The file the source is in, written from your home with ~ where it is under it, such as ~/.workflow.json; absent for the environment.
      */
@@ -1215,9 +1219,9 @@ export type Onlooker = {
      */
     watch: 'proxy' | 'certificates' | 'slack_address' | 'readable';
     /**
-     * home_file is the home directory's .workflow.json, repository_file the repository's, environment the environment workflow runs in.
+     * home_file is the home directory's .workflow.json, environment the environment workflow runs in.
      */
-    where: 'home_file' | 'repository_file' | 'environment';
+    where: 'home_file' | 'environment';
     /**
      * The file it is set in, written from your home with ~ where it is under it; absent for the environment.
      */
@@ -2081,7 +2085,7 @@ export type MessagingDestination = {
 };
 
 /**
- * The whole configuration file. On a read, the seven secret fields and the Jira header values are masked; on a write, a masked or empty secret keeps the stored value, and null removes it.
+ * The whole home file, ~/.workflow.json: its top level, which applies everywhere, and a section for each repository that differs from it. On a read, the seven secret fields and the Jira header values are masked; on a write, a masked or empty secret keeps the stored value, and null removes it.
  */
 export type Config = {
     version: string;
@@ -2097,14 +2101,64 @@ export type Config = {
     store: StoreConfig;
     taskwarrior: TaskwarriorConfig;
     issues: IssuesConfig;
+    /**
+     * A section for each repository that differs from the top level, by its key: its base remote's host and path, as github.com/acme/api, matched whatever the case of its path. A section holds only what may differ between repositories, and applies over the top level in that repository alone: an object merges key by key, anything else replaces the top level's, and what it leaves out is the top level's. A save that leaves repositories out keeps every section as the file holds it; one that sends it writes exactly the sections sent.
+     */
+    repositories?: {
+        [key: string]: RepositorySettings;
+    };
 };
 
 /**
- * The first-run setup offered where the server works.
+ * What a repository's section of the home file may set over the top level. No credential, no address a credential is sent to and no program is among them.
+ */
+export type RepositorySettings = {
+    jira?: RepositoryJira;
+    messaging?: RepositoryMessaging;
+    issues?: RepositoryIssues;
+    branch?: BranchConfig;
+    commit?: CommitConfig;
+    pull_request?: PullRequestConfig;
+};
+
+export type RepositoryJira = {
+    /**
+     * The repository's Jira project key; empty takes the top level's.
+     */
+    project?: string;
+    views?: Array<JiraView> | null;
+    review_status?: string;
+};
+
+export type RepositoryMessaging = {
+    /**
+     * The channel the repository's team reads; empty takes the top level's.
+     */
+    channel?: string;
+    channels?: Array<string> | null;
+    /**
+     * The name of another webhook the keychain keeps, to post the repository's updates through.
+     */
+    webhook?: string;
+    /**
+     * Absent takes the top level's; false turns it off over a top level's true.
+     */
+    auto_announce?: boolean;
+};
+
+export type RepositoryIssues = {
+    /**
+     * Absent takes the top level's; false turns it off over a top level's true.
+     */
+    forge?: boolean;
+};
+
+/**
+ * The first-run setup offered while there is no ~/.workflow.json.
  */
 export type SetupOffer = {
     /**
-     * No configuration file applies where the server works, so one can be set up.
+     * There is no ~/.workflow.json yet, so one can be set up.
      */
     needed: boolean;
     /**
@@ -2414,7 +2468,7 @@ export type StoreConfig = {
 
 export type IssuesConfig = {
     /**
-     * List the issues assigned to you on this repository's own forge, GitHub or GitLab, beside Jira's. Set per repository, over the home file's default.
+     * List the issues assigned to you on this repository's own forge, GitHub or GitLab, beside Jira's. A repository's section may set it over the top level's.
      */
     forge?: boolean;
 };
@@ -3751,11 +3805,11 @@ export type GetConfigData = {
 
 export type GetConfigErrors = {
     /**
-     * No configuration file applies where the server works; set one up through /api/config/setup, or with workflow config init.
+     * There is no ~/.workflow.json yet; set one up through /api/config/setup, or with workflow config init.
      */
     404: Problem;
     /**
-     * A configuration file was made where none applied, and the server could not take it up: a write is in flight, or the directory could not be wired again. Read it again, or restart workflow --web.
+     * A ~/.workflow.json was made since the server found none, and the server could not take it up: a write is in flight, or the directory could not be wired again. Read it again, or restart workflow --web.
      */
     409: Problem;
     /**
@@ -3794,15 +3848,15 @@ export type UpdateConfigData = {
 
 export type UpdateConfigErrors = {
     /**
-     * No configuration file applies where the server works; nothing was written. Set one up through /api/config/setup.
+     * There is no ~/.workflow.json yet; nothing was written. Set one up through /api/config/setup.
      */
     404: Problem;
     /**
-     * The configuration file changed since the revision If-Match names, edited on disk or saved from another tab, or a file was made where none applied, which the server has not taken up; nothing was written. Read it again, then make the change again.
+     * The configuration file changed since the revision If-Match names, edited on disk or saved from another tab, or a ~/.workflow.json was made since the server found none, which it has not taken up; nothing was written. Read it again, then make the change again.
      */
     409: Problem;
     /**
-     * The configuration is invalid, or holds a ui.keys map the terminal interface would refuse to start on, or, saved to a repository's file, holds a credential the files it was read from do not hold (one typed into it, or one a read made before the files were removed holds) or a setting only the home directory's file may make (jira.token_command, jira.token_env, confluence.token_command, confluence.token_env, taskwarrior.program); or Slack refused the user token's secrets typed, the keychain could not be read, did not keep a token typed or would not store the Slack secrets typed, or another workflow was refreshing the Slack token; nothing was written.
+     * The configuration is invalid, or holds a ui.keys map the terminal interface would refuse to start on, or a repository's section holds a setting only the top level may make, or is keyed by what is no host and path, or would make the configuration invalid where it applies; or Slack refused the user token's secrets typed, the keychain could not be read, did not keep a token typed or would not store the Slack secrets typed, or another workflow was refreshing the Slack token; nothing was written.
      */
     422: Problem;
     /**
@@ -3885,7 +3939,7 @@ export type SetUpData = {
 
 export type SetUpErrors = {
     /**
-     * A configuration file already applies where the server works, or one is at ~/.workflow.json, or another write is in flight, which would keep the file from being taken up; nothing was written. A file made since the server started (by hand, by config init, or by a setup that could not be taken up) is taken up, so Settings edits it. One setup runs at a time: of two sent at once, one writes and the other is answered 409.
+     * There is a ~/.workflow.json already, or another write is in flight, which would keep the file from being taken up; nothing was written. A file made since the server started (by hand, by config init, or by a setup that could not be taken up) is taken up, so Settings edits it. One setup runs at a time: of two sent at once, one writes and the other is answered 409.
      */
     409: Problem;
     /**

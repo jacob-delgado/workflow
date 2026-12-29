@@ -10,8 +10,8 @@ import { expectReachableAndClean } from '../support/reachable.ts'
 // keepJira is what the server says to do about a source of the Jira token.
 const keepJira = 'Keep it with `workflow secret set jira`, then remove it from there.'
 
-// ignoring is a frame from a Mac whose files and environment name sources of
-// a credential the keychain ignores, a repository's path long enough to wrap.
+// ignoring is a frame from a Mac whose home file and environment name sources
+// of a credential the keychain ignores, a header's name long enough to wrap.
 const ignoring = snapshotWith({
   credentials: {
     store: 'keychain',
@@ -19,10 +19,10 @@ const ignoring = snapshotWith({
     ignored: [
       { where: 'home_file', file: '~/.workflow.json', what: 'jira.token', fix: keepJira },
       {
-        where: 'repository_file',
-        file: '~/src/a-repository-with-a-rather-long-name/.workflow.json',
-        what: 'jira.token_env',
-        fix: keepJira,
+        where: 'home_file',
+        file: '~/.workflow.json',
+        what: 'jira.headers.X-A-Gateway-Header-With-A-Rather-Long-Name',
+        fix: 'Keep it with `workflow secret set jira-header`, then remove it from there.',
       },
       {
         where: 'environment',
@@ -52,7 +52,8 @@ for (const theme of themes) {
       const kept = 'Keep it with workflow secret set jira, then remove it from there.'
       await expect(banner.getByRole('listitem')).toHaveText([
         `jira.token in ~/.workflow.json: ${kept}`,
-        `jira.token_env in ~/src/a-repository-with-a-rather-long-name/.workflow.json: ${kept}`,
+        'jira.headers.X-A-Gateway-Header-With-A-Rather-Long-Name in ~/.workflow.json: ' +
+          'Keep it with workflow secret set jira-header, then remove it from there.',
         '$GITHUB_TOKEN in the environment: Keep it with workflow secret set forge, then unset it.',
       ])
       await expect(banner).toContainText('the macOS keychain alone')

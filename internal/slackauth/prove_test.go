@@ -104,7 +104,7 @@ func TestAKeychainThatReadsButWillNotStoreRefusesBeforeTheRefresh(t *testing.T) 
 	server, seen := fakeSlack(t, rotated)
 	held := &keychainByService{kept: map[string]string{string(keychain.Slack): keptPair}, storing: keychainRefusal}
 	source := slackauth.Source{
-		Store: slackauth.KeychainStore(held.item(t), config.SaveLocks{}, config.Files{}), Refresher: refresherFor(server),
+		Store: slackauth.KeychainStore(held.item(t), config.SaveLocks{}, ""), Refresher: refresherFor(server),
 		Lock: slackauth.FileLock(filepath.Join(t.TempDir(), "slack.lock")), Now: testNow,
 	}
 
@@ -189,7 +189,7 @@ func TestAKeychainProveLeavesThePairItHolds(t *testing.T) {
 
 	// Arrange
 	held := &keychainByService{kept: map[string]string{string(keychain.Slack): keptPair}}
-	store := slackauth.KeychainStore(held.item(t), config.SaveLocks{}, config.Files{})
+	store := slackauth.KeychainStore(held.item(t), config.SaveLocks{}, "")
 
 	// Act
 	err := store.Prove(t.Context())
@@ -209,8 +209,8 @@ func TestAKeychainHoldingNoPairIsStillProven(t *testing.T) {
 
 	// Arrange
 	held := &keychainByService{kept: map[string]string{}}
-	files := config.Files{Home: configFile(t, `{}`)}
-	store := slackauth.KeychainStore(held.item(t), config.SaveLocks{}, files)
+	path := configFile(t, `{}`)
+	store := slackauth.KeychainStore(held.item(t), config.SaveLocks{}, path)
 
 	// Act
 	err := store.ProveLogin(t.Context())
@@ -227,10 +227,10 @@ func TestALoginAKeychainWillNotStoreForIsRefused(t *testing.T) {
 
 	// Arrange
 	held := &keychainByService{kept: map[string]string{}, storing: keychainRefusal}
-	files := config.Files{Home: configFile(t, `{}`)}
+	path := configFile(t, `{}`)
 
 	// Act
-	err := slackauth.KeychainStore(held.item(t), config.SaveLocks{}, files).ProveLogin(t.Context())
+	err := slackauth.KeychainStore(held.item(t), config.SaveLocks{}, path).ProveLogin(t.Context())
 
 	// Assert
 	if !errors.Is(err, slackauth.ErrKeepRefused) || !strings.Contains(err.Error(), "keychain") ||
@@ -247,7 +247,7 @@ func TestAProbeTheKeychainCannotDeleteRefuses(t *testing.T) {
 	held := &keychainByService{kept: map[string]string{string(keychain.Slack): keptPair}, deleting: keychainRefusal}
 
 	// Act
-	err := slackauth.KeychainStore(held.item(t), config.SaveLocks{}, config.Files{}).Prove(t.Context())
+	err := slackauth.KeychainStore(held.item(t), config.SaveLocks{}, "").Prove(t.Context())
 
 	// Assert
 	if !errors.Is(err, slackauth.ErrKeepRefused) || !errors.Is(err, keychain.ErrNotDeleted) {
@@ -264,7 +264,7 @@ func TestAFileStoreThatTakesAWriteIsProvenAndLeftAsItWas(t *testing.T) {
 	aged := agedDirectory(t, filepath.Dir(path))
 
 	// Act
-	err := slackauth.FileStore(config.SaveLocks{}, config.Files{Home: path}).Prove(t.Context())
+	err := slackauth.FileStore(config.SaveLocks{}, path).Prove(t.Context())
 
 	// Assert
 	after, readErr := os.ReadFile(path)
@@ -285,7 +285,7 @@ func TestAFileStoreInADirectoryNothingCanBeWrittenInRefuses(t *testing.T) {
 	readOnlyDirectory(t, filepath.Dir(path))
 
 	// Act
-	err := slackauth.FileStore(config.SaveLocks{}, config.Files{Home: path}).Prove(t.Context())
+	err := slackauth.FileStore(config.SaveLocks{}, path).Prove(t.Context())
 
 	// Assert
 	if !errors.Is(err, slackauth.ErrKeepRefused) || !strings.Contains(err.Error(), path) ||
@@ -303,7 +303,7 @@ func TestAFileStoreOverAFileItCannotParseRefuses(t *testing.T) {
 	path := configFile(t, `{"messaging": {"kind": "slack", "client_id": "`+clientID+`"}, "unknown": true}`)
 
 	// Act
-	err := slackauth.FileStore(config.SaveLocks{}, config.Files{Home: path}).Prove(t.Context())
+	err := slackauth.FileStore(config.SaveLocks{}, path).Prove(t.Context())
 
 	// Assert
 	said := err.Error()
@@ -323,7 +323,7 @@ func TestALoginProvesTheFileItNamesItsAppIn(t *testing.T) {
 	readOnlyDirectory(t, filepath.Dir(home))
 
 	// Act
-	err := slackauth.KeychainStore(held.item(t), config.SaveLocks{}, config.Files{Home: home}).ProveLogin(t.Context())
+	err := slackauth.KeychainStore(held.item(t), config.SaveLocks{}, home).ProveLogin(t.Context())
 
 	// Assert
 	if !errors.Is(err, slackauth.ErrKeepRefused) || len(held.services()) != 0 {

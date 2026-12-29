@@ -223,7 +223,7 @@ func TestSetUpWritesTheFileWithTheTokenInTheKeychainAndReopens(t *testing.T) {
 		t.Errorf("wrote %q (%v), keychain %q; want the token in the keychain alone", contents, err, run.stored())
 	}
 
-	cfg, _, err := config.LoadLayersAt(config.Files{Home: run.where.Path()})
+	cfg, _, err := config.ReadFile(run.where.Path())
 	if err != nil || cfg.Jira.BaseURL != firstRunJira || cfg.Messaging.WebhookURL != "" ||
 		cfg.Messaging.Webhook != "slack" || run.kept["workflow-webhook slack"] != firstRunWebhook {
 		t.Errorf("wrote %+v (%v), want Jira's address and the webhook named, its URL in the keychain", cfg, err)
@@ -243,7 +243,7 @@ func TestSetUpKeepsTheTokenInTheFileWhereThereIsNoKeychain(t *testing.T) {
 	drain(t, written, cmd)
 
 	// Assert
-	cfg, _, err := config.LoadLayersAt(config.Files{Home: run.where.Path()})
+	cfg, _, err := config.ReadFile(run.where.Path())
 	if err != nil || cfg.Jira.Token.Reveal() != firstRunToken || len(run.kept) != 0 {
 		t.Errorf("wrote %+v (%v), keychain %q; want the token in the file alone", cfg.Redacted().Jira, err, run.kept)
 	}
@@ -292,7 +292,7 @@ func TestSetUpLeavingJiraOutWritesNoJira(t *testing.T) {
 	drain(t, written, cmd)
 
 	// Assert
-	cfg, _, err := config.LoadLayersAt(config.Files{Home: run.where.Path()})
+	cfg, _, err := config.ReadFile(run.where.Path())
 	if err != nil || cfg.Jira.BaseURL != "" || cfg.Jira.Token != "" {
 		t.Errorf("wrote Jira %+v (%v), want Jira left out", cfg.Jira, err)
 	}

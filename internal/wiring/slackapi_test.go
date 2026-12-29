@@ -47,12 +47,12 @@ func loggedIn(t *testing.T) config.Config {
 		t.Fatalf("writing the configuration: %v", err)
 	}
 
-	cfg, _, err := config.LoadLayersAt(config.Files{Home: path})
+	cfg, _, err := config.ReadFile(path)
 	if err != nil {
 		t.Fatalf("loading the configuration: %v", err)
 	}
 
-	return cfg
+	return cfg.Config
 }
 
 // slackSeen is a fake Slack that accepts every post and keeps the
@@ -116,26 +116,23 @@ func TestASlackAddressOnThisMachineIsAskedInsteadOfSlack(t *testing.T) {
 	}
 }
 
-func TestAPostFromARepositoryFindsTheUserTokenTheHomeFileKeeps(t *testing.T) {
+func TestAPostUnderARepositorySectionFindsTheUserTokenTheHomeFileKeeps(t *testing.T) {
 	// Arrange
 	var slack slackSeen
 
 	t.Setenv(credentials.SlackAPIVariable, "http://"+net.JoinHostPort("127.0.0.1", slack.start(t)))
 
-	home := loggedIn(t).Path
-	repo := filepath.Join(t.TempDir(), config.FileName)
-
-	err := os.WriteFile(repo, []byte(`{"jira": {"project": "OSS"}}`), config.FileMode)
+	file, _, err := config.ReadFile(loggedIn(t).Path)
 	if err != nil {
-		t.Fatalf("writing the repository's file: %v", err)
+		t.Fatalf("loading the file: %v", err)
 	}
 
-	cfg, _, err := config.LoadLayersAt(config.Files{Home: home, Repo: repo})
-	if err != nil {
-		t.Fatalf("loading the layers: %v", err)
-	}
+	const key config.RepoKey = "github.com/acme/api"
 
-	seams := wired(t, cfg, onOrigin(t.TempDir(), ""), nil).Messaging
+	file.Repositories = map[config.RepoKey]config.RepositorySettings{
+		key: {Jira: config.RepositoryJira{Project: "API"}},
+	}
+	seams := wired(t, file.For(key), onOrigin(t.TempDir(), ""), nil).Messaging
 
 	// Act
 	err = seams.Post(t.Context(), "", "hi")

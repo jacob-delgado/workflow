@@ -21,7 +21,6 @@ import (
 	"github.com/jacob-delgado/workflow/internal/cli/clitest"
 	"github.com/jacob-delgado/workflow/internal/config"
 	"github.com/jacob-delgado/workflow/internal/credentials"
-	"github.com/jacob-delgado/workflow/internal/tui"
 )
 
 // The Jira tokens a world keeps: the keychain's, the file's and the
@@ -162,7 +161,7 @@ func TestStatusWarnsOncePerSourceThoughItLoadsTwice(t *testing.T) {
 	}
 }
 
-func TestStatusOfAnotherDirectoryWarnsOfASourceItsFileHolds(t *testing.T) {
+func TestStatusOfAnotherDirectoryNeverWarnsOfItsOwnFile(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
@@ -175,9 +174,9 @@ func TestStatusOfAnotherDirectoryWarnsOfASourceItsFileHolds(t *testing.T) {
 	printed, err := clitest.RunStreamsAt(t, where, clitest.UnusedPrompt(t), "status", other)
 
 	// Assert
-	warning := "jira.token in " + otherFile + " is ignored"
-	if err != nil || strings.Count(printed.Stderr, warning) != 1 || strings.Contains(printed.Stderr, fileJiraToken) {
-		t.Errorf("status %s = %v, stderr %q; want %q once, no token", other, err, printed.Stderr, warning)
+	if err != nil || strings.Contains(printed.Stderr, otherFile) || strings.Count(printed.Stderr, ignoredFileToken) != 1 {
+		t.Errorf("status %s = %v, stderr %q; want %q once, and nothing of %s, which is never read", other, err,
+			printed.Stderr, ignoredFileToken, otherFile)
 	}
 }
 
@@ -277,33 +276,35 @@ func TestTheWebServerIsHandedTheSourcesTheKeychainIgnores(t *testing.T) {
 	}
 }
 
-// ignoringHereNotThere is a Mac whose keychain keeps credentials, working in
-// a directory whose own file holds a Jira token, and a directory to switch
-// to whose configuration names none.
-func ignoringHereNotThere(t *testing.T) (clitest.Place, string) {
+// ignoringAtHome is a Mac whose keychain keeps credentials, working in a
+// directory, under a home file that holds a Jira token, and a directory to
+// switch to.
+func ignoringAtHome(t *testing.T) (clitest.Place, string) {
 	t.Helper()
 
 	start, other := twoDirectories(t)
-	clitest.WriteFile(t, start, `{"jira": {"token": "`+fileJiraToken+`"}}`)
+	home := clitest.Home(t)
+	clitest.WriteFile(t, home, `{"jira": {"token": "`+fileJiraToken+`"}}`)
 
-	return clitest.Place{Dir: start, Home: clitest.Home(t), Keychain: onMacOS(newSecurity())}, other
+	return clitest.Place{Dir: start, Home: home, Keychain: onMacOS(newSecurity())}, other
 }
 
-func TestTheWebServerReachesADirectoryWithItsOwnIgnoredSources(t *testing.T) {
+func TestTheWebServerReachesADirectoryWithTheHomeFilesIgnoredSources(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	where, other := ignoringHereNotThere(t)
+	where, other := ignoringAtHome(t)
 	ran := runRootSwitching(t, where, nil, "--web")
 
 	// Act
 	world, err := ran.deps.Reach(t.Context(), other)
 
 	// Assert
-	left, reached := ran.deps.Settings.Ignored, world.Deps.Settings.Ignored
-	if err != nil || len(left) != 1 || len(reached) != 0 {
-		t.Errorf("Reach = %v, ignoring %+v where it left and %+v where it went; want the one source, then none",
-			err, left, reached)
+	want := credentials.Ignored{{Where: credentials.WhereHomeFile, What: config.KeyJiraToken}}
+	if left, reached := ran.deps.Settings.Ignored, world.Deps.Settings.Ignored; err != nil ||
+		!slices.Equal(left, want) || !slices.Equal(reached, want) {
+		t.Errorf("Reach = %v, ignoring %+v where it left and %+v where it went; want %+v in both",
+			err, left, reached, want)
 	}
 }
 
@@ -320,30 +321,5 @@ func TestTheInterfaceNoticesTheSourcesTheKeychainIgnores(t *testing.T) {
 	// Assert
 	if view := ansi.Strip(ran.started(t).View().Content); !strings.Contains(view, "Ignoring 2 credentials") {
 		t.Errorf("workflow opened an interface showing\n%s\nwant it to notice the 2 sources ignored", view)
-	}
-}
-
-func TestAListForADirectorySwitchedAwayFromIsNeverNoticed(t *testing.T) {
-	t.Parallel()
-
-	// Arrange
-	where, other := ignoringHereNotThere(t)
-
-	// Act
-	ran := runRootSwitching(t, where, []tui.Next{tui.SwitchTo(other)})
-
-	// Assert
-	if ran.err != nil || ran.interfaces != 2 {
-		t.Fatalf("workflow = %v, opened %d interfaces; want two", ran.err, ran.interfaces)
-	}
-
-	if left := shown(settle(t, ran.models[0], ran.models[0].Init())); !strings.Contains(left, "Ignoring 1 credential") {
-		t.Fatalf("the first interface does not notice the token its directory's file holds:\n%s", left)
-	}
-
-	// The switch's own notice goes first; an action, a refresh, shows any
-	// waiting behind it.
-	if arrived := shown(drive(t, ran.model, keysFor("r")...)); strings.Contains(arrived, "Ignoring") {
-		t.Errorf("the interface switched to notices the list of the directory left:\n%s", arrived)
 	}
 }

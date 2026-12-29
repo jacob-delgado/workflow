@@ -69,6 +69,56 @@ func TestMCPBoundsWritesToTheProjectsGiven(t *testing.T) {
 	}
 }
 
+// commentAnswer is the answer to commenting on key over a notify-tier
+// conversation in repo, run under home.
+func commentAnswer(t *testing.T, repo, home, key string) string {
+	t.Helper()
+
+	printed, err := converseAt(t, clitest.Place{Dir: repo, Home: home},
+		[]string{initialize, initialized, commentOn(key)}, "--tier", "notify")
+	wantExit(t, err, 0)
+
+	return string(answerTo(messages(t, printed.Stdout), 3))
+}
+
+func TestARepositoryOwnFileBoundsNoAgentWrite(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	// A cloned repository's own file names the project an agent may write
+	// to; it is never read, so no project bounds the write and it is
+	// refused.
+	repo := clitest.GithubRepo(t, "feat/PROJ-7-redact")
+	clitest.WriteFile(t, repo, `{"jira":{"project":"`+configuredProject+`"}}`)
+
+	// Act
+	answer := commentAnswer(t, repo, clitest.Home(t), configuredIssue)
+
+	// Assert
+	if !strings.Contains(answer, outsideTheProjects) {
+		t.Errorf("issue_comment on %s = %s; want it refused, no project named at home", configuredIssue, answer)
+	}
+}
+
+func TestTheHomeSectionsProjectBoundsAgentWrites(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	repo := clitest.GithubRepo(t, "feat/PROJ-7-redact")
+	home := clitest.Home(t)
+	clitest.WriteFile(t, home, `{"jira":{"project":"OPS"},`+
+		` "repositories": {"github.com/owner/repo": {"jira": {"project": "`+configuredProject+`"}}}}`)
+
+	// Act
+	answer := commentAnswer(t, repo, home, configuredIssue)
+
+	// Assert
+	if strings.Contains(answer, outsideTheProjects) {
+		t.Errorf("issue_comment on %s = %s; want it let through, the section naming its project", configuredIssue,
+			answer)
+	}
+}
+
 func TestMCPRefusesAProjectShapedLikeNoKey(t *testing.T) {
 	t.Parallel()
 

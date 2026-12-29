@@ -41,7 +41,7 @@ func TestGuidedInitWritesWhatChecksOut(t *testing.T) {
 	}
 
 	// Assert
-	cfg, err := config.Load(t.TempDir(), clitest.Home(t))
+	cfg, err := config.Load(clitest.Home(t), "")
 	if err != nil {
 		t.Fatalf("loading what was written: %v", err)
 	}
@@ -66,7 +66,7 @@ func TestGuidedInitSkipsAServiceThatFailsItsCheckWhenDeclined(t *testing.T) {
 	}
 
 	// Assert
-	cfg, err := config.Load(t.TempDir(), clitest.Home(t))
+	cfg, err := config.Load(clitest.Home(t), "")
 	if err != nil {
 		t.Fatalf("loading: %v", err)
 	}
@@ -91,7 +91,7 @@ func TestGuidedInitKeepsAFailedServiceWhenInsisted(t *testing.T) {
 	}
 
 	// Assert
-	cfg, err := config.Load(t.TempDir(), clitest.Home(t))
+	cfg, err := config.Load(clitest.Home(t), "")
 	if err != nil {
 		t.Fatalf("loading: %v", err)
 	}
@@ -177,7 +177,7 @@ func TestGuidedInitStoresTheTokenInTheKeychainWhereThereIsOne(t *testing.T) {
 	}
 
 	// Assert
-	cfg, err := config.Load(t.TempDir(), where.Home)
+	cfg, err := config.Load(where.Home, "")
 	if err != nil {
 		t.Fatalf("loading: %v", err)
 	}
@@ -207,7 +207,7 @@ func TestGuidedInitKeepsTheTokenInTheFileWhereThereIsNoKeychain(t *testing.T) {
 	}
 
 	// Assert
-	cfg, err := config.Load(t.TempDir(), clitest.Home(t))
+	cfg, err := config.Load(clitest.Home(t), "")
 	if err != nil || cfg.Jira.Token != guidedToken || strings.Contains(output, "keychain") {
 		t.Errorf("config init said %q, loaded a token %t (%v); want the token in the file, no keychain named",
 			output, cfg.Jira.Token == guidedToken, err)

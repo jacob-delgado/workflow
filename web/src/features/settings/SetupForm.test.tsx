@@ -37,7 +37,7 @@ function problem(status: number, code: string, detail: string): Response {
 
 // noFile is the configuration's read where no file applies.
 function noFile(): Response {
-  return problem(404, 'not_found', 'no .workflow.json applies where the server works')
+  return problem(404, 'not_found', 'no ~/.workflow.json yet; set one up in Settings')
 }
 
 // firstRun answers as a server with no file: the configuration not found until

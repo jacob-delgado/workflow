@@ -90,7 +90,7 @@ func TestTheTokenHintSaysAStoredTokenIsUsedOverItsSource(t *testing.T) {
 
 			// Arrange
 			repo := newWorld()
-			test.source(&repo.settings)
+			test.source(&repo.settings.Config)
 
 			// Act
 			view := typing(t, repo.live(t, 120, 40), toRow(tokenRow)...).View().Content

@@ -13,8 +13,9 @@ Report the repository, tooling, and configuration in effect
 
 Report the git repository this session is in, which external
 programs are installed, where the store keeps its files — or why it
-keeps none — which .workflow.json is in effect, which
-required fields are still empty, and where credentials are kept,
+keeps none — the home .workflow.json and the section of it in
+effect, any other .workflow.json found here, which it never
+reads, which required fields are still empty, and where credentials are kept,
 with each source a keychain leaves ignored. It warns of a credential
 helper git keeps the remote's passwords with outside the keychain.
 

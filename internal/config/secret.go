@@ -92,21 +92,10 @@ func (s CredentialStore) Spelled() (string, bool) {
 	return spelled, spelled != ""
 }
 
-// Layer is which configuration file a setting was read from.
-type Layer int
-
-const (
-	// LayerHome is the home directory's file.
-	LayerHome Layer = iota
-	// LayerRepository is the repository's file, layered over it.
-	LayerRepository
-)
-
-// HeldCredential is a credential, or the source of one, a configuration file
-// sets: the file it is in and its key, never its value.
+// HeldCredential is a credential, or the source of one, the home file sets:
+// its key, never its value.
 type HeldCredential struct {
-	Layer Layer
-	Key   string
+	Key string
 }
 
 // The keys of the credentials, and the sources of one, a file may set: a
@@ -132,9 +121,8 @@ const (
 	KeyConfluenceTokenCommand = "confluence.token_command"
 )
 
-// heldIn is every credential, and every source of one, the layer decoded as
-// cfg sets.
-func heldIn(layer Layer, cfg Config) []HeldCredential {
+// heldIn is every credential, and every source of one, cfg sets.
+func heldIn(cfg Config) []HeldCredential {
 	var held []HeldCredential
 
 	for key, value := range map[string]string{
@@ -146,13 +134,13 @@ func heldIn(layer Layer, cfg Config) []HeldCredential {
 		KeyForgeToken:             cfg.Forge.Token.Reveal(), KeyWebhookURL: cfg.Messaging.WebhookURL.Reveal(),
 	} {
 		if value != "" {
-			held = append(held, HeldCredential{Layer: layer, Key: key})
+			held = append(held, HeldCredential{Key: key})
 		}
 	}
 
 	for name, value := range cfg.Jira.Headers {
 		if value != "" {
-			held = append(held, HeldCredential{Layer: layer, Key: KeyJiraHeaders + "." + name})
+			held = append(held, HeldCredential{Key: KeyJiraHeaders + "." + name})
 		}
 	}
 
@@ -254,10 +242,4 @@ func fixedCredentials() []keptCredential {
 			},
 		},
 	}
-}
-
-// same reports other the same credential as k: the same key, and for a
-// header the same name.
-func (k keptCredential) same(other keptCredential) bool {
-	return other.key == k.key && other.name == k.name
 }

@@ -71,7 +71,7 @@ func TestSetupChecksConfluenceAndKeepsItsTokenInItsKeychainItem(t *testing.T) {
 		t.Fatalf("status %d, body %s; want Ana named and no token", recorder.Code, recorder.Body.String())
 	}
 
-	cfg, _, err := config.LoadLayersAt(config.Files{Home: run.where.Path()})
+	cfg, _, err := config.ReadFile(run.where.Path())
 	if err != nil || cfg.Confluence.BaseURL != setupConfluence || cfg.Confluence.Token != "" ||
 		run.items[keychain.ConfluenceToken(setupConfluence)] != setupConfluenceToken {
 		t.Errorf("wrote %+v (%v), want Confluence's address, its token in its keychain item alone",

@@ -39,15 +39,14 @@ const workspace = "T0ACME"
 // Summary's calendar — which the terminal's recording leaves out, so its
 // story is told as it was. CI is asked about as often as the terminal asks,
 // quicker than a configuration may set, so it is the server's pace and not
-// the configuration's, and version is what the page names the build. The page reads and writes its
-// configuration file itself, not through a seam, so the file is kept in
-// configDir, a directory the caller makes and removes: a Settings save writes
-// there, and nowhere the story's paths name.
+// the configuration's, and version is what the page names the build. The page
+// reads and writes its configuration file itself, not through a seam, so the
+// file is kept in configDir, a directory the caller makes and removes: a
+// Settings save writes there, and nowhere the story's paths name.
 func (w *World) Web(version, configDir string) webserver.World {
 	cfg := w.Config()
 	cfg.Jira.ReviewStatus = statusInReview
 	cfg.Path = filepath.Join(configDir, config.FileName)
-	cfg.Files = config.Files{Home: cfg.Path}
 
 	deps := cli.WebDeps(w.Deps())
 	w.webJira(&deps.Jira)

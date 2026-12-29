@@ -63,11 +63,11 @@ func (l *liveMessaging) replace(settings config.Messaging) {
 }
 
 // messagingSetup is what a post is made from: the settings in effect, the
-// configuration files a user token's credentials may be kept in, where
-// credentials are kept, and the transport and request log.
+// home file a user token's credentials may be kept in, where credentials are
+// kept, and the transport and request log.
 type messagingSetup struct {
 	settings      func() config.Messaging
-	files         config.Files
+	path          string
 	store         config.CredentialStore
 	httpTransport httpx.Doer
 	log           *RequestLog
@@ -141,7 +141,7 @@ func messagingClient(setup messagingSetup, settings config.Messaging) messaging.
 	base, toSlack := setup.env.slackAPIUnder(setup.store, do)
 
 	return messaging.New(toSlack, base, settings).WithToken(
-		setup.env.SlackToken(config.Config{Messaging: settings, Path: setup.files.Target(), Files: setup.files}, do),
+		setup.env.SlackToken(config.Config{Messaging: settings, Path: setup.path}, do),
 	)
 }
 

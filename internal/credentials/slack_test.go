@@ -26,7 +26,7 @@ func TestApplyUnderTheKeychainIgnoresSlacksSecretsInAFile(t *testing.T) {
 			t.Parallel()
 
 			// Arrange
-			cfg := layered(t, slackSecretsHome, `{}`)
+			cfg := homeWith(t, slackSecretsHome, `{}`)
 
 			// Act
 			applied, ignored, err := credentials.Apply(cfg, store)
@@ -51,7 +51,7 @@ func TestApplyWithoutAKeychainKeepsSlacksSecretsInAFile(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	cfg := layered(t, slackSecretsHome, `{"messaging": {"channel": "#team"}}`)
+	cfg := homeWith(t, slackSecretsHome, `{"messaging": {"channel": "#team"}}`)
 
 	// Act
 	applied, ignored, err := credentials.Apply(cfg, config.CredentialStoreFiles)
@@ -69,7 +69,7 @@ func TestASlackSecretIsKeptWithALogin(t *testing.T) {
 	source := credentials.IgnoredSource{Where: credentials.WhereHomeFile, What: config.KeyRefreshToken}
 
 	// Act
-	said := source.Sentence(config.Files{Home: anasFile}, anasHome)
+	said := source.Sentence(anasFile, anasHome)
 
 	// Assert
 	if !strings.Contains(said, "`workflow slack login`") || strings.Contains(said, "secret set") {
@@ -166,7 +166,7 @@ func TestTheSlackAPIIgnoredSaysWhereSecretsGo(t *testing.T) {
 	source := credentials.IgnoredSource{Where: credentials.WhereEnvironment, What: "$" + credentials.SlackAPIVariable}
 
 	// Act
-	said := source.Sentence(config.Files{}, anasHome)
+	said := source.Sentence("", anasHome)
 
 	// Assert
 	want := "$WORKFLOW_SLACK_API in the environment is ignored: it names an address off this machine"

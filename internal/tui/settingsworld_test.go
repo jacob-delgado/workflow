@@ -25,7 +25,7 @@ func settingsFile() config.Config {
 	cfg := config.Default()
 	cfg.Jira.BaseURL, cfg.Jira.Token, cfg.Jira.Project = "https://jira.example.com", settingsToken, readProject
 	cfg.Messaging.Channel = devChannel
-	cfg.Path = "/home/ana/src/api/.workflow.json"
+	cfg.Path = "/home/ana/.workflow.json"
 
 	return cfg
 }
@@ -44,7 +44,7 @@ func localFiles() []store.DataFile {
 // settingsDeps fakes the configuration files and the local data.
 func (w *world) settingsDeps() seams.Settings {
 	return seams.Settings{
-		Read: func() (config.Config, config.Revision, error) {
+		Read: func() (config.File, config.Revision, error) {
 			w.record("read-settings")
 
 			w.mu.Lock()
@@ -53,8 +53,8 @@ func (w *world) settingsDeps() seams.Settings {
 			return w.settings, config.Revision{}, w.readSettingsErr
 		},
 		Save: func(_ context.Context,
-			edited config.Config, removed []config.Credential, _ config.Revision,
-		) (config.Config, config.Revision, error) {
+			edited config.File, removed []config.Credential, _ config.Revision,
+		) (config.File, config.Revision, error) {
 			if len(removed) > 0 {
 				w.record(fmt.Sprint("save-settings removing ", removed))
 			} else {
@@ -65,11 +65,13 @@ func (w *world) settingsDeps() seams.Settings {
 			defer w.mu.Unlock()
 
 			if w.saveSettingsErr != nil {
-				return config.Config{}, config.Revision{}, w.saveSettingsErr
+				return config.File{}, config.Revision{}, w.saveSettingsErr
 			}
 
 			// What was sent, as sent, each removed credential written empty.
-			w.settings = config.KeepStored(edited, edited, removed)
+			w.settings = config.File{
+				Config: config.KeepStored(edited.Config, edited.Config, removed), Repositories: edited.Repositories,
+			}
 
 			return w.settings, config.Revision{}, nil
 		},

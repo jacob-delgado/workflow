@@ -38,13 +38,37 @@ test('where the server works reads as the repository, then the path within it', 
   // Assert
   const workingIn = await screen.findByRole('region', { name: 'Working in' })
   expect(within(workingIn).getByText('/cmd').parentElement?.textContent).toBe('~/src/api/cmd')
-  expect(within(workingIn).getByText('github.com/acme/api')).toBeTruthy()
+  expect(within(workingIn).getByText('Origin').nextElementSibling?.textContent).toBe(
+    'github.com/acme/api',
+  )
+})
+
+test('the configuration is the home file and the section that applies here', async () => {
+  // Arrange
+  serving()
+
+  // Act
+  renderWithClient(<RepositoriesPanel />)
+
+  // Assert
+  const workingIn = await screen.findByRole('region', { name: 'Working in' })
+  expect(within(workingIn).getByText('~/.workflow.json').parentElement?.textContent).toBe(
+    '~/.workflow.json, section github.com/acme/api',
+  )
 })
 
 test('a directory in no repository says so', async () => {
   // Arrange
   const plain = mockRepositories()
-  plain.here = { ...plain.here, root: '', root_shown: '', within: '', origin: '', config: [] }
+  plain.here = {
+    ...plain.here,
+    root: '',
+    root_shown: '',
+    within: '',
+    origin: '',
+    config: '',
+    repository_key: '',
+  }
   serving(plain)
 
   // Act
