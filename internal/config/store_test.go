@@ -32,11 +32,11 @@ func TestTheStoreCanBeDisabled(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	workDir := t.TempDir()
-	write(t, workDir, `{"store": {"disabled": true}}`)
+	home := t.TempDir()
+	write(t, home, `{"store": {"disabled": true}}`)
 
 	// Act
-	cfg, err := config.Load(workDir, t.TempDir())
+	cfg, err := config.Load(t.TempDir(), home)
 	if err != nil {
 		t.Fatalf("Load returned %v, want nil", err)
 	}

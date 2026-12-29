@@ -74,7 +74,7 @@ func TestDoctorSaysWhenTheConfigurationTurnedTheStoreOff(t *testing.T) {
 
 	// Arrange
 	where := clitest.Place{Dir: t.TempDir(), Home: t.TempDir()}
-	clitest.WriteFile(t, where.Dir, `{"store": {"disabled": true}}`)
+	clitest.WriteFile(t, where.Home, `{"store": {"disabled": true}}`)
 
 	// Act
 	printed, _ := clitest.RunStreamsAt(t, where, clitest.UnusedPrompt(t), "doctor")
@@ -117,7 +117,7 @@ func TestDoctorJSONReportsTheStore(t *testing.T) {
 			where.Dir = t.TempDir()
 
 			if tt.configuration != "" {
-				clitest.WriteFile(t, where.Dir, tt.configuration)
+				clitest.WriteFile(t, where.Home, tt.configuration)
 			}
 
 			// Act

@@ -259,8 +259,8 @@ func TestAnnounceTagsNoOneWithTheStoreOff(t *testing.T) {
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: clitest.OpenPull("Add login")})
 	clitest.FakeSlack(t, nil)
 	repo := clitest.OwnedRepo(t)
-	clitest.WriteFile(t, repo, strings.Replace(clitest.SlackLoggedInConfig(), `{`, `{"store":{"disabled":true},`, 1))
 	home := keptLinks(t)
+	clitest.WriteFile(t, home, strings.Replace(clitest.SlackLoggedInConfig(), `{`, `{"store":{"disabled":true},`, 1))
 
 	// Act
 	printed, err := clitest.RunStreamsAt(

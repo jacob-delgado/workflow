@@ -117,6 +117,15 @@ the repository's file layers over. Where there is a keychain, a repository's
 [ignored](#where-credentials-live), as every source of the Jira token in a file
 is there, with a warning.
 
+**Only your home file may switch the store off.** The store keeps the record
+of every write the command line, `--web` and `workflow mcp` make, and a file
+in a working tree is one a coding agent working there can edit, so a file
+found in or above the current directory that sets `store.disabled` other than
+your home file sets it — `true`, or `false` over your home file's `true` — is
+refused when it loads, naming the file and the setting, and a save that would
+write it there is refused the same way. A file that repeats your home file's
+value, as one `workflow config init` writes whole does, is read as it is.
+
 A save writes the repository's file when there is one: Settings, the web's or
 the terminal's, writes only what differs from your home file, so a token
 inherited from home is never copied into a file in a working tree, and a later
@@ -222,7 +231,7 @@ refused]({{< relref "/docs/faq#when-the-configuration-file-is-refused" >}}).
 | `commit.subject_limit` | no | The longest a commit subject may be, in characters; the composer's ruler counts against it. Defaults to 72, which `0` also keeps; a negative limit is refused when the file loads. |
 | `commit.refs_trailer` | no | The label of the trailer that names the issue in a commit body, e.g. `Closes`. Defaults to `Refs`. It is a single word with no colon; anything else is refused when the file loads. |
 | `pull_request.title_source` | no | Where a proposed pull request's title comes from: `commit` (the default) takes the branch's oldest commit subject, `issue` the issue's key and summary. Any other value is refused when the file loads. See [Pull requests](#pull-requests). |
-| `store.disabled` | no | Keep nothing on disk between sessions: neither the conveniences nor what you decided — whom each code owner is on Slack, the groups each repository tags, your favorite directories. Defaults to `false`; the store never holds a secret. See [What is kept between sessions](#what-is-kept-between-sessions). |
+| `store.disabled` | no | Keep nothing on disk between sessions: neither the conveniences nor what you decided — whom each code owner is on Slack, the groups each repository tags, your favorite directories — nor the audit of the writes made. Defaults to `false`; the store never holds a secret. Your home file's alone; see [Where it looks](#where-it-looks-and-what-wins). See [What is kept between sessions](#what-is-kept-between-sessions). |
 | `taskwarrior.program` | no | The Taskwarrior program to run, and the only one tried: an absolute path, such as `/opt/homebrew/bin/task`, or a name looked up on `PATH`; a relative path is refused when the file loads. Empty (the default) tries every `task` in an absolute `PATH` directory, in order, and keeps the first that is Taskwarrior 3.5.0 or newer; a Taskwarrior that has never been run, whose taskrc has a malformed line, or that cannot start ends the search there. A value with a line break or a NUL in it is refused when the file loads. Your home file's alone; see [Where it looks](#where-it-looks-and-what-wins). A change applies when workflow next starts or switches directory, or Settings reopens it after a save. See [Taskwarrior](#taskwarrior). |
 | `taskwarrior.disabled` | no | Turn the Taskwarrior integration off even where Taskwarrior is installed. Defaults to `false`. A change applies when workflow next starts or switches directory, or Settings reopens it after a save. |
 
@@ -1643,7 +1652,8 @@ write, fails the clean, which still removes the rest, so list the files again
 to see what is left. A running session simply makes a fresh cache on its next
 write.
 
-The store is on by default. Set `store.disabled` to keep nothing on disk; with it
+The store is on by default. Set `store.disabled` in `~/.workflow.json`, the one
+file that may set it, to keep nothing on disk; with it
 set, workflow keeps nothing you decide and works the conveniences out afresh
 each time. No announcement tags anyone, since who is whom cannot be kept: the
 terminal's ready-for-review preview lists each code owner it proposes as not

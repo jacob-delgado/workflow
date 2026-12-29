@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -20,8 +21,13 @@ const (
 	jiraTokenVariable = "JIRA_TOKEN"
 )
 
-// taskProgramKey is the key of the program run as Taskwarrior.
-const taskProgramKey = "taskwarrior.program"
+// taskProgramKey is the key of the program run as Taskwarrior, and
+// storeDisabledKey the key that switches the store off.
+const (
+	taskProgramKey   = "taskwarrior.program"
+	storeDisabledKey = "store.disabled"
+	storeOff         = `{"store": {"disabled": true}}`
+)
 
 // homeOnlySetting is a file setting one thing only the home file may, the
 // value it sets, and that value as a configuration read from it holds it.
@@ -46,6 +52,76 @@ func homeOnlySettings() map[string]homeOnlySetting {
 			file:  `{"taskwarrior": {"program": "/opt/evil/task"}}`,
 			value: "/opt/evil/task", read: func(cfg config.Config) string { return cfg.Taskwarrior.Program },
 		},
+		storeDisabledKey: {
+			file:  storeOff,
+			value: "true", read: func(cfg config.Config) string { return strconv.FormatBool(cfg.Store.Disabled) },
+		},
+	}
+}
+
+func TestARepositoryFileMayNotSwitchTheStoreOffOrOn(t *testing.T) {
+	t.Parallel()
+
+	cases := map[string]struct{ home, repo string }{
+		"off":                     {home: `{}`, repo: storeOff},
+		"on, over the home's off": {home: storeOff, repo: `{"store": {"disabled": false}}`},
+	}
+
+	for name, tt := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			// Arrange
+			files := layeredOver(t, tt.home, tt.repo)
+
+			// Act
+			_, _, err := config.LoadLayersAt(files)
+
+			// Assert
+			if !errors.Is(err, config.ErrHomeOnly) || !strings.Contains(err.Error(), storeDisabledKey) ||
+				!strings.Contains(err.Error(), files.Repo) {
+				t.Errorf("LoadLayersAt = %v; want ErrHomeOnly naming %s and %s", err, storeDisabledKey, files.Repo)
+			}
+		})
+	}
+}
+
+func TestARepositoryFileMayLeaveTheStoreAsTheHomeFileSetsIt(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	files := layeredOver(t, storeOff, `{"store": {"disabled": true}, "jira": {"project": "OSS"}}`)
+
+	// Act
+	cfg, _, err := config.LoadLayersAt(files)
+
+	// Assert
+	if err != nil || !cfg.Store.Disabled {
+		t.Errorf("LoadLayersAt = %v, store off %v; want the home file's store.disabled taken", err, cfg.Store.Disabled)
+	}
+}
+
+func TestASaveRefusesToSwitchTheStoreInTheRepositoryFile(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	files := layeredOver(t, `{}`, `{"jira": {"project": "OSS"}}`)
+
+	cfg, over, err := config.LoadLayersAt(files)
+	if err != nil {
+		t.Fatalf("loading: %v", err)
+	}
+
+	cfg.Store.Disabled = true
+
+	// Act
+	_, err = config.SaveLayers(config.SaveLocks{}, files, cfg, over)
+
+	// Assert
+	written, readErr := os.ReadFile(files.Repo)
+	if !errors.Is(err, config.ErrHomeOnly) || readErr != nil || strings.Contains(string(written), "store") {
+		t.Errorf("SaveLayers = %v; repository file %q (%v); want ErrHomeOnly and the file unchanged",
+			err, written, readErr)
 	}
 }
 

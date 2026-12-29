@@ -311,7 +311,7 @@ func sameAddress(home, inEffect string) bool {
 // repository sets — a list, a string, an explicit false — replaces the home
 // file's. A section the repository points somewhere else inherits none of the
 // home file's credentials for it. A program only the home file may name is
-// refused; a source of the Jira token only the home file may name is never
+// refused, and so is the store's switch; a source of the Jira token only the home file may name is never
 // merged, and is held, with every source of it either file sets, for
 // credentials.Apply to refuse or ignore.
 func mergeLayers(home, repo layer) (mergedLayers, error) {
@@ -326,6 +326,10 @@ func mergeLayers(home, repo layer) (mergedLayers, error) {
 	}
 
 	err = refuseHomeOnly(repo.path, over.config, Default(), programSettings())
+	if err == nil {
+		err = refuseStoreSwitch(repo.path, over.value, beneath.config)
+	}
+
 	if err != nil {
 		return mergedLayers{}, err
 	}

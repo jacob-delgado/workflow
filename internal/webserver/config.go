@@ -266,8 +266,8 @@ func unsavable(err error) (string, bool) {
 	case errors.Is(err, slackauth.ErrLocked):
 		return "another workflow is refreshing the Slack token, so nothing was saved; save again in a minute", true
 	case errors.Is(err, config.ErrCredentialInRepository) || errors.Is(err, config.ErrHomeOnly):
-		return "a credential, a token command or variable, or a task program is kept in the home " +
-			"directory's file, never in the repository's; set it there", true
+		return "a credential, a token command or variable, a task program or store.disabled is kept in " +
+			"the home directory's file, never in the repository's; set it there", true
 	default:
 		return "", false
 	}
