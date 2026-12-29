@@ -28,6 +28,16 @@
 # every one of those equals this floor, so a bump here moves them all at once.
 min_version = "2026.10.8"
 
+# mise.lock records, for each tool on each platform CI, the build container
+# and a developer use (linux-x64, linux-arm64, macos-arm64), the exact URL and
+# SHA-256 of what is downloaded, so `mise install` verifies each tool against
+# a checksum this repository keeps rather than whatever upstream serves. The
+# go: tools are built from source, which Go's checksum database holds instead.
+# A bump here runs `mise lock --platform linux-x64,linux-arm64,macos-arm64`
+# in the same commit.
+[settings]
+lockfile = true
+
 [env]
 # Pin the toolchain so `go build`/`go test` use the Go below rather than
 # silently downloading whatever go.mod's directive resolves to.
