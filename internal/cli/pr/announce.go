@@ -345,7 +345,7 @@ func previewAnnouncement(
 ) pendingAnnouncement {
 	text := composed.Announcement.Text()
 	fmt.Fprintln(out.Artifact, text)
-	fmt.Fprintln(out.Artifact, "to "+seams.Messaging.Target())
+	fmt.Fprintln(out.Artifact, "to "+sanitize.Line(seams.Messaging.Target()))
 
 	mentions, memory := tagAnnouncement(ctx, out, seams, composed.Announcement.Moment, ownersBase(composed))
 

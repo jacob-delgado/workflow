@@ -55,11 +55,9 @@ func TestATaskwarriorProgramThatIsNoNameOrAbsolutePathIsRefused(t *testing.T) {
 	t.Parallel()
 
 	cases := map[string]string{
-		"a line feed":       `a\nb`,
-		"a carriage return": `a\rb`,
-		"a NUL":             `a\u0000b`,
-		"a relative path":   `bin/task`,
-		"a leading space":   ` /opt/task`,
+		"a line feed":     `a\nb`,
+		"a relative path": `bin/task`,
+		"a leading space": ` /opt/task`,
 	}
 
 	for name, program := range cases {

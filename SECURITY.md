@@ -93,7 +93,8 @@ In scope:
   `jira.token_env`, `taskwarrior.program`) and inherits no home credential for
   an address it moves; only `~/.workflow.json` may. Each file is read one
   way alone: a key an object names twice, or spells in another letter case
-  than the configuration's, is refused. Where there is a keychain,
+  than the configuration's, is refused, and so is text holding a control
+  character a terminal would obey. Where there is a keychain,
   every credential is its keychain item alone: the Jira token the item for its
   address, each `jira.headers` value the item for its address and name,
   Slack's secrets the item `workflow-slack`, sent to Slack or to this machine

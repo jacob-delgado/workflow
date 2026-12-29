@@ -17,11 +17,10 @@ func TestAHeaderNameThatIsNoTokenIsRefused(t *testing.T) {
 	t.Parallel()
 
 	cases := map[string]string{
-		"a space":             "X Y",
-		"a line break":        "X\nY",
-		"a terminal's escape": "\u001b]52;c;x\u0007",
-		"a colon":             "X:Y",
-		"no name at all":      "",
+		"a space":        "X Y",
+		"a line break":   "X\nY",
+		"a colon":        "X:Y",
+		"no name at all": "",
 	}
 
 	for name, header := range cases {

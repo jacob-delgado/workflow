@@ -14,6 +14,8 @@ import (
 	"reflect"
 	"strconv"
 	"strings"
+
+	"github.com/jacob-delgado/workflow/internal/sanitize"
 )
 
 // nearest is the configuration file that applies in dir: the nearest one
@@ -177,8 +179,8 @@ func refusing(key string, err error) FieldError {
 }
 
 // decode reads contents over the defaults, refusing a key the configuration
-// does not have, and one it could read two ways: repeated, or in another
-// letter case.
+// does not have, one it could read two ways, repeated or in another letter
+// case, and text holding a control character.
 func decode(contents []byte) (Config, error) {
 	decoder := json.NewDecoder(bytes.NewReader(contents))
 	decoder.DisallowUnknownFields()
@@ -187,7 +189,7 @@ func decode(contents []byte) (Config, error) {
 
 	// A malformed document is left to the decoder, which refuses it too, in
 	// the words a reader of encoding/json knows, such as "unexpected EOF".
-	err := refuseAmbiguousKeys(contents)
+	err := checkDocument(contents)
 	if err == nil || errors.Is(err, errMalformed) {
 		err = decoder.Decode(&cfg)
 	}
@@ -207,18 +209,28 @@ var ErrRepeatedKey = errors.New("a key is repeated, in the same or another lette
 // case than its own.
 var ErrKeySpelling = errors.New("a key is spelled in another letter case than the configuration's")
 
+// ErrControlCharacter is text in a configuration holding what a terminal
+// obeys rather than draws: a control character other than a line feed or a
+// tab, or one that reorders the text around it.
+var ErrControlCharacter = errors.New("it holds a control character, which no setting may")
+
 // errMalformed is a document that is not JSON, which the decoder refuses in
 // its own words.
 var errMalformed = errors.New("the document is malformed")
 
-// refuseAmbiguousKeys refuses contents when an object in it names a key twice,
-// in the same or another letter case, or spells a key of the configuration
-// in another case than its own. encoding/json reads every one of those into
-// the same field, the last it meets winning, while the plain JSON values a
-// merge works on keep each apart and write them back in another order: a
-// check of one reading and a merge of the other would disagree about what a
-// file sets. A malformed document is errMalformed.
-func refuseAmbiguousKeys(contents []byte) error {
+// checkDocument refuses contents when an object in it names a key twice, in
+// the same or another letter case, or spells a key of the configuration in
+// another case than its own. encoding/json reads every one of those into the
+// same field, the last it meets winning, while the plain JSON values a merge
+// works on keep each apart and write them back in another order: a check of
+// one reading and a merge of the other would disagree about what a file sets.
+//
+// It also refuses a key or a value holding a control character a terminal
+// would obey, naming the setting: a repository's file may have come from
+// anyone, and every surface prints what it sets, so its text is held to what
+// sanitize lets through rather than changed into what the file did not say.
+// A malformed document is errMalformed.
+func checkDocument(contents []byte) error {
 	return checkValue(json.NewDecoder(bytes.NewReader(contents)), reflect.TypeFor[Config](), "")
 }
 
@@ -237,8 +249,22 @@ func checkValue(decoder *json.Decoder, shape reflect.Type, path string) error {
 	case json.Delim('['):
 		return checkArray(decoder, elementOf(shape, reflect.Slice), path)
 	default:
-		return nil
+		return checkText(token, path)
 	}
+}
+
+// checkText refuses token, a value at path or a key in the object there,
+// when it is text holding a control character, naming path but never the
+// text, which would carry the control into the refusal.
+func checkText(token json.Token, path string) error {
+	text, isText := token.(string)
+	if isText && sanitize.Text(text) != text {
+		described := describedPath(path)
+
+		return refusing(described, fmt.Errorf("%s: %w", described, ErrControlCharacter))
+	}
+
+	return nil
 }
 
 // checkObject checks the keys of the object the decoder is in, and each value
@@ -253,6 +279,11 @@ func checkObject(decoder *json.Decoder, shape reflect.Type, path string) error {
 		}
 
 		key := fmt.Sprint(token)
+
+		err = checkText(token, path)
+		if err != nil {
+			return err
+		}
 
 		field, err := checkKey(seen, key, shape, path)
 		if err != nil {

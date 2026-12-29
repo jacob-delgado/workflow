@@ -4,7 +4,6 @@
 package doctor
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -281,10 +280,11 @@ func taskwarriorTrouble(err error) string {
 }
 
 // neverRunProgram is the Taskwarrior found never run, by the path it was found
-// at, since go-task can come first on PATH and answer to task; task when the
-// error names none.
+// at, since go-task can come first on PATH and answer to task. Every
+// ErrNotConfigured is a NeverRunError naming the program it ran, and a
+// configured program with nothing printable is refused as the file loads.
 func neverRunProgram(err error) string {
 	neverRun, _ := errors.AsType[taskwarrior.NeverRunError](err)
 
-	return cmp.Or(sanitize.Line(neverRun.Program), "task")
+	return sanitize.Line(neverRun.Program)
 }

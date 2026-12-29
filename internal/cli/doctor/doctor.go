@@ -26,6 +26,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/gitrepo"
 	"github.com/jacob-delgado/workflow/internal/keychain"
 	"github.com/jacob-delgado/workflow/internal/proc"
+	"github.com/jacob-delgado/workflow/internal/sanitize"
 	"github.com/jacob-delgado/workflow/internal/wiring"
 )
 
@@ -468,7 +469,9 @@ func (facts storeFacts) label() string {
 	}
 }
 
-// field writes one aligned "Label: value" line.
+// field writes one aligned "Label: value" line, its value drawn as one line
+// that obeys no terminal control, since much of it comes from the
+// configuration a repository's file may set.
 func field(out io.Writer, label, value string) {
-	fmt.Fprintf(out, "%-*s %s\n", labelWidth, label+":", value)
+	fmt.Fprintf(out, "%-*s %s\n", labelWidth, label+":", sanitize.Line(value))
 }

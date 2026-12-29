@@ -88,7 +88,7 @@ func viewNames(configured []config.JiraView) string {
 
 	names := make([]string, 0, len(views))
 	for _, view := range views {
-		names = append(names, view.Name)
+		names = append(names, sanitize.Line(view.Name))
 	}
 
 	return strings.Join(names, ", ")

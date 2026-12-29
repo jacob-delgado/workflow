@@ -173,7 +173,7 @@ func Replace(locks SaveLocks, files Files, cfg Config, over Revision) (Saved, er
 		return Saved{}, err
 	}
 
-	err = writePrivate(files.Target(), contents)
+	err = writeConfig(files.Target(), contents)
 	if err != nil {
 		return Saved{}, fmt.Errorf("writing %s: %w", files.Target(), err)
 	}

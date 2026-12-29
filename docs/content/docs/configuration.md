@@ -216,7 +216,10 @@ loaded silently would look exactly like a credential you never set. So is a
 key spelled in another letter case than this table's, such as `Jira` or
 `PROGRAM`, and a key an object names twice, in either case: each could be
 read two ways, and a repository's file could use the second reading to set
-what only your home file may.
+what only your home file may. A key or a value holding a control character
+is refused too, naming the setting: a terminal obeys one rather than drawing
+it, and workflow prints what the file sets. A line feed and a tab are text,
+and stay.
 
 ## Jira token (on-premises / Data Center)
 
