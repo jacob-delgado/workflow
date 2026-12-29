@@ -27,7 +27,7 @@ import {
 import { useAskedSave } from './DropsHeld.tsx'
 import { LeaveUnsaved } from './LeaveUnsaved.tsx'
 import { EditsLeft, useReadAfterSwitch } from './SwitchedAway.tsx'
-import { AgentSessions } from './agents/AgentSessions.tsx'
+import { AgentsArea } from './agents/AgentsArea.tsx'
 import { LocalData } from './people/LocalData.tsx'
 import { PeopleAndGroups } from './people/PeopleAndGroups.tsx'
 import { configOf, formValues, type SettingsValues } from './formValues.ts'
@@ -54,7 +54,7 @@ function OwnSaves({ children }: { children: ReactNode }) {
       {children}
       <PeopleAndGroups />
       <LocalData />
-      <AgentSessions />
+      <AgentsArea />
     </div>
   )
 }

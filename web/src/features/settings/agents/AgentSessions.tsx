@@ -28,8 +28,8 @@ export function AgentSessions() {
         Hand a program, such as a coding agent, a session of its own: it reads everything, and
         writes only up to the tier you grant, until it expires, you revoke it, or this run of{' '}
         <code className="font-mono">workflow --web</code> stops. Its token goes to a file only you
-        can read, never to this page; an announcement, a post, a merge and a change to the settings
-        stay yours.
+        can read, never to this page. An announcement, a post or a merge it asks for waits for your
+        approval below, and a change to the settings stays yours.
       </p>
       <AgentSessionsBody />
     </section>

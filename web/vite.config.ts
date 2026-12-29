@@ -17,12 +17,15 @@ export default defineConfig({
   // it: once Vite has written the app, `yarn build` runs
   // scripts/check-bundle-size.sh, which reads the limit from here, the one
   // place it is set. So a jump in what the page carries stops the build to be
-  // looked into; trim the page before raising it. It last rose for Base UI's
-  // Dialog and Autocomplete in place of hand-rolled ARIA.
+  // looked into; trim the page before raising it. It rose for Base UI's
+  // Dialog and Autocomplete in place of hand-rolled ARIA, and last for
+  // Settings' Approvals, the writes an agent parked for its owner, which
+  // took the chunk from 898 kB to about 903: a section of its own, with its
+  // operations' schemas, and nothing already carried to trim in its place.
   build: {
     outDir: '../internal/web/dist',
     emptyOutDir: true,
-    chunkSizeWarningLimit: 900,
+    chunkSizeWarningLimit: 910,
   },
   // `@/` is the src root. Cross-directory imports use it so a file that moves
   // between directories keeps its own imports intact; same-directory siblings
