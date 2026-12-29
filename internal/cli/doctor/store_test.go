@@ -14,9 +14,12 @@ import (
 
 // storeFacts is the store as doctor --json reports it.
 type storeFacts struct {
-	Dir      string `json:"dir"`
-	Disabled bool   `json:"disabled"`
-	Problem  string `json:"problem"`
+	Dir              string `json:"dir"`
+	Disabled         bool   `json:"disabled"`
+	Problem          string `json:"problem"`
+	AgentWrites      int    `json:"agent_writes"`
+	ApprovalsWaiting int    `json:"approvals_waiting"`
+	AgentsUnread     string `json:"agents_unread"`
 }
 
 // doctorStore runs doctor --json at where and returns its store field.

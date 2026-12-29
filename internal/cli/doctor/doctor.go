@@ -14,6 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -202,7 +203,7 @@ func runDoctor(ctx context.Context, out io.Writer, run doctorRun) error {
 	toolingErr := reportTooling(ctx, out, run, remote)
 	fmt.Fprintln(out)
 
-	field(out, "Store", storeFactsFor(run).label())
+	reportStore(out, storeFactsFor(ctx, run))
 	fmt.Fprintln(out)
 
 	configErr := reportConfiguration(out, run, remote)
@@ -442,15 +443,19 @@ func reportLoadError(out io.Writer, loadErr error) error {
 
 // storeFacts is where the store keeps what a session can see again, as doctor
 // reports it: its directory, or that the configuration turned it off, or why
-// there is no directory for it, in which case it quietly keeps nothing.
+// there is no directory for it, in which case it quietly keeps nothing; and,
+// where it keeps something, what agents wrote (agentFacts).
 type storeFacts struct {
+	agentFacts
+
 	Dir      string `json:"dir,omitempty"`
 	Disabled bool   `json:"disabled"`
 	Problem  string `json:"problem,omitempty"`
 }
 
-// storeFactsFor finds the store's directory as the store itself does.
-func storeFactsFor(run doctorRun) storeFacts {
+// storeFactsFor finds the store's directory as the store itself does, and
+// reads under ctx what agents wrote there.
+func storeFactsFor(ctx context.Context, run doctorRun) storeFacts {
 	if run.cfg.Store.Disabled {
 		return storeFacts{Disabled: true}
 	}
@@ -460,7 +465,7 @@ func storeFactsFor(run doctorRun) storeFacts {
 		return storeFacts{Problem: err.Error()}
 	}
 
-	return storeFacts{Dir: dir}
+	return storeFacts{Dir: dir, agentFacts: agentFactsIn(ctx, dir, time.Now())}
 }
 
 // label is the store's row in the prose report.
