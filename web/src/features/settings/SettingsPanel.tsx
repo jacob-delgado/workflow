@@ -177,7 +177,7 @@ function SetUpSaid({ result }: { result: SetupResult }) {
     parts.push(`Confluence knows the token as ${result.confluence_user}.`)
   }
   if (result.keychain) {
-    parts.push('Your keychain keeps each token.')
+    parts.push('Your keychain keeps each credential you gave.')
   }
   if (result.not_ignored) {
     parts.push('git does not ignore it, and it holds credentials: add it to .gitignore.')

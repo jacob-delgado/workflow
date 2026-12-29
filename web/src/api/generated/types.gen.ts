@@ -2247,7 +2247,7 @@ export type SetupResult = {
      */
     confluence_user: string;
     /**
-     * The keychain keeps the tokens, each in the item for its service's address, and the file holds none.
+     * The keychain keeps what was answered of each token, in the item for its service's address, and the webhook, in the item the file names it by; the file holds none of them. True when it keeps any.
      */
     keychain: boolean;
     /**

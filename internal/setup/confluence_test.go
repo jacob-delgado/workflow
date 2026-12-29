@@ -304,3 +304,22 @@ func TestAGuideChecksConfluenceOverItsOwnTransport(t *testing.T) {
 		t.Errorf("CheckConfluence = %q, %v, sending %q; want Ana over Confluence's transport", who, err, sent)
 	}
 }
+
+func TestWriteSaysTheKeychainKeptAConfluenceTokenAnsweredAlone(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	kept := itemsKeychain{}
+	guide := guideIn(t, acceptingJira())
+	guide.StoreSecret = kept.store
+	request := withConfluence(setup.Request{}, typedConfluenceToken)
+
+	// Act
+	written, err := guide.Write(t.Context(), request)
+
+	// Assert
+	if err != nil || !written.Keychain || kept[confluenceItem] != typedConfluenceToken {
+		t.Errorf("Write = %+v, %v, the keychain kept %v; want it to say the keychain kept the Confluence token",
+			written, err, kept)
+	}
+}

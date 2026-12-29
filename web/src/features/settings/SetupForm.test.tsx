@@ -154,7 +154,11 @@ test('setting up sends the answers, says what it wrote, and opens the file in Se
   await user.click(screen.getByRole('button', { name: 'Write ~/.workflow.json' }))
 
   // Assert
-  expect(await screen.findByText(/Wrote ~\/\.workflow\.json/)).toBeTruthy()
+  expect(
+    await screen.findByText(
+      /Wrote ~\/\.workflow\.json\. .*Your keychain keeps each credential you gave\./,
+    ),
+  ).toBeTruthy()
   expect(await screen.findByRole('textbox', { name: 'Base URL' })).toBeTruthy()
   expect(sent).toEqual([
     {

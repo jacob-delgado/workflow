@@ -41,8 +41,9 @@ type Request struct {
 	Answers Answers
 }
 
-// Written is what a setup wrote: the file, whether the keychain keeps the
-// token, and whether git would let the file be committed.
+// Written is what a setup wrote: the file, whether the keychain keeps any
+// secret answered — the Jira token, the Confluence token or the webhook —
+// and whether git would let the file be committed.
 type Written struct {
 	Path       string
 	Keychain   bool
@@ -97,7 +98,9 @@ func (g Guide) Write(ctx context.Context, request Request) (Written, error) {
 		return Written{}, err
 	}
 
-	return Written{Path: path, Keychain: g.keepsToken(request), NotIgnored: NotIgnored(ctx, g.Git, path)}, nil
+	kept := g.keepsToken(request) || g.keepsConfluenceToken(request) || g.keepsWebhook(request)
+
+	return Written{Path: path, Keychain: kept, NotIgnored: NotIgnored(ctx, g.Git, path)}, nil
 }
 
 // written is cfg as the file request asks for holds it: without the token
