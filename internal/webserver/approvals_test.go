@@ -380,3 +380,27 @@ func TestTheOwnersAnnouncementIsPostedNotParked(t *testing.T) {
 		t.Errorf("the owner's announcement = %d, posted %q; want it posted at once", recorder.Code, made.posts)
 	}
 }
+
+func TestAParkedPostShowsAWebhooksOwnChannelWhateverItNames(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	kept := store.New(t.TempDir(), store.ModeWrites)
+
+	_, err := parkingOver(kept).Park(t.Context(), store.PendingWrite{
+		Write: tier.PostActivity, Surface: "mcp", Actor: "claude", Channel: "#elsewhere", Text: summaryMarkdown,
+	})
+	if err != nil {
+		t.Fatalf("parking: %v", err)
+	}
+
+	handler := webtest.Serve(t, parkingDeps(kept, &sent{}), teamsWebhook())
+
+	// Act
+	waiting := parkedOn(t, handler)
+
+	// Assert
+	if len(waiting) != 1 || waiting[0].Destination != "the channel its webhook is bound to" {
+		t.Errorf("waiting %+v, want the post shown going to the webhook's own channel", waiting)
+	}
+}

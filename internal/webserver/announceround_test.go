@@ -312,7 +312,7 @@ func TestAPullOpenedWhoseArmAnotherAskReplacedIsAnsweredStopped(t *testing.T) {
 	<-held.Entered
 	world.turn(func(w *forgeWorld) { w.pull = 43 })
 
-	if other := announceWhenGreen(t, handler, nil); other.Code != http.StatusAccepted {
+	if other := announceWhenGreen(t, handler, throughTheWebhook()); other.Code != http.StatusAccepted {
 		t.Fatalf("#43's hold = %d (%s), want 202", other.Code, other.Body.String())
 	}
 

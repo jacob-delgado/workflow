@@ -63,6 +63,12 @@ func webhookConfig() config.Config {
 	return cfg
 }
 
+// throughTheWebhook are the fields of an announcement asked of webhookConfig,
+// which names no channel: a webhook posts only where it is bound.
+func throughTheWebhook() map[string]string {
+	return map[string]string{channelField: ""}
+}
+
 // opened opens the pull request against handler and answers what it said.
 func opened(t *testing.T, handler http.Handler) api.OpenedPullRequest {
 	t.Helper()
@@ -383,7 +389,7 @@ func TestOpeningWhileAHeldAnnouncementIsPostedArmsNothing(t *testing.T) {
 		world.gone = false
 		deps.Messaging.Post = held.post
 		handler := heldServer(t, deps, webhookConfig())
-		announceWhenGreen(t, handler, nil)
+		announceWhenGreen(t, handler, throughTheWebhook())
 		world.turn(func(w *forgeWorld) { w.ci = forge.CIPassed })
 		time.Sleep(ciTick)
 		held.awaitStart(t)

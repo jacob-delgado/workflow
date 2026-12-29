@@ -1327,7 +1327,7 @@ type ActivityPost struct {
 
 // ActivityPostRequest The period a Summary is of, its Markdown to post, and where.
 type ActivityPostRequest struct {
-	// Channel The channel to post to; empty or left out uses the configured channel or the webhook.
+	// Channel The channel to post to, which applies only with a Slack user token; empty or left out uses the configured channel or the webhook's own. One named through a webhook is refused with 422.
 	Channel *string `json:"channel,omitempty"`
 
 	// From The period's first day, YYYY-MM-DD.
@@ -1413,7 +1413,7 @@ type AnnounceMentions struct {
 
 // AnnounceRequest Where to post the announcement, the text its preview showed, the text to post in its place when it was edited, and when to post it.
 type AnnounceRequest struct {
-	// Channel The channel to post to; empty uses the configured channel or the webhook.
+	// Channel The channel to post to, which applies only with a Slack user token; empty uses the configured channel or the webhook's own. One named through a webhook is refused with 422.
 	Channel string `json:"channel"`
 
 	// EditedText The text to post in place of the composed announcement, as edited in the preview. It needs text, the composed announcement the edit began from, which is still checked against the one composed now.
@@ -2410,7 +2410,7 @@ type MessagingDestination struct {
 	// Author Who a post would come from; empty if not resolved.
 	Author string `json:"author"`
 
-	// Channel The default channel; empty when a webhook carries its own.
+	// Channel The channel a post naming none goes to; empty through a webhook, which posts only to the channel it is bound to.
 	Channel string `json:"channel"`
 
 	// Channels The default first, then the alternates.
@@ -2579,7 +2579,7 @@ type PendingApproval struct {
 	// Decision How it stands: waiting for its approver, approved, rejected, or expired, left undecided past its hour.
 	Decision PendingApprovalDecision `json:"decision"`
 
-	// Destination Where a post would go, in words: the channel, or where the configuration sends a post that names none, a webhook's own; empty for a merge.
+	// Destination Where a post would go, in words: the channel, or where the configuration sends a post that names none, or, whatever it names, a webhook's own; empty for a merge.
 	Destination string `json:"destination"`
 	Digest      string `json:"digest"`
 
@@ -3630,7 +3630,7 @@ type GetActivityParams struct {
 
 // GetAnnouncementParams defines parameters for GetAnnouncement.
 type GetAnnouncementParams struct {
-	// Channel The channel the preview would post to, whose members an owner not yet linked is checked against; the configured channel when left out.
+	// Channel The channel the preview would post to, whose members an owner not yet linked is checked against; the configured channel when left out. It applies only with a Slack user token: through a webhook, which posts only where it is bound, one named is refused with 422.
 	Channel *string `form:"channel,omitempty" json:"channel,omitempty"`
 }
 

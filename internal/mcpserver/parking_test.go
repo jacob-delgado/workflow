@@ -127,12 +127,56 @@ func TestTheAnnounceToolParksAndPostsNothing(t *testing.T) {
 
 	want := store.PendingWrite{
 		ID: answer.ID, ParkedAt: waiting[0].ParkedAt, Repo: parkedRepo, Surface: "mcp", Actor: testName,
-		Write: tier.Announce, Channel: "#team", Text: answer.Text, Via: hookVia, Pull: 42,
+		Write: tier.Announce, Channel: "", Text: answer.Text, Via: hookVia, Pull: 42,
 		Head: parkedHead, Moment: "ready", Decision: store.Waiting,
 	}
 	if waiting[0] != want || !strings.Contains(answer.Text, "pull/42") {
-		t.Errorf("parked %+v, want %+v: #42's announcement to #team at its head, whole, asked over MCP",
+		t.Errorf("parked %+v, want %+v: #42's announcement to the webhook's channel at its head, whole, "+
+			"asked over MCP",
 			waiting[0], want)
+	}
+}
+
+// standup is a channel an agent asks to post to, by the argument channelArg.
+const (
+	standup    = "#standup"
+	channelArg = "channel"
+)
+
+// userTokenParkingDeps are parkingDeps posting with a Slack user token, which
+// posts to the channel it is asked.
+func userTokenParkingDeps(kept store.Store) mcpserver.Deps {
+	deps := parkingDeps(kept, &[]forge.PullRequest{})
+	deps.Config.Messaging.WebhookURL, deps.Config.Messaging.ClientID = "", "1234.5678"
+
+	return deps
+}
+
+func TestAParkingToolRefusesAChannelAWebhookCannotPostTo(t *testing.T) {
+	t.Parallel()
+
+	tools := map[string]map[string]any{
+		toolAnnounce:    {channelArg: standup},
+		toolSummaryPost: {textArg: summaryMarkdown, channelArg: standup},
+	}
+
+	for tool, args := range tools {
+		t.Run(tool, func(t *testing.T) {
+			t.Parallel()
+
+			// Arrange
+			kept := store.New(t.TempDir(), store.ModeWrites)
+			session := serve(t, parkingDeps(kept, &[]forge.PullRequest{}))
+
+			// Act
+			result := call(t, session, tool, args)
+
+			// Assert
+			if waiting := waitingIn(t, kept); !strings.Contains(failure(result), "Slack user token") || len(waiting) != 0 {
+				t.Errorf("%s = %q, waiting %+v; want a refusal naming the user token and nothing parked",
+					tool, failure(result), waiting)
+			}
+		})
 	}
 }
 
@@ -141,16 +185,16 @@ func TestTheSummaryPostToolParksTheWholeText(t *testing.T) {
 
 	// Arrange
 	kept := store.New(t.TempDir(), store.ModeWrites)
-	session := serve(t, parkingDeps(kept, &[]forge.PullRequest{}))
+	session := serve(t, userTokenParkingDeps(kept))
 
 	// Act
-	result := call(t, session, toolSummaryPost, map[string]any{textArg: summaryMarkdown, "channel": "#standup"})
+	result := call(t, session, toolSummaryPost, map[string]any{textArg: summaryMarkdown, channelArg: standup})
 
 	// Assert
 	waiting := waitingIn(t, kept)
 	if answer := structured[parkedAnswer](t, result); !answer.Parked || len(waiting) != 1 ||
 		waiting[0].Write != tier.PostActivity || waiting[0].Text != summaryMarkdown ||
-		waiting[0].Channel != "#standup" {
+		waiting[0].Channel != standup {
 		t.Errorf("%s = %+v (failure %q), waiting %+v; want the Summary parked whole, to #standup",
 			toolSummaryPost, answer, failure(result), waiting)
 	}

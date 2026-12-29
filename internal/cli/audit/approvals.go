@@ -145,9 +145,10 @@ func announcing(write store.PendingWrite) string {
 }
 
 // destinationOf is where a post write would go, in words: its channel, or
-// where the configuration sends a post that names none.
+// where the configuration sends a post that names none, or a webhook's own
+// channel whatever it names, since a webhook posts nowhere else.
 func destinationOf(write store.PendingWrite, settings config.Messaging) string {
-	if write.Channel != "" {
+	if write.Channel != "" && settings.Mode() != config.MessagingWebhook {
 		return sanitize.Line(write.Channel)
 	}
 

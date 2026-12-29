@@ -15,12 +15,8 @@ import (
 
 	"github.com/jacob-delgado/workflow/internal/cli/console"
 	"github.com/jacob-delgado/workflow/internal/config"
+	"github.com/jacob-delgado/workflow/internal/loop"
 )
-
-// errChannelNeedsUserToken refuses --channel where messaging posts through a
-// webhook, which posts only to the channel it was made for.
-var errChannelNeedsUserToken = errors.New("it takes effect only with a Slack user token; " +
-	"a webhook posts to the channel it is bound to")
 
 // jsonFlag names the flag every command that prints data takes to print it as
 // JSON.
@@ -64,21 +60,23 @@ func AddJSONFlag(cmd *cobra.Command, asJSON *bool, help string) {
 
 // PostingIn is settings posting in channel, as --channel asks, in place of
 // messaging.channel; a blank channel leaves them as they are. A webhook cannot
-// post anywhere but where it is bound, so asking it to is refused as usage.
-// With no messaging set up the channel is set all the same, for the command's
-// own refusal to say what to set up.
+// post anywhere but where it is bound, so asking it to is refused as usage
+// (loop.PostingChannel). With no messaging set up the channel is set all the
+// same, for the command's own refusal to say what to set up.
 func PostingIn(settings config.Messaging, channel string) (config.Messaging, error) {
 	chosen := strings.TrimSpace(channel)
 	if chosen == "" {
 		return settings, nil
 	}
 
-	if settings.Mode() == config.MessagingWebhook {
-		return settings, fmt.Errorf("%w %q for \"--channel\" flag: %w", ErrUsage, chosen, errChannelNeedsUserToken)
-	}
-
 	posting := settings
-	posting.Channel = chosen
+
+	var err error
+
+	posting.Channel, err = loop.PostingChannel(settings, chosen)
+	if err != nil {
+		return settings, fmt.Errorf("%w %q for \"--channel\" flag: %w", ErrUsage, chosen, err)
+	}
 
 	return posting, nil
 }

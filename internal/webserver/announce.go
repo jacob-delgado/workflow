@@ -36,9 +36,16 @@ func (s *server) GetAnnouncement(
 	}
 
 	moment := composed.Announcement.Moment
-	channel := orZero(request.Params.Channel)
-	preview := announcementDTO(composed.Announcement.Text(), s.channelOr(channel))
-	preview.Tagging = s.tagging(ctx, moment, channel)
+	asked := orZero(request.Params.Channel)
+
+	channel, err := loop.PostingChannel(s.config().Messaging, asked)
+	if err != nil {
+		return problem.Answer[api.GetAnnouncementdefaultApplicationProblemPlusJSONResponse](
+			problem.New(api.ProblemCodeUnprocessable, err.Error())), nil
+	}
+
+	preview := announcementDTO(composed.Announcement.Text(), channel)
+	preview.Tagging = s.tagging(ctx, moment, asked)
 
 	ci, read := s.previewCI(ctx, composed.Pull)
 	if read {
@@ -120,6 +127,11 @@ func (s *server) Announce(ctx context.Context, request api.AnnounceRequestObject
 // text it was edited to, if it was — or the answer refusing it. Slack is
 // asked under ctx.
 func (s *server) postFor(ctx context.Context, body api.AnnounceRequest) (announcePost, api.AnnounceResponseObject) {
+	channel, err := loop.PostingChannel(s.config().Messaging, body.Channel)
+	if err != nil {
+		return announcePost{}, announceUnprocessable(err.Error())
+	}
+
 	composed, err := s.announcement(ctx)
 	if refusal, refused := s.noMomentToAnnounce(err); refused {
 		return announcePost{}, api.Announce409ApplicationProblemPlusJSONResponse(refusal)
@@ -152,7 +164,7 @@ func (s *server) postFor(ctx context.Context, body api.AnnounceRequest) (announc
 	}
 
 	return announcePost{
-		delivery: composed.Delivery(s.channelOr(body.Channel), text, mentions), memory: s.announceMemory(memory),
+		delivery: composed.Delivery(channel, text, mentions), memory: s.announceMemory(memory),
 		branch: composed.Branch.Name,
 	}, nil
 }

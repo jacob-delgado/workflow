@@ -65,8 +65,10 @@ func (s *server) armOnOpen(
 		return nil, nil
 	}
 
+	channel := loop.DefaultChannel(s.config().Messaging)
+
 	started, heldIn, err := s.arm(announcePost{
-		delivery: composed.Delivery(s.channelOr(""), composed.Announcement.Text(), messaging.Mentions{}),
+		delivery: composed.Delivery(channel, composed.Announcement.Text(), messaging.Mentions{}),
 		memory:   s.announceMemory(loop.AnnounceMemory{}), branch: branch.Name, automatic: true,
 	})
 	if err != nil {

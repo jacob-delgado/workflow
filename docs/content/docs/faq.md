@@ -738,9 +738,11 @@ Create an incoming webhook in that service. Then set `messaging.kind` to
 where there is a keychain, keep it there with `workflow secret set webhook
 <name>` and set `messaging.webhook` to the name. The
 webhook carries its own destination, so `messaging.channel` doesn't apply.
-Asking for another channel with `--channel` is refused with `it takes effect
-only with a Slack user token; a webhook posts to the channel it is bound to`
-(exit status 2). Treat the URL like a password: anyone who has it can post
+Asking for another channel with `--channel` is refused with `a channel takes
+effect only with a Slack user token; a webhook posts to the channel it is bound
+to` (exit status 2), and so is one asked of `--web` (422) or of `workflow mcp`'s
+`summary_post` and `announcement_post`, so nothing is shown, parked or approved
+going somewhere a webhook will not post. Treat the URL like a password: anyone who has it can post
 there. `workflow doctor --online` can't check a webhook without posting to it,
 so it reports the webhook as unchecked, not as failed. See [Configuration:
 Teams, Discord or a plain

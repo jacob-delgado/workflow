@@ -34,7 +34,7 @@ export type PendingApproval = {
      */
     expires_at: string;
     /**
-     * Where a post would go, in words: the channel, or where the configuration sends a post that names none, a webhook's own; empty for a merge.
+     * Where a post would go, in words: the channel, or where the configuration sends a post that names none, or, whatever it names, a webhook's own; empty for a merge.
      */
     destination: string;
     /**
@@ -868,7 +868,7 @@ export type Announcement = {
  */
 export type AnnounceRequest = {
     /**
-     * The channel to post to; empty uses the configured channel or the webhook.
+     * The channel to post to, which applies only with a Slack user token; empty uses the configured channel or the webhook's own. One named through a webhook is refused with 422.
      */
     channel: string;
     /**
@@ -2092,7 +2092,7 @@ export type MessagingDestination = {
      */
     configured: boolean;
     /**
-     * The default channel; empty when a webhook carries its own.
+     * The channel a post naming none goes to; empty through a webhook, which posts only to the channel it is bound to.
      */
     channel: string;
     /**
@@ -2593,7 +2593,7 @@ export type ActivityPostRequest = {
      */
     text: string;
     /**
-     * The channel to post to; empty or left out uses the configured channel or the webhook.
+     * The channel to post to, which applies only with a Slack user token; empty or left out uses the configured channel or the webhook's own. One named through a webhook is refused with 422.
      */
     channel?: string;
 };
@@ -4468,7 +4468,7 @@ export type GetAnnouncementData = {
     path?: never;
     query?: {
         /**
-         * The channel the preview would post to, whose members an owner not yet linked is checked against; the configured channel when left out.
+         * The channel the preview would post to, whose members an owner not yet linked is checked against; the configured channel when left out. It applies only with a Slack user token: through a webhook, which posts only where it is bound, one named is refused with 422.
          */
         channel?: string;
     };

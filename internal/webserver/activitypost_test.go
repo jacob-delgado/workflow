@@ -109,6 +109,41 @@ func TestAWebhookSummaryPostSaysItWentToTheWebhooksChannel(t *testing.T) {
 	}
 }
 
+// teamsWebhook is messaging through a Teams webhook, which posts only to the
+// channel it is bound to.
+func teamsWebhook() config.Config {
+	cfg := config.Default()
+	cfg.Messaging = config.Messaging{Kind: config.KindTeams, WebhookURL: teamsHook}
+
+	return cfg
+}
+
+// teamsHook is the Teams webhook the tests here post through.
+const teamsHook = "https://example.com/hook"
+
+func TestASummaryPostToAChannelAWebhookCannotPostToIsRefused(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	var posts []postedSummary
+
+	deps := webtest.FilledDeps()
+	deps.Messaging.Post = recordingPost(&posts)
+	fields := tuesdaysSummary()
+	fields[channelField] = teamChannel
+
+	// Act
+	recorder := postActivity(t, webtest.Serve(t, deps, teamsWebhook()), fields)
+
+	// Assert
+	failure := webtest.Decode[api.Problem](t, recorder)
+	if recorder.Code != http.StatusUnprocessableEntity || !strings.Contains(failure.Detail, "Slack user token") ||
+		len(posts) != 0 {
+		t.Errorf("POST = %d %+v, posted %+v; want 422 naming the user token and nothing posted",
+			recorder.Code, failure, posts)
+	}
+}
+
 func TestASummaryPostIsRefusedBeforeItGoes(t *testing.T) {
 	t.Parallel()
 

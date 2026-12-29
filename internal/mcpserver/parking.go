@@ -4,7 +4,6 @@
 package mcpserver
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -62,13 +61,13 @@ type parkedAnswer struct {
 
 // announceInput is what announcement_post is asked.
 type announceInput struct {
-	Channel string `json:"channel,omitempty" jsonschema:"the channel to post to; messaging's own when left out"`
+	Channel string `json:"channel,omitempty" jsonschema:"the channel, with a Slack user token alone; else messaging's own"`
 }
 
 // summaryPostInput is what summary_post is asked.
 type summaryPostInput struct {
 	Text    string `json:"text"              jsonschema:"the Summary's Markdown, as summary answered it or edited"`
-	Channel string `json:"channel,omitempty" jsonschema:"the channel to post to; messaging's own when left out"`
+	Channel string `json:"channel,omitempty" jsonschema:"the channel, with a Slack user token alone; else messaging's own"`
 }
 
 // mergeInput is what pull_request_merge is asked.
@@ -130,6 +129,11 @@ func (t tools) announcementPost(ctx context.Context, input announceInput) (parke
 
 	cfg := t.deps.Config
 
+	channel, err := loop.PostingChannel(cfg.Messaging, input.Channel)
+	if err != nil {
+		return parkedAnswer{}, refused(err)
+	}
+
 	composed, err := loop.ComposeAnnouncement(ctx, loop.AnnounceSeams{
 		Branch: t.deps.Git.Branch, FindPull: t.deps.Forge.FindPullRequest, Author: t.deps.Forge.Author,
 		Issue: t.deps.Jira.Issue, BrowseURL: t.deps.Jira.BrowseURL,
@@ -139,7 +143,7 @@ func (t tools) announcementPost(ctx context.Context, input announceInput) (parke
 	}
 
 	return t.parked(ctx, "the announcement of #"+strconv.Itoa(composed.Pull.Number), store.PendingWrite{
-		Write: tier.Announce, Channel: cmp.Or(input.Channel, cfg.Messaging.Channel),
+		Write: tier.Announce, Channel: channel,
 		Text: composed.Announcement.Text(), Pull: composed.Pull.Number, Head: composed.Pull.HeadCommit,
 		Moment: approval.MomentName(composed.Announcement.Moment),
 	})
@@ -164,9 +168,14 @@ func (t tools) summaryPost(ctx context.Context, input summaryPostInput) (parkedA
 		return parkedAnswer{}, errNoMessaging
 	}
 
+	channel, err := loop.PostingChannel(settings, input.Channel)
+	if err != nil {
+		return parkedAnswer{}, refused(err)
+	}
+
 	// The Summary is checked as a post would check it, sending nothing.
-	err := loop.PostSummary(ctx, func(context.Context, string, string) error { return nil },
-		settings.Kind, input.Channel, input.Text)
+	err = loop.PostSummary(ctx, func(context.Context, string, string) error { return nil },
+		settings.Kind, channel, input.Text)
 	if errors.Is(err, loop.ErrEmptySummary) {
 		return parkedAnswer{}, errBlankSummary
 	}
@@ -176,7 +185,7 @@ func (t tools) summaryPost(ctx context.Context, input summaryPostInput) (parkedA
 	}
 
 	return t.parked(ctx, "the Summary", store.PendingWrite{
-		Write: tier.PostActivity, Channel: cmp.Or(input.Channel, settings.Channel), Text: input.Text,
+		Write: tier.PostActivity, Channel: channel, Text: input.Text,
 	})
 }
 
