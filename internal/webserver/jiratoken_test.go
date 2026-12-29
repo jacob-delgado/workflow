@@ -319,7 +319,7 @@ func TestASaveNamingATokenSourceIsRefusedUnderTheKeychain(t *testing.T) {
 	// Arrange
 	handler, homeFile := tokenSourcesServed(t)
 	read := webtest.Get(t, handler, "/api/config")
-	edited := strings.Replace(read.Body.String(), `"token_env":""`, `"token_env":"OTHER_TOKEN"`, 1)
+	edited := strings.Replace(read.Body.String(), `"token_env":"","user"`, `"token_env":"OTHER_TOKEN","user"`, 1)
 
 	// Act
 	saved := webtest.PutConfigOver(t, handler, edited, read.Header().Get("ETag"))

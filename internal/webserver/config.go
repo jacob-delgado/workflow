@@ -522,8 +522,9 @@ type heldSetting struct {
 }
 
 // holdSettings is incoming with the settings workflow runs a program by, or
-// reads the environment by, as you — the command that prints the Jira token,
-// the variable that holds it, and the task program — as inEffect holds them,
+// reads the environment by, as you — the commands that print the Jira and
+// Confluence tokens, the variables that hold them, and the task program — as
+// inEffect holds them,
 // whatever posted carried for them: a page or a program that drives the API
 // never chooses what workflow runs. A save that carries another value for one
 // than shown, the read of inEffect a page was served, is refused, naming it,
@@ -533,6 +534,8 @@ func holdSettings(posted api.Config, incoming, inEffect, shown config.Config) (c
 	for _, setting := range []heldSetting{
 		{name: "jira.token_command", posted: posted.Jira.TokenCommand, shown: shown.Jira.TokenCommand},
 		{name: "jira.token_env", posted: posted.Jira.TokenEnv, shown: shown.Jira.TokenEnv},
+		{name: "confluence.token_command", posted: posted.Confluence.TokenCommand, shown: shown.Confluence.TokenCommand},
+		{name: "confluence.token_env", posted: posted.Confluence.TokenEnv, shown: shown.Confluence.TokenEnv},
 		{name: "taskwarrior.program", posted: posted.Taskwarrior.Program, shown: shown.Taskwarrior.Program},
 	} {
 		if setting.posted != nil && *setting.posted != setting.shown {
@@ -541,6 +544,8 @@ func holdSettings(posted api.Config, incoming, inEffect, shown config.Config) (c
 	}
 
 	incoming.Jira.TokenCommand, incoming.Jira.TokenEnv = inEffect.Jira.TokenCommand, inEffect.Jira.TokenEnv
+	incoming.Confluence.TokenCommand = inEffect.Confluence.TokenCommand
+	incoming.Confluence.TokenEnv = inEffect.Confluence.TokenEnv
 	incoming.Taskwarrior.Program = inEffect.Taskwarrior.Program
 
 	return incoming, nil
@@ -552,10 +557,11 @@ func removedIn(posted api.Config) []config.Credential {
 	var removed []config.Credential
 
 	for credential, value := range map[config.Credential]*string{
-		config.CredentialJiraToken:    posted.Jira.Token,
-		config.CredentialForgeToken:   posted.Forge.Token,
-		config.CredentialWebhookURL:   posted.Messaging.WebhookURL,
-		config.CredentialRefreshToken: posted.Messaging.RefreshToken,
+		config.CredentialJiraToken:       posted.Jira.Token,
+		config.CredentialForgeToken:      posted.Forge.Token,
+		config.CredentialWebhookURL:      posted.Messaging.WebhookURL,
+		config.CredentialRefreshToken:    posted.Messaging.RefreshToken,
+		config.CredentialConfluenceToken: posted.Confluence.Token,
 	} {
 		if value == nil {
 			removed = append(removed, credential)

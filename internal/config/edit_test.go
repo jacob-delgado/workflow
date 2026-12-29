@@ -293,15 +293,17 @@ func TestKeepStoredClearsEachRemovedCredential(t *testing.T) {
 
 	held := func(cfg config.Config) map[config.Credential]config.Secret {
 		return map[config.Credential]config.Secret{
-			config.CredentialJiraToken:    cfg.Jira.Token,
-			config.CredentialForgeToken:   cfg.Forge.Token,
-			config.CredentialWebhookURL:   cfg.Messaging.WebhookURL,
-			config.CredentialRefreshToken: cfg.Messaging.RefreshToken,
+			config.CredentialJiraToken:       cfg.Jira.Token,
+			config.CredentialForgeToken:      cfg.Forge.Token,
+			config.CredentialWebhookURL:      cfg.Messaging.WebhookURL,
+			config.CredentialRefreshToken:    cfg.Messaging.RefreshToken,
+			config.CredentialConfluenceToken: cfg.Confluence.Token,
 		}
 	}
 
 	stored := config.Default()
 	stored.Jira.Token, stored.Forge.Token = "jira-token-1111", "forge-token-2222"
+	stored.Confluence.Token = "confluence-token-4444"
 	stored.Messaging.WebhookURL = "https://hooks.example.com/3333"
 	stored.Messaging.RefreshToken = "xoxe-1-5555"
 
@@ -320,6 +322,27 @@ func TestKeepStoredClearsEachRemovedCredential(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestKeepStoredRemovesNothingForAPathThatNamesNoCredential(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	const header = "X-Gateway"
+
+	stored := config.Default()
+	stored.Jira.Token, stored.Confluence.Token = "jira-token-1111", "confluence-token-4444"
+	stored.Jira.Headers = map[string]config.Secret{header: "header-value-6666"}
+
+	// Act
+	kept := config.KeepStored(stored.Redacted(), stored, []config.Credential{"jira.headers." + header})
+
+	// Assert
+	if kept.Jira.Token != stored.Jira.Token || kept.Confluence.Token != stored.Confluence.Token ||
+		kept.Jira.Headers[header] != stored.Jira.Headers[header] {
+		t.Errorf("KeepStored kept Jira %t, Confluence %t, the header %t; want every stored secret kept",
+			kept.Jira.Token != "", kept.Confluence.Token != "", kept.Jira.Headers[header] != "")
 	}
 }
 

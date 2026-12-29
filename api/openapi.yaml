@@ -1284,8 +1284,8 @@ paths:
         by another tab's save, refuses the write with 409. The check and the
         write are not one step, so a change landing between the two is written
         over. A secret field
-        (jira.token, messaging.refresh_token, messaging.access_token,
-        messaging.webhook_url, forge.token) left empty
+        (jira.token, confluence.token, messaging.refresh_token,
+        messaging.access_token, messaging.webhook_url, forge.token) left empty
         or sent back with its masked value keeps the stored secret; a new value
         replaces it, and null removes it — every one but
         messaging.access_token, which goes with the refresh token. Where a keychain keeps credentials (macOS, or Linux
@@ -1295,17 +1295,20 @@ paths:
         jira.base_url to keep it under, is refused with 422, as a new
         forge.token is for the host the repository's remote points at, or
         forge.host with no remote, and a new messaging.webhook_url for
-        messaging.webhook, its item's address; a new Slack
+        messaging.webhook, its item's address, and a new confluence.token for
+        confluence.base_url; a new Slack
         refresh token is spent on a refresh there and the pair kept in the
         keychain. A read there shows no jira.token,
-        jira.token_env, jira.token_command,
+        jira.token_env, jira.token_command, confluence.token,
+        confluence.token_env, confluence.token_command,
         messaging.refresh_token, messaging.access_token, messaging.webhook_url,
         forge.token or jira.headers value the files hold, which the keychain leaves unread; a save keeps them as the
         file holds them. A Jira header left out of jira.headers is removed. The body is validated the same way a file read is,
         and its ui.keys map is checked as the terminal interface checks one
         before it starts; a body that fails either is rejected with 422. What
         workflow runs, or reads the environment by, as you — jira.token_command,
-        jira.token_env and taskwarrior.program — is kept as the file holds it,
+        jira.token_env, confluence.token_command, confluence.token_env and
+        taskwarrior.program — is kept as the file holds it,
         and a body carrying a value for one other than a read showed, which
         is none where the keychain leaves it unread, is rejected with 422
         naming it. With
@@ -1382,7 +1385,8 @@ paths:
             file, holds a credential the files it was read from do not hold
             (one typed into it, or one a read made before the files were
             removed holds) or a setting only the home directory's file may
-            make (jira.token_command, jira.token_env, taskwarrior.program); or
+            make (jira.token_command, jira.token_env, confluence.token_command,
+            confluence.token_env, taskwarrior.program); or
             Slack refused the user token's secrets typed, the keychain could
             not be read, did not keep a token typed or would not store
             the Slack secrets typed, or another workflow was refreshing the
@@ -6342,13 +6346,14 @@ components:
     Config:
       type: object
       description: >-
-        The whole configuration file. On a read, the six secret fields and the
+        The whole configuration file. On a read, the seven secret fields and the
         Jira header values are masked; on a write, a masked or empty secret keeps
         the stored value, and null removes it.
-      required: [version, jira, messaging, forge, ui, timing, branch, commit, pull_request, store, taskwarrior, issues]
+      required: [version, jira, confluence, messaging, forge, ui, timing, branch, commit, pull_request, store, taskwarrior, issues]
       properties:
         version: {type: string}
         jira: {$ref: "#/components/schemas/JiraConfig"}
+        confluence: {$ref: "#/components/schemas/ConfluenceConfig"}
         messaging: {$ref: "#/components/schemas/MessagingConfig"}
         forge: {$ref: "#/components/schemas/ForgeConfig"}
         ui: {$ref: "#/components/schemas/UIConfig"}
@@ -6512,6 +6517,42 @@ components:
         review_status:
           type: string
           description: The status an issue moves to once its pull request is open, e.g. "In Review". Empty makes no offer.
+      additionalProperties: false
+
+    ConfluenceConfig:
+      type: object
+      description: >-
+        The Confluence Data Center instance workflow reads pages from, with a
+        personal access token of its own sent as Bearer to base_url alone.
+        Optional: an empty base_url is no Confluence.
+      required: [token]
+      properties:
+        base_url:
+          type: string
+          description: >-
+            The root of the instance, with its context path: an absolute https
+            URL, or http to this machine, with no login, query or fragment.
+        token:
+          type: string
+          nullable: true
+          description: >-
+            Masked on read, or empty when none is stored; on write, empty or
+            masked keeps the stored value and null removes it. Where a keychain
+            keeps credentials, the token is the keychain item
+            workflow-confluence <base_url> alone: a read shows none the file
+            holds, and one typed is kept in that item, refused with 422 where
+            base_url is empty.
+        token_command:
+          type: string
+          description: >-
+            A program that prints the token, where there is no keychain. Held
+            as Jira's token_command is: a save keeps it as the file holds it,
+            and one carrying a value other than a read showed is refused 422.
+        token_env:
+          type: string
+          description: >-
+            An environment variable that holds the token, where there is no
+            keychain. Held as token_command is.
       additionalProperties: false
 
     MessagingConfig:

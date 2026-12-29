@@ -125,6 +125,9 @@ const (
 	// KeyJiraHeaders is jira.headers, each of whose values is held as
 	// KeyJiraHeaders, a dot, and the header's name.
 	KeyJiraHeaders = "jira.headers"
+	// KeyConfluenceToken is the Confluence token, sent to
+	// confluence.base_url alone.
+	KeyConfluenceToken = "confluence.token"
 )
 
 // heldIn is every credential, and every source of one, the layer decoded as
@@ -136,7 +139,8 @@ func heldIn(layer Layer, cfg Config) []HeldCredential {
 		KeyJiraToken: cfg.Jira.Token.Reveal(), KeyJiraTokenEnv: cfg.Jira.TokenEnv,
 		KeyJiraTokenCommand: cfg.Jira.TokenCommand,
 		KeyRefreshToken:     cfg.Messaging.RefreshToken.Reveal(), KeyAccessToken: cfg.Messaging.AccessToken.Reveal(),
-		KeyForgeToken: cfg.Forge.Token.Reveal(), KeyWebhookURL: cfg.Messaging.WebhookURL.Reveal(),
+		KeyConfluenceToken: cfg.Confluence.Token.Reveal(),
+		KeyForgeToken:      cfg.Forge.Token.Reveal(), KeyWebhookURL: cfg.Messaging.WebhookURL.Reveal(),
 	} {
 		if value != "" {
 			held = append(held, HeldCredential{Layer: layer, Key: key})
@@ -167,7 +171,8 @@ type keptCredential struct {
 }
 
 // keptCredentials are every credential a keychain keeps that an editor may
-// type into cfg: the Jira token, for jira.base_url, the forge token, for
+// type into cfg: the Jira token, for jira.base_url, the Confluence token, for
+// confluence.base_url, the forge token, for
 // its host as Edit.addressed sets it, the webhook's URL, for
 // messaging.webhook, and each header cfg names, for jira.base_url and its
 // name.
@@ -208,6 +213,17 @@ func fixedCredentials() []keptCredential {
 			address:    func(cfg Config) string { return cfg.Jira.BaseURL },
 			without: func(cfg Config) Config {
 				cfg.Jira.Token = ""
+
+				return cfg
+			},
+		},
+		{
+			key:        KeyConfluenceToken,
+			field:      secretField{path: KeyConfluenceToken, value: func(cfg Config) Secret { return cfg.Confluence.Token }},
+			addressKey: "confluence.base_url",
+			address:    func(cfg Config) string { return cfg.Confluence.BaseURL },
+			without: func(cfg Config) Config {
+				cfg.Confluence.Token = ""
 
 				return cfg
 			},

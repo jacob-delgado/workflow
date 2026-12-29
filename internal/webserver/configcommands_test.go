@@ -20,6 +20,7 @@ import (
 // reads the environment by, as you: the program that prints the Jira token,
 // the variable that holds it, and the task program.
 const fileRunningAsYou = `{"jira": {"token_command": "pass show jira", "token_env": "JIRA_TOKEN"},
+"confluence": {"token_command": "pass show wiki", "token_env": "WIKI_TOKEN"},
 "taskwarrior": {"program": "task"}}`
 
 // readToSave reads the configuration from a server over a file holding
@@ -73,6 +74,14 @@ func TestASaveCannotChangeWhatWorkflowRunsAsYou(t *testing.T) {
 			setting: "jira.token_env",
 			change:  func(cfg *api.Config) { cfg.Jira.TokenEnv = new("OTHER_TOKEN") },
 		},
+		"the Confluence token command, changed": {
+			setting: "confluence.token_command",
+			change:  func(cfg *api.Config) { cfg.Confluence.TokenCommand = new("pass show other") },
+		},
+		"the Confluence token variable, changed": {
+			setting: "confluence.token_env",
+			change:  func(cfg *api.Config) { cfg.Confluence.TokenEnv = new("OTHER_TOKEN") },
+		},
 		"the task program, changed": {
 			setting: "taskwarrior.program",
 			change:  func(cfg *api.Config) { cfg.Taskwarrior.Program = new("/opt/other/task") },
@@ -112,6 +121,7 @@ func TestASaveLeavingOutWhatWorkflowRunsAsYouKeepsIt(t *testing.T) {
 	// Arrange
 	handler, path, read, etag := readToSave(t)
 	read.Jira.TokenCommand, read.Jira.TokenEnv, read.Taskwarrior.Program = nil, nil, nil
+	read.Confluence.TokenCommand, read.Confluence.TokenEnv = nil, nil
 	read.Jira.Project = new("PROJ")
 
 	// Act
@@ -127,9 +137,10 @@ func TestASaveLeavingOutWhatWorkflowRunsAsYouKeepsIt(t *testing.T) {
 		t.Fatalf("reading the saved file: %v", err)
 	}
 
-	jira, task := saved.Jira, saved.Taskwarrior
+	jira, wiki, task := saved.Jira, saved.Confluence, saved.Taskwarrior
 	if jira.Project != "PROJ" || jira.TokenCommand != "pass show jira" || jira.TokenEnv != "JIRA_TOKEN" ||
-		task.Program != "task" {
-		t.Errorf("saved jira %+v and taskwarrior %+v, want the project written and the rest kept", jira, task)
+		wiki.TokenCommand != "pass show wiki" || wiki.TokenEnv != "WIKI_TOKEN" || task.Program != "task" {
+		t.Errorf("saved jira %+v, confluence %+v and taskwarrior %+v, want the project written and the rest kept",
+			jira, wiki, task)
 	}
 }

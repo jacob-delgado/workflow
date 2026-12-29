@@ -69,8 +69,10 @@
 # where credentials are kept and left config.go at 572 lines; 21 is
 # handoff.go, the credentials typed into a save handed to the keychain and to
 # Slack once the file is written, which changes with how a credential is kept,
-# not how a file is written, and left save.go at 546 lines.
-internal/config 21
+# not how a file is written, and left save.go at 546 lines; 22 is
+# confluence.go, the optional Confluence section, its address check and what
+# it still needs, a section of its own as Jira's is.
+internal/config 22
 
 # internal/demo — the made-up world the docs' recordings run the real
 # interfaces over, spelled one file per service it fakes (Jira, the forge and

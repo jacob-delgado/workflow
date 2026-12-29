@@ -17,6 +17,12 @@ export const mockConfig: Config = {
     headers: null,
     views: null,
   },
+  confluence: {
+    base_url: 'https://wiki.example.com',
+    token: '••••••••',
+    token_command: '',
+    token_env: '',
+  },
   messaging: {
     kind: 'slack',
     client_id: '1234.5678',

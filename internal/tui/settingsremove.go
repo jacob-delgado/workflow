@@ -31,10 +31,11 @@ func (r credentialRemoval) words() string {
 	}
 
 	return map[config.Credential]string{
-		config.CredentialJiraToken:    "the Jira token",
-		config.CredentialForgeToken:   "the forge token",
-		config.CredentialRefreshToken: "the refresh token",
-		config.CredentialWebhookURL:   "the webhook URL",
+		config.CredentialJiraToken:       "the Jira token",
+		config.CredentialForgeToken:      "the forge token",
+		config.CredentialRefreshToken:    "the refresh token",
+		config.CredentialWebhookURL:      "the webhook URL",
+		config.CredentialConfluenceToken: "the Confluence token",
 	}[r.credential]
 }
 
