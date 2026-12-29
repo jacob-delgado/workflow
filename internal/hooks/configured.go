@@ -48,7 +48,7 @@ func ReadConfigured(
 	ctx context.Context, dir string, run func(context.Context, proc.Command) ([]byte, error),
 ) (Configured, error) {
 	dump, err := run(ctx, DumpCommand(dir))
-	if err != nil && !holdsAny(os.DirFS(dir), slices.Concat(mainConfigs(), localConfigs())) {
+	if err != nil && !HasConfig(os.DirFS(dir)) {
 		return Configured{}, nil
 	}
 
