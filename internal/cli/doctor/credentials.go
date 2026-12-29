@@ -14,12 +14,10 @@ import (
 
 	"github.com/jacob-delgado/workflow/internal/cli/cmdkit"
 	"github.com/jacob-delgado/workflow/internal/config"
-	"github.com/jacob-delgado/workflow/internal/credentials"
 	"github.com/jacob-delgado/workflow/internal/forge"
 	"github.com/jacob-delgado/workflow/internal/httpx"
 	"github.com/jacob-delgado/workflow/internal/jira"
 	"github.com/jacob-delgado/workflow/internal/messaging"
-	"github.com/jacob-delgado/workflow/internal/setup"
 	"github.com/jacob-delgado/workflow/internal/wiring"
 )
 
@@ -110,7 +108,7 @@ func credentialChecks(ctx context.Context, run doctorRun, remote string) []crede
 	cfg, doers := run.cfg, onlineDoers(run.cfg, run.log)
 
 	return []credentialCheck{
-		{name: "Jira", run: func() (credentialLine, error) { return checkJira(ctx, doers.jira, run.env.Process, cfg.Jira) }},
+		{name: "Jira", run: func() (credentialLine, error) { return checkJira(ctx, doers.jira, run.env.Process, run.jira) }},
 		{
 			name: cfg.Messaging.Service(),
 			run:  func() (credentialLine, error) { return checkMessaging(ctx, doers.messaging, run) },
@@ -404,49 +402,4 @@ func credentialMissing(service, why string) (credentialLine, error) {
 // and reports it unchecked: a check not made is neither a pass nor a failure.
 func credentialUnchecked(service, why string) (credentialLine, error) {
 	return credentialLine{Service: service, Detail: why}, fmt.Errorf("%w: %s", errUnchecked, service)
-}
-
-// checkJira asks Jira who the token every command would send authenticates
-// as, workflow's own or jira-cli's, carrying the jira.headers values every
-// command's requests carry. With no
-// jira.base_url there is no Jira to ask: the forge's issues are the tracker, and
-// the forge's own check covers them. Doctor asks only of a configuration that
-// loaded, and loading refuses any jira.base_url the client would.
-func checkJira(
-	ctx context.Context, doer jira.Doer, process wiring.Environment, settings config.Jira,
-) (credentialLine, error) {
-	if !settings.Configured() {
-		return credentialUnchecked("jira", "not configured — the forge's issues are the tracker")
-	}
-
-	settings, source, err := process.JiraCredential(ctx, settings)
-	if err != nil {
-		return fromSource(source)(credentialMissing("jira", err.Error()))
-	}
-
-	settings.Headers, err = process.HeadersSent(ctx, settings)
-	if err != nil {
-		return fromSource(source)(credentialMissing("jira", err.Error()))
-	}
-
-	client := jira.New(doer, settings)
-
-	user, err := client.Myself(ctx)
-	if err != nil {
-		return fromSource(source)(credentialFailed("jira", fmt.Sprintf("%v (token from %s)", err, source), err))
-	}
-
-	return fromSource(source)(credentialLine{
-		Service: "jira", Detail: fmt.Sprintf("authenticates as %s (token from %s)", setup.Identify(user), source),
-	}, nil)
-}
-
-// fromSource is a check's line and outcome with the line naming source, as
-// doctor --json spells it, as the place its token came from.
-func fromSource(source credentials.Origin) func(credentialLine, error) (credentialLine, error) {
-	return func(line credentialLine, err error) (credentialLine, error) {
-		line.Source = source.Source.Spelled()
-
-		return line, err
-	}
 }

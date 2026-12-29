@@ -53,6 +53,14 @@ func jiraAccepting(t *testing.T, accepted *atomic.Bool) string {
 func jiraCLIHome(t *testing.T, jiraURL, server string) string {
 	t.Helper()
 
+	return jiraCLIHomeSending(t, jiraURL, server, "bearer")
+}
+
+// jiraCLIHomeSending is jiraCLIHome with jira-cli sending its token by
+// authType.
+func jiraCLIHomeSending(t *testing.T, jiraURL, server, authType string) string {
+	t.Helper()
+
 	home := t.TempDir()
 	clitest.WriteFile(t, home, `{"jira": {"base_url": "`+jiraURL+`"}, `+clitest.SlackWebhook+`}`)
 
@@ -64,7 +72,7 @@ func jiraCLIHome(t *testing.T, jiraURL, server string) string {
 	}
 
 	err = os.WriteFile(filepath.Join(dir, ".config.yml"),
-		[]byte("server: "+server+"\nlogin: jdoe\nauth_type: bearer\n"), 0o600)
+		[]byte("server: "+server+"\nlogin: jdoe\nauth_type: "+authType+"\n"), 0o600)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,6 +174,68 @@ func TestDoctorOnlineWithNoKeychainAsksJiraWithJiraCLIsVariable(t *testing.T) {
 
 	if shownAnywhere(t, printed, state) {
 		t.Errorf("jira-cli's token was shown or kept:\n%s", printed.Stdout+printed.Stderr)
+	}
+}
+
+func TestDoctorOnlineFindsNothingMissingWhereJiraCLIsTokenIsSent(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	var accepted atomic.Bool
+
+	jiraURL := jiraAccepting(t, &accepted)
+	home := jiraCLIHome(t, jiraURL, jiraURL)
+	clitest.SetVariable(t, "JIRA_API_TOKEN", jiraCLIToken)
+
+	// Act
+	printed, err := clitest.RunStreamsAt(t, clitest.Place{Dir: home, Home: home},
+		clitest.UnusedPrompt(t), "doctor", "--online")
+
+	// Assert
+	if jira := fieldValue(printed.Stdout, "Jira"); err != nil || !accepted.Load() || jira != jiraURL+" (bearer token)" ||
+		strings.Contains(printed.Stdout, "jira.token") {
+		t.Errorf("doctor --online = %v, Jira %q, accepted %t; want jira-cli's Bearer token, nothing missing:\n%s",
+			err, jira, accepted.Load(), printed.Stdout)
+	}
+}
+
+func TestDoctorWithNoKeychainFindsNothingMissingWhereJiraCLIsTokenWouldBeSent(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	jiraURL := clitest.WorkingJira(t)
+	home := jiraCLIHomeSending(t, jiraURL, jiraURL, "basic")
+	clitest.SetVariable(t, "JIRA_API_TOKEN", jiraCLIToken)
+
+	// Act
+	printed, err := clitest.RunStreamsAt(t, clitest.Place{Dir: home, Home: home}, clitest.UnusedPrompt(t), "doctor")
+
+	// Assert
+	if jira := fieldValue(printed.Stdout, "Jira"); err != nil || !strings.HasSuffix(jira, " (basic auth)") ||
+		strings.Contains(printed.Stdout, "jira.token") {
+		t.Errorf("doctor = %v, Jira %q; want jira-cli's token by HTTP Basic, nothing missing:\n%s", err, jira, printed.Stdout)
+	}
+
+	if shownAnywhere(t, printed) {
+		t.Errorf("jira-cli's token was shown:\n%s", printed.Stdout+printed.Stderr)
+	}
+}
+
+func TestDoctorJSONOnlineNamesTheSignInJiraCLIsKeyringItemIsSentBy(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	jiraURL := clitest.WorkingJira(t)
+	home := jiraCLIHomeSending(t, jiraURL, jiraURL, "basic")
+	where := clitest.Place{Dir: home, Home: home, Keychain: keyringKeepingJiraCLIs()}
+
+	// Act
+	printed, _ := clitest.RunStreamsAt(t, where, clitest.UnusedPrompt(t), "doctor", "--json", "--online")
+
+	// Assert
+	configuration, _ := decodeReport(t, printed.Stdout)["configuration"].(map[string]any)
+	if mode := configuration["jira_auth_mode"]; mode != "basic auth" {
+		t.Errorf("jira_auth_mode = %v, want basic auth, as jira-cli's token is sent:\n%s", mode, printed.Stdout)
 	}
 }
 

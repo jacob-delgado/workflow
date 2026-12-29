@@ -119,7 +119,7 @@ func runDoctorCommand(cmd *cobra.Command, prompt cmdkit.Prompt, online, asJSON b
 	run.loadErr = run.load(cmd.Context())
 
 	report := func(out cmdkit.Output, live console.Wait) error {
-		run.live = live
+		run.live, run.jira = live, lookUpJira(cmd.Context(), run)
 		if asJSON {
 			return runDoctorJSON(cmd.Context(), out.Artifact, run)
 		}
@@ -153,6 +153,8 @@ type doctorRun struct {
 	ignored   credentials.Ignored
 	onlookers credentials.Onlookers
 	online    bool
+	// jira is Jira's token as every command finds it, where doctor looked.
+	jira jiraLookup
 	// dryRun holds back a refresh of the Slack user token, which writes.
 	dryRun bool
 	log    *wiring.RequestLog
@@ -353,14 +355,14 @@ func reportConfiguration(out io.Writer, run doctorRun, remote string) error {
 	field(out, "Configuration", cfg.Layers().String())
 	field(out, "Tracker", trackerLabel(cfg, remote))
 	field(out, "Jira", fmt.Sprintf("%s (%s)",
-		config.DisplayURL(cfg.Jira.BaseURL), cfg.Jira.AuthModeUnder(run.store)))
+		config.DisplayURL(cfg.Jira.BaseURL), run.jira.authMode(cfg.Jira, run.store)))
 	// The target, never the credential: a webhook URL is itself the secret, and
 	// this output is what the bug report template invites people to paste.
 	field(out, cfg.Messaging.Service(), fmt.Sprintf("%s (%s)", cfg.Messaging.Target(), cfg.Messaging.Mode()))
 	reportKept(out, run)
 	reportOnlookers(out, run)
 
-	review := reviewConfiguration(cfg, run.store)
+	review := reviewConfiguration(cfg, run.store, run.jira)
 	reportSharedMode(out, review.sharedPath, review)
 	reportRequirements(out, cfg.Path, review)
 
