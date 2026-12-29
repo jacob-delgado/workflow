@@ -4,6 +4,7 @@
 package tui
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"strings"
@@ -14,6 +15,7 @@ import (
 	"charm.land/lipgloss/v2"
 
 	"github.com/jacob-delgado/workflow/internal/config"
+	"github.com/jacob-delgado/workflow/internal/seams"
 	"github.com/jacob-delgado/workflow/internal/setup"
 	"github.com/jacob-delgado/workflow/internal/tui/layout"
 	"github.com/jacob-delgado/workflow/internal/tui/send"
@@ -28,8 +30,9 @@ const setupWidth = 76
 
 // setupForm is the first run's form, a dialog of Huh forms: where the file
 // goes, Jira's address and token; the check with Jira, and what to do if it
-// did not pass; where the token is kept and a messaging webhook; then a last
-// look, the file written, and workflow reopened with it.
+// did not pass; Confluence's address and token, checked as Jira's are; a
+// messaging webhook; then a last look, the file written, and workflow
+// reopened with it.
 type setupForm struct {
 	// opened is the round the form opened in, which each form it asks and
 	// its write carry back, so they land in no form opened after.
@@ -42,9 +45,13 @@ type setupForm struct {
 	form  *huh.Form
 	first huh.Field
 	bound *setupAnswers
-	// who is whom the token authenticates as, once the check passed, and
-	// checkErr is why it did not pass.
+	// checking is the service whose token is checked now, or was last;
+	// who and wikiWho are whom Jira's and Confluence's tokens authenticate
+	// as, once their checks passed, and checkErr is why the last did not
+	// pass.
+	checking checkedService
 	who      string
+	wikiWho  string
 	checkErr error
 	// promptsErr is why the prompts asking the form now stopped, said until
 	// another form asks or the last look opens; send is the file's write,
@@ -118,24 +125,41 @@ func (f setupForm) answeredRows(kit renderKit) []string {
 	}
 
 	answers := f.bound.answers()
-	rows := []string{
-		answeredRow(kit, "File", f.shown[f.bound.place]),
-		answeredRow(kit, "Jira", orSkipped(answers.Jira.BaseURL)),
-	}
+	rows := append([]string{answeredRow(kit, "File", f.shown[f.bound.place])},
+		serviceRows(kit, "Jira", answers.Jira.BaseURL, f.who)...)
 
-	if f.who != "" {
-		rows = append(rows, answeredRow(kit, "", kit.marks.done+" authenticates as "+f.who))
+	if f.answeredConfluence() {
+		rows = append(rows, serviceRows(kit, "Confluence", answers.Confluence.BaseURL, f.wikiWho)...)
 	}
 
 	if f.stage != stageWrite {
 		return rows
 	}
 
-	if !f.bound.jiraLeftOut() {
+	if !f.bound.jiraLeftOut() || !f.bound.confluenceLeftOut() {
 		rows = append(rows, answeredRow(kit, "Token", f.tokenKept()))
 	}
 
 	return append(rows, answeredRow(kit, "Slack", orSkipped(webhookShown(answers.Webhook))))
+}
+
+// answeredConfluence reports Confluence's questions answered: its check
+// under way or failed, or a question after it asked.
+func (f setupForm) answeredConfluence() bool {
+	checked := f.checking == checkingConfluence && (f.stage == stageChecking || f.stage == stageFailed)
+
+	return checked || f.stage == stageRest || f.stage == stageWrite
+}
+
+// serviceRows are a service's answered address, and whom its token
+// authenticates as, once its check passed.
+func serviceRows(kit renderKit, label, address, who string) []string {
+	rows := []string{answeredRow(kit, label, orSkipped(address))}
+	if who != "" {
+		rows = append(rows, answeredRow(kit, "", kit.marks.done+" authenticates as "+who))
+	}
+
+	return rows
 }
 
 // tokenKept says where the token will be kept: in the file where there is
@@ -158,9 +182,10 @@ func webhookShown(webhook config.Secret) string {
 	return "a webhook"
 }
 
-// answeredRow is one answered question: its label, faint, and the answer.
+// answeredRow is one answered question: its label, faint, as wide as the
+// widest, Confluence's, and the answer.
 func answeredRow(kit renderKit, label, value string) string {
-	return kit.styles.label.Render(fmt.Sprintf("%-7s", label)) + value
+	return kit.styles.label.Render(fmt.Sprintf("%-11s", label)) + value
 }
 
 // orSkipped is an answer, or that it was skipped.
@@ -198,7 +223,7 @@ func (f setupForm) asked(kit renderKit) []string {
 // stopped.
 func (f setupForm) outcome(kit renderKit, width int) []string {
 	if f.stage == stageChecking {
-		return []string{"", kit.turned + " checking the token with Jira" + kit.marks.ellipsis}
+		return []string{"", kit.turned + " checking the token with " + f.checking.String() + kit.marks.ellipsis}
 	}
 
 	if f.promptsErr != nil {
@@ -212,7 +237,7 @@ func (f setupForm) outcome(kit renderKit, width int) []string {
 	return nil
 }
 
-// waits reports the check with Jira under way, whose mark turns as it waits.
+// waits reports a token's check under way, whose mark turns as it waits.
 func (f setupForm) waits() bool {
 	return f.stage == stageChecking
 }
@@ -299,21 +324,45 @@ func (f setupForm) withSend(state send.State) setupForm {
 	return f
 }
 
-// check asks Jira who the token is, off the update loop, its mark turning as
-// it waits.
-func (f setupForm) check(m Model) (Model, tea.Cmd) {
-	f.stage, f.checkErr = stageChecking, nil
+// check asks service who the token typed for it is, off the update loop, its
+// mark turning as it waits.
+func (f setupForm) check(m Model, service checkedService) (Model, tea.Cmd) {
+	f.stage, f.checkErr, f.checking = stageChecking, nil, service
 	m.overlay = f
-	ctx, check, settings := m.session, m.deps.Settings.Setup.Check, f.bound.answers().Jira
+	ctx, seam, answers := m.session, m.deps.Settings.Setup, f.bound.answers()
 
 	return m, func() tea.Msg {
-		who, err := check(ctx, settings)
+		who, err := checkAnswered(ctx, seam, answers, service)
 
 		return setupChecked{who: who, err: err}
 	}
 }
 
-// setupChecked is whom the token authenticates as, or why Jira did not say.
+// checkAnswered asks service through seam, under ctx, who the token answered
+// for it authenticates as.
+func checkAnswered(
+	ctx context.Context, seam seams.Setup, answers setup.Answers, service checkedService,
+) (string, error) {
+	if service == checkingConfluence {
+		return seam.CheckConfluence(ctx, answers.Confluence)
+	}
+
+	return seam.Check(ctx, answers.Jira)
+}
+
+// withWho is the form knowing whom service's token authenticates as.
+func (f setupForm) withWho(service checkedService, who string) setupForm {
+	if service == checkingConfluence {
+		f.wikiWho = who
+	} else {
+		f.who = who
+	}
+
+	return f
+}
+
+// setupChecked is whom the token authenticates as, or why the service did
+// not say.
 type setupChecked struct {
 	who string
 	err error
@@ -335,9 +384,7 @@ func (msg setupChecked) apply(m Model) (Model, tea.Cmd) {
 		return form.asking(m, stageFailed, 0, form.failedGroups()...)
 	}
 
-	form.who = msg.who
-
-	return form.asking(m, stageRest, 0, form.restGroups()...)
+	return form.withWho(form.checking, msg.who).past(m, form.checking)
 }
 
 // write writes the file, off the update loop, or under a dry run says it

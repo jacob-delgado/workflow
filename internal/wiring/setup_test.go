@@ -59,6 +59,34 @@ func TestSetupChecksTheTokenWithoutLoggingIt(t *testing.T) {
 	}
 }
 
+func TestSetupChecksTheConfluenceTokenWithoutLoggingIt(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	var logged bytes.Buffer
+
+	confluence := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+		writer.Header().Set("Content-Type", "application/json")
+		_, _ = writer.Write([]byte(`{"type":"known","username":"ana","displayName":"Ana Example"}`))
+	}))
+	t.Cleanup(confluence.Close)
+
+	where := setup.Where{WorkDir: t.TempDir(), HomeDir: t.TempDir()}
+	deps := processEnvironment().SetupDeps(where, wiring.NewRequestLog(&logged, nil), config.CredentialStoreFiles, nil)
+
+	// Act
+	who, err := deps.CheckConfluence(t.Context(), config.Confluence{BaseURL: confluence.URL, Token: setupToken})
+
+	// Assert
+	if err != nil || who != "Ana Example (ana)" {
+		t.Fatalf("CheckConfluence = %q, %v; want Ana", who, err)
+	}
+
+	if !strings.Contains(logged.String(), "/rest/api/user/current") || strings.Contains(logged.String(), setupToken) {
+		t.Errorf("the request log = %q, want the check outlined without the token", logged.String())
+	}
+}
+
 func TestSetupWritesTheFileWithTheTokenInTheKeychainWhereThereIsOne(t *testing.T) {
 	t.Parallel()
 
