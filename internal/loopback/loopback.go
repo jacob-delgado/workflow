@@ -257,6 +257,13 @@ func (r *Receiver) local(host string) bool {
 func redirected(conn *net.TCPConn, query url.Values, judge func(url.Values) error) (url.Values, bool, error) {
 	err := judge(query)
 	if err != nil {
+		// Every refusal ends the wait, one carrying another login's state
+		// too, rather than waiting past it: the person sees at once why the
+		// browser that came back did not log in, as from a tab an earlier
+		// login left open, instead of waiting out the bound for a redirect
+		// that will not come. Any page the browser visits meanwhile can send
+		// it here with a state of its own and so end a login, but only that:
+		// nothing is exchanged, and the next login proves itself afresh.
 		answer(conn, http.StatusBadRequest, failedPage, "")
 
 		return nil, true, err
