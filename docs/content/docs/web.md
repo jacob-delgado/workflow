@@ -925,28 +925,31 @@ a save never writes your edits over a file they were not made for.
 #### Setting up
 
 With no `.workflow.json` where the server works, Settings asks what
-`workflow config init` asks, but Confluence's address and token, which it takes
-once the file is written, instead of showing a form of defaults. First,
+`workflow config init` asks instead of showing a form of defaults. First,
 where the file goes: the repository, where it applies across it, or your home
 directory, where it applies everywhere. Then Jira's address and your personal
 access token, typed into a field that shows nothing of it, whose hint says
 where it goes: with a keychain there (macOS, or Linux with a Secret Service),
 to the keychain item for Jira's address, the file holding none; with none, to
-the file, readable only by you. There is no choice to make. Last, a
+the file, readable only by you. There is no choice to make. Then
+Confluence's address and token, its token going where Jira's does, to the
+keychain item for Confluence's address where there is a keychain. Last, a
 Slack incoming webhook, saved unchecked — with a keychain there, to its item
 `workflow-webhook slack`, the file naming it (`messaging.webhook`); with none,
 to the file — and blank posts with your Slack user token after `workflow slack
 login`. A blank address or webhook leaves that part out.
 
-**Write ~/src/api/.workflow.json** — named for the file chosen — checks the
-token with Jira first, saying *Checking with Jira…*. A check that does not
-pass says why, beside the button, and writes nothing; **Write it anyway** keeps
-the address and token unchecked — except an address that is not an https
+**Write ~/src/api/.workflow.json** — named for the file chosen — checks each
+token with its service first, saying *Checking with Jira and Confluence…*, or
+the one asked. A check that does not pass says why and which, beside the
+button, and writes nothing; **Write it anyway** keeps the addresses and tokens
+unchecked — except an address that is not an https
 address, or http to this machine, or that carries a username and password,
 which is never kept. Once written, the server works with the file as it does
 after a switch: the event stream reconnects, every section is read
 again, and Settings shows the file with what was written said above it —
-whom Jira knows the token as, that the keychain keeps it, and, for a file in a
+whom Jira and Confluence know each token as, that the keychain keeps them,
+and, for a file in a
 repository git does not ignore, to add it to `.gitignore`. A server that could
 not take the file up at once takes it up as Settings reads it again, or, when
 it still cannot, says so and to restart `workflow --web`. So does a file made

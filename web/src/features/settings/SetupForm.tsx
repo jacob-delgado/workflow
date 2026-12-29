@@ -26,12 +26,19 @@ const placeWords: Record<SetupPlaceName, string> = {
 // SetupValues are the setup form's answers.
 type SetupValues = Omit<SetupRequest, 'keep_unchecked'>
 
-// Where the token goes, by where credentials are kept here: no choice is
-// offered, since the keychain keeps it wherever there is one.
-const tokenKeptWords: Record<CredentialStore, string> = {
-  keychain: "Kept in your keychain, for Jira's address; the file holds none.",
-  secret_service: "Kept in your keyring, for Jira's address; the file holds none.",
-  files: 'Kept in the file, readable only by you: there is no keychain here.',
+// The services whose address and token setup asks for and checks.
+type Service = 'Jira' | 'Confluence'
+
+// Where service's token goes, by where credentials are kept here: no choice
+// is offered, since the keychain keeps it wherever there is one.
+function tokenKeptWords(store: CredentialStore, service: Service): string {
+  const kept: Record<CredentialStore, string> = {
+    keychain: `Kept in your keychain, for ${service}'s address; the file holds none.`,
+    secret_service: `Kept in your keyring, for ${service}'s address; the file holds none.`,
+    files: 'Kept in the file, readable only by you: there is no keychain here.',
+  }
+
+  return kept[store]
 }
 
 // SetupArea is Settings where no configuration file applies: the questions
@@ -60,10 +67,10 @@ export function SetupArea({ onWritten }: { onWritten: (result: SetupResult) => v
   return <SetupForm offer={query.data} onWritten={onWritten} />
 }
 
-// SetupForm asks where the file goes, then Jira's address and token, checked
-// with Jira before anything is written and kept in the keychain where there
-// is one, and a Slack webhook; then writes the file, which the server works
-// with from then on.
+// SetupForm asks where the file goes, then Jira's address and token, and
+// Confluence's, each checked with its service before anything is written and
+// kept in the keychain where there is one, and a Slack webhook; then writes
+// the file, which the server works with from then on.
 function SetupForm({
   offer,
   onWritten,
@@ -77,12 +84,14 @@ function SetupForm({
       place: offer.places[0]?.place ?? 'repository',
       jira_base_url: '',
       jira_token: '',
+      confluence_base_url: '',
+      confluence_token: '',
       webhook_url: '',
     },
   })
   const answers = useWatch({ control })
   const setUp = useSetUp()
-  // The answers Jira's check refused, which Write it anyway writes unchecked:
+  // The answers a check refused, which Write it anyway writes unchecked:
   // from a write the check refused until a write is refused for another
   // reason. It is offered only while the form still holds them, since an
   // answer changed since was never checked, and the refusal goes with the
@@ -125,7 +134,14 @@ function SetupForm({
         className="flex flex-col gap-section"
       >
         <PlaceChoice places={offer.places} register={register} />
-        <JiraQuestions register={register} kept={tokenKeptWords[offer.credential_store]} />
+        {serviceQuestions.map((asked) => (
+          <ServiceQuestions
+            key={asked.service}
+            asked={asked}
+            register={register}
+            store={offer.credential_store}
+          />
+        ))}
         <SlackQuestion register={register} />
         <SetupWrite
           places={offer.places}
@@ -173,23 +189,61 @@ function PlaceChoice({ places, register }: { places: SetupPlace[]; register: Reg
   )
 }
 
-// JiraQuestions ask for Jira's address and token, saying where the token is
-// kept.
-function JiraQuestions({ register, kept }: { register: Register; kept: string }) {
+// ServiceQuestion is what the form asks of a service: the fields its address
+// and token go in, an address it could be, and what leaving it out leaves.
+interface ServiceQuestion {
+  service: Service
+  address: 'jira_base_url' | 'confluence_base_url'
+  token: 'jira_token' | 'confluence_token'
+  example: string
+  leftOut: string
+}
+
+// The services asked about, in the order config init asks.
+const serviceQuestions: ServiceQuestion[] = [
+  {
+    service: 'Jira',
+    address: 'jira_base_url',
+    token: 'jira_token',
+    example: 'https://jira.example.com',
+    leftOut: "the forge's issues are the tracker then",
+  },
+  {
+    service: 'Confluence',
+    address: 'confluence_base_url',
+    token: 'confluence_token',
+    example: 'https://wiki.example.com',
+    leftOut: 'workflow reads no pages then',
+  },
+]
+
+// ServiceQuestions ask for a service's address and token, saying where the
+// token is kept.
+function ServiceQuestions({
+  asked,
+  register,
+  store,
+}: {
+  asked: ServiceQuestion
+  register: Register
+  store: CredentialStore
+}) {
+  const { service } = asked
+
   return (
     <fieldset className="flex flex-col gap-group">
-      <legend className="mb-group text-base font-semibold">Jira</legend>
+      <legend className="mb-group text-base font-semibold">{service}</legend>
       <LabeledInput
         label="Address"
-        hint="Such as https://jira.example.com. Blank leaves Jira out; the forge's issues are the tracker then."
+        hint={`Such as ${asked.example}. Blank leaves ${service} out; ${asked.leftOut}.`}
       >
         {(id, hintId) => (
-          <Input id={id} type="url" aria-describedby={hintId} {...register('jira_base_url')} />
+          <Input id={id} type="url" aria-describedby={hintId} {...register(asked.address)} />
         )}
       </LabeledInput>
       <LabeledInput
         label="Personal access token"
-        hint={`Checked with Jira before anything is written. ${kept}`}
+        hint={`Checked with ${service} before anything is written. ${tokenKeptWords(store, service)}`}
       >
         {(id, hintId) => (
           <Input
@@ -197,7 +251,7 @@ function JiraQuestions({ register, kept }: { register: Register; kept: string })
             type="password"
             autoComplete="off"
             aria-describedby={hintId}
-            {...register('jira_token')}
+            {...register(asked.token)}
           />
         )}
       </LabeledInput>
@@ -241,7 +295,10 @@ interface SetupWriteProps {
 // --dry-run, that it is held back.
 function SetupWrite({ places, control, state, error, anyway, onKeepAnyway }: SetupWriteProps) {
   const dryRun = useHealthStore((health) => health.health?.dry_run === true)
-  const [place, address] = useWatch({ control, name: ['place', 'jira_base_url'] })
+  const [place, jira, confluence] = useWatch({
+    control,
+    name: ['place', 'jira_base_url', 'confluence_base_url'],
+  })
   const chosen = places.find((each) => each.place === place)
 
   if (dryRun) {
@@ -255,7 +312,7 @@ function SetupWrite({ places, control, state, error, anyway, onKeepAnyway }: Set
   return (
     <WriteControls
       act={`Write ${chosen?.shown ?? '.workflow.json'}`}
-      busy={busyWords(state, address.trim() !== '')}
+      busy={busyWords(state, checked({ Jira: jira, Confluence: confluence }))}
       error={error}
       offersAnyway={anyway}
       onKeepAnyway={onKeepAnyway}
@@ -263,14 +320,21 @@ function SetupWrite({ places, control, state, error, anyway, onKeepAnyway }: Set
   )
 }
 
-// busyWords is what the write says while it runs: that Jira is being asked,
-// when it is, or that the file is being written; null while it is not running.
-function busyWords(state: AsyncState, checking: boolean): string | null {
+// checked are the services the write checks a token with: each whose address
+// is given.
+function checked(addresses: Record<Service, string>): Service[] {
+  return (Object.keys(addresses) as Service[]).filter((service) => addresses[service].trim() !== '')
+}
+
+// busyWords is what the write says while it runs: which services are being
+// asked, when any is, or that the file is being written; null while it is not
+// running.
+function busyWords(state: AsyncState, checking: Service[]): string | null {
   if (state !== 'running') {
     return null
   }
 
-  return checking ? 'Checking with Jira…' : 'Writing…'
+  return checking.length > 0 ? `Checking with ${checking.join(' and ')}…` : 'Writing…'
 }
 
 interface WriteControlsProps {
@@ -281,8 +345,8 @@ interface WriteControlsProps {
   onKeepAnyway: () => void
 }
 
-// WriteControls are the write, what stopped the last one, and, when Jira's
-// check is what stopped it, writing it anyway.
+// WriteControls are the write, what stopped the last one, and, when a
+// service's check is what stopped it, writing it anyway.
 function WriteControls({ act, busy, error, offersAnyway, onKeepAnyway }: WriteControlsProps) {
   return (
     <div className="flex flex-col items-start gap-item">

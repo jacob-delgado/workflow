@@ -30,6 +30,7 @@ const written: SetupResult = {
   path: '/home/ana/src/api/.workflow.json',
   shown: '~/src/api/.workflow.json',
   jira_user: 'Fred F. User (fred)',
+  confluence_user: '',
   keychain: true,
   not_ignored: false,
   reopened: true,
@@ -71,13 +72,30 @@ function firstRun(answer: (request: SetupRequest) => Response, offered = offer):
   return sent
 }
 
+// addressField and tokenField are the setup form's address and token fields
+// for service, Jira or Confluence.
+async function addressField(service: string): Promise<HTMLElement> {
+  const asked = await screen.findByRole('group', { name: service })
+
+  return within(asked).getByRole('textbox', { name: 'Address' })
+}
+
+async function tokenField(service: string): Promise<HTMLElement> {
+  const asked = await screen.findByRole('group', { name: service })
+
+  return within(asked).getByLabelText('Personal access token')
+}
+
 // answerJira fills Jira's address and token.
 async function answerJira(user: ReturnType<typeof userEvent.setup>) {
-  await user.type(
-    await screen.findByRole('textbox', { name: 'Address' }),
-    'https://jira.example.com',
-  )
-  await user.type(screen.getByLabelText('Personal access token'), 'typed-token')
+  await user.type(await addressField('Jira'), 'https://jira.example.com')
+  await user.type(await tokenField('Jira'), 'typed-token')
+}
+
+// answerConfluence fills Confluence's address and token.
+async function answerConfluence(user: ReturnType<typeof userEvent.setup>) {
+  await user.type(await addressField('Confluence'), 'https://wiki.example.com')
+  await user.type(await tokenField('Confluence'), 'typed-wiki-token')
 }
 
 test('with no file, Settings asks where one goes and what config init asks', async () => {
@@ -93,8 +111,10 @@ test('with no file, Settings asks where one goes and what config init asks', asy
   expect(
     within(where).getByRole('radio', { name: /~\/src\/api\/\.workflow\.json/ }),
   ).toHaveProperty('checked', true)
-  expect(within(form).getByRole('textbox', { name: 'Address' })).toBeTruthy()
-  expect(within(form).getByLabelText('Personal access token')).toHaveProperty('type', 'password')
+  for (const service of ['Jira', 'Confluence']) {
+    expect(await addressField(service)).toBeTruthy()
+    expect(await tokenField(service)).toHaveProperty('type', 'password')
+  }
   expect(within(form).queryByRole('checkbox')).toBeNull()
   expect(within(form).getByLabelText('Incoming webhook URL')).toHaveProperty('type', 'password')
   expect(screen.queryByRole('textbox', { name: 'Base URL' })).toBeNull()
@@ -139,10 +159,58 @@ test('setting up sends the answers, says what it wrote, and opens the file in Se
       place: 'home',
       jira_base_url: 'https://jira.example.com',
       jira_token: 'typed-token',
+      confluence_base_url: '',
+      confluence_token: '',
       webhook_url: '',
       keep_unchecked: false,
     },
   ])
+})
+
+test("Confluence's address and token are checked with the rest, and whom it knows is said", async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const sent = firstRun(() => Response.json({ ...written, confluence_user: 'Ana Example (ana)' }))
+  renderWithClient(<SettingsPanel />)
+  await answerConfluence(user)
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Write ~/src/api/.workflow.json' }))
+
+  // Assert
+  expect(
+    await screen.findByText(/Confluence knows the token as Ana Example \(ana\)\./),
+  ).toBeTruthy()
+  expect(
+    sent.map(({ confluence_base_url, confluence_token }) => [
+      confluence_base_url,
+      confluence_token,
+    ]),
+  ).toEqual([['https://wiki.example.com', 'typed-wiki-token']])
+})
+
+test('the write says it checks with Confluence while Confluence alone is asked', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  let answer: (response: Response) => void = () => undefined
+  fakeApi({
+    '/api/config': noFile,
+    '/api/config/setup': (_at: URL, asked: Request) =>
+      asked.method === 'GET'
+        ? offer
+        : new Promise<Response>((resolve) => {
+            answer = resolve
+          }),
+  })
+  renderWithClient(<SettingsPanel />)
+  await answerConfluence(user)
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Write ~/src/api/.workflow.json' }))
+
+  // Assert
+  expect(await screen.findByRole('button', { name: 'Checking with Confluence…' })).toBeTruthy()
+  answer(Response.json(written))
 })
 
 test('a file the setup could not take up, which the read takes up, asks for no restart', async () => {
@@ -170,9 +238,11 @@ test('the token is said to be kept in the keychain where there is one, offering 
   renderWithClient(<SettingsPanel />)
 
   // Assert
-  const token = await screen.findByLabelText('Personal access token')
-  const said = document.getElementById(token.getAttribute('aria-describedby') ?? '')?.textContent
-  expect(said).toContain("Kept in your keychain, for Jira's address")
+  for (const service of ['Jira', 'Confluence']) {
+    const token = await tokenField(service)
+    const said = document.getElementById(token.getAttribute('aria-describedby') ?? '')?.textContent
+    expect(said).toContain(`Kept in your keychain, for ${service}'s address`)
+  }
   expect(screen.queryByRole('checkbox', { name: /keychain/ })).toBeNull()
 })
 
@@ -187,7 +257,7 @@ test('the token is said to be kept in the file where there is no keychain', asyn
   renderWithClient(<SettingsPanel />)
 
   // Assert
-  const token = await screen.findByLabelText('Personal access token')
+  const token = await tokenField('Confluence')
   const said = document.getElementById(token.getAttribute('aria-describedby') ?? '')?.textContent
   expect(said).toContain('Kept in the file')
 })
@@ -268,7 +338,7 @@ test('an answer changed after the check is not offered to be written anyway', as
   await screen.findByRole('button', { name: 'Write it anyway' })
 
   // Act
-  await user.type(screen.getByLabelText('Personal access token'), '-fixed')
+  await user.type(await tokenField('Jira'), '-fixed')
 
   // Assert
   // The refusal was of answers the form no longer holds, and its offer to
