@@ -14,6 +14,9 @@
 // makes what an operation does names the operation's write. A write named
 // nowhere reads as Credential, so a write added without a tier is refused
 // rather than allowed.
+//
+// Bounds say, beside how far, where an agent's write to an issue may land:
+// the Jira projects and forge issues its owner gave it.
 package tier
 
 import (

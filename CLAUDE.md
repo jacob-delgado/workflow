@@ -47,7 +47,7 @@ internal/jiracli/     jira-cli's configuration, whether its server is Jira's, an
 internal/credentials/ where each credential is read from, which sources a keychain ignores, and who else sees one
 internal/setup/       the first run: where the file goes, the Jira check, the token kept where credentials are
 internal/seams/       the seams every surface shares, over domain and loop types
-internal/tier/        how far each write reaches, and the most an agent can be granted
+internal/tier/        how far each write reaches, the most an agent can be granted, and where its writes may land
 internal/wiring/      connects every surface's seams to the real clients
 internal/loop/        the loop composed once for every surface, over their seams
 internal/approval/    a write an agent parked, once approved: decided once, run as it was shown, in its own repository
