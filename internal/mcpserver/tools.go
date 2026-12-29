@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"strconv"
 	"strings"
 
 	"github.com/google/jsonschema-go/jsonschema"
@@ -237,7 +238,17 @@ func told(spec toolSpec, err error) error {
 	fault, _ := report.Classify(err, report.SharedFaults().All())
 
 	return fmt.Errorf("%w: %s: %s", errToolFailed, fault.Code,
-		quoted("workflow's words, which may quote the tracker or the forge", detailOf(spec, fault)))
+		quoted("workflow's words, which may quote the tracker or the forge", withWait(detailOf(spec, fault), fault)))
+}
+
+// withWait is detail, followed by how long fault's service asked to be
+// left before it is asked again, where it said.
+func withWait(detail string, fault report.Fault) string {
+	if fault.RetryAfter == nil {
+		return detail
+	}
+
+	return detail + "; retry after " + strconv.Itoa(*fault.RetryAfter) + " seconds"
 }
 
 // mayHaveLanded is what a write that failed without an answer saying it did

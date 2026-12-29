@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jacob-delgado/workflow/internal/forge"
 	"github.com/jacob-delgado/workflow/internal/httpx"
@@ -118,5 +119,21 @@ func TestAReadThatTimedOutIsToldToTryAgain(t *testing.T) {
 	// Assert
 	if told := failure(result); !strings.Contains(told, "try again") || strings.Contains(told, "may have landed") {
 		t.Errorf("issue_read that timed out: %q, want it told to try again, nothing said to have landed", told)
+	}
+}
+
+func TestARateLimitedCallIsToldHowLongToWait(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	session := commentFailing(t, fmt.Errorf("commenting: %w", &httpx.RateLimitError{Wait: 30 * time.Second}))
+
+	// Act
+	result := call(t, session, toolComment, map[string]any{keyArg: string(issueKey), textArg: onIt})
+
+	// Assert
+	if told := failure(result); !strings.Contains(told, "rate_limited") ||
+		!strings.Contains(told, "retry after 30 seconds") {
+		t.Errorf("issue_comment rate limited: %q, want rate_limited and to retry after 30 seconds", told)
 	}
 }

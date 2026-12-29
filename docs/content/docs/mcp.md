@@ -190,7 +190,9 @@ as letters: Unicode's tag characters, the zero-width characters no prose
 needs, and runs of joiners or variation selectors. A failure is told in
 workflow's own words, which name no host and carry no credential. A write
 that timed out, was cut off or failed in a way workflow names no class for
-may have landed, so it is told to read it back before trying it again. Where one
+may have landed, so it is told to read it back before trying it again, and
+a service limiting requests that says how long to wait has the agent told
+to retry after that many seconds. Where one
 has to quote what others wrote, so the agent can act on it — Jira's reason
 for a JQL query it refused, Confluence's for a CQL query, the statuses an issue offers, git's account of a
 push it refused, a forge's reason for turning the token down — the quote is
