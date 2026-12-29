@@ -256,7 +256,7 @@ func TestAReadOnlyStoreReadsTheWritesRecorded(t *testing.T) {
 func TestEveryAuditMethodReportsADirectoryItCannotCreate(t *testing.T) {
 	t.Parallel()
 
-	for name, call := range map[string]storeCall{"RecordWrite": recordWrite, "WritesSince": writesSince} {
+	for name, call := range auditCalls() {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
@@ -284,7 +284,7 @@ func TestEveryAuditMethodReportsADirectoryItCannotCreate(t *testing.T) {
 func TestAnAuditFileThatIsNotADatabaseIsReported(t *testing.T) {
 	t.Parallel()
 
-	for name, call := range map[string]storeCall{"RecordWrite": recordWrite, "WritesSince": writesSince} {
+	for name, call := range auditCalls() {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
@@ -304,6 +304,14 @@ func TestAnAuditFileThatIsNotADatabaseIsReported(t *testing.T) {
 				t.Errorf("%s = %v, read back %v; want the file reported", name, err, readBack)
 			}
 		})
+	}
+}
+
+// auditCalls are every method that opens audit.db, by name.
+func auditCalls() map[string]storeCall {
+	return map[string]storeCall{
+		"RecordWrite": recordWrite, "WritesSince": writesSince, "Park": park, "PendingWrites": pendingWrites,
+		"Parked": parkedWrite, "Decide": decide,
 	}
 }
 

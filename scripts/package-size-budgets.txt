@@ -109,6 +109,18 @@ internal/demo 13
 # merge can name the head it was shown without carrying either further.
 internal/forge 19
 
+# internal/store — the on-disk SQLite files, one file per table family or
+# per file's concern: the connection and its open rule (connect.go, mode.go,
+# dir.go), workflow.db's tables (store.go, announce.go, cache.go), kept.db's
+# (kept.go, owners.go, groups.go, favorites.go), the listing and clean
+# (clean.go) and audit.db's write audit (audit.go). One responsibility (keep
+# workflow's state on disk, one schema rule for all) spelled concern-per-file;
+# 13 is approvals.go, the writes an agent asked for past its grant, parked in
+# audit.db until their owner decides, a table family of its own beside the
+# audit it is part of, which would have carried audit.go past the 500-line
+# target.
+internal/store 13
+
 # internal/gitrepo — reading and changing the repository through git, one file
 # per question asked of it: the branch and its commits (branch.go), starting,
 # switching and finishing one (branching.go, branchonto.go), the remotes
