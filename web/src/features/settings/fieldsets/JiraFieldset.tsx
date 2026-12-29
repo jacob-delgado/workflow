@@ -17,14 +17,15 @@ const tokenHint =
   'A personal access token. One typed here is kept in your keychain for this address where there is one, or in the file where there is none.'
 
 // tokenKept is where the Jira token is read from when the file holds none:
-// the variable over the command, or neither. Where a keychain keeps the
-// token, the configuration read shows none of them.
+// the variable over the command, or, with neither, the keychain, or else
+// jira-cli's token for the same Jira, which the page cannot see. Where a
+// keychain keeps the token, the configuration read shows neither.
 function tokenKept(sources: Pick<JiraConfig, 'token_command' | 'token_env'>): Kept {
   if (sources.token_env) {
     return { from: 'variable', name: sources.token_env }
   }
 
-  return sources.token_command ? { from: 'command' } : { from: 'nowhere' }
+  return sources.token_command ? { from: 'command' } : { from: 'jira sources' }
 }
 
 interface JiraFieldsetProps {

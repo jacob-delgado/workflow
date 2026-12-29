@@ -38,7 +38,11 @@ test.each([
   ],
   ['a variable', { token: '', token_env: 'JIRA_TOKEN' }, 'Read from $JIRA_TOKEN'],
   ['a command', { token: '', token_command: 'pass show jira' }, 'Printed by a command you set'],
-  ['nowhere', { token: '' }, 'Not set'],
+  [
+    'no source of its own',
+    { token: '' },
+    "Not in the file; your keychain keeps it, where there is one, else jira-cli's, where it keeps one for this Jira",
+  ],
 ])('the Jira token kept in %s says so', async (_where, kept, said) => {
   // Arrange
   readsAs({ ...mockConfig, jira: { ...jira, ...kept } })

@@ -180,12 +180,14 @@ export function TextField({
 // variable, or a command; the keychain, where there is one, for a Slack user
 // token's secrets, which workflow keeps there alone; the keychain, or else the
 // environment or the forge's CLI, for the forge token, which the page cannot
-// see; or nowhere.
+// see; the keychain, or else jira-cli's, for a Jira token no variable or
+// command gives; or nowhere.
 export type Kept =
   | { from: 'variable'; name: string }
   | { from: 'command' }
   | { from: 'keychain' }
   | { from: 'forge sources' }
+  | { from: 'jira sources' }
   | { from: 'nowhere' }
 
 // keptWords say where a credential is read from, when the file holds none.
@@ -199,6 +201,8 @@ function keptWords(kept: Kept): string {
       return 'Not in the file; your keychain keeps it, where there is one'
     case 'forge sources':
       return "Not in the file; your keychain keeps it, where there is one, else the environment or the forge's CLI"
+    case 'jira sources':
+      return "Not in the file; your keychain keeps it, where there is one, else jira-cli's, where it keeps one for this Jira"
     case 'nowhere':
       return 'Not set'
   }

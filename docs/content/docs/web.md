@@ -842,7 +842,9 @@ Jira token, where there is no keychain, *Read from $JIRA_TOKEN* (the variable
 `jira.token_env` names) or *Printed by a command you set* — where there is a
 keychain, the token is its item for the Jira address alone, and Settings shows
 no token, variable or command the file holds, which it keeps as the file holds
-them when you save; for Slack's
+them when you save — and with none of these, that your keychain keeps it,
+where there is one, else that [jira-cli's]({{< relref "/docs/configuration#jira-clis-token" >}})
+token for the same Jira is sent, where it keeps one; for Slack's
 refresh token, that your keychain keeps it, where there is
 one; for the forge token, that your keychain keeps it, where there is one,
 else that the environment or the forge's CLI gives it when either has one —
