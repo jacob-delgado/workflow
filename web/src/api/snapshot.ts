@@ -3,7 +3,8 @@ import { create } from 'zustand'
 import { getHealth } from './generated/sdk.gen.ts'
 import { zSeed, zSnapshot } from './generated/zod.gen.ts'
 import type { IssuesPage, Snapshot } from './generated/types.gen.ts'
-import { useSessionStore } from './session.ts'
+import { proveServer } from './proof.ts'
+import { forgetSession, useSessionStore } from './session.ts'
 
 // StreamStatus is how current the snapshot is: connecting before the first
 // frame, live while frames land, reconnecting while the connection is down,
@@ -20,6 +21,16 @@ const unreadable = "the server's last update did not match what this page reads;
 // address was no stream, and the browser does not ask again, so only a reload
 // reaches the server there now.
 const givenUp = 'workflow stopped sending this page updates; reload the page'
+
+// stopped is why the stream is closed once what answers at the page's address
+// could not prove it holds the page's session: the run that made it has
+// stopped, and the page has forgotten it.
+const stopped =
+  'the workflow --web this page was opened from has stopped; open the address it prints when it starts again'
+
+// askAgainAfter is how long the page waits to ask its address again for the
+// proof while nothing answers there.
+const askAgainAfter = 1000
 
 // SeededIssues is a view's issues as the store last kept them, which the
 // stream sends ahead of its first snapshot: the view they were sent for, by
@@ -169,28 +180,104 @@ export function useEventStream(view: string | null, onViewRefused: () => void): 
 
   useEffect(() => {
     useSnapshotStore.setState({ status: 'connecting', reason: '', seed: null })
-    const source = new EventSource(eventsURL(view))
 
-    source.addEventListener('open', () => {
-      useSnapshotStore.setState({ status: 'live', reason: '' })
-    })
-
-    source.addEventListener('seed', (event) => {
-      onSeed(view, event as MessageEvent<string>)
-    })
-
-    source.addEventListener('snapshot', (event) => {
-      onSnapshot(view, event as MessageEvent<string>)
-    })
-
-    source.addEventListener('error', () => {
-      onError(source, view, viewRefused)
-    })
-
-    return () => {
-      source.close()
-    }
+    return followStream(view, viewRefused)
   }, [view])
+}
+
+// followStream opens the stream for view and follows it until the stop it
+// answers is called. With no session, a stream that drops is left to the
+// browser to connect again. With one, it is closed instead, and no request
+// leaves the page, until the run at the page's address proves it holds the
+// session (proof.ts): a run that stopped no longer holds its address, and
+// the browser would hand whatever listens there next the session, and the
+// page whatever answered as its server. A run that proves itself is
+// connected to again; anything else that answers ends the session.
+function followStream(view: string | null, viewRefused: () => void): () => void {
+  let source: EventSource | null = null
+  let retry: ReturnType<typeof setTimeout> | undefined
+  let ended = false
+
+  const open = (): void => {
+    const opened = new EventSource(eventsURL(view))
+    listen(opened, view, () => {
+      dropped(opened)
+    })
+    source = opened
+  }
+
+  const dropped = (gone: EventSource): void => {
+    const { token } = useSessionStore.getState()
+    if (token === '') {
+      onError(gone, view, viewRefused)
+
+      return
+    }
+
+    const refused = gone.readyState === EventSource.CLOSED
+    gone.close()
+    useSessionStore.setState({ proven: false })
+    useSnapshotStore.setState({ status: 'reconnecting', reason: '' })
+    void recover(token, refused)
+  }
+
+  const recover = async (token: string, refused: boolean): Promise<void> => {
+    const standing = await proveServer(token)
+    if (ended) {
+      return
+    }
+
+    switch (standing) {
+      case 'proved':
+        useSessionStore.setState({ proven: true })
+        resume(refused)
+
+        return
+      case 'other':
+        forgetSession()
+        useSnapshotStore.setState({ status: 'closed', reason: stopped, seed: null })
+
+        return
+      case 'unreachable':
+        retry = setTimeout(() => void recover(token, refused), askAgainAfter)
+    }
+  }
+
+  // resume connects again to the run that proved itself, or, for a stream
+  // it answered with no stream, says so as a refused one is said.
+  const resume = (refused: boolean): void => {
+    if (refused) {
+      afterRefusal(view, viewRefused)
+    } else {
+      open()
+    }
+  }
+
+  open()
+
+  return () => {
+    ended = true
+    clearTimeout(retry)
+    source?.close()
+  }
+}
+
+// listen keeps the store current from source, the stream for view, and hands
+// a drop to dropped.
+function listen(source: EventSource, view: string | null, dropped: () => void): void {
+  source.addEventListener('open', () => {
+    useSnapshotStore.setState({ status: 'live', reason: '' })
+  })
+
+  source.addEventListener('seed', (event) => {
+    onSeed(view, event as MessageEvent<string>)
+  })
+
+  source.addEventListener('snapshot', (event) => {
+    onSnapshot(view, event as MessageEvent<string>)
+  })
+
+  source.addEventListener('error', dropped)
 }
 
 // onSnapshot keeps a snapshot the stream pushed for view, or drops one the
@@ -225,30 +312,36 @@ function onSeed(view: string | null, event: MessageEvent<string>): void {
   }
 }
 
-// onError says how the stream for view stands once its connection failed:
+// onError says how the stream for view stands once its connection failed,
+// where the page holds no session to keep from whatever answers next:
 // refused, given up, or reconnecting.
 function onError(source: EventSource, view: string | null, viewRefused: () => void): void {
   // A closed source is one the browser will not retry: the server answered
   // with something other than a stream, as it does (404) for a view a
   // restart dropped from the configuration.
-  if (view !== null && source.readyState === EventSource.CLOSED) {
-    viewRefused()
-
-    return
-  }
-
-  // The default stream has no view to fall back from: a closed one stays
-  // closed until the page is loaded again. EventSource says nothing of why
-  // it was refused; a read of the health does, and a refused session marks
-  // itself (client.ts).
   if (source.readyState === EventSource.CLOSED) {
-    void getHealth()
-    useSnapshotStore.setState({ status: 'closed', reason: givenUp, seed: null })
+    afterRefusal(view, viewRefused)
 
     return
   }
 
   useSnapshotStore.setState({ status: 'reconnecting', reason: '' })
+}
+
+// afterRefusal says how the stream for view stands once the server answered
+// it with no stream: a named view is handed back, and the default stream,
+// which has no view to fall back from, stays closed until the page is loaded
+// again. EventSource says nothing of why it was refused; a read of the
+// health does, and a refused session marks itself (client.ts).
+function afterRefusal(view: string | null, viewRefused: () => void): void {
+  if (view !== null) {
+    viewRefused()
+
+    return
+  }
+
+  void getHealth()
+  useSnapshotStore.setState({ status: 'closed', reason: givenUp, seed: null })
 }
 
 // parseJSON reads a frame's JSON, or undefined for a frame that is not JSON —
