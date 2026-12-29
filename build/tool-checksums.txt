@@ -1,13 +1,17 @@
-# The SHA-256 of every file build/Dockerfile downloads, one line per tool,
-# version and architecture (as dpkg names it):
+# The SHA-256 of every file build/Dockerfile downloads, and of the Go archive
+# the release build downloads, one line per tool, version and architecture
+# (as dpkg names it):
 #
 #     <tool> <version> <amd64|arm64> <sha256>
 #
-# The Dockerfile checks each download against its line with
-# scripts/verify-download.sh and stops the build on a mismatch or a missing
-# line. scripts/check-tool-checksums.sh (`task lint`) holds this file to
-# mise.toml: bumping one of these tools there means replacing its two lines
-# here with the sha256sum of each new file, past the same week-long age gate.
+# The Dockerfile and scripts/release/install-build-tools.sh check each
+# download against its line with scripts/verify-download.sh and stop on a
+# mismatch or a missing line. scripts/check-tool-checksums.sh (`task lint`)
+# holds this file to mise.toml: bumping one of these tools there means
+# replacing its two lines here with the sha256sum of each new file, past the
+# same week-long age gate. Go's are those of go<version>.linux-<arch>.tar.gz.
+go 1.27.5 amd64 174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91
+go 1.27.5 arm64 6646f0fca41f88090aef3ebbfc2b93a80b33c329f16f8a140302809eea0ebbdb
 node 24.21.0 amd64 fd8e59d5a511510f6a298afb548f18c7d2b1be404d8b4a27d94fbe49f56cb2d6
 node 24.21.0 arm64 6ad1325edbdb5649c379b75a237147a666c95d4f9ae8d340fef2d1575d289ad2
 shellcheck 0.11.0 amd64 8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198

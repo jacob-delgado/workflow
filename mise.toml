@@ -6,9 +6,10 @@
 # (scripts/tool-versions.sh), all but its own Go. Its Go is decided by its
 # base image's digest, and the image build fails unless
 # that is the Go pinned below. A tool the image downloads (node, shellcheck,
-# jq, lefthook, typos, hadolint, taplo, zizmor, rumdl) also carries its
-# SHA-256s in build/tool-checksums.txt, so a bump here replaces its lines
-# there; `task lint` names any that are missing.
+# jq, lefthook, typos, hadolint, taplo, zizmor, rumdl), and Go, which the
+# release build downloads (scripts/release/install-build-tools.sh), also
+# carries its SHA-256s in build/tool-checksums.txt, so a bump here replaces
+# its lines there; `task lint` names any that are missing.
 #
 # After cloning:   mise trust && mise install && task setup
 # Update a pin:    edit below, then `mise install`

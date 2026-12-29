@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
-# Fail unless every file the build container downloads is verified against a
-# SHA-256 pinned for the version mise.toml pins.
+# Fail unless every file the build container or the release build downloads
+# is verified against a SHA-256 pinned for the version mise.toml pins.
 #
 # Usage:
 #   scripts/check-tool-checksums.sh
@@ -9,10 +9,12 @@
 # Run from the repository root. build/tool-checksums.txt holds one line per
 # tool, version and architecture, "<tool> <version> <amd64|arm64> <sha256>",
 # and build/Dockerfile checks each download against it with
-# scripts/verify-download.sh. This holds that file to mise.toml: each tool the
-# image downloads is pinned at mise.toml's version for both architectures, and
-# no line names anything else. So a version bump without its checksums fails
-# `task lint`, not first the container build, and a stale line cannot linger.
+# scripts/verify-download.sh, as scripts/release/install-build-tools.sh checks
+# the Go the release build downloads. This holds that file to mise.toml: each
+# tool either downloads is pinned at mise.toml's version for both
+# architectures, and no line names anything else. So a version bump without
+# its checksums fails `task lint`, not first the container build, and a stale
+# line cannot linger.
 # It also counts as many verify-download calls in the Dockerfile as downloads.
 set -euo pipefail
 
@@ -24,7 +26,8 @@ fi
 readonly checksums="build/tool-checksums.txt"
 readonly dockerfile="build/Dockerfile"
 readonly mise_toml="mise.toml"
-readonly downloaded="node shellcheck jq lefthook typos hadolint taplo zizmor rumdl"
+# go is the release build's alone: the image's Go comes with its base image.
+readonly downloaded="go node shellcheck jq lefthook typos hadolint taplo zizmor rumdl"
 readonly arches="amd64 arm64"
 
 for source in "${checksums}" "${dockerfile}" "${mise_toml}"; do
@@ -64,7 +67,7 @@ for tool in ${downloaded}; do
     wanted="${wanted}${key}|"
     count="$(pins_of "${key}")"
     if ((count == 0)); then
-      problem "no SHA-256 for ${key} in ${checksums}: add the sha256sum of the file the Dockerfile downloads"
+      problem "no SHA-256 for ${key} in ${checksums}: add the sha256sum of the file downloaded for it"
     elif ((count > 1)); then
       problem "${key} is pinned ${count} times in ${checksums}"
     fi
@@ -77,7 +80,7 @@ while read -r tool version arch sum extra; do
   fi
   key="${tool} ${version} ${arch}"
   if [[ "${wanted}" != *"|${key}|"* ]]; then
-    problem "${checksums}: ${key} is not mise.toml's version of a tool the build container downloads"
+    problem "${checksums}: ${key} is not mise.toml's version of a tool the build container or the release build downloads"
   fi
   if [[ ! "${sum}" =~ ^[0-9a-f]{64}$ || -n "${extra}" ]]; then
     problem "${checksums}: ${key} is pinned to '${sum}${extra:+ ${extra}}', not a SHA-256"
@@ -93,4 +96,4 @@ fi
 if ((failed)); then
   exit 1
 fi
-echo "check-tool-checksums: every download build/Dockerfile makes is pinned at mise.toml's version."
+echo "check-tool-checksums: every download build/Dockerfile and the release build make is pinned at mise.toml's version."

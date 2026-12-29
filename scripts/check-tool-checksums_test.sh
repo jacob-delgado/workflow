@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 #
 # Tests for check-tool-checksums.sh: it passes when build/tool-checksums.txt
-# pins a SHA-256 for each tool the build container downloads, at mise.toml's
-# version, for both architectures, and nothing else, and when every download
-# in build/Dockerfile is verified. It fails, naming the gap, on a version bump
-# without its checksums, an architecture left out, a line for a version no
-# longer pinned, a hash that is not one, and a download with no verification.
+# pins a SHA-256 for each tool the build container or the release build
+# downloads, at mise.toml's version, for both architectures, and nothing else,
+# and when every download in build/Dockerfile is verified. It fails, naming
+# the gap, on a version bump without its checksums, Go's included, an
+# architecture left out, a line for a version no longer pinned, a hash that
+# is not one, and a download with no verification.
 #
 # Usage:
 #   scripts/check-tool-checksums_test.sh
@@ -18,7 +19,7 @@ readonly check="${here}/check-tool-checksums.sh"
 source "${here}/lib/testing.sh"
 
 readonly hash="0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
-readonly tools="node shellcheck jq lefthook typos hadolint taplo zizmor rumdl"
+readonly tools="go node shellcheck jq lefthook typos hadolint taplo zizmor rumdl"
 
 # tree writes mise.toml, a Dockerfile with one verified download, and a
 # checksums file pinning every tool at version 1.0.0 into a fresh directory.
@@ -69,6 +70,12 @@ bump "${stale}" jq 1.1.0
 printf 'jq 1.1.0 amd64 %s\njq 1.1.0 arm64 %s\n' "${hash}" "${hash}" >>"${stale}/build/tool-checksums.txt"
 expect_output fail "a line for a version no longer pinned" "jq 1.0.0 amd64 is not mise.toml's version" \
   run_in "${stale}" "${check}"
+
+go_bumped="${workdir}/go-bumped"
+tree "${go_bumped}"
+bump "${go_bumped}" go 1.1.0
+expect_output fail "a Go bumped without the release build's checksums" "no SHA-256 for go 1.1.0 amd64" \
+  run_in "${go_bumped}" "${check}"
 
 one_arch="${workdir}/one-arch"
 tree "${one_arch}"
