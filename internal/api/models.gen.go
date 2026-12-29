@@ -570,6 +570,69 @@ func (e PaneSection) Valid() bool {
 	}
 }
 
+// Defines values for PendingApprovalDecision.
+const (
+	PendingApprovalDecisionApproved PendingApprovalDecision = "approved"
+	PendingApprovalDecisionExpired  PendingApprovalDecision = "expired"
+	PendingApprovalDecisionRejected PendingApprovalDecision = "rejected"
+	PendingApprovalDecisionWaiting  PendingApprovalDecision = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the PendingApprovalDecision enum.
+func (e PendingApprovalDecision) Valid() bool {
+	switch e {
+	case PendingApprovalDecisionApproved:
+		return true
+	case PendingApprovalDecisionExpired:
+		return true
+	case PendingApprovalDecisionRejected:
+		return true
+	case PendingApprovalDecisionWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PendingApprovalSurface.
+const (
+	PendingApprovalSurfaceMcp PendingApprovalSurface = "mcp"
+	PendingApprovalSurfaceWeb PendingApprovalSurface = "web"
+)
+
+// Valid indicates whether the value is a known member of the PendingApprovalSurface enum.
+func (e PendingApprovalSurface) Valid() bool {
+	switch e {
+	case PendingApprovalSurfaceMcp:
+		return true
+	case PendingApprovalSurfaceWeb:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PendingApprovalWrite.
+const (
+	PendingApprovalWriteAnnounce         PendingApprovalWrite = "announce"
+	PendingApprovalWriteMergePullRequest PendingApprovalWrite = "mergePullRequest"
+	PendingApprovalWritePostActivity     PendingApprovalWrite = "postActivity"
+)
+
+// Valid indicates whether the value is a known member of the PendingApprovalWrite enum.
+func (e PendingApprovalWrite) Valid() bool {
+	switch e {
+	case PendingApprovalWriteAnnounce:
+		return true
+	case PendingApprovalWriteMergePullRequest:
+		return true
+	case PendingApprovalWritePostActivity:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PostLengthUnit.
 const (
 	PostLengthUnitBytes      PostLengthUnit = "bytes"
@@ -591,6 +654,7 @@ func (e PostLengthUnit) Valid() bool {
 // Defines values for ProblemCode.
 const (
 	ProblemCodeAnnouncedUnconfirmed ProblemCode = "announced_unconfirmed"
+	ProblemCodeApprovalRequired     ProblemCode = "approval_required"
 	ProblemCodeBadRequest           ProblemCode = "bad_request"
 	ProblemCodeCheckFailed          ProblemCode = "check_failed"
 	ProblemCodeCiFailed             ProblemCode = "ci_failed"
@@ -614,6 +678,8 @@ const (
 func (e ProblemCode) Valid() bool {
 	switch e {
 	case ProblemCodeAnnouncedUnconfirmed:
+		return true
+	case ProblemCodeApprovalRequired:
 		return true
 	case ProblemCodeBadRequest:
 		return true
@@ -1391,6 +1457,16 @@ type AnnouncementTagging struct {
 	//
 	// Example: can't tell which Slack workspace this token is for: the credential was not accepted
 	UnavailableReason *string `json:"unavailable_reason,omitempty"`
+}
+
+// ApprovalRequest The digest of the write as the page showed it.
+type ApprovalRequest struct {
+	Digest string `json:"digest"`
+}
+
+// Approvals The writes parked in this repository that wait for approval, the oldest first.
+type Approvals struct {
+	Approvals []PendingApproval `json:"approvals"`
 }
 
 // AssignRequest Whom to assign an issue to.
@@ -2399,6 +2475,63 @@ type PanelProblems struct {
 	Review *Problem `json:"review,omitempty"`
 }
 
+// PendingApproval A write an agent asked for past what it was granted, parked for the owner: who asked and where, everything it would do — the whole text and where it would go for a post, the pull request, its head and the method for a merge, and for an announcement its pull request, head, moment and whether it waits for CI to pass — and how it stands. digest is a hash of what it would do, which an approval sends back, so a write that changed since it was shown is not run.
+type PendingApproval struct {
+	// Actor Who asked there, an agent session by the name its owner gave it, or the client by its own.
+	Actor string `json:"actor"`
+
+	// Channel The channel a post names; empty for a merge, or a post to the configured destination.
+	Channel string `json:"channel"`
+
+	// DecidedAt When it was approved or rejected; absent while it waits.
+	DecidedAt *time.Time `json:"decided_at,omitempty"`
+
+	// Decision How it stands: waiting for its approver, approved, rejected, or expired, left undecided past its hour.
+	Decision PendingApprovalDecision `json:"decision"`
+
+	// Destination Where a post would go, in words: the channel, or where the configuration sends a post that names none, a webhook's own; empty for a merge.
+	Destination string `json:"destination"`
+	Digest      string `json:"digest"`
+
+	// ExpiresAt When it can no longer be approved, an hour after it was parked.
+	ExpiresAt time.Time `json:"expires_at"`
+
+	// Head The commit a merge merges only while the branch is still at it, and an announcement's CI is read at; empty for a Summary.
+	Head string `json:"head"`
+	ID   string `json:"id"`
+
+	// Method A merge's method; empty otherwise.
+	Method string `json:"method"`
+
+	// Moment An announcement's moment, ready or merged; empty otherwise.
+	Moment   string    `json:"moment"`
+	ParkedAt time.Time `json:"parked_at"`
+
+	// Pull The pull request an announcement or a merge is of; 0 for a Summary.
+	Pull int `json:"pull"`
+
+	// Surface Where it was asked for, an agent session's or workflow mcp's.
+	Surface PendingApprovalSurface `json:"surface"`
+
+	// Text The whole text a post would send, as it would be sent; empty for a merge.
+	Text string `json:"text"`
+
+	// WhenCiPasses An announcement asked for once its CI passes, which is approved only once CI at its head has passed; false otherwise.
+	WhenCiPasses bool `json:"when_ci_passes"`
+
+	// Write The operation the write is, by its operationId.
+	Write PendingApprovalWrite `json:"write"`
+}
+
+// PendingApprovalDecision How it stands: waiting for its approver, approved, rejected, or expired, left undecided past its hour.
+type PendingApprovalDecision string
+
+// PendingApprovalSurface Where it was asked for, an agent session's or workflow mcp's.
+type PendingApprovalSurface string
+
+// PendingApprovalWrite The operation the write is, by its operationId.
+type PendingApprovalWrite string
+
 // People Every code owner decided on this forge host, then the branch's undecided owners.
 type People struct {
 	Owners []OwnerTag `json:"owners"`
@@ -2468,7 +2601,10 @@ type PostLengthUnit string
 
 // Problem An RFC 9457 problem details object. The detail is safe to show and never carries a secret; code is a stable, machine-readable reason.
 type Problem struct {
-	// Code A stable, machine-readable reason. not_set_up is a service with nothing set up to ask — no credential, no forge the base remote names, no Taskwarrior installed, no git user.email — whose detail says how to set it up; unprocessable is a request or a setting that cannot be used as it is; rate_limited is an upstream asking to be asked again later, unreachable one that could not be reached at all; unauthorized is a request that presented no session, another run's, or an agent session that has ended; not_granted is a write an agent session presented is not granted, whose detail says whether its tier's ceiling or the owner alone is why; ci_failed is an announcement refused because a check failed on its pull request; announced_unconfirmed is an announcement whose post began, here or elsewhere, and was never confirmed, so it may have gone out and is not posted again unasked; not_claimed is an announcement the store could not claim, so nothing was posted.
+	// Approval For approval_required, the id the write was parked by, which GET /api/approvals/{id} reads and the owner approves or rejects.
+	Approval *string `json:"approval,omitempty"`
+
+	// Code A stable, machine-readable reason. not_set_up is a service with nothing set up to ask — no credential, no forge the base remote names, no Taskwarrior installed, no git user.email — whose detail says how to set it up; unprocessable is a request or a setting that cannot be used as it is; rate_limited is an upstream asking to be asked again later, unreachable one that could not be reached at all; unauthorized is a request that presented no session, another run's, or an agent session that has ended; not_granted is a write an agent session presented is not granted, whose detail says whether its tier's ceiling or the owner alone is why; ci_failed is an announcement refused because a check failed on its pull request; announced_unconfirmed is an announcement whose post began, here or elsewhere, and was never confirmed, so it may have gone out and is not posted again unasked; not_claimed is an announcement the store could not claim, so nothing was posted; approval_required is an agent's announcement, Summary post or merge, parked for the owner to approve rather than run, whose approval names it.
 	Code ProblemCode `json:"code"`
 
 	// Detail A human-readable explanation specific to this occurrence.
@@ -2492,7 +2628,7 @@ type Problem struct {
 	Type string `json:"type"`
 }
 
-// ProblemCode A stable, machine-readable reason. not_set_up is a service with nothing set up to ask — no credential, no forge the base remote names, no Taskwarrior installed, no git user.email — whose detail says how to set it up; unprocessable is a request or a setting that cannot be used as it is; rate_limited is an upstream asking to be asked again later, unreachable one that could not be reached at all; unauthorized is a request that presented no session, another run's, or an agent session that has ended; not_granted is a write an agent session presented is not granted, whose detail says whether its tier's ceiling or the owner alone is why; ci_failed is an announcement refused because a check failed on its pull request; announced_unconfirmed is an announcement whose post began, here or elsewhere, and was never confirmed, so it may have gone out and is not posted again unasked; not_claimed is an announcement the store could not claim, so nothing was posted.
+// ProblemCode A stable, machine-readable reason. not_set_up is a service with nothing set up to ask — no credential, no forge the base remote names, no Taskwarrior installed, no git user.email — whose detail says how to set it up; unprocessable is a request or a setting that cannot be used as it is; rate_limited is an upstream asking to be asked again later, unreachable one that could not be reached at all; unauthorized is a request that presented no session, another run's, or an agent session that has ended; not_granted is a write an agent session presented is not granted, whose detail says whether its tier's ceiling or the owner alone is why; ci_failed is an announcement refused because a check failed on its pull request; announced_unconfirmed is an announcement whose post began, here or elsewhere, and was never confirmed, so it may have gone out and is not posted again unasked; not_claimed is an announcement the store could not claim, so nothing was posted; approval_required is an agent's announcement, Summary post or merge, parked for the owner to approve rather than run, whose approval names it.
 type ProblemCode string
 
 // Proof defines model for Proof.
@@ -2888,7 +3024,9 @@ type SlackTarget struct {
 
 // Snapshot The full read state carried by one event-stream message: everything the cockpit shows, together.
 type Snapshot struct {
-	Branch Branch `json:"branch"`
+	// ApprovalsWaiting How many writes an agent parked in this repository wait for the owner's approval now (GET /api/approvals); 0 when the store keeps nothing.
+	ApprovalsWaiting int    `json:"approvals_waiting"`
+	Branch           Branch `json:"branch"`
 
 	// Branches The branches named for one of your issues, local ones and those only the remote has — the record of what is in flight. The detail panels (branch, changes, review) describe the checked-out branch alone; this lists every issue of yours that has a branch, so the issues list can mark them all in flight, not the one on HEAD. An issue is yours when the tracker says it is assigned to you and not done; with no tracker to ask, every branch that names an issue is listed.
 	Branches []TaskBranch `json:"branches"`
@@ -3351,6 +3489,9 @@ type Worktree struct {
 // WorktreeState here is the worktree the server works in; worktree is another; missing is one git still lists whose directory is gone.
 type WorktreeState string
 
+// ApprovalID defines model for ApprovalID.
+type ApprovalID = string
+
 // TaskUUID Example: 5f3c9a1e-8b2d-4c6f-9e7a-1d2b3c4d5e6f
 type TaskUUID = string
 
@@ -3461,6 +3602,9 @@ type HandOverAgentSessionJSONRequestBody = AgentSessionGrant
 
 // AnnounceJSONRequestBody defines body for Announce for application/json ContentType.
 type AnnounceJSONRequestBody = AnnounceRequest
+
+// ApproveWriteJSONRequestBody defines body for ApproveWrite for application/json ContentType.
+type ApproveWriteJSONRequestBody = ApprovalRequest
 
 // LinkBranchIssueJSONRequestBody defines body for LinkBranchIssue for application/json ContentType.
 type LinkBranchIssueJSONRequestBody = BranchIssueRequest

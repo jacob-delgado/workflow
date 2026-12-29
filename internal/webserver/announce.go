@@ -95,7 +95,21 @@ func (s *server) Announce(ctx context.Context, request api.AnnounceRequestObject
 		return refusal, nil
 	}
 
-	if orZero(request.Body.When) == api.AnnounceRequestWhenCiPasses {
+	whenCIPasses := orZero(request.Body.When) == api.AnnounceRequestWhenCiPasses
+
+	// An agent's is parked before anything is held or posted, with when it
+	// was asked for, so it is never armed to post with no one approving.
+	if _, asking := agentAsking(ctx); asking {
+		return parkedAs(s.park(ctx, parkedAnnouncement(post.delivery, whenCIPasses)),
+			func(parked api.Problem) api.AnnounceResponseObject {
+				return api.Announce403ApplicationProblemPlusJSONResponse(parked)
+			},
+			func(failed api.Problem) api.AnnounceResponseObject {
+				return problem.Answer[api.AnnouncedefaultApplicationProblemPlusJSONResponse](failed)
+			}), nil
+	}
+
+	if whenCIPasses {
 		return s.announceWhenGreen(ctx, post), nil
 	}
 

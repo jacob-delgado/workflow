@@ -46,6 +46,7 @@ func codeMeaning(code api.ProblemCode) (int, string) {
 		api.ProblemCodeBadRequest:           {status: http.StatusBadRequest, title: "Bad request"},
 		api.ProblemCodeUnauthorized:         {status: http.StatusUnauthorized, title: "Unauthorized"},
 		api.ProblemCodeNotGranted:           {status: http.StatusForbidden, title: "Not granted"},
+		api.ProblemCodeApprovalRequired:     {status: http.StatusForbidden, title: "Approval required"},
 		api.ProblemCodeNotFound:             {status: http.StatusNotFound, title: "Not found"},
 		api.ProblemCodeMethodNotAllowed:     {status: http.StatusMethodNotAllowed, title: "Method not allowed"},
 		api.ProblemCodeConflict:             {status: http.StatusConflict, title: "Conflict"},

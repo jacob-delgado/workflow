@@ -5,6 +5,85 @@ export type ClientOptions = {
 };
 
 /**
+ * The writes parked in this repository that wait for approval, the oldest first.
+ */
+export type Approvals = {
+    approvals: Array<PendingApproval>;
+};
+
+/**
+ * A write an agent asked for past what it was granted, parked for the owner: who asked and where, everything it would do — the whole text and where it would go for a post, the pull request, its head and the method for a merge, and for an announcement its pull request, head, moment and whether it waits for CI to pass — and how it stands. digest is a hash of what it would do, which an approval sends back, so a write that changed since it was shown is not run.
+ */
+export type PendingApproval = {
+    id: string;
+    /**
+     * The operation the write is, by its operationId.
+     */
+    write: 'announce' | 'postActivity' | 'mergePullRequest';
+    /**
+     * Where it was asked for, an agent session's or workflow mcp's.
+     */
+    surface: 'web' | 'mcp';
+    /**
+     * Who asked there, an agent session by the name its owner gave it, or the client by its own.
+     */
+    actor: string;
+    parked_at: string;
+    /**
+     * When it can no longer be approved, an hour after it was parked.
+     */
+    expires_at: string;
+    /**
+     * Where a post would go, in words: the channel, or where the configuration sends a post that names none, a webhook's own; empty for a merge.
+     */
+    destination: string;
+    /**
+     * The channel a post names; empty for a merge, or a post to the configured destination.
+     */
+    channel: string;
+    /**
+     * The whole text a post would send, as it would be sent; empty for a merge.
+     */
+    text: string;
+    /**
+     * The pull request an announcement or a merge is of; 0 for a Summary.
+     */
+    pull: number;
+    /**
+     * The commit a merge merges only while the branch is still at it, and an announcement's CI is read at; empty for a Summary.
+     */
+    head: string;
+    /**
+     * An announcement's moment, ready or merged; empty otherwise.
+     */
+    moment: string;
+    /**
+     * An announcement asked for once its CI passes, which is approved only once CI at its head has passed; false otherwise.
+     */
+    when_ci_passes: boolean;
+    /**
+     * A merge's method; empty otherwise.
+     */
+    method: string;
+    /**
+     * How it stands: waiting for its approver, approved, rejected, or expired, left undecided past its hour.
+     */
+    decision: 'waiting' | 'approved' | 'rejected' | 'expired';
+    /**
+     * When it was approved or rejected; absent while it waits.
+     */
+    decided_at?: string;
+    digest: string;
+};
+
+/**
+ * The digest of the write as the page showed it.
+ */
+export type ApprovalRequest = {
+    digest: string;
+};
+
+/**
  * A directory the server works in, as it is now. Each path is also written from your home, as ~/src/api, for showing.
  */
 export type Place = {
@@ -250,13 +329,17 @@ export type Problem = {
      */
     detail: string;
     /**
-     * A stable, machine-readable reason. not_set_up is a service with nothing set up to ask — no credential, no forge the base remote names, no Taskwarrior installed, no git user.email — whose detail says how to set it up; unprocessable is a request or a setting that cannot be used as it is; rate_limited is an upstream asking to be asked again later, unreachable one that could not be reached at all; unauthorized is a request that presented no session, another run's, or an agent session that has ended; not_granted is a write an agent session presented is not granted, whose detail says whether its tier's ceiling or the owner alone is why; ci_failed is an announcement refused because a check failed on its pull request; announced_unconfirmed is an announcement whose post began, here or elsewhere, and was never confirmed, so it may have gone out and is not posted again unasked; not_claimed is an announcement the store could not claim, so nothing was posted.
+     * A stable, machine-readable reason. not_set_up is a service with nothing set up to ask — no credential, no forge the base remote names, no Taskwarrior installed, no git user.email — whose detail says how to set it up; unprocessable is a request or a setting that cannot be used as it is; rate_limited is an upstream asking to be asked again later, unreachable one that could not be reached at all; unauthorized is a request that presented no session, another run's, or an agent session that has ended; not_granted is a write an agent session presented is not granted, whose detail says whether its tier's ceiling or the owner alone is why; ci_failed is an announcement refused because a check failed on its pull request; announced_unconfirmed is an announcement whose post began, here or elsewhere, and was never confirmed, so it may have gone out and is not posted again unasked; not_claimed is an announcement the store could not claim, so nothing was posted; approval_required is an agent's announcement, Summary post or merge, parked for the owner to approve rather than run, whose approval names it.
      */
-    code: 'bad_request' | 'unauthorized' | 'not_granted' | 'not_found' | 'method_not_allowed' | 'conflict' | 'unprocessable' | 'not_set_up' | 'too_long' | 'precondition_required' | 'unreachable' | 'rate_limited' | 'fetch_failed' | 'check_failed' | 'ci_failed' | 'announced_unconfirmed' | 'not_claimed' | 'internal';
+    code: 'bad_request' | 'unauthorized' | 'not_granted' | 'approval_required' | 'not_found' | 'method_not_allowed' | 'conflict' | 'unprocessable' | 'not_set_up' | 'too_long' | 'precondition_required' | 'unreachable' | 'rate_limited' | 'fetch_failed' | 'check_failed' | 'ci_failed' | 'announced_unconfirmed' | 'not_claimed' | 'internal';
     /**
      * For rate_limited, how many seconds the upstream asked to wait, when it said; the answer's Retry-After header says the same.
      */
     retry_after?: number;
+    /**
+     * For approval_required, the id the write was parked by, which GET /api/approvals/{id} reads and the owner approves or rejects.
+     */
+    approval?: string;
     /**
      * For a configuration save refused as not valid, each setting the validation refused, in the order it validates them, the detail joining the same reasons; absent from any other problem.
      */
@@ -1050,6 +1133,10 @@ export type Snapshot = {
     unstarted_stages: Array<Stage>;
     messaging: MessagingDestination;
     queued_announcement?: QueuedAnnouncement;
+    /**
+     * How many writes an agent parked in this repository wait for the owner's approval now (GET /api/approvals); 0 when the store keeps nothing.
+     */
+    approvals_waiting: number;
     /**
      * How many git hooks the repository's hooks directory holds that lefthook does not manage, while the repository configures no lefthook — which GET /api/hooks/setup offers to set up; 0 otherwise.
      */
@@ -2522,6 +2609,11 @@ export type ActivitySourceName = 'git' | 'tasks' | 'jira' | 'forge';
 export type ActivitySourceState = 'read' | 'not_set_up' | 'failed';
 
 /**
+ * The parked write's id, as an approval_required problem or the list gives it.
+ */
+export type ApprovalId = string;
+
+/**
  * The task's uuid, as the task list gives it.
  */
 export type TaskUuid = string;
@@ -3354,6 +3446,10 @@ export type MergePullRequestData = {
 };
 
 export type MergePullRequestErrors = {
+    /**
+     * An agent session asked: the write is parked for the owner to approve, code approval_required, naming it in approval; or, code not_granted, the store keeps nothing to park it in.
+     */
+    403: Problem;
     /**
      * There is no pull request that can be merged now, or its branch moved on from the head read; nothing was merged.
      */
@@ -4247,6 +4343,10 @@ export type AnnounceData = {
 
 export type AnnounceErrors = {
     /**
+     * An agent session asked: the write is parked for the owner to approve, code approval_required, naming it in approval; or, code not_granted, the store keeps nothing to park it in.
+     */
+    403: Problem;
+    /**
      * There is no pull request to announce, the forge is merging it, the server is not running in a git repository, or the announcement changed since the given text was previewed, or whom it tags did since the mentions' users were; or it was already announced at this moment, or, code announced_unconfirmed, a post of it began and was never confirmed; or, to post when CI passes, it is not ready for review; or a held announcement is being posted; or, code ci_failed, a check failed on the pull request, so it was not announced now.
      */
     409: Problem;
@@ -4893,6 +4993,10 @@ export type PostActivityData = {
 
 export type PostActivityErrors = {
     /**
+     * An agent session asked: the write is parked for the owner to approve, code approval_required, naming it in approval; or, code not_granted, the store keeps nothing to park it in.
+     */
+    403: Problem;
+    /**
      * The period ends before it starts or runs longer than a year and a day (a from or to that is not a date is a 400), the text was blank, the text rendered for the service is longer than it takes (code too_long, naming the length against the limit; nothing was sent), or the post could not be made.
      */
     422: Problem;
@@ -5259,3 +5363,146 @@ export type RevokeAgentSessionResponses = {
 };
 
 export type RevokeAgentSessionResponse = RevokeAgentSessionResponses[keyof RevokeAgentSessionResponses];
+
+export type ListApprovalsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/approvals';
+};
+
+export type ListApprovalsErrors = {
+    /**
+     * An RFC 9457 problem details object describing the failure.
+     */
+    default: Problem;
+};
+
+export type ListApprovalsError = ListApprovalsErrors[keyof ListApprovalsErrors];
+
+export type ListApprovalsResponses = {
+    /**
+     * The writes waiting.
+     */
+    200: Approvals;
+};
+
+export type ListApprovalsResponse = ListApprovalsResponses[keyof ListApprovalsResponses];
+
+export type GetApprovalData = {
+    body?: never;
+    path: {
+        /**
+         * The parked write's id, as an approval_required problem or the list gives it.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/approvals/{id}';
+};
+
+export type GetApprovalErrors = {
+    /**
+     * No write was parked by that id.
+     */
+    404: Problem;
+    /**
+     * An RFC 9457 problem details object describing the failure.
+     */
+    default: Problem;
+};
+
+export type GetApprovalError = GetApprovalErrors[keyof GetApprovalErrors];
+
+export type GetApprovalResponses = {
+    /**
+     * The write parked.
+     */
+    200: PendingApproval;
+};
+
+export type GetApprovalResponse = GetApprovalResponses[keyof GetApprovalResponses];
+
+export type ApproveWriteData = {
+    body: ApprovalRequest;
+    path: {
+        /**
+         * The parked write's id, as an approval_required problem or the list gives it.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/approvals/{id}/approve';
+};
+
+export type ApproveWriteErrors = {
+    /**
+     * No write was parked by that id.
+     */
+    404: Problem;
+    /**
+     * The write was decided already, waited past its hour, reads other than the digest says, was parked in another repository, would post another way than it was parked to, or waits for CI that has not passed; or, approved, it could not run as shown.
+     */
+    409: Problem;
+    /**
+     * Nothing parks here, the write cannot run here, or the write, approved, was refused.
+     */
+    422: Problem;
+    /**
+     * An RFC 9457 problem details object describing the failure.
+     */
+    default: Problem;
+};
+
+export type ApproveWriteError = ApproveWriteErrors[keyof ApproveWriteErrors];
+
+export type ApproveWriteResponses = {
+    /**
+     * The write, approved and run.
+     */
+    200: PendingApproval;
+};
+
+export type ApproveWriteResponse = ApproveWriteResponses[keyof ApproveWriteResponses];
+
+export type RejectWriteData = {
+    body?: never;
+    path: {
+        /**
+         * The parked write's id, as an approval_required problem or the list gives it.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/approvals/{id}/reject';
+};
+
+export type RejectWriteErrors = {
+    /**
+     * No write was parked by that id.
+     */
+    404: Problem;
+    /**
+     * The write was decided already, waited past its hour, or was parked in another repository.
+     */
+    409: Problem;
+    /**
+     * Nothing parks here.
+     */
+    422: Problem;
+    /**
+     * An RFC 9457 problem details object describing the failure.
+     */
+    default: Problem;
+};
+
+export type RejectWriteError = RejectWriteErrors[keyof RejectWriteErrors];
+
+export type RejectWriteResponses = {
+    /**
+     * The write, rejected.
+     */
+    200: PendingApproval;
+};
+
+export type RejectWriteResponse = RejectWriteResponses[keyof RejectWriteResponses];

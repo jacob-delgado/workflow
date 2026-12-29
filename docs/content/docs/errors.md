@@ -81,8 +81,26 @@ says which of two reasons applies:
   `credential`, which no agent session is granted, so only the owner, at the
   page the run's printed address opens, makes it.
 
+An announcement, a Summary post or a merge is parked for the owner instead
+(see [Approval required](#approval-required)), unless the store keeps
+nothing for it to wait in: `store.disabled`, or no state directory, which
+is answered here, as the owner's alone.
+
 This is not the plain-text 403 the dry-run guard answers every write with
 under `--dry-run`, which is not a problem details object.
+
+## Approval required
+
+Status 403. The request presented an agent session and asked for an
+announcement (`announce`), a Summary post (`postActivity`) or a merge
+(`mergePullRequest`), which no agent session is granted. Nothing was posted
+or merged: the write, as it would run — the whole text and where it would
+go, or the pull request, its head and the method — is parked for its owner,
+and the problem's `approval` member names it. `GET /api/approvals/{id}` says
+what became of it: it waits an hour for the owner, who approves it in the
+page's Approvals or with `workflow approve`, at a terminal, or rejects it.
+An approved write runs once, exactly as it was shown; a merge whose branch
+moved since is refused.
 
 ## Not found
 

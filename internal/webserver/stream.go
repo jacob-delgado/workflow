@@ -239,6 +239,7 @@ func (s *server) snapshot(ctx context.Context, view string) api.Snapshot {
 		QueuedAnnouncement: s.heldStatus(),
 		Run:                s.RunShown(),
 		HooksUnmanaged:     s.HooksUnmanaged(ctx),
+		ApprovalsWaiting:   s.approvalsWaiting(ctx),
 		UnstartedStages:    s.knownStages(progress.Work{Issue: progress.IssuePicked}),
 
 		CommitTypes:    commit.Types(),

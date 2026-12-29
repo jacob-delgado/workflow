@@ -38,9 +38,9 @@ func workflowsOwn() map[string][]string {
 			"queue.requests[].opened_at",
 		},
 		"review_read": {
-			"review.announced", "review.ci.checks[].state", "review.ci.state", "review.ci_error.code",
-			"review.ci_error.fields[].key", "review.ci_error.title", "review.ci_error.type", "review.issue.origin",
-			"review.issue.tracker", "review.pull.mergeable", "review.pull.state",
+			"review.announced", "review.ci.checks[].state", "review.ci.state", "review.ci_error.approval",
+			"review.ci_error.code", "review.ci_error.fields[].key", "review.ci_error.title", "review.ci_error.type",
+			"review.issue.origin", "review.issue.tracker", "review.pull.mergeable", "review.pull.state",
 		},
 		"summary": {
 			"summary.post_length.service", "summary.post_length.unit", "summary.sources[].name",

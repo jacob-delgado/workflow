@@ -68,7 +68,12 @@ outside:
    only a request that presents the owner's session or a live agent session
    (`edge.Sessions`, `edge/agents.go`), and an agent session's write only up
    to the tier it was granted, by `tier.Write` of the operationId, checked
-   with the session, before the request's parameters and body; then the
+   with the session, before the request's parameters and body, but for a
+   write that parks (`tier.Write.Parks`: an announcement, a Summary post, a
+   merge), which, to a session granted the tier parking takes
+   (`tier.ParkWrite`'s, local, as workflow mcp offers its parking tools), it
+   hands on for its handler to park for the owner (`approvals.go`:
+   `agentAsking`, `park`) rather than make; then the
    `edge.OperationServer` it was handed, `worlds.serve`, under a context
    carrying who asked (`edge.CallerOf`), which for an agent session ends
    when the session does. Every other path is the embedded app
@@ -78,7 +83,8 @@ The guards in 2 and 3, and the app's refusal of any other method, answer in
 plain text; that boundary stays. The validator answers as problem details,
 through `problem.Write`: `unauthorized` without the session or with an
 agent session that has ended, `not_granted` for a write past an agent
-session's tier, `not_found` and
+session's tier that does not park, or one that parks asked by a session
+granted read, `not_found` and
 `method_not_allowed` for a route the spec lacks, `bad_request` for a request
 that does not match it. The session (`edge.Session`, `edge/session.go`) rides
 the fragment of the address the server prints, which no browser sends to a

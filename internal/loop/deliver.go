@@ -362,7 +362,7 @@ func deliver(
 			"%w: the store answered a claim of no kind it keeps (%d)", ErrNotClaimed, taken.Kind)
 	}
 
-	err = seams.Post(ctx, delivery.Channel, delivery.textWithTags())
+	err = seams.Post(ctx, delivery.Channel, delivery.TextWithTags())
 	if err != nil {
 		return failedPost(ctx, memory, made, taken, err)
 	}
@@ -476,9 +476,9 @@ func remember(ctx context.Context, memory AnnounceMemory, delivery Delivery) {
 	}
 }
 
-// textWithTags is the text, then the tags on a line of their own when there
+// TextWithTags is the text, then the tags on a line of their own when there
 // are any.
-func (d Delivery) textWithTags() string {
+func (d Delivery) TextWithTags() string {
 	line := d.Mentions.Line()
 	if line == "" {
 		return d.Text

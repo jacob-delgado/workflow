@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/jacob-delgado/workflow/internal/config"
@@ -85,7 +86,63 @@ func storeDeps(kept store.Store, cfg config.Config, where Workspace) seams.Store
 		RecordWrite: func(ctx context.Context, made seams.Written) error {
 			return kept.RecordWrite(ctx, auditEntry(repo, made, time.Now()))
 		},
+		Parking: parkingIn(kept, repo),
 	})
+}
+
+// parkingIn is the writes parked in the repository keyed repo, in kept, each
+// stamped with the time it is parked or decided at. What is parked is
+// neutralized as it goes in, since an agent wrote it, so what an approver is
+// shown, what its digest covers and what runs are one text; and again as it
+// is read back, since the store is never trusted, so a row planted in it
+// with a control reaches no surface as stored, and an approval of what was
+// shown of it is refused, its digest not the stored row's.
+func parkingIn(kept store.Store, repo string) seams.Parking {
+	return seams.Parking{
+		Repo: repo,
+		Park: func(ctx context.Context, write store.PendingWrite) (store.PendingWrite, error) {
+			write.Repo, write.ParkedAt = repo, time.Now()
+
+			parked, err := kept.Park(ctx, neutralized(write))
+
+			return neutralized(parked), err
+		},
+		Waiting: func(ctx context.Context) ([]store.PendingWrite, error) {
+			waiting, err := kept.PendingWrites(ctx, time.Now())
+			waiting = slices.DeleteFunc(waiting, func(write store.PendingWrite) bool { return write.Repo != repo })
+
+			for index, write := range waiting {
+				waiting[index] = neutralized(write)
+			}
+
+			return waiting, err
+		},
+		Parked: func(ctx context.Context, id string) (store.PendingWrite, bool, error) {
+			parked, found, err := kept.Parked(ctx, id)
+
+			return neutralized(parked), found, err
+		},
+		Decide: func(ctx context.Context, approval store.Approval) (store.PendingWrite, error) {
+			approval.At = time.Now()
+
+			decided, err := kept.Decide(ctx, approval)
+
+			return neutralized(decided), err
+		},
+	}
+}
+
+// neutralized is write with every text it carries neutralized, as each
+// surface shows it.
+func neutralized(write store.PendingWrite) store.PendingWrite {
+	write.ID, write.Surface, write.Actor, write.Write = sanitize.Line(write.ID), sanitize.Line(write.Surface),
+		sanitize.Line(write.Actor), sanitize.Line(write.Write)
+	write.Channel, write.Text, write.Via = sanitize.Line(write.Channel), sanitize.Text(write.Text),
+		sanitize.Line(write.Via)
+	write.Head, write.Moment, write.Method = sanitize.Line(write.Head), sanitize.Line(write.Moment),
+		sanitize.Line(write.Method)
+
+	return write
 }
 
 // auditEntry is made, a write made in the repository keyed repo at now, as

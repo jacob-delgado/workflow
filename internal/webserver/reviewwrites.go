@@ -290,7 +290,23 @@ func (s *server) GetMergeMethods(
 func (s *server) MergePullRequest(
 	ctx context.Context, request api.MergePullRequestRequestObject,
 ) (api.MergePullRequestResponseObject, error) {
-	pull, err := s.merge(ctx, forge.MergeMethod(request.Body.Method))
+	method := forge.MergeMethod(request.Body.Method)
+
+	pull, err := s.mergeable(ctx, method)
+	if err == nil {
+		if _, asking := agentAsking(ctx); asking {
+			return parkedAs(s.park(ctx, parkedMerge(pull, method)),
+				func(parked api.Problem) api.MergePullRequestResponseObject {
+					return api.MergePullRequest403ApplicationProblemPlusJSONResponse(parked)
+				},
+				func(failed api.Problem) api.MergePullRequestResponseObject {
+					return problem.Answer[api.MergePullRequestdefaultApplicationProblemPlusJSONResponse](failed)
+				}), nil
+		}
+
+		pull, err = s.merge(ctx, pull, method)
+	}
+
 	if err != nil {
 		return problem.Answer[api.MergePullRequestdefaultApplicationProblemPlusJSONResponse](s.refusal(err)), nil
 	}
@@ -298,8 +314,9 @@ func (s *server) MergePullRequest(
 	return api.MergePullRequest200JSONResponse(report.Pull(pull)), nil
 }
 
-// merge merges the branch's pull request by method, and answers it merged.
-func (s *server) merge(ctx context.Context, method forge.MergeMethod) (forge.PullRequest, error) {
+// mergeable is the branch's pull request, read again, while it can still be
+// merged by method, one the repository permits.
+func (s *server) mergeable(ctx context.Context, method forge.MergeMethod) (forge.PullRequest, error) {
 	pull, err := s.mergeablePull(ctx)
 	if err != nil {
 		return forge.PullRequest{}, err
@@ -314,7 +331,15 @@ func (s *server) merge(ctx context.Context, method forge.MergeMethod) (forge.Pul
 		return forge.PullRequest{}, errMethodNotPermitted
 	}
 
-	err = s.deps.Forge.Merge(ctx, pull, method)
+	return pull, nil
+}
+
+// merge merges pull by method, at the head it was read at, and answers it
+// merged.
+func (s *server) merge(
+	ctx context.Context, pull forge.PullRequest, method forge.MergeMethod,
+) (forge.PullRequest, error) {
+	err := s.deps.Forge.Merge(ctx, pull, method)
 	if err != nil {
 		return forge.PullRequest{}, err
 	}

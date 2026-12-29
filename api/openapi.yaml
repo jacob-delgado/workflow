@@ -102,6 +102,10 @@ tags:
     description: >-
       Who asked, and the agent sessions the owner hands over to programs,
       lists and revokes.
+  - name: approvals
+    description: >-
+      The writes an agent asked for past what it was granted, parked for
+      the owner to approve or reject.
   - name: events
     description: >-
       A live stream of state snapshots, pushed on connect and then every few
@@ -1010,9 +1014,14 @@ paths:
         branch at: the forge is sent that head, and refuses the merge if the
         branch moved on meanwhile. Refused with 409 when it cannot be merged
         now or its branch moved on from the head read, and 422 when the
-        method is not one permitted or the forge
-        refuses the merge: a token without the scope a merge needs is told
-        in the forge's words, naming the scope, never its address.
+        method is not one permitted or the forge refuses the merge: a token
+        without the scope a merge needs is told in the forge's words, naming
+        the scope, never its address. An agent session's merge is not made:
+        once the pull request can be merged by that method, it is parked for
+        the owner to approve (GET /api/approvals), with the head read, and answered
+        403 with code approval_required, naming it; approved, it merges only
+        at that head. Where the store keeps nothing to park it in, it is
+        refused 403 with not_granted.
       tags: [review]
       requestBody:
         required: true
@@ -1027,6 +1036,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PullRequest"
+        "403":
+          description: >-
+            An agent session asked: the write is parked for the owner to
+            approve, code approval_required, naming it in approval; or, code
+            not_granted, the store keeps nothing to park it in.
+          content:
+            application/problem+json:
+              schema: {$ref: "#/components/schemas/Problem"}
         "409":
           description: >-
             There is no pull request that can be merged now, or its branch
@@ -2090,7 +2107,16 @@ paths:
         again as it posts, at the commit the forge says the pull request is
         at, ready or merged alike, and a failed check is a 409 with code
         ci_failed; a CI it cannot read posts nothing either, and is answered
-        as a read that failed (a forge that cannot be reached is a 502).
+        as a read that failed (a forge that cannot be reached is a 502). An
+        agent session's announcement is not posted, and never held for CI:
+        once it is composed and checked as the owner's would be, it is
+        parked for the owner to approve (GET /api/approvals), its whole
+        text, its tags among it, its destination, and when asked for, at
+        once or once CI passes, and answered 403 with code
+        approval_required, naming it; approved, it is posted at once,
+        through the same CI gate and claim, and one asked for once CI passes
+        is approved only once CI at its head has passed. Where the store
+        keeps nothing to park it in, it is refused 403 with not_granted.
       tags: [messaging]
       requestBody:
         required: true
@@ -2114,6 +2140,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/QueuedAnnouncement"
+        "403":
+          description: >-
+            An agent session asked: the write is parked for the owner to
+            approve, code approval_required, naming it in approval; or, code
+            not_granted, the store keeps nothing to park it in.
+          content:
+            application/problem+json:
+              schema: {$ref: "#/components/schemas/Problem"}
         "409":
           description: >-
             There is no pull request to announce, the forge is merging it, the
@@ -2833,7 +2867,11 @@ paths:
         to wait a 503 with code rate_limited, with Retry-After when it named the
         wait. No answer carries the service's own error, which can name the
         webhook. Under --dry-run it is refused with a plain-text 403, as
-        every write is.
+        every write is. An agent session's post is not made: once its period
+        and text are checked, it is parked for the owner to approve (GET
+        /api/approvals), whole text and destination, and answered 403 with
+        code approval_required, naming it; where the store keeps nothing to
+        park it in, it is refused 403 with not_granted.
       tags: [summary]
       requestBody:
         required: true
@@ -2848,6 +2886,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ActivityPost"
+        "403":
+          description: >-
+            An agent session asked: the write is parked for the owner to
+            approve, code approval_required, naming it in approval; or, code
+            not_granted, the store keeps nothing to park it in.
+          content:
+            application/problem+json:
+              schema: {$ref: "#/components/schemas/Problem"}
         "422":
           description: >-
             The period ends before it starts or runs longer than a year and a
@@ -3260,6 +3306,152 @@ paths:
               schema: {$ref: "#/components/schemas/Problem"}
         default: {$ref: "#/components/responses/Problem"}
 
+  /api/approvals:
+    get:
+      operationId: listApprovals
+      x-tier: read
+      summary: The writes parked in this repository, waiting for approval.
+      description: >-
+        Every write an agent session or workflow mcp asked for past what it
+        was granted — an announcement, a Summary post or a merge — parked in
+        this repository and still waiting: neither approved, rejected nor
+        past its hour. Each carries everything it would do, the whole text
+        and where it would go among it, and the digest of that, which an
+        approval sends back, the oldest first. None when the store keeps
+        nothing, since nothing parks then.
+      tags: [approvals]
+      responses:
+        "200":
+          description: The writes waiting.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Approvals"}
+        default: {$ref: "#/components/responses/Problem"}
+
+  /api/approvals/{id}:
+    get:
+      operationId: getApproval
+      x-tier: read
+      summary: One parked write, however it stands.
+      description: >-
+        The write parked by the id an approval_required problem named,
+        waiting, approved, rejected or expired, so the agent that asked can
+        tell what became of it. Refused with 404 when none was parked by
+        that id in this repository: one parked in another is not shown
+        here.
+      tags: [approvals]
+      parameters:
+        - $ref: "#/components/parameters/ApprovalID"
+      responses:
+        "200":
+          description: The write parked.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/PendingApproval"}
+        "404":
+          description: No write was parked by that id.
+          content:
+            application/problem+json:
+              schema: {$ref: "#/components/schemas/Problem"}
+        default: {$ref: "#/components/responses/Problem"}
+
+  /api/approvals/{id}/approve:
+    post:
+      operationId: approveWrite
+      x-tier: credential
+      summary: Approve a parked write, and run it as it was shown.
+      description: >-
+        Approves the write parked by the id, sending the digest of what the
+        page showed, and runs it in this server: the announcement or the
+        Summary posted, through the CI gate and the store's claim for an
+        announcement, or the pull request merged at the head shown. Of every
+        approver asking at once one approves; the write runs once. Only the
+        owner approves: an agent session asking is refused 403 with
+        not_granted. Refused with 404 when none was parked by the id, 409
+        when it was decided already, waited past its hour, reads now other
+        than the digest says, was parked in another repository, is a post
+        parked to go another way than messaging posts now, or is an
+        announcement asked for once CI passes while CI at its head has not,
+        and 422 when nothing parks here or the write cannot run here, with
+        no messaging or forge set up for it. Each of these refusals leaves
+        the write waiting, its approval unspent. Once approved, the write's own refusals
+        answer as the write's operation would — a 409 when a merge's
+        branch moved from the head shown, a 409 with ci_failed when a check
+        failed — and the approval is spent.
+      tags: [approvals]
+      parameters:
+        - $ref: "#/components/parameters/ApprovalID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ApprovalRequest"}
+      responses:
+        "200":
+          description: The write, approved and run.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/PendingApproval"}
+        "404":
+          description: No write was parked by that id.
+          content:
+            application/problem+json:
+              schema: {$ref: "#/components/schemas/Problem"}
+        "409":
+          description: >-
+            The write was decided already, waited past its hour, reads other
+            than the digest says, was parked in another repository, would
+            post another way than it was parked to, or waits for CI that has
+            not passed; or, approved, it could not run as shown.
+          content:
+            application/problem+json:
+              schema: {$ref: "#/components/schemas/Problem"}
+        "422":
+          description: >-
+            Nothing parks here, the write cannot run here, or the write,
+            approved, was refused.
+          content:
+            application/problem+json:
+              schema: {$ref: "#/components/schemas/Problem"}
+        default: {$ref: "#/components/responses/Problem"}
+
+  /api/approvals/{id}/reject:
+    post:
+      operationId: rejectWrite
+      x-tier: credential
+      summary: Reject a parked write; nothing runs.
+      description: >-
+        Rejects the write parked by the id: it never runs. Only the owner
+        rejects: an agent session asking is refused 403 with not_granted.
+        Refused with 404 when none was parked by the id, 409 when it was
+        decided already, waited past its hour, or was parked in another
+        repository, and 422 when nothing parks here.
+      tags: [approvals]
+      parameters:
+        - $ref: "#/components/parameters/ApprovalID"
+      responses:
+        "200":
+          description: The write, rejected.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/PendingApproval"}
+        "404":
+          description: No write was parked by that id.
+          content:
+            application/problem+json:
+              schema: {$ref: "#/components/schemas/Problem"}
+        "409":
+          description: The write was decided already, waited past its hour, or was parked in another repository.
+          content:
+            application/problem+json:
+              schema: {$ref: "#/components/schemas/Problem"}
+        "422":
+          description: Nothing parks here.
+          content:
+            application/problem+json:
+              schema: {$ref: "#/components/schemas/Problem"}
+        default: {$ref: "#/components/responses/Problem"}
+
 components:
   securitySchemes:
     session:
@@ -3277,7 +3469,13 @@ components:
         presented the same way. It reads everything, and makes a write only
         up to the tier it was granted, read, local or notify: a write past
         that tier, or any broadcast, irreversible or credential write, which
-        only the owner makes, is answered 403 with code not_granted. It ends
+        only the owner makes, is answered 403 with code not_granted — but an
+        announcement, a Summary post or a merge asked by a session granted
+        local or above, which is parked for the owner to approve and
+        answered 403 with code approval_required, or not_granted where the
+        store keeps nothing to park it in. Parking is a local write, so a
+        session granted read alone is refused it, not_granted. A write
+        refused it is recorded in the audit as refused. It ends
         when it expires, when its owner revokes it, or when the run stops,
         and a request presenting it after that is answered 401 with code
         unauthorized, a read it holds open, the event stream among them,
@@ -3291,6 +3489,12 @@ components:
         browser's EventSource opens it with no header of its own.
 
   parameters:
+    ApprovalID:
+      name: id
+      in: path
+      required: true
+      description: The parked write's id, as an approval_required problem or the list gives it.
+      schema: {type: string, minLength: 1, maxLength: 64}
     TaskUUID:
       name: uuid
       in: path
@@ -3327,6 +3531,89 @@ components:
       schema: {type: string}
 
   schemas:
+    Approvals:
+      type: object
+      description: The writes parked in this repository that wait for approval, the oldest first.
+      required: [approvals]
+      properties:
+        approvals:
+          type: array
+          items: {$ref: "#/components/schemas/PendingApproval"}
+    PendingApproval:
+      type: object
+      description: >-
+        A write an agent asked for past what it was granted, parked for the
+        owner: who asked and where, everything it would do — the whole text
+        and where it would go for a post, the pull request, its head and the
+        method for a merge, and for an announcement its pull request, head,
+        moment and whether it waits for CI to pass — and how it stands.
+        digest is a hash of what it would do, which an approval sends back,
+        so a write that changed since it was shown is not run.
+      required: [id, write, surface, actor, parked_at, expires_at, destination, channel, text, pull, head, moment, when_ci_passes, method, decision, digest]
+      properties:
+        id: {type: string}
+        write:
+          type: string
+          enum: [announce, postActivity, mergePullRequest]
+          description: The operation the write is, by its operationId.
+        surface:
+          type: string
+          enum: [web, mcp]
+          description: Where it was asked for, an agent session's or workflow mcp's.
+        actor:
+          type: string
+          description: Who asked there, an agent session by the name its owner gave it, or the client by its own.
+        parked_at: {type: string, format: date-time}
+        expires_at:
+          type: string
+          format: date-time
+          description: When it can no longer be approved, an hour after it was parked.
+        destination:
+          type: string
+          description: >-
+            Where a post would go, in words: the channel, or where the
+            configuration sends a post that names none, a webhook's own;
+            empty for a merge.
+        channel:
+          type: string
+          description: The channel a post names; empty for a merge, or a post to the configured destination.
+        text:
+          type: string
+          description: The whole text a post would send, as it would be sent; empty for a merge.
+        pull:
+          type: integer
+          description: The pull request an announcement or a merge is of; 0 for a Summary.
+        head:
+          type: string
+          description: The commit a merge merges only while the branch is still at it, and an announcement's CI is read at; empty for a Summary.
+        moment:
+          type: string
+          description: An announcement's moment, ready or merged; empty otherwise.
+        when_ci_passes:
+          type: boolean
+          description: >-
+            An announcement asked for once its CI passes, which is approved
+            only once CI at its head has passed; false otherwise.
+        method:
+          type: string
+          description: A merge's method; empty otherwise.
+        decision:
+          type: string
+          enum: [waiting, approved, rejected, expired]
+          description: >-
+            How it stands: waiting for its approver, approved, rejected, or
+            expired, left undecided past its hour.
+        decided_at:
+          type: string
+          format: date-time
+          description: When it was approved or rejected; absent while it waits.
+        digest: {type: string}
+    ApprovalRequest:
+      type: object
+      description: The digest of the write as the page showed it.
+      required: [digest]
+      properties:
+        digest: {type: string, minLength: 1, maxLength: 128}
     Place:
       type: object
       description: >-
@@ -3590,14 +3877,22 @@ components:
             request; announced_unconfirmed is an announcement whose
             post began, here or elsewhere, and was never confirmed, so it may
             have gone out and is not posted again unasked; not_claimed is an
-            announcement the store could not claim, so nothing was posted.
-          enum: [bad_request, unauthorized, not_granted, not_found, method_not_allowed, conflict, unprocessable, not_set_up, too_long, precondition_required, unreachable, rate_limited, fetch_failed, check_failed, ci_failed, announced_unconfirmed, not_claimed, internal]
+            announcement the store could not claim, so nothing was posted;
+            approval_required is an agent's announcement, Summary post or
+            merge, parked for the owner to approve rather than run, whose
+            approval names it.
+          enum: [bad_request, unauthorized, not_granted, approval_required, not_found, method_not_allowed, conflict, unprocessable, not_set_up, too_long, precondition_required, unreachable, rate_limited, fetch_failed, check_failed, ci_failed, announced_unconfirmed, not_claimed, internal]
         retry_after:
           type: integer
           minimum: 1
           description: >-
             For rate_limited, how many seconds the upstream asked to wait,
             when it said; the answer's Retry-After header says the same.
+        approval:
+          type: string
+          description: >-
+            For approval_required, the id the write was parked by, which GET
+            /api/approvals/{id} reads and the owner approves or rejects.
         fields:
           type: array
           description: >-
@@ -4619,7 +4914,7 @@ components:
       description: >-
         The full read state carried by one event-stream message: everything the
         cockpit shows, together.
-      required: [writes, issues, branch, changes, review, stages, unstarted_stages, messaging, branches, commit_types, subject_limit, suggested_scope, tasks, here, hooks_unmanaged, credentials]
+      required: [writes, issues, branch, changes, review, stages, unstarted_stages, messaging, branches, commit_types, subject_limit, suggested_scope, tasks, here, hooks_unmanaged, credentials, approvals_waiting]
       properties:
         writes:
           type: integer
@@ -4665,6 +4960,13 @@ components:
         messaging: {$ref: "#/components/schemas/MessagingDestination"}
         queued_announcement:
           $ref: "#/components/schemas/QueuedAnnouncement"
+        approvals_waiting:
+          type: integer
+          minimum: 0
+          description: >-
+            How many writes an agent parked in this repository wait for the
+            owner's approval now (GET /api/approvals); 0 when the store keeps
+            nothing.
         hooks_unmanaged:
           type: integer
           description: >-

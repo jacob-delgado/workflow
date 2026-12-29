@@ -88,4 +88,8 @@ type Store struct {
 	// RecordWrite records a write made here in the audit, once it returned;
 	// a store that keeps nothing, or a dry run's, records nothing.
 	RecordWrite func(ctx context.Context, made Written) error
+	// Parking is where a write an agent asked for past what it was granted
+	// waits for its owner, in this repository; a store that keeps nothing,
+	// or a dry run's, parks nothing.
+	Parking Parking
 }

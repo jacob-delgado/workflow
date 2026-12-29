@@ -16,6 +16,8 @@ import (
 	"github.com/jacob-delgado/workflow/internal/loop"
 	"github.com/jacob-delgado/workflow/internal/messaging"
 	"github.com/jacob-delgado/workflow/internal/report"
+	"github.com/jacob-delgado/workflow/internal/store"
+	"github.com/jacob-delgado/workflow/internal/tier"
 	"github.com/jacob-delgado/workflow/internal/webserver/problem"
 )
 
@@ -82,7 +84,14 @@ func (s *server) PostActivity(
 
 	settings, channel := s.config().Messaging, s.channelOr(orZero(body.Channel))
 
-	err = loop.PostSummary(ctx, s.deps.Messaging.Post, settings.Kind, channel, body.Text)
+	post := s.deps.Messaging.Post
+	_, asking := agentAsking(ctx)
+
+	if asking {
+		post = checkOnly(post)
+	}
+
+	err = loop.PostSummary(ctx, post, settings.Kind, channel, body.Text)
 	if errors.Is(err, loop.ErrSummaryUnavailable) || errors.Is(err, loop.ErrEmptySummary) {
 		return activityPostRefused(err.Error()), nil
 	}
@@ -95,10 +104,31 @@ func (s *server) PostActivity(
 		return problem.Answer[api.PostActivitydefaultApplicationProblemPlusJSONResponse](s.fault(err)), nil
 	}
 
+	if asking {
+		return parkedAs(s.park(ctx, store.PendingWrite{
+			Write: string(tier.PostActivity), Channel: channel, Text: body.Text,
+		}), func(parked api.Problem) api.PostActivityResponseObject {
+			return api.PostActivity403ApplicationProblemPlusJSONResponse(parked)
+		}, func(failed api.Problem) api.PostActivityResponseObject {
+			return problem.Answer[api.PostActivitydefaultApplicationProblemPlusJSONResponse](failed)
+		}), nil
+	}
+
 	return api.PostActivity200JSONResponse{
 		From: report.Date(period.From), To: report.Date(period.To), Channel: channel,
 		Destination: destination(channel, settings), Text: body.Text,
 	}, nil
+}
+
+// checkOnly is post, where there is one, checking what it is handed and
+// sending nothing: an agent's Summary is checked as the owner's would be,
+// then parked rather than posted.
+func checkOnly(post func(ctx context.Context, channel, text string) error) func(context.Context, string, string) error {
+	if post == nil {
+		return nil
+	}
+
+	return func(context.Context, string, string) error { return nil }
 }
 
 // activityPostRefused is the 422 refusing a Summary the server will not post.
