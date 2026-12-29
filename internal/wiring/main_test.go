@@ -20,8 +20,15 @@ import (
 // repository instead of its temporary one — committing to it, and pushing to
 // its origin. The names are git's own list for the purpose,
 // gittest.LocalVariables. The tests then run with every such git reading
-// the tests' own configuration.
+// the tests' own configuration. Started as a stand-in gh or glab
+// (fakeforgecli_test.go), the binary is that program instead, and runs no
+// test.
 func TestMain(m *testing.M) {
+	// Run as a stand-in gh or glab, the test binary is that program alone.
+	if flavor := os.Getenv(fakeCLIVariable); flavor != "" {
+		os.Exit(runFakeForgeCLI(flavor, os.Args[1:]))
+	}
+
 	// Running the tests anyway would be running them against that repository.
 	err := gittest.ClearLocalVariables()
 	if err != nil {

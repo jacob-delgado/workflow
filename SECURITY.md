@@ -84,6 +84,22 @@ In scope:
   among them, is read for one. No configuration file is
   read that another user owns or that others may write. A way around any of
   these is a security bug.
+- The forge's own CLI. Where `gh` or `glab` carries the forge's requests, it
+  runs with every token variable empty, so its own login alone signs them,
+  and is sent to the repository's host. Each follows a forge's redirect
+  itself, so it runs with proxy settings that hold a request it would sign
+  to the forge's https address. `$HTTP_PROXY` names a proxy nothing answers
+  at and `$REQUEST_METHOD` is set, under which Go refuses every plain http
+  request, whatever `$NO_PROXY` names, so none leaves the machine. `glab`,
+  which copies its token onto a redirect to any host, sends every https
+  request but to the forge's host and port, and the names under it, to the
+  proxy nothing answers at. `gh` signs no hop to another host. What either
+  writes back is held to the most workflow reads of an answer over HTTP.
+  Two cases are past what the environment can hold: a proxy `glab` keeps
+  for the host in its own configuration, which it sends every request
+  through, and an https hop to this machine's own addresses, which Go never
+  sends through a proxy. Keep a token for such a forge: workflow sends it
+  over its own client, which follows no redirect.
 - Data at rest. The on-disk store (`internal/store`) keeps workflow state
   between sessions in two SQLite files under the OS-native data directory.
   `workflow.db` is a cache of conveniences a session can make again: the
