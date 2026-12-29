@@ -1337,7 +1337,7 @@ export type Branch = {
      */
     issue_link_tracker?: IssueTracker;
     /**
-     * The git commands finishing the branch runs, in order, as the server runs them — what the finish's last look shows before the force delete in them is confirmed. Absent for a detached HEAD or a branch with no base to finish onto.
+     * The git commands finishing the branch runs, in order, as the server runs them — what the finish's last look shows before the force delete in them is confirmed — written for a POSIX shell, each argument a shell would read as more than one plain word, as a branch name can be, in single quotes. Absent for a detached HEAD or a branch with no base to finish onto.
      */
     finish_commands?: Array<string>;
     /**
