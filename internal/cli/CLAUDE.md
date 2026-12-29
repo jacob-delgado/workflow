@@ -124,9 +124,10 @@ family the error is in, in order: usage 2, configuration 3, a refused
 precondition 4, unreachable 5; any other failure is 1. `interrupted`
 (`cli.go`) puts the context's error back on a child's failure, so a Ctrl+C
 still reads as 130, and puts it in front of `cmdkit.ErrInterrupted`, which a
-prompt answers when Ctrl+C is typed at it as a key (`prompt.go`). A new sentinel a script should tell apart joins its
-family's list (`exitFamilies`, `configurationErrors`, `refusalErrors`, or,
-for a client's unreachable service, `cmdkit.ServicesUnreachable` in
+prompt answers when Ctrl+C is typed at it as a key (`prompt.go`). A new
+sentinel a script should tell apart joins its family's list
+(`exitFamilies`, `configurationErrors`, `refusalErrors`, or, for a client's
+unreachable service, `cmdkit.ServicesUnreachable` in
 `cmdkit/scriptable.go`) and `scripting.md`'s table, in the same commit.
 
 ## The process, signals and the quit
@@ -134,8 +135,8 @@ for a client's unreachable service, `cmdkit.ServicesUnreachable` in
 - **A command reads the process only through `cmdkit.Environment`**
   (`cmdkit/environment.go`): the working directory, home, variables, store
   directory, programs and standard input, which `cmdkit.InputOf` hands a
-  command that reads it, as `workflow mcp` does. `Execute`'s caller builds it from the operating
-  system, so a test hands each run its own.
+  command that reads it, as `workflow mcp` does. `Execute`'s caller builds
+  it from the operating system, so a test hands each run its own.
 - `Execute`'s doc comment (`cli.go`) is the reference for signals: SIGINT and
   SIGTERM cancel every command's context; after the interface quits, workflow
   waits up to `timing.request_timeout` for the writes it left in flight
