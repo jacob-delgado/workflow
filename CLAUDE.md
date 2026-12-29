@@ -117,7 +117,7 @@ build/                the build container, its tools' checksums, and the SBOM's 
 docs/                 the Hugo documentation site
 .devcontainer/        the development container definition
 .github/              CI workflows, and the issue and pull request templates
-.claude/              a cloud session's startup hook and settings, and the skills lanes load
+.claude/              a cloud session's startup hook and settings, the skills lanes load, and the saved workflows (persona-review)
 ```
 
 `task lint:layout` fails when a Go package has no line here, a line names a
