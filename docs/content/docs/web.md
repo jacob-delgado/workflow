@@ -1214,7 +1214,9 @@ other issue, and opening a pull request for a branch naming one, is refused
 reads reach every issue your token can, so an instruction planted in one
 cannot have it copy what it read into an issue someone else watches. An
 announcement and
-the Summary's post (`broadcast`), a merge, a discard and the local data's
+the Summary's post, and a change to whom a code owner is on Slack or the
+groups a repository may tag, which decide whom every later announcement tags
+(`broadcast`), a merge, a discard and the local data's
 removal (`irreversible`), and a change to the configuration, a setup, a
 switch of directory, the desktop's folder dialog, handing over or revoking
 an agent session, and approving or rejecting a parked write (`credential`)
