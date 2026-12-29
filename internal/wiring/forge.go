@@ -325,50 +325,6 @@ func useForgeSettings(live *liveForge, where Workspace) func(config.Forge) forge
 	}
 }
 
-// connectedWith caches a connection made with the settings in effect, and makes
-// a new one once they change — a token, host or kind saved in the web's
-// Settings reaches the next call rather than the next start. Like
-// onceConnected, it retries after a failure rather than remembering it, and
-// lets an asker stop waiting on another's connect when its context ends.
-func connectedWith[T any](
-	current func() config.Forge, connect func(context.Context, config.Forge) (T, error),
-) func(context.Context) (T, error) {
-	var (
-		turn      = newConnecting()
-		cached    T
-		ok        bool
-		cachedFor config.Forge
-	)
-
-	return func(ctx context.Context) (T, error) {
-		err := turn.take(ctx)
-		if err != nil {
-			var none T
-
-			return none, err
-		}
-		defer turn.give()
-
-		settings := current()
-		if ok && settings == cachedFor {
-			return cached, nil
-		}
-
-		connection, err := connect(ctx, settings)
-		if err != nil {
-			var none T
-
-			ok = false
-
-			return none, err
-		}
-
-		cached, cachedFor, ok = connection, settings, true
-
-		return cached, nil
-	}
-}
-
 // connectForge finds the forge the workspace's base remote points at and the
 // token for it, the same way doctor --online does.
 func connectForge(ctx context.Context, setup forgeSetup, settings config.Forge) (forgeConnection, error) {
