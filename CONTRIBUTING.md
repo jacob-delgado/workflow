@@ -358,6 +358,13 @@ commit messages above, so a well-formed commit is also a changelog entry:
    usually means Homebrew changed a rule or deprecated a call, and
    `scripts/release/package-manifests.sh` needs updating.
 
+   `release.yml` starts for any `v*` tag, one pushed by hand too, so its first
+   job, `scripts/release/check-release-tag.sh`, refuses a tag that is not a
+   release of main before anything is built: the tag must name a commit main
+   holds, and `.release-please-manifest.json` at that commit must hold the
+   tag's version. Who may push a `v*` tag at all is a repository setting, a
+   tag ruleset, which no commit can hold.
+
    A tag job in `release-please.yml` that pushed the tag and then failed, or
    was canceled, before `.github/workflows/release.yml` started is finished by
    rerunning it: the rerun finds the tag with no run of `release.yml` behind

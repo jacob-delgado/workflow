@@ -26,12 +26,14 @@ script under `scripts/` that has none. `pr-comment.mjs`'s test is
 `pr-comment_test.sh`, `.devcontainer/postCreate.sh`'s is
 `postcreate_test.sh`, and `.claude/hooks/session-start.sh`'s is
 `session-start_test.sh`; the libraries in `lib/` are driven through their
-callers' tests. Three tests drive no script here: `lefthook_test.sh` runs
+callers' tests. Four tests drive no script here: `lefthook_test.sh` runs
 `lefthook.yml`'s pre-commit hook with stand-in tools,
 `coverage-comment_test.sh` reads the script `ci.yml`'s Coverage comment job
 runs out of the workflow and runs it under node, and
 `release/packages-workflow_test.sh` reads the step `packages.yml` finds the
-latest release with out of the workflow and runs it under bash.
+latest release with out of the workflow and runs it under bash, and
+`release/release-workflow_test.sh` reads `release.yml`'s jobs, holding what
+each runs and which it waits on.
 `ci-gate_test.sh` also reads `ci.yml`'s jobs, holding ci-gate's `needs` and
 the skips it allows to them.
 
@@ -149,8 +151,9 @@ as its status, so a gate that fails for the wrong reason fails the test.
   tag; `packages.yml` runs `package-manifests.sh` and `publish-packages.sh`;
   and `ci.yml`'s Cross-compile job runs `package-manifests.sh` and
   `check-formula.sh` on every pull request that changes code. `release.yml`
-  runs none of them; the tasks it runs are `task check`, `task
-  release:binaries` and `task release:verify`.
+  runs `check-release-tag.sh` in its first job, which every other job waits
+  on; the tasks it runs are `task check`, `task release:binaries` and `task
+  release:verify`.
 
 ## Data files and their reasons
 
