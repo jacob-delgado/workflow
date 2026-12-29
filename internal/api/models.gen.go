@@ -3114,7 +3114,7 @@ type SetupResult struct {
 	// JiraUser Whom the token authenticates as; empty when Jira was left out or kept unchecked.
 	JiraUser string `json:"jira_user"`
 
-	// Keychain The keychain keeps the tokens, each in the item for its service's address, and the file holds none.
+	// Keychain The keychain keeps what was answered of each token, in the item for its service's address, and the webhook, in the item the file names it by; the file holds none of them. True when it keeps any.
 	Keychain bool `json:"keychain"`
 
 	// NotIgnored The file is in a repository that does not ignore it, so it could be committed.

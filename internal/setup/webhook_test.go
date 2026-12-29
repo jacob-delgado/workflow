@@ -82,3 +82,19 @@ func TestWriteWithoutAKeychainKeepsTheWebhookInTheFile(t *testing.T) {
 			err, readErr, cfg.Redacted().Messaging)
 	}
 }
+
+func TestWriteSaysTheKeychainKeptAWebhookAnsweredAlone(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	guide := guideIn(t, acceptingJira())
+	guide.StoreSecret = (&fakeKeychain{}).store
+
+	// Act
+	written, err := guide.Write(t.Context(), webhookAnswered())
+
+	// Assert
+	if err != nil || !written.Keychain {
+		t.Errorf("Write = %+v, %v; want it to say the keychain kept the webhook", written, err)
+	}
+}
