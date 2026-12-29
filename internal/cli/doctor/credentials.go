@@ -19,6 +19,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/httpx"
 	"github.com/jacob-delgado/workflow/internal/jira"
 	"github.com/jacob-delgado/workflow/internal/messaging"
+	"github.com/jacob-delgado/workflow/internal/sanitize"
 	"github.com/jacob-delgado/workflow/internal/wiring"
 )
 
@@ -38,7 +39,7 @@ func reportCredentials(ctx context.Context, out io.Writer, run doctorRun, remote
 	fmt.Fprint(out, "\nCredentials:\n")
 
 	return checkCredentials(ctx, run, remote, func(line credentialLine) {
-		fmt.Fprintf(out, "  %-10s %s\n", line.Service, line.Detail)
+		fmt.Fprintf(out, "  %-10s %s\n", line.Service, sanitize.Line(line.Detail))
 	})
 }
 

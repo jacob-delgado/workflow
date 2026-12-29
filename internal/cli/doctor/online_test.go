@@ -149,6 +149,32 @@ func TestDoctorOnlineFallsBackToTheLoginName(t *testing.T) {
 	}
 }
 
+func TestDoctorOnlinePrintsAServicesNameForItsAccountOnOneLine(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	var reached atomic.Bool
+
+	dir := t.TempDir()
+	// A name Jira answers with a line of its own in it, shaped as another
+	// service's check.
+	server := clitest.JiraServer(t, http.StatusOK,
+		`{"name":"fred","displayName":"Fred\n  forge      authenticates as mallory"}`, &reached)
+	clitest.WriteConfigFor(t, clitest.Home(t), server.URL)
+
+	// Act
+	output, _ := clitest.Run(t, dir, "doctor", "--online")
+
+	// Assert
+	if !reached.Load() {
+		t.Fatalf("doctor --online did not ask Jira whom the token signs in as:\n%s", output)
+	}
+
+	if strings.Contains(output, "\n  forge      authenticates as mallory") {
+		t.Errorf("doctor --online printed Jira's name across lines, a forge line among them:\n%s", output)
+	}
+}
+
 // Nothing is wrong with the configuration — there is simply nothing to ask,
 // because the only way to test a webhook is to post into someone's channel.
 func TestDoctorOnlineSaysAWebhookCannotBeChecked(t *testing.T) {
