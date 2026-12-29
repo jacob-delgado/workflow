@@ -133,7 +133,9 @@ Homebrew]({{< relref "/docs/install#with-homebrew" >}}).
 
 Run `workflow config init`. It asks for your Jira address and personal access
 token and checks them with Jira, and keeps the token in the keychain where
-there is one, and in the file where there is none. Then it asks for a Slack incoming webhook, which it saves
+there is one, and in the file where there is none. It asks for Confluence's
+address and token next, checked with Confluence and kept the same way; leave
+the address blank if you do not use Confluence. Then it asks for a Slack incoming webhook, which it saves
 unchecked; leave that blank to post with your user token after
 `workflow slack login` ([Should I use a Slack user token or an incoming
 webhook?](#should-i-use-a-slack-user-token-or-an-incoming-webhook)). It writes

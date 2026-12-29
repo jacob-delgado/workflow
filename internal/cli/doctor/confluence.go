@@ -9,6 +9,7 @@ import (
 
 	"github.com/jacob-delgado/workflow/internal/confluence"
 	"github.com/jacob-delgado/workflow/internal/httpx"
+	"github.com/jacob-delgado/workflow/internal/setup"
 )
 
 // confluenceService names Confluence's line in both reports.
@@ -40,17 +41,6 @@ func checkConfluence(ctx context.Context, doer httpx.Doer, run doctorRun) (crede
 
 	return fromSource(source)(credentialLine{
 		Service: confluenceService,
-		Detail:  fmt.Sprintf("authenticates as %s (token from %s)", confluenceIdentity(user), source),
+		Detail:  fmt.Sprintf("authenticates as %s (token from %s)", setup.IdentifyConfluence(user), source),
 	}, nil)
-}
-
-// confluenceIdentity names a Confluence user as setup.Identify names a Jira
-// one: by display name and login, or by the login alone where Confluence
-// withholds the name.
-func confluenceIdentity(user confluence.User) string {
-	if user.DisplayName == "" {
-		return user.Username
-	}
-
-	return user.DisplayName + " (" + user.Username + ")"
 }

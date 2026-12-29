@@ -58,8 +58,9 @@ func TestConfigInitSummaryClaimsOnlyWhatItAsks(t *testing.T) {
 
 	// Assert
 	if err != nil || strings.Contains(output, "each credential") ||
-		!strings.Contains(output, "asking for the Jira token and a Slack webhook") {
-		t.Errorf("config --help = %v, want init's summary to name the Jira token and the webhook:\n%s", err, output)
+		!strings.Contains(output, "asking for the Jira and Confluence tokens and a Slack webhook") {
+		t.Errorf("config --help = %v, want init's summary to name the Jira and Confluence tokens and the "+
+			"webhook:\n%s", err, output)
 	}
 }
 

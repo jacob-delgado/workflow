@@ -7,17 +7,19 @@ weight: 30
 
 ## workflow config init
 
-Set up the configuration file, asking for the Jira token and a Slack webhook and checking the Jira token
+Set up the configuration file, asking for the Jira and Confluence tokens and a Slack webhook and checking the tokens
 
 Tier: credential (writes: setUp)
 
 ### Synopsis
 
-Ask for the Jira address and token and a Slack incoming webhook, check the
-Jira token, and write a .workflow.json with what passed. The webhook is
-saved unchecked, since a webhook cannot be checked without posting. Where
+Ask for the Jira address and token, Confluence's, and a Slack incoming webhook,
+check each token with its service, and write a .workflow.json with what
+passed. Confluence is optional: leave its address blank to skip it. The webhook
+is saved unchecked, since a webhook cannot be checked without posting. Where
 there is a keychain (macOS, or Linux with secret-tool and a Secret Service)
-the token is kept in it, and the file holds none; elsewhere the file holds it.
+the tokens are kept in it, and the file holds none; elsewhere the file holds
+them.
 
 By default it lands at the repository root, so every subdirectory sees it;
 outside a repository it lands in the current directory. Use --global to
@@ -33,7 +35,7 @@ workflow config init [flags]
 ### Examples
 
 ```
-  workflow config init              # answer the prompts, the Jira token checked
+  workflow config init              # answer the prompts, each token checked
   workflow config init --template   # a blank file to fill in by hand
   workflow config init --global     # one file in your home, for every directory
 ```

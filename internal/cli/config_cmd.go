@@ -16,6 +16,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/cli/cmdkit"
 	"github.com/jacob-delgado/workflow/internal/cli/console"
 	"github.com/jacob-delgado/workflow/internal/config"
+	"github.com/jacob-delgado/workflow/internal/confluence"
 	"github.com/jacob-delgado/workflow/internal/jira"
 	"github.com/jacob-delgado/workflow/internal/keychain"
 	"github.com/jacob-delgado/workflow/internal/setup"
@@ -72,13 +73,16 @@ func newConfigInitCmd(prompt cmdkit.Prompt) *cobra.Command {
 	var opts initOptions
 
 	cmd := &cobra.Command{
-		Use:   "init",
-		Short: "Set up the configuration file, asking for the Jira token and a Slack webhook and checking the Jira token",
-		Long: "Ask for the Jira address and token and a Slack incoming webhook, check the\n" +
-			"Jira token, and write a " + config.FileName + " with what passed. The webhook is\n" +
-			"saved unchecked, since a webhook cannot be checked without posting. Where\n" +
+		Use: "init",
+		Short: "Set up the configuration file, asking for the Jira and Confluence tokens and a Slack webhook and " +
+			"checking the tokens",
+		Long: "Ask for the Jira address and token, Confluence's, and a Slack incoming webhook,\n" +
+			"check each token with its service, and write a " + config.FileName + " with what\n" +
+			"passed. Confluence is optional: leave its address blank to skip it. The webhook\n" +
+			"is saved unchecked, since a webhook cannot be checked without posting. Where\n" +
 			"there is a keychain (macOS, or Linux with secret-tool and a Secret Service)\n" +
-			"the token is kept in it, and the file holds none; elsewhere the file holds it.\n\n" +
+			"the tokens are kept in it, and the file holds none; elsewhere the file holds\n" +
+			"them.\n\n" +
 			"By default it lands at the repository root, so every subdirectory sees it;\n" +
 			"outside a repository it lands in the current directory. Use --global to\n" +
 			"write it to your home directory instead, where every directory can see it.\n" +
@@ -86,7 +90,7 @@ func newConfigInitCmd(prompt cmdkit.Prompt) *cobra.Command {
 			"asked. With --dry-run it runs the same checks, writes nothing and stores\n" +
 			"nothing in the keychain, and prints the file it would write, masked.",
 		Example: cmdkit.Examples(
-			`workflow config init              # answer the prompts, the Jira token checked`,
+			`workflow config init              # answer the prompts, each token checked`,
 			`workflow config init --template   # a blank file to fill in by hand`,
 			`workflow config init --global     # one file in your home, for every directory`,
 		),
@@ -331,9 +335,13 @@ func guidedAnswers(cmd *cobra.Command, path string, opts initOptions, prompt cmd
 	}
 
 	keep := guidedKeeper(cmd, opts.dryRun)
-	asking := guidedAsking{prompt: prompt, keep: keep, homeFile: opts.layers.Home}
+	asking := guidedAsking{
+		prompt: prompt, keep: keep, homeFile: opts.layers.Home,
+		jira:       requestLog.Wrap("jira", cmdkit.OnlineDoer(config.Config{})),
+		confluence: requestLog.Wrap("confluence", cmdkit.OnlineDoer(config.Config{})),
+	}
 
-	asked, err := askAnswers(cmd.Context(), out, asking, requestLog.Wrap("jira", cmdkit.OnlineDoer(config.Config{})))
+	asked, err := askAnswers(cmd.Context(), out, asking)
 	if errors.Is(err, io.EOF) || errors.Is(err, cmdkit.ErrNoTerminal) {
 		return guidedFile{}, fmt.Errorf("%w; pass --template to write a file to edit by hand", cmdkit.ErrNoTerminal)
 	}
@@ -345,12 +353,15 @@ func guidedAnswers(cmd *cobra.Command, path string, opts initOptions, prompt cmd
 type keeper = func(ctx context.Context, service keychain.Service, secret string) error
 
 // guidedAsking is what the guided setup asks with: the prompt, the keychain
-// that keeps the Jira token, nil where there is none, and the home file the
-// new one lies over, empty where it stands alone.
+// that keeps the tokens, nil where there is none, the home file the new one
+// lies over, empty where it stands alone, and what Jira and Confluence are
+// asked over to check their tokens.
 type guidedAsking struct {
-	prompt   cmdkit.Prompt
-	keep     keeper
-	homeFile string
+	prompt     cmdkit.Prompt
+	keep       keeper
+	homeFile   string
+	jira       jira.Doer
+	confluence confluence.Doer
 }
 
 // guidedKeeper is the keychain found where cmd runs, as the guided setup
@@ -386,6 +397,16 @@ func writeGuided(cmd *cobra.Command, path string, opts initOptions, guided guide
 			keychain.JiraToken(guided.cfg.Jira.BaseURL)))
 	}
 
+	if guided.asked.confluenceKept {
+		err = setup.KeepConfluenceFor(cmd.Context(), guided.store, undo, guided.asked.answers.Confluence)
+		if err != nil {
+			return err
+		}
+
+		notes.Note(fmt.Sprintf("Stored the Confluence token in the keychain as %q; the file holds none.",
+			keychain.ConfluenceToken(guided.cfg.Confluence.BaseURL)))
+	}
+
 	if guided.asked.webhookKept {
 		err = setup.KeepWebhookFor(cmd.Context(), guided.store, undo, guided.asked.answers.Webhook)
 		if err != nil {
@@ -403,12 +424,13 @@ func writeGuided(cmd *cobra.Command, path string, opts initOptions, guided guide
 }
 
 // guidedAsked is what the guided setup's questions answered: the answers,
-// and whether the keychain is to keep the Jira token and the webhook once the
-// file is written.
+// and whether the keychain is to keep the Jira token, the Confluence token
+// and the webhook once the file is written.
 type guidedAsked struct {
-	answers     setup.Answers
-	keychain    bool
-	webhookKept bool
+	answers        setup.Answers
+	keychain       bool
+	confluenceKept bool
+	webhookKept    bool
 }
 
 // over is cfg with the answers in place of its own, without the Jira token
@@ -419,6 +441,10 @@ func (a guidedAsked) over(cfg config.Config) config.Config {
 		cfg.Jira = setup.InKeychain(cfg.Jira)
 	}
 
+	if a.confluenceKept {
+		cfg.Confluence = setup.ConfluenceInKeychain(cfg.Confluence)
+	}
+
 	if a.webhookKept {
 		cfg.Messaging = setup.WebhookInKeychain(cfg.Messaging)
 	}
@@ -426,9 +452,15 @@ func (a guidedAsked) over(cfg config.Config) config.Config {
 	return cfg
 }
 
-// askAnswers asks setup's questions in turn: Jira's, then messaging's.
-func askAnswers(ctx context.Context, out io.Writer, asking guidedAsking, doer jira.Doer) (guidedAsked, error) {
-	asked, keychain, err := collectJira(ctx, out, asking, doer)
+// askAnswers asks setup's questions in turn: Jira's, Confluence's, then
+// messaging's.
+func askAnswers(ctx context.Context, out io.Writer, asking guidedAsking) (guidedAsked, error) {
+	asked, keychain, err := collectJira(ctx, out, asking)
+	if err != nil {
+		return guidedAsked{}, err
+	}
+
+	wiki, err := collectConfluence(ctx, out, asking)
 	if err != nil {
 		return guidedAsked{}, err
 	}
@@ -439,8 +471,9 @@ func askAnswers(ctx context.Context, out io.Writer, asking guidedAsking, doer ji
 	}
 
 	return guidedAsked{
-		answers: setup.Answers{Jira: asked, Webhook: webhook}, keychain: keychain,
-		webhookKept: asking.keep != nil && webhook != "",
+		answers: setup.Answers{Jira: asked, Confluence: wiki, Webhook: webhook}, keychain: keychain,
+		confluenceKept: asking.keep != nil && wiki.Token != "",
+		webhookKept:    asking.keep != nil && webhook != "",
 	}, nil
 }
 
@@ -448,7 +481,7 @@ func askAnswers(ctx context.Context, out io.Writer, asking guidedAsking, doer ji
 // keeps them only if the check passed or the user chose to save them
 // regardless, and whether the keychain is to keep the token: wherever there is
 // one, with a token to keep.
-func collectJira(ctx context.Context, out io.Writer, asking guidedAsking, doer jira.Doer) (config.Jira, bool, error) {
+func collectJira(ctx context.Context, out io.Writer, asking guidedAsking) (config.Jira, bool, error) {
 	prompt := asking.prompt
 
 	baseURL, err := prompt.Line("Jira base URL (e.g. https://jira.example.com), blank to skip: ")
@@ -468,7 +501,7 @@ func collectJira(ctx context.Context, out io.Writer, asking guidedAsking, doer j
 
 	settings := config.Jira{BaseURL: baseURL, Token: config.Secret(strings.TrimSpace(token))}
 
-	kept, err := keepIfChecked(prompt, checkTyped(ctx, out, doer, settings))
+	kept, err := keepIfChecked(prompt, "Jira", checkTyped(ctx, out, asking.jira, settings))
 	if err != nil || !kept {
 		return config.Jira{}, false, err
 	}
@@ -476,18 +509,55 @@ func collectJira(ctx context.Context, out io.Writer, asking guidedAsking, doer j
 	return settings, asking.keep != nil && settings.Token != "", nil
 }
 
-// checkTyped checks the address and token typed, saying how it went.
-func checkTyped(ctx context.Context, out io.Writer, doer jira.Doer, settings config.Jira) error {
-	who, err := setup.Check(ctx, doer, settings)
+// collectConfluence asks for the Confluence address and token, checks them
+// over asking's Confluence, and keeps them as collectJira keeps Jira's: none
+// where the address is left blank.
+func collectConfluence(ctx context.Context, out io.Writer, asking guidedAsking) (config.Confluence, error) {
+	baseURL, err := asking.prompt.Line("Confluence base URL (e.g. https://wiki.example.com), blank to skip: ")
 	if err != nil {
-		fmt.Fprintf(out, "  %-10s %v\n", "jira", err)
-
-		return err
+		return config.Confluence{}, err
 	}
 
-	fmt.Fprintf(out, "  %-10s authenticates as %s\n", "jira", who)
+	baseURL = strings.TrimSpace(baseURL)
+	if baseURL == "" {
+		return config.Confluence{}, nil
+	}
 
-	return nil
+	token, err := asking.prompt.Secret("Confluence personal access token: ")
+	if err != nil {
+		return config.Confluence{}, err
+	}
+
+	settings := config.Confluence{BaseURL: baseURL, Token: config.Secret(strings.TrimSpace(token))}
+
+	kept, err := keepIfChecked(asking.prompt, "Confluence", saidOf(out, "confluence")(
+		setup.CheckConfluence(ctx, asking.confluence, settings)))
+	if err != nil || !kept {
+		return config.Confluence{}, err
+	}
+
+	return settings, nil
+}
+
+// checkTyped checks the Jira address and token typed, saying how it went.
+func checkTyped(ctx context.Context, out io.Writer, doer jira.Doer, settings config.Jira) error {
+	return saidOf(out, "jira")(setup.Check(ctx, doer, settings))
+}
+
+// saidOf says on out, under service's name, how a check went: whom the
+// token authenticates as, or why it did not; and gives back its error.
+func saidOf(out io.Writer, service string) func(who string, err error) error {
+	return func(who string, err error) error {
+		if err != nil {
+			fmt.Fprintf(out, "  %-10s %v\n", service, err)
+
+			return err
+		}
+
+		fmt.Fprintf(out, "  %-10s authenticates as %s\n", service, who)
+
+		return nil
+	}
 }
 
 // collectMessaging asks for a Slack incoming webhook, the setup with nothing to
@@ -522,11 +592,11 @@ func collectMessaging(out io.Writer, asking guidedAsking) (config.Secret, error)
 	return config.Secret(webhook), nil
 }
 
-// keepIfChecked decides whether to keep the Jira address and token: a passing
-// check keeps them, and a failing one asks, so a Jira that is merely
-// unreachable right now can still be saved. An address that is no address is
-// never kept, so it is not asked about: the setup stops on it.
-func keepIfChecked(prompt cmdkit.Prompt, checkErr error) (bool, error) {
+// keepIfChecked decides whether to keep the address and token of service: a
+// passing check keeps them, and a failing one asks, so a service that is
+// merely unreachable right now can still be saved. An address that is no
+// address is never kept, so it is not asked about: the setup stops on it.
+func keepIfChecked(prompt cmdkit.Prompt, service string, checkErr error) (bool, error) {
 	if checkErr == nil {
 		return true, nil
 	}
@@ -535,7 +605,7 @@ func keepIfChecked(prompt cmdkit.Prompt, checkErr error) (bool, error) {
 		return false, checkErr
 	}
 
-	return cmdkit.Confirm(prompt, "The Jira check did not pass. Save it anyway?")
+	return cmdkit.Confirm(prompt, "The "+service+" check did not pass. Save it anyway?")
 }
 
 // warnIfNotIgnored says so when the file is inside a repository but not ignored

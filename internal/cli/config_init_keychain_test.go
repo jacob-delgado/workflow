@@ -26,7 +26,7 @@ func TestGuidedInitKeepsNothingInTheKeychainWhenTheWebhookCannotBeRead(t *testin
 	dir := t.TempDir()
 	security := newSecurity()
 	prompt := cmdkit.Prompt{
-		Line:   clitest.AnswersThenEnds(clitest.WorkingJira(t), "y"),
+		Line:   clitest.AnswersThenEnds(clitest.WorkingJira(t), ""),
 		Secret: clitest.AnswersThenEnds(guidedToken),
 	}
 
@@ -54,7 +54,7 @@ func TestGuidedInitKeepsNothingInTheKeychainWhenTheFileCannotBeWritten(t *testin
 	homeFile := filepath.Join(where.Home, config.FileName)
 	secrets := clitest.Scripted(nil, []string{guidedToken, ""}).Secret
 	prompt := cmdkit.Prompt{
-		Line: clitest.AnswersThenEnds(clitest.WorkingJira(t)),
+		Line: clitest.AnswersThenEnds(clitest.WorkingJira(t), ""),
 		Secret: func(question string) (string, error) {
 			if strings.Contains(question, "webhook") {
 				clitest.BreakFile(t, homeFile)()
@@ -81,7 +81,7 @@ func TestGuidedInitLeavesNoFileWhenTheKeychainCannotKeepTheToken(t *testing.T) {
 
 	// Arrange
 	dir := t.TempDir()
-	prompt := clitest.Scripted([]string{clitest.WorkingJira(t), "y"}, []string{guidedToken, ""})
+	prompt := clitest.Scripted([]string{clitest.WorkingJira(t), ""}, []string{guidedToken, ""})
 
 	// Act
 	_, err := runOnMacOS(t, dir, refusingSecurity(), prompt, "config", "init")
@@ -103,7 +103,7 @@ func TestGuidedInitKeepsNothingInTheKeychainForAnEmptyToken(t *testing.T) {
 	// Arrange
 	// The Jira check fails for the empty token, which is saved anyway.
 	badJira := clitest.JiraServer(t, http.StatusUnauthorized, "<html>login</html>", new(atomic.Bool)).URL
-	lines := clitest.Scripted([]string{badJira, "y"}, nil).Line
+	lines := clitest.Scripted([]string{badJira, "y", ""}, nil).Line
 
 	var asked []string
 
@@ -132,7 +132,7 @@ func TestGuidedInitKeepsNothingInTheKeychainForAnEmptyToken(t *testing.T) {
 func refusingKeychainSetup(t *testing.T) cmdkit.Prompt {
 	t.Helper()
 
-	return clitest.Scripted([]string{clitest.WorkingJira(t), "y"}, []string{guidedToken, ""})
+	return clitest.Scripted([]string{clitest.WorkingJira(t), ""}, []string{guidedToken, ""})
 }
 
 // refusingSecurity is a macOS keychain that refuses every store.
