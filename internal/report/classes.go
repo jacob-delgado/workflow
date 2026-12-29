@@ -171,7 +171,7 @@ func forgeFaults() []Class {
 		// A job log GitHub hands to storage elsewhere: neither class is the
 		// token's doing, and the storage's address is signed, so it stays out.
 		{
-			Causes: []error{forge.ErrInsecureLog, forge.ErrLogNotRedirected},
+			Causes: []error{forge.ErrInsecureLog, forge.ErrNearerLog, forge.ErrLogNotRedirected},
 			Code:   api.ProblemCodeUnreachable,
 			Detail: "the forge sent the log somewhere it could not be read from safely; open the check's page instead",
 		},

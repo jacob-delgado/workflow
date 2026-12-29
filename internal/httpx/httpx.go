@@ -127,10 +127,10 @@ func Client(timeout time.Duration) *http.Client {
 }
 
 // Transport is a copy of http.DefaultTransport no other client shares,
-// speaking HTTP/1.1 alone while the GODEBUG getenv reads asks net/http to log
-// HTTP/2: under http2debug=1 or 2 its HTTP/2 client logs every header it
-// sends, the Authorization header among them, to stderr, where a credential
-// must never go. Were http.DefaultTransport replaced by something other than
+// connecting as Checked does, and speaking HTTP/1.1 alone while the GODEBUG
+// getenv reads asks net/http to log HTTP/2: under http2debug=1 or 2 its
+// HTTP/2 client logs every header it sends, the Authorization header among
+// them, to stderr, where a credential must never go. Were http.DefaultTransport replaced by something other than
 // an *http.Transport, which workflow never does, it would be that replacement
 // itself.
 func Transport(getenv func(string) string) http.RoundTripper {
@@ -139,7 +139,7 @@ func Transport(getenv func(string) string) http.RoundTripper {
 		return http.DefaultTransport
 	}
 
-	own := shared.Clone()
+	own := Checked(shared)
 
 	if logsHTTP2Headers(getenv("GODEBUG")) {
 		inHTTP1(own)

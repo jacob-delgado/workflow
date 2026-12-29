@@ -293,7 +293,7 @@ func storageBehind(location string, storage forge.Doer) (forge.Client, *heard) {
 	transport := func(request *http.Request) (*http.Response, error) {
 		asked.note(request)
 
-		if request.URL.Host != "api.example.com" {
+		if request.URL.Host != publicForgeName {
 			return storage(request)
 		}
 
@@ -304,7 +304,8 @@ func storageBehind(location string, storage forge.Doer) (forge.Client, *heard) {
 		}, nil
 	}
 
-	return forge.New(transport, "https://api.example.com", secret), asked
+	return forge.New(transport, "https://"+publicForgeName, secret).
+		LookingUp(atPublicForge()), asked
 }
 
 // storedLog is a storage answering with body.
