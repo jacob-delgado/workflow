@@ -140,6 +140,7 @@ WHAT TO RUN
       workflow summary --json           what was done over a period
       workflow doctor --json            what is set up, and what is missing
       workflow audit --json             the writes made, and how each went
+      workflow approvals --json         what you parked here for the person
 
   stdout carries the artifact and nothing else; notes, warnings and errors
   are said on stderr, tagged WARN or ERROR, and --log-format json says them
@@ -193,12 +194,14 @@ CREDENTIALS
 
   Credentials are the person's, set by them, in a terminal: workflow secret,
   workflow slack login and workflow config init need one, and take no --yes.
-  Never run them, never ask the person for a token, and never read the
-  keychain (security, secret-tool) or a credential file. workflow doctor
-  says what is set up and what is missing, and on its Seen by rows who else
-  can see a credential: a proxy, certificates, a Slack address, a credential
-  any program can read; workflow doctor --online checks each credential with
-  its service.
+  So are approvals: workflow approve and workflow reject decide a write
+  parked for the person, at a terminal, with no --yes. Never run them,
+  never ask the person for a token, and never read the keychain (security,
+  secret-tool) or a credential file. workflow doctor says what is set up
+  and what is missing, and on its Seen by rows who else can see a
+  credential: a proxy, certificates, a Slack address, a credential any
+  program can read; workflow doctor --online checks each credential with its
+  service.
 
   These rules, and the permissions a coding agent is given to keep them,
   limit what an agent does through workflow. They do not stop a program

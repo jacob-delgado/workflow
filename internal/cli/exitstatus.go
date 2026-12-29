@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 
+	parked "github.com/jacob-delgado/workflow/internal/approval"
 	"github.com/jacob-delgado/workflow/internal/armed"
 	"github.com/jacob-delgado/workflow/internal/cli/cmdkit"
 	"github.com/jacob-delgado/workflow/internal/cli/doctor"
@@ -104,7 +105,8 @@ func exitFamilies() []exitFamily {
 // holding a credential a service would not accept, or a ui.keys map the
 // interface refuses, a Slack login the messaging section cannot take, whose
 // app a repository's file would override, whose code Slack will not exchange
-// or whose credentials Slack will not refresh, a worklog with no Jira to log it in, and a repository with no
+// or whose credentials Slack will not refresh, a worklog with no Jira to log it in, a store that keeps
+// nothing for an agent's write to wait in, and a repository with no
 // remote to name the forge, or one on a host neither it nor forge.kind names:
 // what the user fixes in the file, the environment, a login or the
 // repository's remotes. A command meeting a credential that is not there
@@ -119,6 +121,7 @@ func configurationErrors() []error {
 		doctor.ErrCredentialRejected, doctor.ErrCredentialMissing, doctor.ErrIncomplete, doctor.ErrInvalid, doctor.ErrShared,
 		cmdkit.ErrMessagingNotConfigured, errLoginNeedsConfig, errLoginOverWebhook, errLoginNotSlack,
 		issues.ErrWorklogNeedsJira, secret.ErrNoAddress, secret.ErrRepositoryAddress,
+		store.ErrNothingParks, parked.ErrParkingUnavailable, parked.ErrCannotRunHere,
 		slackauth.ErrRefreshRefused, slackauth.ErrExchangeRefused, slackauth.ErrNotAUserToken, slackauth.ErrAppOverridden,
 	}, config.KeyRefusals()...)
 }
@@ -130,7 +133,10 @@ func configurationErrors() []error {
 // fetched among the reasons, a directory that is no repository, a store file
 // that could not be removed, a summary too long for the messaging service, a
 // move to a status the tracker does not offer or one that asks for fields,
-// and a Slack login whose port another program on this machine holds.
+// a Slack login whose port another program on this machine holds, and an
+// approval of a write no one parked, decided already, past its hour, changed
+// since it was shown, parked in another repository, or a merge whose branch
+// moved from the head shown.
 func refusalErrors() []error {
 	return []error{
 		loop.ErrPullAlreadyOpen, loop.ErrNothingToOpen, loop.ErrNoPullRequest, loop.ErrPullMerging,
@@ -147,5 +153,7 @@ func refusalErrors() []error {
 		pr.ErrOnlyReadyWaits,
 		secret.ErrNoKeychain,
 		loopback.ErrPortInUse,
+		store.ErrNoPendingWrite, store.ErrDecidedAlready, store.ErrApprovalExpired, store.ErrApprovalChanged,
+		parked.ErrAnotherRepository, parked.ErrMessagingChanged, parked.ErrCINotPassed, forge.ErrHeadMoved,
 	}
 }

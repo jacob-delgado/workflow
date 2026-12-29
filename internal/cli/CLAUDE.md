@@ -93,9 +93,15 @@ to test.
 
 `workflow audit` lives as `internal/cli/audit` from the start: the command
 and the line and the JSON it prints of the writes the store's audit
-recorded. It reads the store's directory through `cmdkit.Environment` alone,
-never a configuration or a repository, so it lists every repository's
-writes. `cli.go` registers its one export, `audit.NewCmd`. Each write it
+recorded, and the three commands over the writes an agent parked for its
+owner, `approvals`, `approve` and `reject` (`approvals.go`, `approve.go`),
+which read and decide them through the store's `seams.Parking` and run an
+approved one through `internal/approval`, as the web does. `audit` reads
+the store's directory through `cmdkit.Environment` alone, never a
+configuration or a repository, so it lists every repository's writes; the
+other three connect, since a parked write is decided in the repository it
+was parked in. `cli.go` registers its four exports, `audit.NewCmd`,
+`audit.NewApprovalsCmd`, `audit.NewApproveCmd` and `audit.NewRejectCmd`. Each write it
 lists was recorded through `cmdkit.Connection.Recorder` (`cmdkit/writes.go`)
 by the command that made it, after the write returned and never for one
 declined or under `--dry-run`; a command that adds a write records it there

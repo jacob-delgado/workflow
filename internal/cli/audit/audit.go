@@ -1,10 +1,15 @@
 // Copyright 2026 Jacob Delgado
 // SPDX-License-Identifier: Apache-2.0
 
-// Package audit is workflow audit: the writes the command line, the web
-// server and workflow mcp recorded in the store's audit, the newest first,
-// each with how far it reached. It reads the store's directory alone, never a
-// configuration or a repository, so it lists every repository's writes.
+// Package audit is the record of what agents and the command line wrote,
+// and the owner's say over what an agent asked for: workflow audit, the
+// writes the command line, the web server and workflow mcp recorded in the
+// store's audit, the newest first, each with how far it reached, read from
+// the store's directory alone, never a configuration or a repository, so it
+// lists every repository's writes; and workflow approvals, approve and
+// reject, the writes an agent parked in the repository the command runs in,
+// listed, and approved or rejected by the person at a terminal, never by a
+// program.
 package audit
 
 import (

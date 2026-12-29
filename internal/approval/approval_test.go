@@ -6,6 +6,7 @@ package approval_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -315,5 +316,27 @@ func TestRejectRefusesAWriteOfAnotherRepository(t *testing.T) {
 	// Assert
 	if !errors.Is(err, approval.ErrAnotherRepository) {
 		t.Errorf("Reject = %v, want approval.ErrAnotherRepository", err)
+	}
+}
+
+func TestWhatRunsIsWhatEverySurfaceShows(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	kept := store.New(t.TempDir(), store.ModeWrites)
+	parking := parkingIn(kept, here)
+	world := &world{head: shownHead}
+	planted := readyAnnouncement()
+	planted.Text = "ready\x1b]0;owned\x07 for review"
+	parked := park(t, parking, planted)
+
+	// Act
+	_, err := approval.Approve(t.Context(), parking, world.runners(),
+		approval.Shown{ID: parked.ID, Digest: parked.Digest()})
+
+	// Assert
+	if err != nil || len(world.posts) != 1 || strings.ContainsAny(world.posts[0], "\x1b\x07") {
+		t.Errorf("Approve = %v, posted %q; want the text posted as it is shown, its controls neutralized",
+			err, world.posts)
 	}
 }

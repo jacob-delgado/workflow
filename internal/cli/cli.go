@@ -460,6 +460,6 @@ func subcommands(prompt cmdkit.Prompt) []*cobra.Command {
 		issues.NewCommentCmd(prompt), issues.NewTransitionCmd(prompt), issues.NewAssignCmd(prompt),
 		issues.NewWorklogCmd(prompt),
 		newSlackCmd(prompt), secret.NewCmd(prompt), newDBCleanCmd(prompt), audit.NewCmd(), newAgentsTopic(),
-		mcp.NewCmd(),
+		audit.NewApprovalsCmd(), audit.NewApproveCmd(prompt), audit.NewRejectCmd(prompt), mcp.NewCmd(),
 	}
 }
