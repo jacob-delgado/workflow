@@ -19,7 +19,7 @@ func TestAConfirmedTransitionIsAudited(t *testing.T) {
 
 	// Arrange
 	dir, _ := trackerDir(t, trackerAnswers{})
-	home := t.TempDir()
+	home := clitest.Home(t)
 
 	// Act
 	_, err := clitest.RunStreamsAt(t, clitest.Place{Dir: dir, Home: home}, clitest.UnusedPrompt(t),
@@ -41,7 +41,7 @@ func TestAWriteThatFailedIsAuditedAsFailed(t *testing.T) {
 
 	// Arrange
 	dir, _ := trackerDir(t, trackerAnswers{writeCode: http.StatusBadRequest})
-	home := t.TempDir()
+	home := clitest.Home(t)
 
 	// Act
 	_, err := clitest.RunStreamsAt(t, clitest.Place{Dir: dir, Home: home}, clitest.UnusedPrompt(t),
@@ -71,7 +71,7 @@ func TestADeclinedOrDryRunWriteIsNotAudited(t *testing.T) {
 
 			// Arrange
 			dir, _ := trackerDir(t, trackerAnswers{})
-			home := t.TempDir()
+			home := clitest.Home(t)
 
 			var questions []string
 
@@ -104,7 +104,7 @@ func TestEveryIssueWriteIsAuditedByItsName(t *testing.T) {
 
 			// Arrange
 			dir, _ := trackerDir(t, trackerAnswers{})
-			home := t.TempDir()
+			home := clitest.Home(t)
 
 			// Act
 			_, err := clitest.RunStreamsAt(t, clitest.Place{Dir: dir, Home: home}, clitest.UnusedPrompt(t), tt.args...)
@@ -133,7 +133,7 @@ func TestAWriteTheAuditCannotKeepIsWarnedOfAndStillDone(t *testing.T) {
 	}
 
 	// Act
-	printed, err := clitest.RunStreamsAt(t, clitest.Place{Dir: dir, Home: t.TempDir(), State: state},
+	printed, err := clitest.RunStreamsAt(t, clitest.Place{Dir: dir, Home: clitest.Home(t), State: state},
 		clitest.UnusedPrompt(t), "transition", trackedIssue, clitest.StatusInReview, "--yes")
 
 	// Assert

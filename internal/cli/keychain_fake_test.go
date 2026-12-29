@@ -146,7 +146,7 @@ func runOnMacOS(
 ) (clitest.Streams, error) {
 	t.Helper()
 
-	where := clitest.Place{Dir: dir, Home: t.TempDir(), Keychain: onMacOS(security)}
+	where := clitest.Place{Dir: dir, Home: clitest.Home(t), Keychain: onMacOS(security)}
 
 	return clitest.RunStreamsAt(t, where, prompt, args...)
 }

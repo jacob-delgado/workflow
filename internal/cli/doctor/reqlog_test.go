@@ -16,7 +16,7 @@ func TestLogReachesDoctorOnline(t *testing.T) {
 
 	// Arrange
 	dir := t.TempDir()
-	clitest.WriteConfigFor(t, dir, clitest.WorkingJira(t))
+	clitest.WriteConfigFor(t, clitest.Home(t), clitest.WorkingJira(t))
 	logPath := filepath.Join(t.TempDir(), "requests.log")
 
 	// Act
@@ -40,7 +40,7 @@ func TestDoctorStopsAtARequestLogItCannotOpen(t *testing.T) {
 	// The log's directory does not exist, so opening it fails before doctor
 	// reports anything or asks any service.
 	dir := t.TempDir()
-	clitest.WriteConfigFor(t, dir, clitest.WorkingJira(t))
+	clitest.WriteConfigFor(t, clitest.Home(t), clitest.WorkingJira(t))
 	logPath := filepath.Join(t.TempDir(), "missing-dir", "requests.log")
 
 	// Act

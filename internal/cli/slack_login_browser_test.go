@@ -37,7 +37,7 @@ func TestSlackLoginSendsTheBrowserToSlackForTheAppAndBackHere(t *testing.T) {
 	clitest.FakeSlack(t, map[string]clitest.SlackAnswer{slackRefresh: {Status: http.StatusOK, Body: slackInstalled}})
 	person := browserOpening(t, 0, approving(theCode))
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, slackAppFile)
+	clitest.WriteFile(t, clitest.Home(t), slackAppFile)
 
 	// Act
 	_, err := clitest.RunGuided(t, dir, loginTyped(), "slack", "login")
@@ -68,7 +68,7 @@ func TestSlackLoginShowsWhereToLogInAndNothingSecret(t *testing.T) {
 	seen := slackSeeingTheExchange(t)
 	person := browserOpening(t, 0, approving(theCode))
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, slackAppFile)
+	clitest.WriteFile(t, clitest.Home(t), slackAppFile)
 
 	// Act
 	printed, err := clitest.RunStreams(t, dir, loginTyped(), "slack", "login")
@@ -143,7 +143,7 @@ func TestSlackLoginExchangesTheCodeWithTheVerifierOfItsChallenge(t *testing.T) {
 	seen := slackSeeingTheExchange(t)
 	person := browserOpening(t, 0, approving(theCode))
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, slackAppFile)
+	clitest.WriteFile(t, clitest.Home(t), slackAppFile)
 
 	// Act
 	_, err := clitest.RunGuided(t, dir, loginTyped(), "slack", "login")
@@ -200,7 +200,7 @@ func TestSlackLoginRefusesARedirectThatIsNotItsOwn(t *testing.T) {
 			})
 			person := browserOpening(t, 0, tt.says)
 			dir := t.TempDir()
-			path := clitest.WriteFile(t, dir, slackAppFile)
+			path := clitest.WriteFile(t, clitest.Home(t), slackAppFile)
 
 			// Act
 			_, err := clitest.RunGuided(t, dir, loginTyped(), "slack", "login")
@@ -234,8 +234,8 @@ func TestSlackLoginRefusesAPortInUseNamingIt(t *testing.T) {
 
 	_, port, _ := net.SplitHostPort(taken.Addr().String())
 	number, _ := strconv.Atoi(port)
-	where := clitest.Place{Dir: t.TempDir(), Home: t.TempDir(), LoginPort: number}
-	path := clitest.WriteFile(t, where.Dir, slackAppFile)
+	where := clitest.Place{Dir: t.TempDir(), Home: clitest.Home(t), LoginPort: number}
+	path := clitest.WriteFile(t, where.Home, slackAppFile)
 	opened := browserRecording(t)
 
 	// Act
@@ -259,7 +259,7 @@ func TestSlackLoginWhoseBrowserDoesNotOpenSaysToOpenTheAddressAndWaits(t *testin
 	clitest.FakeSlack(t, map[string]clitest.SlackAnswer{slackRefresh: {Status: http.StatusOK, Body: slackInstalled}})
 	person := browserOpening(t, 1, approving(theCode))
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, slackAppFile)
+	clitest.WriteFile(t, clitest.Home(t), slackAppFile)
 
 	// Act
 	printed, err := clitest.RunStreams(t, dir, loginTyped(), "slack", "login")
@@ -292,7 +292,7 @@ func TestSlackLoginAnswersTheBrowserWhileWhatTheOpenerStartedRunsOn(t *testing.T
 			clitest.FakeSlack(t, map[string]clitest.SlackAnswer{slackRefresh: {Status: http.StatusOK, Body: slackInstalled}})
 			person := browserComingBack(browserThen(t, rest), approving(theCode))
 			dir := t.TempDir()
-			clitest.WriteFile(t, dir, slackAppFile)
+			clitest.WriteFile(t, clitest.Home(t), slackAppFile)
 
 			// Act
 			printed, err := clitest.RunStreams(t, dir, loginTyped(), "slack", "login")
@@ -311,8 +311,8 @@ func TestSlackLoginTheBrowserNeverComesBackToSaysWhatToDo(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	where := clitest.Place{Dir: t.TempDir(), Home: t.TempDir(), LoginWait: 300 * time.Millisecond}
-	clitest.WriteFile(t, where.Dir, slackAppFile)
+	where := clitest.Place{Dir: t.TempDir(), Home: clitest.Home(t), LoginWait: 300 * time.Millisecond}
+	clitest.WriteFile(t, where.Home, slackAppFile)
 	browserRecording(t)
 
 	// Act
@@ -336,8 +336,8 @@ func TestSlackLoginWaitingForTheBrowserEndsWithACtrlC(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	where := clitest.Place{Dir: t.TempDir(), Home: t.TempDir()}
-	path := clitest.WriteFile(t, where.Dir, slackAppFile)
+	where := clitest.Place{Dir: t.TempDir(), Home: clitest.Home(t)}
+	path := clitest.WriteFile(t, where.Home, slackAppFile)
 	browserRecording(t)
 
 	ctx, interrupt := context.WithCancel(t.Context())

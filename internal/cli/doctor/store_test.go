@@ -45,7 +45,7 @@ func TestDoctorNamesTheStoresDirectory(t *testing.T) {
 
 	// Arrange
 	state := t.TempDir()
-	where := clitest.Place{Dir: t.TempDir(), Home: t.TempDir(), State: state}
+	where := clitest.Place{Dir: t.TempDir(), Home: clitest.Home(t), State: state}
 
 	// Act
 	printed, _ := clitest.RunStreamsAt(t, where, clitest.UnusedPrompt(t), "doctor")
@@ -76,7 +76,7 @@ func TestDoctorSaysWhenTheConfigurationTurnedTheStoreOff(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	where := clitest.Place{Dir: t.TempDir(), Home: t.TempDir()}
+	where := clitest.Place{Dir: t.TempDir(), Home: clitest.Home(t)}
 	clitest.WriteFile(t, where.Home, `{"store": {"disabled": true}}`)
 
 	// Act

@@ -52,7 +52,7 @@ func agentsAt(t *testing.T) clitest.Place {
 		t.Fatalf("parking: %v", err)
 	}
 
-	return clitest.Place{Dir: t.TempDir(), Home: t.TempDir(), State: state}
+	return clitest.Place{Dir: t.TempDir(), Home: clitest.Home(t), State: state}
 }
 
 func TestDoctorCountsTheWritesAgentsMadeAndThoseWaiting(t *testing.T) {
@@ -91,7 +91,7 @@ func TestDoctorSaysNothingOfAgentsWhereNoneWrote(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	where := clitest.Place{Dir: t.TempDir(), Home: t.TempDir(), State: t.TempDir()}
+	where := clitest.Place{Dir: t.TempDir(), Home: clitest.Home(t), State: t.TempDir()}
 
 	// Act
 	printed, _ := clitest.RunStreamsAt(t, where, clitest.UnusedPrompt(t), "doctor")
@@ -119,7 +119,7 @@ func unreadableAuditAt(t *testing.T) clitest.Place {
 		t.Fatal(err)
 	}
 
-	return clitest.Place{Dir: t.TempDir(), Home: t.TempDir(), State: state}
+	return clitest.Place{Dir: t.TempDir(), Home: clitest.Home(t), State: state}
 }
 
 func TestDoctorSaysWhyWhatAgentsWroteCouldNotBeRead(t *testing.T) {

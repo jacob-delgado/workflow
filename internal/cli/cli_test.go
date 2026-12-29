@@ -145,8 +145,9 @@ func TestConfigShowMasksTokens(t *testing.T) {
 
 	const secret = "slack-refresh-secret-9999"
 
-	clitest.WriteFile(t, dir, `{"jira": {"base_url": "https://jira.example.com", "token": "jira-secret-1111"},`+
-		` "messaging": {"client_id": "1234.5678", "refresh_token": "`+secret+`", "channel": "#dev"}}`)
+	clitest.WriteFile(t, clitest.Home(t),
+		`{"jira": {"base_url": "https://jira.example.com", "token": "jira-secret-1111"},`+
+			` "messaging": {"client_id": "1234.5678", "refresh_token": "`+secret+`", "channel": "#dev"}}`)
 
 	// Act
 	output, err := clitest.Run(t, dir, "config", "show")
@@ -172,7 +173,8 @@ func TestConfigShowNeverPrintsTheConfluenceToken(t *testing.T) {
 
 	const secret = "confluence-test-token-not-real"
 
-	clitest.WriteFile(t, dir, `{"confluence": {"base_url": "https://wiki.example.com", "token": "`+secret+`"}}`)
+	clitest.WriteFile(t, clitest.Home(t),
+		`{"confluence": {"base_url": "https://wiki.example.com", "token": "`+secret+`"}}`)
 
 	// Act
 	output, err := clitest.Run(t, dir, "config", "show")
@@ -226,7 +228,7 @@ func TestConfigShowMasksTheWebhookURL(t *testing.T) {
 
 	const webhook = "https://hooks.slack.com/services/T00000000/B00000000/secretpath1234"
 
-	clitest.WriteFile(t, dir, `{"jira": {"base_url": "https://jira.example.com", "token": "t"},`+
+	clitest.WriteFile(t, clitest.Home(t), `{"jira": {"base_url": "https://jira.example.com", "token": "t"},`+
 		` "messaging": {"webhook_url": "`+webhook+`"}}`)
 
 	// Act
@@ -247,7 +249,7 @@ func TestConfigShowReadsTheHomeConfigurationWhenTheDirectoryHasNone(t *testing.T
 	t.Parallel()
 
 	// Arrange
-	home := t.TempDir()
+	home := clitest.Home(t)
 	path := clitest.WriteFile(t, home, `{"messaging": {"channel": "#from-home"}}`)
 
 	// Act
@@ -304,7 +306,7 @@ func TestConfigShowWritesOnlyJSONToStdout(t *testing.T) {
 
 	// Arrange
 	dir := t.TempDir()
-	path := clitest.WriteFile(t, dir, `{"jira": {"base_url": "https://jira.example.com", "token": "t"}}`)
+	path := clitest.WriteFile(t, clitest.Home(t), `{"jira": {"base_url": "https://jira.example.com", "token": "t"}}`)
 
 	// Act
 	printed, err := clitest.RunStreams(t, dir, clitest.UnusedPrompt(t), "config", "show")
@@ -331,7 +333,7 @@ func TestConfigShowRefusesAMalformedConfiguration(t *testing.T) {
 
 	// Arrange
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, "{not json")
+	clitest.WriteFile(t, clitest.Home(t), "{not json")
 
 	// Act
 	printed, err := clitest.RunStreams(t, dir, clitest.UnusedPrompt(t), "config", "show")

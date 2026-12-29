@@ -35,7 +35,7 @@ func onMacOSHolding(t *testing.T) cmdkit.Environment {
 func onMacOSWith(t *testing.T, contents string) cmdkit.Environment {
 	t.Helper()
 
-	where := clitest.Place{Dir: t.TempDir(), Home: t.TempDir(), Keychain: keychain.Platform{
+	where := clitest.Place{Dir: t.TempDir(), Home: clitest.Home(t), Keychain: keychain.Platform{
 		GOOS: "darwin", CurrentUser: user.Current, Getenv: func(string) string { return "" },
 	}}
 	clitest.WriteFile(t, where.Home, contents)
@@ -128,7 +128,7 @@ func TestAKeychainLookedForAndCutShortIsWhyNothingLoaded(t *testing.T) {
 
 	// Arrange
 	env, dir := inATempDir(t)
-	clitest.WriteFile(t, dir, `{"jira": {"base_url": "https://jira.example.com"}}`)
+	clitest.WriteFile(t, clitest.Home(t), `{"jira": {"base_url": "https://jira.example.com"}}`)
 
 	env.Process.Keychain = keychain.Remembered(keychain.Platform{
 		GOOS:   "linux",
@@ -159,7 +159,7 @@ func TestASlackAddressTheFilesSendSecretsToIsWarnedOnceARunAndAProxyNever(t *tes
 	t.Parallel()
 
 	// Arrange
-	where := clitest.Place{Dir: t.TempDir(), Home: t.TempDir()}
+	where := clitest.Place{Dir: t.TempDir(), Home: clitest.Home(t)}
 	clitest.WriteFile(t, where.Home, `{"jira": {"base_url": "https://jira.example.com", "token": "jira-token-1234"},
   "messaging": {"client_id": "1234.5678"}}`)
 	clitest.SetVariable(t, "WORKFLOW_SLACK_API", "https://slack-proxy.example.com/api/")

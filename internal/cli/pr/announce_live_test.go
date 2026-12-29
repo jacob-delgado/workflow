@@ -98,7 +98,7 @@ func TestAnnounceWhenGreenKeepsALiveLineOfCIsProgressOnATerminal(t *testing.T) {
 	gate := t.TempDir()
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: clitest.OpenPull("Add login"), StatusGate: gate})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
-	clitest.WriteFile(t, repo, waitingConfig(webhook(t, &posts)))
+	clitest.WriteFile(t, clitest.Home(t), waitingConfig(webhook(t, &posts)))
 
 	terminal := newShownSoFar()
 	released := make(chan struct{})
@@ -111,7 +111,7 @@ func TestAnnounceWhenGreenKeepsALiveLineOfCIsProgressOnATerminal(t *testing.T) {
 
 	// Act
 	err := cli.Execute(strings.Fields("announce --when-green --yes"), &stdout, terminal, clitest.AtTerminal(t),
-		clitest.EnvironmentFor(t, clitest.Place{Dir: repo, Home: t.TempDir()}))
+		clitest.EnvironmentFor(t, clitest.Place{Dir: repo, Home: clitest.Home(t)}))
 
 	// Assert
 	<-released
@@ -143,12 +143,10 @@ func TestAnnounceWhenGreenDrawsItsLiveLineInASCIIUnderUIASCII(t *testing.T) {
 	gate := t.TempDir()
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: clitest.OpenPull("Add login"), StatusGate: gate})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
-	// The webhook is the home file's, since a repository's file over one may
-	// not name where a post is sent.
-	clitest.WriteFile(t, repo,
-		`{"forge":{"cli":true,"kind":"github","host":"github.com"},"timing":{"ci_interval":"10ms"}}`)
-	home := t.TempDir()
-	clitest.WriteFile(t, home, `{"ui": {"ascii": true}, "messaging": {"webhook_url": "`+webhook(t, &posts)+`"}}`)
+	home := clitest.Home(t)
+	clitest.WriteFile(t, home, `{"forge":{"cli":true,"kind":"github","host":"github.com"},`+
+		`"timing":{"ci_interval":"10ms"}, "ui": {"ascii": true}, `+
+		`"messaging": {"webhook_url": "`+webhook(t, &posts)+`"}}`)
 
 	terminal := newShownSoFar()
 	released := make(chan struct{})

@@ -17,7 +17,7 @@ func TestDoctorOfflineSaysWhatOnlineAsksAndThatAWebhookStaysUnchecked(t *testing
 	// A webhook is the one messaging credential --online cannot ask about
 	// without posting, so the offline line must not promise it.
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, `{"jira": {"base_url": "https://jira.example.com", "token": "t"},`+
+	clitest.WriteFile(t, clitest.Home(t), `{"jira": {"base_url": "https://jira.example.com", "token": "t"},`+
 		` "messaging": {"webhook_url": "https://hooks.slack.example/services/not-real"}}`)
 
 	// Act

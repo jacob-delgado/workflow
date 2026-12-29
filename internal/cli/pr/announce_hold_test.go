@@ -71,7 +71,7 @@ func TestAnnounceWhenGreenWaitsOnTheBranchItWasArmedOn(t *testing.T) {
 		Pulls: clitest.OpenPull("Add login"), PullsBranch: armedBranch, StatusGate: gate,
 	})
 	repo := clitest.GithubRepo(t, armedBranch)
-	clitest.WriteFile(t, repo, waitingConfig(webhook(t, &posts)))
+	clitest.WriteFile(t, clitest.Home(t), waitingConfig(webhook(t, &posts)))
 
 	switched := make(chan error, 1)
 
@@ -107,7 +107,7 @@ func TestPRAnnounceGivesUpOnAPullRequestClosedAfterTheGateRefused(t *testing.T) 
 	})
 	repo := clitest.GithubRepo(t, armedBranch)
 	clitest.PretendPushed(t, repo)
-	clitest.WriteFile(t, repo, waitingConfig(webhook(t, &posts)))
+	clitest.WriteFile(t, clitest.Home(t), waitingConfig(webhook(t, &posts)))
 
 	// Act
 	printed, err := clitest.RunStreams(t, repo, clitest.UnusedPrompt(t), "pr", "--yes", "--announce")
@@ -169,11 +169,11 @@ func onAFakeClock(t *testing.T, world clockedWorld, args ...string) clocked {
 		configuration := `"forge":{"cli":true,"kind":"github","host":"github.com"},` +
 			`"messaging":{"webhook_url":"` + world.hook + `"},"timing":{"ci_interval":"1m"}}`
 
-		home := cmp.Or(world.home, t.TempDir())
+		home := cmp.Or(world.home, clitest.Home(t))
 		if world.storeOff {
 			clitest.WriteFile(t, home, `{"store":{"disabled":true},`+configuration)
 		} else {
-			clitest.WriteFile(t, repo, `{`+configuration)
+			clitest.WriteFile(t, home, `{`+configuration)
 		}
 
 		started := time.Now()
@@ -229,7 +229,7 @@ func TestAnnounceWhenGreenAskedAgainPostsAgainOnceCIPasses(t *testing.T) {
 		Pulls: clitest.OpenPull("Add login"), StatusSequence: []string{clitest.RunningStatus(), clitest.PassingStatus()},
 	})
 	repo := clitest.GithubRepo(t, armedBranch)
-	clitest.WriteFile(t, repo, waitingConfig(webhook(t, &posts)))
+	clitest.WriteFile(t, clitest.Home(t), waitingConfig(webhook(t, &posts)))
 	home := clitest.AnnouncedEarlier(t, messaging.MomentReady)
 
 	// Act
@@ -355,7 +355,7 @@ func TestPRAnnounceSaysAReadThatFailedAsTheForgeListsIt(t *testing.T) {
 	})
 	repo := clitest.GithubRepo(t, armedBranch)
 	clitest.PretendPushed(t, repo)
-	clitest.WriteFile(t, repo, waitingConfig(webhook(t, &posts)))
+	clitest.WriteFile(t, clitest.Home(t), waitingConfig(webhook(t, &posts)))
 
 	// Act
 	printed, err := clitest.RunStreams(t, repo, clitest.UnusedPrompt(t), "pr", "--yes", "--announce")
@@ -415,7 +415,7 @@ func TestAnnounceWhenGreenGivesUpOnCIThatRunsUnchangedForTwoHours(t *testing.T) 
 func storeInTheWay(t *testing.T) string {
 	t.Helper()
 
-	home := t.TempDir()
+	home := clitest.Home(t)
 
 	storeDir, err := clitest.StoreDir(home)
 	if err == nil {

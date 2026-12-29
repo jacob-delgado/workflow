@@ -29,7 +29,7 @@ func TestAnnounceWithATokenMissingAScopePostsUntaggedAndNamesIt(t *testing.T) {
 			slack.Grant(strings.ReplaceAll(clitest.TaggingScopes, ","+scope, ""))
 
 			repo := clitest.OwnedRepo(t)
-			clitest.WriteFile(t, repo, clitest.SlackLoggedInConfig())
+			clitest.WriteFile(t, clitest.Home(t), clitest.SlackLoggedInConfig())
 			home := keptLinks(t)
 
 			// Act
@@ -62,7 +62,7 @@ func TestAnnounceReadsNoDirectoryToTellItsScopes(t *testing.T) {
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: clitest.OpenPull("Add login")})
 	slack := clitest.FakeSlack(t, nil)
 	repo := clitest.OwnedRepo(t)
-	clitest.WriteFile(t, repo, clitest.SlackLoggedInConfig())
+	clitest.WriteFile(t, clitest.Home(t), clitest.SlackLoggedInConfig())
 	home := keptLinks(t)
 
 	// Act
@@ -118,7 +118,7 @@ func TestAnnounceWhenSlackCannotNameTheWorkspacePostsUntaggedAndSaysWhy(t *testi
 			clitest.FakeGh(t, clitest.GhResponses{Pulls: clitest.OpenPull("Add login")})
 			slack := answering(t)
 			repo := clitest.OwnedRepo(t)
-			clitest.WriteFile(t, repo, clitest.SlackLoggedInConfig())
+			clitest.WriteFile(t, clitest.Home(t), clitest.SlackLoggedInConfig())
 			home := keptLinks(t)
 
 			// Act

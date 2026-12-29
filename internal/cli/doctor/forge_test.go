@@ -84,7 +84,7 @@ func TestDoctorOnlineExplainsWhyNoForgeTokenResolved(t *testing.T) {
 			// Every forge variable is cleared, so a laptop's or CI's own token
 			// cannot resolve; the tracker answers, so only the forge check fails.
 			dir := clitest.RepoWithRemote(t, tt.remote)
-			clitest.WriteConfigFor(t, dir, clitest.WorkingJira(t))
+			clitest.WriteConfigFor(t, clitest.Home(t), clitest.WorkingJira(t))
 			tt.onPath(t)
 
 			// Act
@@ -126,7 +126,7 @@ func forgeCLIRepository(t *testing.T, remote string) string {
 	t.Helper()
 
 	dir := clitest.RepoWithRemote(t, remote)
-	clitest.WriteFile(t, dir, `{"jira": {"base_url": "`+clitest.WorkingJira(t)+`", "token": "t"}, `+
+	clitest.WriteFile(t, clitest.Home(t), `{"jira": {"base_url": "`+clitest.WorkingJira(t)+`", "token": "t"}, `+
 		clitest.SlackWebhook+`, "forge": {"cli": true}}`)
 
 	return dir
@@ -235,7 +235,7 @@ func TestDoctorOnlineGivesUpOnAForgeCLIThatNeverAnswers(t *testing.T) {
 
 	// Arrange
 	dir := clitest.RepoWithRemote(t, githubSSHRemote)
-	clitest.WriteFile(t, dir, `{"jira": {"base_url": "`+clitest.WorkingJira(t)+`", "token": "t"}, `+
+	clitest.WriteFile(t, clitest.Home(t), `{"jira": {"base_url": "`+clitest.WorkingJira(t)+`", "token": "t"}, `+
 		clitest.SlackWebhook+`, "forge": {"cli": true}, "timing": {"request_timeout": "`+onlineRequestTimeout+`"}}`)
 	clitest.FakeGh(t, clitest.GhResponses{SignedOut: true, APIHangs: true})
 
@@ -268,7 +268,7 @@ func TestDoctorOnlineCallsAForgeWhoseGhNeverGivesATokenUnreachable(t *testing.T)
 
 	// Arrange
 	dir := clitest.RepoWithRemote(t, githubSSHRemote)
-	clitest.WriteFile(t, dir, `{"jira": {"base_url": "`+clitest.WorkingJira(t)+`", "token": "t"}, `+
+	clitest.WriteFile(t, clitest.Home(t), `{"jira": {"base_url": "`+clitest.WorkingJira(t)+`", "token": "t"}, `+
 		clitest.SlackWebhook+`, "timing": {"request_timeout": "`+onlineRequestTimeout+`"}}`)
 	clitest.FakeGh(t, clitest.GhResponses{TokenHangs: true})
 
@@ -363,7 +363,7 @@ func TestDoctorNamesTheTrackerInEffect(t *testing.T) {
 
 			// Arrange
 			dir := workTree(t, tt.remote)
-			clitest.WriteFile(t, dir, tt.config)
+			clitest.WriteFile(t, clitest.Home(t), tt.config)
 
 			// Act
 			output, err := clitest.Run(t, dir, "doctor")
@@ -386,7 +386,7 @@ func TestDoctorRefusesAJiraBaseURLsPasswordWithoutPrintingIt(t *testing.T) {
 
 	// Arrange
 	dir := workTree(t, githubSSHRemote)
-	clitest.WriteFile(t, dir, jiraTracker("https://fred:hunter2@jira.example.com"))
+	clitest.WriteFile(t, clitest.Home(t), jiraTracker("https://fred:hunter2@jira.example.com"))
 
 	// Act
 	output, err := clitest.Run(t, dir, "doctor")
@@ -426,7 +426,7 @@ func TestDoctorJSONNamesTheTrackerInEffect(t *testing.T) {
 
 			// Arrange
 			dir := clitest.RepoWithRemote(t, githubSSHRemote)
-			clitest.WriteFile(t, dir, tt.config)
+			clitest.WriteFile(t, clitest.Home(t), tt.config)
 
 			// Act
 			output, err := clitest.Run(t, dir, "doctor", "--json")
@@ -449,7 +449,7 @@ func forgeTrackerRepository(t *testing.T) string {
 	t.Helper()
 
 	dir := clitest.RepoWithRemote(t, githubSSHRemote)
-	clitest.WriteFile(t, dir, `{`+clitest.SlackWebhook+`, "forge": {"cli": true}}`)
+	clitest.WriteFile(t, clitest.Home(t), `{`+clitest.SlackWebhook+`, "forge": {"cli": true}}`)
 	ghSignedOutButAnswering(t)
 
 	return dir

@@ -78,7 +78,7 @@ func (j *jiraHearing) carried() []string {
 func everyJiraSource(t *testing.T, url string, security *securityAt) clitest.Place {
 	t.Helper()
 
-	where := clitest.Place{Dir: t.TempDir(), Home: t.TempDir()}
+	where := clitest.Place{Dir: t.TempDir(), Home: clitest.Home(t)}
 
 	if security != nil {
 		security.kept["workflow-jira "+url] = itemJiraToken
@@ -234,7 +234,7 @@ func TestConfigFileWithJiraKeychainIsRefused(t *testing.T) {
 
 	// Arrange
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, `{"jira": {"base_url": "https://jira.example.com", "keychain": true}}`)
+	clitest.WriteFile(t, clitest.Home(t), `{"jira": {"base_url": "https://jira.example.com", "keychain": true}}`)
 
 	// Act
 	printed, err := clitest.RunStreams(t, dir, clitest.UnusedPrompt(t), "issues")
@@ -286,7 +286,7 @@ func ignoringHereNotThere(t *testing.T) (clitest.Place, string) {
 	start, other := twoDirectories(t)
 	clitest.WriteFile(t, start, `{"jira": {"token": "`+fileJiraToken+`"}}`)
 
-	return clitest.Place{Dir: start, Home: t.TempDir(), Keychain: onMacOS(newSecurity())}, other
+	return clitest.Place{Dir: start, Home: clitest.Home(t), Keychain: onMacOS(newSecurity())}, other
 }
 
 func TestTheWebServerReachesADirectoryWithItsOwnIgnoredSources(t *testing.T) {

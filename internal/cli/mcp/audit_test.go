@@ -15,8 +15,8 @@ func TestAnMCPWriteIsAuditedInTheStoreOfItsRepository(t *testing.T) {
 
 	// Arrange
 	repo := clitest.GithubRepo(t, "feat/PROJ-7-redact")
-	clitest.WriteFile(t, repo, `{"jira":{"project":"`+configuredProject+`"}}`)
-	home := t.TempDir()
+	clitest.WriteFile(t, clitest.Home(t), `{"jira":{"project":"`+configuredProject+`"}}`)
+	home := clitest.Home(t)
 
 	// Act
 	_, err := converseAt(t, clitest.Place{Dir: repo, Home: home},

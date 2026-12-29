@@ -60,7 +60,7 @@ func TestSecretSetKeepsTheTokenForTheAddressGiven(t *testing.T) {
 
 	// Arrange
 	kept := newKeyring()
-	where := clitest.Place{Dir: t.TempDir(), Home: t.TempDir(), Keychain: onLinux(kept)}
+	where := clitest.Place{Dir: t.TempDir(), Home: clitest.Home(t), Keychain: onLinux(kept)}
 
 	// Act
 	printed, err := clitest.RunStreamsAt(t, where, typed(jiraToken), "secret", "set", "jira", jiraAt+"/")
@@ -157,7 +157,7 @@ func TestSecretSetWithNeitherAKeychainNorAnAddressSaysThereIsNoKeychain(t *testi
 	t.Parallel()
 
 	// Arrange
-	where := clitest.Place{Dir: t.TempDir(), Home: t.TempDir(), Keychain: withoutSecretTool(newKeyring())}
+	where := clitest.Place{Dir: t.TempDir(), Home: clitest.Home(t), Keychain: withoutSecretTool(newKeyring())}
 	clitest.WriteFile(t, where.Home, `{"jira": {"user": "fred"}}`)
 
 	// Act
@@ -176,7 +176,7 @@ func TestSecretSetJiraWithoutAnAddressIsAConfigurationError(t *testing.T) {
 
 	// Arrange
 	kept := newKeyring()
-	home := t.TempDir()
+	home := clitest.Home(t)
 	clitest.WriteFile(t, home, `{"jira": {"user": "fred"}}`)
 	where := clitest.Place{Dir: t.TempDir(), Home: home, Keychain: onMacOS(kept)}
 

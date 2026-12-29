@@ -21,7 +21,7 @@ func TestSummaryRefusesAChannelAWebhookCannotHonor(t *testing.T) {
 	// Arrange
 	hook := clitest.NewCapturingWebhook(t)
 	repo := workedRepository(t, "Add the widget")
-	clitest.WriteFile(t, repo, `{"messaging":{"webhook_url":"`+hook.URL+`"}}`)
+	clitest.WriteFile(t, clitest.Home(t), `{"messaging":{"webhook_url":"`+hook.URL+`"}}`)
 
 	// Act
 	_, err := clitest.RunStreams(t, repo, clitest.UnusedPrompt(t), "summary", "--from", summaryDay, "--to", summaryDay,
@@ -42,7 +42,7 @@ func TestSummaryPostsInTheChannelItIsGiven(t *testing.T) {
 	// Arrange
 	slack := clitest.FakeSlack(t, nil)
 	repo := workedRepository(t, "Add the widget")
-	clitest.WriteFile(t, repo, clitest.SlackLoggedInConfig())
+	clitest.WriteFile(t, clitest.Home(t), clitest.SlackLoggedInConfig())
 
 	// Act
 	printed, err := clitest.RunStreams(

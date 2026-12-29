@@ -31,7 +31,7 @@ func TestBranchCompletionOffersAssignedIssues(t *testing.T) {
 	// Arrange
 	server := clitest.JiraServer(t, http.StatusOK, clitest.SearchFixture("PROJ-7", "PROJ-8"), new(atomic.Bool))
 	dir := t.TempDir()
-	clitest.WriteConfigFor(t, dir, server.URL)
+	clitest.WriteConfigFor(t, clitest.Home(t), server.URL)
 
 	// Act
 	output := completeBranch(t, dir, "")
@@ -48,7 +48,7 @@ func TestBranchCompletionFiltersByPrefix(t *testing.T) {
 	// Arrange
 	server := clitest.JiraServer(t, http.StatusOK, clitest.SearchFixture("PROJ-7", "TASK-3"), new(atomic.Bool))
 	dir := t.TempDir()
-	clitest.WriteConfigFor(t, dir, server.URL)
+	clitest.WriteConfigFor(t, clitest.Home(t), server.URL)
 
 	// Act
 	output := completeBranch(t, dir, "PROJ")
@@ -70,7 +70,7 @@ func TestBranchCompletionOffersNothingWhenTheTrackerCannotBeReached(t *testing.T
 	// The tracker would have keys to offer, but every request fails.
 	server := clitest.JiraServer(t, http.StatusInternalServerError, clitest.SearchFixture("PROJ-7"), new(atomic.Bool))
 	dir := t.TempDir()
-	clitest.WriteConfigFor(t, dir, server.URL)
+	clitest.WriteConfigFor(t, clitest.Home(t), server.URL)
 
 	// Act
 	output := completeBranch(t, dir, "")

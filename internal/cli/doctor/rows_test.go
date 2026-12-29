@@ -20,7 +20,7 @@ func TestDoctorOnlineSaysWhereAGitLabTokenIsReadOrGlabSignedIn(t *testing.T) {
 	// Neither a token nor glab: glab's login is named among the sources, a
 	// way in once it is installed.
 	dir := clitest.RepoWithRemote(t, gitlabSSHRemote)
-	clitest.WriteConfigFor(t, dir, clitest.WorkingJira(t))
+	clitest.WriteConfigFor(t, clitest.Home(t), clitest.WorkingJira(t))
 	pathWithOnlyGit(t)
 
 	// Act
@@ -40,7 +40,7 @@ func TestDoctorOnlineSaysWhyAForgeKindItCannotUseLeavesNoForgeToAsk(t *testing.T
 	// forge.kind names GitHub, but with no forge.host there is no host it is
 	// said of, so the remote's own host stays unnamed.
 	dir := clitest.RepoWithRemote(t, clitest.OnPremisesRemote)
-	clitest.WriteFile(t, dir, `{"jira": {"base_url": "`+clitest.WorkingJira(t)+`", "token": "t"}, `+
+	clitest.WriteFile(t, clitest.Home(t), `{"jira": {"base_url": "`+clitest.WorkingJira(t)+`", "token": "t"}, `+
 		clitest.SlackWebhook+`, "forge": {"kind": "github"}}`)
 
 	// Act

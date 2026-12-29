@@ -29,7 +29,7 @@ func TestDoctorJSONOnlineNamesTheIdentityWithoutTheToken(t *testing.T) {
 	defer server.Close()
 
 	dir := t.TempDir()
-	clitest.WriteConfigFor(t, dir, server.URL)
+	clitest.WriteConfigFor(t, clitest.Home(t), server.URL)
 
 	// Act
 	output, _ := clitest.Run(t, dir, "doctor", "--json", "--online")
@@ -126,7 +126,7 @@ func TestDoctorJSONOnlineReportsARedirectAsUnreachable(t *testing.T) {
 	t.Cleanup(server.Close)
 
 	dir := t.TempDir()
-	clitest.WriteConfigFor(t, dir, server.URL)
+	clitest.WriteConfigFor(t, clitest.Home(t), server.URL)
 
 	// Act
 	output, _ := clitest.Run(t, dir, "doctor", "--json", "--online")
@@ -144,7 +144,7 @@ func TestDoctorJSONOnlineChecksNothingWhenTheFileDidNotLoad(t *testing.T) {
 	// Every forge variable is cleared, so only gh could answer for the forge:
 	// a token in the environment would resolve first and gh would never run.
 	dir := clitest.RepoWithRemote(t, githubSSHRemote)
-	clitest.WriteFile(t, dir, "{not json")
+	clitest.WriteFile(t, clitest.Home(t), "{not json")
 	ghRan := ghSignedOutRecording(t)
 
 	// Act
@@ -172,7 +172,7 @@ func TestDoctorJSONOnlineReportsARateLimitAsUnreachable(t *testing.T) {
 	t.Cleanup(server.Close)
 
 	dir := t.TempDir()
-	clitest.WriteConfigFor(t, dir, server.URL)
+	clitest.WriteConfigFor(t, clitest.Home(t), server.URL)
 
 	// Act
 	output, err := clitest.Run(t, dir, "doctor", "--json", "--online")
@@ -196,7 +196,7 @@ func TestDoctorJSONOnlineCallsARefusedCredentialRejected(t *testing.T) {
 	server := clitest.JiraServer(t, http.StatusUnauthorized, "<html>login</html>", new(atomic.Bool))
 
 	dir := t.TempDir()
-	clitest.WriteConfigFor(t, dir, server.URL)
+	clitest.WriteConfigFor(t, clitest.Home(t), server.URL)
 
 	// Act
 	output, err := clitest.Run(t, dir, "doctor", "--json", "--online")
@@ -252,7 +252,7 @@ func TestDoctorJSONOnlineCallsAnAbsentCredentialMissing(t *testing.T) {
 			pathWithOnlyGit(t)
 
 			dir := clitest.RepoWithRemote(t, githubSSHRemote)
-			clitest.WriteConfigFor(t, dir, clitest.WorkingJira(t))
+			clitest.WriteConfigFor(t, clitest.Home(t), clitest.WorkingJira(t))
 
 			return dir
 		}},
@@ -266,7 +266,7 @@ func TestDoctorJSONOnlineCallsAnAbsentCredentialMissing(t *testing.T) {
 			dir := tt.setup(t)
 
 			// Act
-			output, err := clitest.RunAtHome(t, dir, "doctor", "--json", "--online")
+			output, err := clitest.Run(t, dir, "doctor", "--json", "--online")
 
 			// Assert
 			wantExit(t, err, 3)
@@ -294,7 +294,7 @@ func TestDoctorJSONOnlineAsksJiraNothingWhenItsTokenEnvIsEmpty(t *testing.T) {
 		`"jira": {"base_url": "`+server.URL+`", "token_env": "`+clitest.EmptyTokenVariable+`"}, `+clitest.SlackWebhook)
 
 	// Act
-	output, err := clitest.RunAtHome(t, dir, "doctor", "--json", "--online")
+	output, err := clitest.Run(t, dir, "doctor", "--json", "--online")
 
 	// Assert
 	wantExit(t, err, 3)
@@ -314,9 +314,10 @@ func forgeKindRepository(t *testing.T, forgeFields string) string {
 	t.Helper()
 
 	dir := clitest.RepoWithRemote(t, unreachableForge)
-	clitest.WriteFile(t, dir, `{"jira": {"base_url": "`+clitest.WorkingJira(t)+`", "token": "t"}, `+clitest.SlackWebhook+
-		`,`+
-		` "forge": {`+forgeFields+`}}`)
+	clitest.WriteFile(t, clitest.Home(t),
+		`{"jira": {"base_url": "`+clitest.WorkingJira(t)+`", "token": "t"}, `+clitest.SlackWebhook+
+			`,`+
+			` "forge": {`+forgeFields+`}}`)
 
 	return dir
 }
@@ -335,7 +336,7 @@ func TestDoctorJSONOnlineCallsAForgeItCannotAskUnchecked(t *testing.T) {
 
 			dir := t.TempDir()
 			clitest.GitInit(t, dir)
-			clitest.WriteConfigFor(t, dir, clitest.WorkingJira(t))
+			clitest.WriteConfigFor(t, clitest.Home(t), clitest.WorkingJira(t))
 
 			return dir
 		}},
@@ -343,7 +344,7 @@ func TestDoctorJSONOnlineCallsAForgeItCannotAskUnchecked(t *testing.T) {
 			t.Helper()
 
 			dir := clitest.RepoWithRemote(t, unreachableForge)
-			clitest.WriteConfigFor(t, dir, clitest.WorkingJira(t))
+			clitest.WriteConfigFor(t, clitest.Home(t), clitest.WorkingJira(t))
 
 			return dir
 		}},
@@ -380,7 +381,7 @@ func TestDoctorOnlineSaysTheSameOfEachCredentialInProseAndJSON(t *testing.T) {
 	// Arrange
 	server := clitest.JiraServer(t, http.StatusOK, clitest.JiraFixture, new(atomic.Bool))
 	dir := t.TempDir()
-	clitest.WriteConfigFor(t, dir, server.URL)
+	clitest.WriteConfigFor(t, clitest.Home(t), server.URL)
 
 	prose, _ := clitest.RunStreams(t, dir, clitest.UnusedPrompt(t), "doctor", "--online")
 

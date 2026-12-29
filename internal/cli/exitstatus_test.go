@@ -389,7 +389,7 @@ func TestEveryCommandRefusesAConfigurationItCannotRead(t *testing.T) {
 
 			// Arrange
 			dir := t.TempDir()
-			clitest.WriteFile(t, dir, "{not json")
+			clitest.WriteFile(t, clitest.Home(t), "{not json")
 
 			// Act
 			_, err := clitest.Run(t, dir, args...)
@@ -415,7 +415,7 @@ func TestACommandRefusesAConfigurationItCannotOpen(t *testing.T) {
 	// A repository, so a command falling back to the defaults would succeed
 	// rather than fail for some other reason.
 	repo := clitest.FeatureRepo(t)
-	path := clitest.WriteFile(t, repo, `{}`)
+	path := clitest.WriteFile(t, clitest.Home(t), `{}`)
 
 	err := os.Chmod(path, 0)
 	if err != nil {
@@ -463,7 +463,7 @@ func TestExitStatusOfMissingToolingAlone(t *testing.T) {
 
 	// Arrange
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, `{"jira": {"base_url": "https://jira.example.com", "token": "t"},`+
+	clitest.WriteFile(t, clitest.Home(t), `{"jira": {"base_url": "https://jira.example.com", "token": "t"},`+
 		` "messaging": {"webhook_url": "https://hooks.slack.example/services/not-real"}}`)
 	clitest.SetVariable(t, "PATH", "")
 

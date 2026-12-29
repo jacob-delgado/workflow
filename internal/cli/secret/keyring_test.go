@@ -266,7 +266,7 @@ func withoutSecretTool(kept *keyring) keychain.Platform {
 func homeWithJira(t *testing.T, platform keychain.Platform) clitest.Place {
 	t.Helper()
 
-	home := t.TempDir()
+	home := clitest.Home(t)
 	clitest.WriteFile(t, home, `{"jira": {"base_url": "`+jiraAt+`"}}`)
 
 	return clitest.Place{Dir: t.TempDir(), Home: home, Keychain: platform}

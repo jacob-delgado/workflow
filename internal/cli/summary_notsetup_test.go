@@ -15,8 +15,7 @@ import (
 )
 
 // missingTaskwarrior is a configuration naming a task program that does not
-// exist, so Taskwarrior reads as not installed whatever is on PATH. Only the
-// home file may name one, so a test with it runs with the repository as home.
+// exist, so Taskwarrior reads as not installed whatever is on PATH.
 const missingTaskwarrior = `"taskwarrior":{"program":"/nonexistent/workflow-test/task"}`
 
 func TestSummaryLeavesOutASourceThatIsNotSetUp(t *testing.T) {
@@ -25,10 +24,10 @@ func TestSummaryLeavesOutASourceThatIsNotSetUp(t *testing.T) {
 	// Arrange
 	// No origin names a forge, and no Taskwarrior is installed.
 	repo := workedRepository(t, "Add the widget")
-	clitest.WriteFile(t, repo, `{`+missingTaskwarrior+`}`)
+	clitest.WriteFile(t, clitest.Home(t), `{`+missingTaskwarrior+`}`)
 
 	// Act
-	printed, err := clitest.RunStreamsAt(t, clitest.Place{Dir: repo, Home: repo}, clitest.UnusedPrompt(t),
+	printed, err := clitest.RunStreamsAt(t, clitest.Place{Dir: repo, Home: clitest.Home(t)}, clitest.UnusedPrompt(t),
 		"summary", "--from", summaryDay, "--to", summaryDay)
 
 	// Assert
@@ -58,10 +57,11 @@ func TestSummaryFailsWhenAConfiguredForgeRefuses(t *testing.T) {
 	clitest.FakeGh(t, clitest.GhResponses{Search: "{", UserError: true})
 	repo := workedRepository(t, "Add the widget")
 	clitest.Git(t, repo, "remote", "add", "origin", "https://github.com/owner/repo.git")
-	clitest.WriteFile(t, repo, `{"forge":{"cli":true,"kind":"github","host":"github.com"},`+missingTaskwarrior+`}`)
+	clitest.WriteFile(t, clitest.Home(t),
+		`{"forge":{"cli":true,"kind":"github","host":"github.com"},`+missingTaskwarrior+`}`)
 
 	// Act
-	printed, err := clitest.RunStreamsAt(t, clitest.Place{Dir: repo, Home: repo}, clitest.UnusedPrompt(t),
+	printed, err := clitest.RunStreamsAt(t, clitest.Place{Dir: repo, Home: clitest.Home(t)}, clitest.UnusedPrompt(t),
 		"summary", "--from", summaryDay, "--to", summaryDay)
 
 	// Assert
@@ -77,10 +77,10 @@ func TestSummaryAsJSONMarksASourceNotSetUpApartFromOneThatFailed(t *testing.T) {
 	// Arrange
 	jira := clitest.JiraServer(t, http.StatusUnauthorized, `{}`, new(atomic.Bool))
 	repo := workedRepository(t, "Add the widget")
-	clitest.WriteFile(t, repo, `{"jira":{"base_url":"`+jira.URL+`","token":"t"},`+missingTaskwarrior+`}`)
+	clitest.WriteFile(t, clitest.Home(t), `{"jira":{"base_url":"`+jira.URL+`","token":"t"},`+missingTaskwarrior+`}`)
 
 	// Act
-	printed, _ := clitest.RunStreamsAt(t, clitest.Place{Dir: repo, Home: repo}, clitest.UnusedPrompt(t),
+	printed, _ := clitest.RunStreamsAt(t, clitest.Place{Dir: repo, Home: clitest.Home(t)}, clitest.UnusedPrompt(t),
 		"summary", "--from", summaryDay, "--to", summaryDay, asJSON)
 
 	// Assert

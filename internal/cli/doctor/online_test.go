@@ -24,7 +24,7 @@ func TestDoctorOnlineReportsTheJiraUser(t *testing.T) {
 
 	dir := t.TempDir()
 	server := clitest.JiraServer(t, http.StatusOK, clitest.JiraFixture, &reached)
-	clitest.WriteConfigFor(t, dir, server.URL)
+	clitest.WriteConfigFor(t, clitest.Home(t), server.URL)
 
 	// Act
 	output, err := clitest.Run(t, dir, "doctor", "--online")
@@ -54,11 +54,12 @@ func TestDoctorOnlineNamesATokenSourceWithoutShowingIt(t *testing.T) {
 
 	const secret = "secret-from-the-command-1234"
 	clitest.WriteFile(
-		t, dir, `{"jira": {"base_url": "`+server.URL+`", "token_command": "echo `+secret+`"}, `+clitest.SlackWebhook+`}`,
+		t, clitest.Home(t),
+		`{"jira": {"base_url": "`+server.URL+`", "token_command": "echo `+secret+`"}, `+clitest.SlackWebhook+`}`,
 	)
 
 	// Act
-	output, err := clitest.RunAtHome(t, dir, "doctor", "--online")
+	output, err := clitest.Run(t, dir, "doctor", "--online")
 
 	// Assert
 	if err != nil || !reached.Load() {
@@ -82,10 +83,11 @@ func TestDoctorOnlineSaysTheKeychainGaveNoTokenWithoutAskingJira(t *testing.T) {
 
 	dir := t.TempDir()
 	server := clitest.JiraServer(t, http.StatusOK, clitest.JiraFixture, &reached)
-	clitest.WriteFile(t, dir, `{"jira": {"base_url": "`+server.URL+`", "keychain": true}, `+clitest.SlackWebhook+`}`)
+	clitest.WriteFile(t, clitest.Home(t),
+		`{"jira": {"base_url": "`+server.URL+`", "keychain": true}, `+clitest.SlackWebhook+`}`)
 
 	// Act
-	output, err := clitest.RunAtHome(t, dir, "doctor", "--online")
+	output, err := clitest.Run(t, dir, "doctor", "--online")
 
 	// Assert
 	if err == nil || reached.Load() {
@@ -106,7 +108,7 @@ func TestDoctorOnlineFailsOnARejectedCredential(t *testing.T) {
 
 	dir := t.TempDir()
 	server := clitest.JiraServer(t, http.StatusUnauthorized, "<html>login</html>", &reached)
-	clitest.WriteConfigFor(t, dir, server.URL)
+	clitest.WriteConfigFor(t, clitest.Home(t), server.URL)
 
 	// Act
 	output, err := clitest.Run(t, dir, "doctor", "--online")
@@ -136,7 +138,7 @@ func TestDoctorOnlineFallsBackToTheLoginName(t *testing.T) {
 	dir := t.TempDir()
 	// An instance can be configured to withhold display names.
 	server := clitest.JiraServer(t, http.StatusOK, `{"name":"fred","active":true}`, &reached)
-	clitest.WriteConfigFor(t, dir, server.URL)
+	clitest.WriteConfigFor(t, clitest.Home(t), server.URL)
 
 	// Act
 	output, err := clitest.Run(t, dir, "doctor", "--online")
@@ -175,7 +177,7 @@ func TestDoctorOnlineSaysAWebhookCannotBeChecked(t *testing.T) {
 
 			dir := t.TempDir()
 			server := clitest.JiraServer(t, http.StatusOK, clitest.JiraFixture, &reached)
-			clitest.WriteConfigFor(t, dir, server.URL)
+			clitest.WriteConfigFor(t, clitest.Home(t), server.URL)
 
 			// Act
 			output, err := clitest.Run(t, dir, strings.Fields(tt.command)...)
@@ -200,7 +202,7 @@ func TestDoctorOnlineFailsWhenSlackIsNotConfigured(t *testing.T) {
 
 	dir := t.TempDir()
 	server := clitest.JiraServer(t, http.StatusOK, clitest.JiraFixture, &reached)
-	clitest.WriteFile(t, dir, `{"jira": {"base_url": "`+server.URL+`", "token": "jira-token-for-tests"}}`)
+	clitest.WriteFile(t, clitest.Home(t), `{"jira": {"base_url": "`+server.URL+`", "token": "jira-token-for-tests"}}`)
 
 	// Act
 	output, err := clitest.Run(t, dir, "doctor", "--online")
@@ -253,9 +255,10 @@ func repoWithConfig(t *testing.T, forgeToken string) string {
 	t.Helper()
 
 	dir := clitest.RepoWithRemote(t, unreachableForge)
-	clitest.WriteFile(t, dir, `{"jira": {"base_url": "`+clitest.WorkingJira(t)+`", "token": "t"}, `+clitest.SlackWebhook+
-		`,`+
-		` "forge": {"kind": "github", "host": "`+unreachableHost+`", "token": "`+forgeToken+`"}}`)
+	clitest.WriteFile(t, clitest.Home(t),
+		`{"jira": {"base_url": "`+clitest.WorkingJira(t)+`", "token": "t"}, `+clitest.SlackWebhook+
+			`,`+
+			` "forge": {"kind": "github", "host": "`+unreachableHost+`", "token": "`+forgeToken+`"}}`)
 
 	return dir
 }
@@ -371,7 +374,7 @@ func TestDoctorOnlineSaysThereIsNoForgeWithoutARemote(t *testing.T) {
 
 	dir := t.TempDir()
 	clitest.GitInit(t, dir)
-	clitest.WriteConfigFor(t, dir, clitest.WorkingJira(t))
+	clitest.WriteConfigFor(t, clitest.Home(t), clitest.WorkingJira(t))
 
 	// Act
 	output, err := clitest.Run(t, dir, "doctor", "--online")
@@ -388,7 +391,7 @@ func TestDoctorOnlineAsksForForgeKindOnAnUnknownHost(t *testing.T) {
 	// Arrange
 
 	dir := clitest.RepoWithRemote(t, unreachableForge)
-	clitest.WriteConfigFor(t, dir, clitest.WorkingJira(t))
+	clitest.WriteConfigFor(t, clitest.Home(t), clitest.WorkingJira(t))
 
 	// Act
 	output, err := clitest.Run(t, dir, "doctor", "--online")
@@ -407,9 +410,10 @@ func TestDoctorOnlineRejectsAnUnknownForgeKind(t *testing.T) {
 	// Arrange
 
 	dir := clitest.RepoWithRemote(t, unreachableForge)
-	clitest.WriteFile(t, dir, `{"jira": {"base_url": "`+clitest.WorkingJira(t)+`", "token": "t"}, `+clitest.SlackWebhook+
-		`,`+
-		` "forge": {"kind": "bitbucket"}}`)
+	clitest.WriteFile(t, clitest.Home(t),
+		`{"jira": {"base_url": "`+clitest.WorkingJira(t)+`", "token": "t"}, `+clitest.SlackWebhook+
+			`,`+
+			` "forge": {"kind": "bitbucket"}}`)
 
 	// Act
 	output, err := clitest.Run(t, dir, "doctor", "--online")
@@ -425,7 +429,8 @@ func TestDoctorOnlineDistinguishesAnUnreachableServiceFromARejection(t *testing.
 
 	// Arrange
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, `{"jira": {"base_url": "https://jira.invalid", "token": "t"}, `+clitest.SlackWebhook+`}`)
+	clitest.WriteFile(t, clitest.Home(t),
+		`{"jira": {"base_url": "https://jira.invalid", "token": "t"}, `+clitest.SlackWebhook+`}`)
 
 	// Act
 	output, err := clitest.Run(t, dir, "doctor", "--online")
@@ -456,7 +461,7 @@ func TestDoctorOnlineCountsARedirectAsUnreachable(t *testing.T) {
 	t.Cleanup(server.Close)
 
 	dir := t.TempDir()
-	clitest.WriteConfigFor(t, dir, server.URL)
+	clitest.WriteConfigFor(t, clitest.Home(t), server.URL)
 
 	// Act
 	output, err := clitest.Run(t, dir, "doctor", "--online")
@@ -485,7 +490,7 @@ func TestDoctorOnlineCountsARateLimitAsUnreachable(t *testing.T) {
 	t.Cleanup(server.Close)
 
 	dir := t.TempDir()
-	clitest.WriteConfigFor(t, dir, server.URL)
+	clitest.WriteConfigFor(t, clitest.Home(t), server.URL)
 
 	// Act
 	output, err := clitest.Run(t, dir, "doctor", "--online")

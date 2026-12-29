@@ -146,9 +146,9 @@ func announceOver(t *testing.T, config string) (*cobra.Command, string) {
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: clitest.OpenPull("Add login")})
 
 	repo := clitest.OwnedRepo(t)
-	path := clitest.WriteFile(t, repo, config)
+	path := clitest.WriteFile(t, clitest.Home(t), config)
 	root := cli.NewRootCmdOver(
-		clitest.UnusedPrompt(t), nil, nil, clitest.EnvironmentFor(t, clitest.Place{Dir: repo, Home: t.TempDir()}),
+		clitest.UnusedPrompt(t), nil, nil, clitest.EnvironmentFor(t, clitest.Place{Dir: repo, Home: clitest.Home(t)}),
 	)
 	root.SetArgs([]string{"announce", "--yes"})
 	root.SetOut(io.Discard)
@@ -247,8 +247,8 @@ func TestACtrlCDuringASlackLoginsExchangeStillKeepsThePair(t *testing.T) {
 	dir := t.TempDir()
 	contents := `{` + patientTiming + `,"messaging": {"kind": "slack", "client_id": "` + clitest.SlackClientID +
 		`", "channel": "#dev"}}`
-	path := clitest.WriteFile(t, dir, contents)
-	env := clitest.EnvironmentFor(t, clitest.Place{Dir: dir, Home: t.TempDir()})
+	path := clitest.WriteFile(t, clitest.Home(t), contents)
+	env := clitest.EnvironmentFor(t, clitest.Place{Dir: dir, Home: clitest.Home(t)})
 	root := cli.NewRootCmdOver(loginTyped(), nil, nil, env)
 	root.SetArgs(slackLoginArgs())
 	root.SetOut(io.Discard)

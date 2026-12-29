@@ -32,7 +32,7 @@ func TestSlackLoginUnderTheKeychainNeverWritesASecretToTheFile(t *testing.T) {
 	person := browserOpening(t, 0, approving(theCode))
 
 	security := newSecurity()
-	where := clitest.Place{Dir: t.TempDir(), Home: t.TempDir(), Keychain: onMacOS(security)}
+	where := clitest.Place{Dir: t.TempDir(), Home: clitest.Home(t), Keychain: onMacOS(security)}
 	path := clitest.WriteFile(t, where.Home, slackSecretsAtHome)
 
 	// Act
@@ -59,7 +59,7 @@ func TestSlackAPIOffThisMachineIsIgnoredUnderTheKeychain(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	where := clitest.Place{Dir: t.TempDir(), Home: t.TempDir(), Keychain: onMacOS(newSecurity())}
+	where := clitest.Place{Dir: t.TempDir(), Home: clitest.Home(t), Keychain: onMacOS(newSecurity())}
 	clitest.WriteFile(t, where.Home, `{"messaging": {"kind": "slack", "client_id": "`+clitest.SlackClientID+`"}}`)
 	clitest.SetVariable(t, credentials.SlackAPIVariable, "https://slack-proxy.example.com")
 

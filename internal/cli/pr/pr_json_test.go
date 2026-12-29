@@ -112,7 +112,7 @@ func TestPRAsJSONDryRunPrintsTheDraft(t *testing.T) {
 	clitest.FakeGh(t, clitest.GhResponses{})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
 	clitest.WriteRepoFile(t, repo, ".github/pull_request_template.md", "## Checklist\n")
-	clitest.WriteFile(t, repo, `{"forge":{"cli":true,"kind":"github","host":"github.com"}}`)
+	clitest.WriteFile(t, clitest.Home(t), `{"forge":{"cli":true,"kind":"github","host":"github.com"}}`)
 
 	// Act
 	printed, err := clitest.RunStreams(t, repo, clitest.UnusedPrompt(t), "pr", "--dry-run", "--json")

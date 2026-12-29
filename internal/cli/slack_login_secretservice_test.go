@@ -27,7 +27,7 @@ func TestSlackLoginOnLinuxKeepsThePairInTheSecretService(t *testing.T) {
 	person := browserOpening(t, 0, approving(theCode))
 
 	service := newSecretService()
-	where := clitest.Place{Dir: t.TempDir(), Home: t.TempDir(), Keychain: onLinux(service)}
+	where := clitest.Place{Dir: t.TempDir(), Home: clitest.Home(t), Keychain: onLinux(service)}
 	homeFile := clitest.WriteFile(t, where.Home, slackUserTokenFile)
 
 	var askedLine, askedSecret []string
@@ -59,7 +59,7 @@ func TestSlackLoginOnLinuxWithoutASecretServiceKeepsTheFile(t *testing.T) {
 	person := browserOpening(t, 0, approving(theCode))
 
 	service := &secretServiceAt{kept: map[string]string{}, refusal: noSecretService}
-	where := clitest.Place{Dir: t.TempDir(), Home: t.TempDir(), Keychain: onLinux(service)}
+	where := clitest.Place{Dir: t.TempDir(), Home: clitest.Home(t), Keychain: onLinux(service)}
 	clitest.WriteFile(t, where.Home, slackUserTokenFile)
 
 	var askedLine, askedSecret []string

@@ -22,7 +22,7 @@ func TestAnnouncePostsInTheChannelItIsGiven(t *testing.T) {
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: clitest.OpenPull("Add login")})
 	slack := clitest.FakeSlack(t, nil)
 	repo := clitest.OwnedRepo(t)
-	clitest.WriteFile(t, repo, clitest.SlackLoggedInConfig())
+	clitest.WriteFile(t, clitest.Home(t), clitest.SlackLoggedInConfig())
 
 	// Act
 	printed, err := clitest.RunStreams(t, repo, clitest.UnusedPrompt(t), "announce", "--yes", "--channel", "#release")
@@ -47,7 +47,8 @@ func TestAnnounceWhenGreenPostsInTheChannelItIsGiven(t *testing.T) {
 	})
 	slack := clitest.FakeSlack(t, nil)
 	repo := clitest.OwnedRepo(t)
-	clitest.WriteFile(t, repo, strings.TrimSuffix(clitest.SlackLoggedInConfig(), "}")+`,"timing":{"ci_interval":"10ms"}}`)
+	clitest.WriteFile(t, clitest.Home(t),
+		strings.TrimSuffix(clitest.SlackLoggedInConfig(), "}")+`,"timing":{"ci_interval":"10ms"}}`)
 
 	// Act
 	printed, err := clitest.RunStreams(
@@ -72,7 +73,7 @@ func TestAnnounceRefusesAChannelAWebhookCannotHonor(t *testing.T) {
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: clitest.OpenPull("Add login")})
 	hook := clitest.NewCapturingWebhook(t)
 	repo := clitest.OwnedRepo(t)
-	clitest.WriteFile(t, repo, `{"forge":{"cli":true,"kind":"github","host":"github.com"},`+
+	clitest.WriteFile(t, clitest.Home(t), `{"forge":{"cli":true,"kind":"github","host":"github.com"},`+
 		`"messaging":{"webhook_url":"`+hook.URL+`"}}`)
 
 	// Act

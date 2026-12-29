@@ -34,8 +34,8 @@ var errUnexpectedPrompt = errors.New("unexpected prompt read")
 
 // Run executes the command tree in dir and returns everything it printed.
 //
-// Each run is handed an Environment of its own, run from dir with an empty home
-// of its own and none of the developer's environment, so the tests run side by
+// Each run is handed an Environment of its own, run from dir with the test's
+// home, Home, and none of the developer's environment, so the tests run side by
 // side: see EnvironmentFor and IsolatedEnvironment.
 func Run(t *testing.T, dir string, args ...string) (string, error) {
 	t.Helper()
@@ -66,7 +66,7 @@ type Streams struct {
 func RunStreams(t *testing.T, dir string, prompt cmdkit.Prompt, args ...string) (Streams, error) {
 	t.Helper()
 
-	return RunStreamsAt(t, Place{Dir: dir, Home: t.TempDir()}, prompt, args...)
+	return RunStreamsAt(t, Place{Dir: dir, Home: Home(t)}, prompt, args...)
 }
 
 // Place is where a run happens: the working directory, and the home directory
@@ -110,17 +110,6 @@ func RunStreamsAt(t *testing.T, where Place, prompt cmdkit.Prompt, args ...strin
 	err := cli.Execute(args, out, &stderr, prompt, EnvironmentFor(t, where))
 
 	return Streams{Stdout: stdout.String(), Stderr: stderr.String()}, err
-}
-
-// RunAtHome is Run with dir as the home directory as well, so the file there
-// is the home file, the one file that may set a program to run or a variable
-// to read.
-func RunAtHome(t *testing.T, dir string, args ...string) (string, error) {
-	t.Helper()
-
-	printed, err := RunStreamsAt(t, Place{Dir: dir, Home: dir}, UnusedPrompt(t), args...)
-
-	return printed.Stdout + printed.Stderr, err
 }
 
 // WorkdirUnread is what a command says when it cannot name the directory it
@@ -185,11 +174,12 @@ func UnusedPrompt(t *testing.T) cmdkit.Prompt {
 	return cmdkit.Prompt{Line: fail, Secret: fail}
 }
 
-// WriteFile writes a configuration into dir, failing the test if it cannot.
-func WriteFile(t *testing.T, dir, contents string) string {
+// WriteFile writes a configuration into home, failing the test if it cannot.
+// A run reads it there as the home file: Home is the home Run hands every run.
+func WriteFile(t *testing.T, home, contents string) string {
 	t.Helper()
 
-	path := filepath.Join(dir, config.FileName)
+	path := filepath.Join(home, config.FileName)
 
 	err := os.WriteFile(path, []byte(contents), config.FileMode)
 	if err != nil {

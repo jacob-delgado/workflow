@@ -31,7 +31,7 @@ func TestRequestLogWarnsOnceWhenItCouldNotBeWritten(t *testing.T) {
 	}
 
 	dir := t.TempDir()
-	clitest.WriteConfigFor(t, dir, clitest.WorkingJira(t))
+	clitest.WriteConfigFor(t, clitest.Home(t), clitest.WorkingJira(t))
 
 	// Act
 	printed, err := clitest.RunStreams(t, dir, clitest.UnusedPrompt(t), "doctor", "--online", "--request-log", fullDevice)
@@ -60,7 +60,7 @@ func TestARequestLogThatCannotBeWrittenStillEchoesUnderVerbose(t *testing.T) {
 	}
 
 	dir := t.TempDir()
-	clitest.WriteConfigFor(t, dir, clitest.WorkingJira(t))
+	clitest.WriteConfigFor(t, clitest.Home(t), clitest.WorkingJira(t))
 
 	// Act
 	printed, err := clitest.RunStreams(t, dir, clitest.UnusedPrompt(t),

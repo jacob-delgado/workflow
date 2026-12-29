@@ -27,7 +27,7 @@ func TestSecretSetWithNoFileAndNoAddressIsAConfigurationError(t *testing.T) {
 
 	// Arrange
 	kept := newKeyring()
-	where := clitest.Place{Dir: t.TempDir(), Home: t.TempDir(), Keychain: onMacOS(kept)}
+	where := clitest.Place{Dir: t.TempDir(), Home: clitest.Home(t), Keychain: onMacOS(kept)}
 
 	// Act
 	printed, err := clitest.RunStreamsAt(t, where, clitest.UnusedPrompt(t), "secret", "set", "jira")

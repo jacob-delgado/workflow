@@ -75,10 +75,10 @@ func TestDoctorOnlineUnderTheKeychainWithNoItemAsksThroughGhsOwnLogin(t *testing
 
 	// Arrange
 	dir := clitest.RepoWithRemote(t, githubSSHRemote)
-	clitest.WriteFile(t, dir, `{"forge": {"token": "file-forge-token-2222"}}`)
+	clitest.WriteFile(t, clitest.Home(t), `{"forge": {"token": "file-forge-token-2222"}}`)
 	clitest.SetVariable(t, "GITHUB_TOKEN", "variable-forge-token-1111")
 	clitest.FakeGh(t, clitest.GhResponses{})
-	where := clitest.Place{Dir: dir, Home: t.TempDir(), Keychain: keepingProbesAlone()}
+	where := clitest.Place{Dir: dir, Home: clitest.Home(t), Keychain: keepingProbesAlone()}
 
 	// Act
 	printed, _ := clitest.RunStreamsAt(t, where, clitest.UnusedPrompt(t), "doctor", "--online")
@@ -99,9 +99,9 @@ func TestDoctorOnlineUnderTheKeychainShowsNothingGhPrinted(t *testing.T) {
 	// Arrange
 	// A gh that answers with a token rather than an HTTP response.
 	dir := clitest.RepoWithRemote(t, githubSSHRemote)
-	clitest.WriteFile(t, dir, `{"messaging": {"kind": "slack"}}`)
+	clitest.WriteFile(t, clitest.Home(t), `{"messaging": {"kind": "slack"}}`)
 	ran := ghSignedIn(t)
-	where := clitest.Place{Dir: dir, Home: t.TempDir(), Keychain: keepingProbesAlone()}
+	where := clitest.Place{Dir: dir, Home: clitest.Home(t), Keychain: keepingProbesAlone()}
 
 	// Act
 	printed, _ := clitest.RunStreamsAt(t, where, clitest.UnusedPrompt(t), "doctor", "--online")
@@ -122,9 +122,9 @@ func TestDoctorOnlineUnderTheKeychainWithNoForgeCLISaysHowToKeepAToken(t *testin
 
 	// Arrange
 	dir := clitest.RepoWithRemote(t, "git@gitlab.com:group/proj.git")
-	clitest.WriteFile(t, dir, `{"messaging": {"kind": "slack"}}`)
+	clitest.WriteFile(t, clitest.Home(t), `{"messaging": {"kind": "slack"}}`)
 	pathWithOnlyGit(t)
-	where := clitest.Place{Dir: dir, Home: t.TempDir(), Keychain: keepingProbesAlone()}
+	where := clitest.Place{Dir: dir, Home: clitest.Home(t), Keychain: keepingProbesAlone()}
 
 	// Act
 	printed, _ := clitest.RunStreamsAt(t, where, clitest.UnusedPrompt(t), "doctor", "--online")

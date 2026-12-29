@@ -22,7 +22,7 @@ const proxyPassword = "proxy-password-never-shown"
 func watchedPlace(t *testing.T) clitest.Place {
 	t.Helper()
 
-	home := t.TempDir()
+	home := clitest.Home(t)
 	clitest.WriteFile(t, home, `{"jira": {"base_url": "https://jira.example.com", "token": "`+jiraSecret+`"}, `+
 		`"messaging": {"webhook_url": "https://hooks.slack.example/services/`+jiraSecret+`"}}`)
 	clitest.SetVariable(t, "HTTPS_PROXY", "http://ana:"+proxyPassword+"@proxy.example.com:3128")

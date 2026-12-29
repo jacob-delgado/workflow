@@ -139,7 +139,8 @@ func TestStatusNamesTheLastStageForTheMessagingServiceInUse(t *testing.T) {
 
 	// Arrange
 	repo := clitest.FeatureRepo(t)
-	clitest.WriteFile(t, repo, `{"messaging":{"kind":"teams","webhook_url":"https://outlook.office.example/webhook/x"}}`)
+	clitest.WriteFile(t, clitest.Home(t),
+		`{"messaging":{"kind":"teams","webhook_url":"https://outlook.office.example/webhook/x"}}`)
 
 	// Act
 	output, err := clitest.Run(t, repo, "status")
@@ -346,7 +347,7 @@ func TestStatusInASCII(t *testing.T) {
 	server := clitest.JiraServer(t, http.StatusOK, clitest.IssueFixture("PROJ-7", "Bug", "Fix login"), new(atomic.Bool))
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: clitest.OpenPull("Add login"), Status: clitest.PassingStatus()})
 	repo := clitest.GithubRepo(t, "fix/PROJ-7-login")
-	clitest.WriteFile(t, repo, `{"ui":{"ascii":true},"jira":{"base_url":"`+server.URL+`","token":"t"},`+
+	clitest.WriteFile(t, clitest.Home(t), `{"ui":{"ascii":true},"jira":{"base_url":"`+server.URL+`","token":"t"},`+
 		`"forge":{"cli":true,"kind":"github","host":"github.com"}}`)
 
 	// Act

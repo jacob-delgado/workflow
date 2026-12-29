@@ -176,7 +176,7 @@ func TestTheWebServerHandsOverWhereItsEnvironmentSays(t *testing.T) {
 			t.Parallel()
 
 			// Arrange
-			home := t.TempDir()
+			home := clitest.Home(t)
 			ran := rootRun{env: clitest.EnvironmentFor(t, clitest.Place{Dir: t.TempDir(), Home: home})}
 			ran.env.Process.Getenv = func(variable string) string {
 				if variable == "XDG_RUNTIME_DIR" {

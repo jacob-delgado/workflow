@@ -88,7 +88,7 @@ func reviewRepoAnswering(t *testing.T, transitions string, answers jiraAnswers) 
 	baseURL, writes := reviewJiraAnswering(t, transitions, answers)
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
 	clitest.PretendPushed(t, repo)
-	clitest.WriteFile(t, repo, `{"jira":{"base_url":"`+baseURL+`","token":"t",`+
+	clitest.WriteFile(t, clitest.Home(t), `{"jira":{"base_url":"`+baseURL+`","token":"t",`+
 		`"review_status":"`+clitest.StatusInReview+`"},`+
 		`"forge":{"cli":true,"kind":"github","host":"github.com"}}`)
 
@@ -236,7 +236,7 @@ func TestPRLinksNothingForABranchWithoutAnIssue(t *testing.T) {
 	baseURL, writes := reviewJira(t)
 	repo := clitest.GithubRepo(t, "chore/cleanup")
 	clitest.PretendPushed(t, repo)
-	clitest.WriteFile(t, repo, `{"jira":{"base_url":"`+baseURL+`","token":"t",`+
+	clitest.WriteFile(t, clitest.Home(t), `{"jira":{"base_url":"`+baseURL+`","token":"t",`+
 		`"review_status":"`+clitest.StatusInReview+`"},`+
 		`"forge":{"cli":true,"kind":"github","host":"github.com"}}`)
 
@@ -262,7 +262,7 @@ func TestPRDoesNotLinkAForgeIssueNumberOnJira(t *testing.T) {
 	baseURL, writes := reviewJira(t)
 	repo := clitest.GithubRepo(t, "fix/42-typo")
 	clitest.PretendPushed(t, repo)
-	clitest.WriteFile(t, repo, `{"jira":{"base_url":"`+baseURL+`","token":"t"},`+
+	clitest.WriteFile(t, clitest.Home(t), `{"jira":{"base_url":"`+baseURL+`","token":"t"},`+
 		`"forge":{"cli":true,"kind":"github","host":"github.com"}}`)
 
 	// Act
@@ -306,7 +306,7 @@ func TestPRNamesTheNextStepAfterAFailedLink(t *testing.T) {
 		jiraAnswers{link: http.StatusInternalServerError, transition: http.StatusNoContent})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
 	clitest.PretendPushed(t, repo)
-	clitest.WriteFile(t, repo, `{"jira":{"base_url":"`+baseURL+`","token":"t",`+
+	clitest.WriteFile(t, clitest.Home(t), `{"jira":{"base_url":"`+baseURL+`","token":"t",`+
 		`"review_status":"`+clitest.StatusInReview+`"},`+
 		`"forge":{"cli":true,"kind":"github","host":"github.com"},`+
 		`"messaging":{"webhook_url":"https://hooks.slack.example/services/x"}}`)

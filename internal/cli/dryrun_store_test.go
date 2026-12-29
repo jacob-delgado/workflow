@@ -28,8 +28,8 @@ func TestAnnounceDryRunMakesNoStore(t *testing.T) {
 	// Arrange
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: clitest.OpenPull("Add login")})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
-	clitest.WriteFile(t, repo, clitest.ForgeCLIConfig)
-	where := clitest.Place{Dir: repo, Home: t.TempDir()}
+	clitest.WriteFile(t, clitest.Home(t), clitest.ForgeCLIConfig)
+	where := clitest.Place{Dir: repo, Home: clitest.Home(t)}
 
 	// Act
 	printed, err := clitest.RunStreamsAt(t, where, clitest.UnusedPrompt(t), "announce", "--dry-run")
@@ -50,7 +50,7 @@ func TestStatusOfARepositoryUnderDryRunMakesNoStore(t *testing.T) {
 	server := clitest.JiraServer(t, http.StatusOK, clitest.IssueFixture("PROJ-7", "Bug", "Fix login"), new(atomic.Bool))
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: clitest.OpenPull("Add login"), Status: clitest.RunningStatus()})
 	repo := clitest.JiraFeatureRepo(t, server.URL)
-	where := clitest.Place{Dir: t.TempDir(), Home: t.TempDir()}
+	where := clitest.Place{Dir: t.TempDir(), Home: clitest.Home(t)}
 
 	// Act
 	// Naming the repository reads it the way status reads several at once.
@@ -80,7 +80,7 @@ const (
 func issueListKept(t *testing.T, dir string) clitest.Place {
 	t.Helper()
 
-	where := clitest.Place{Dir: dir, Home: t.TempDir()}
+	where := clitest.Place{Dir: dir, Home: clitest.Home(t)}
 	process := clitest.EnvironmentFor(t, where).Process
 
 	cfg, err := config.Load(where.Dir, where.Home)
@@ -106,7 +106,7 @@ func TestADryRunInterfaceOpensWithoutTheKeptIssueList(t *testing.T) {
 
 	// Arrange
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, keptViewSettings)
+	clitest.WriteFile(t, clitest.Home(t), keptViewSettings)
 	where := issueListKept(t, dir)
 
 	// Act
@@ -129,7 +129,7 @@ func TestTheInterfaceOpensOnTheKeptIssueList(t *testing.T) {
 
 	// Arrange
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, keptViewSettings)
+	clitest.WriteFile(t, clitest.Home(t), keptViewSettings)
 	where := issueListKept(t, dir)
 
 	// Act

@@ -120,7 +120,7 @@ func macOS(t *testing.T) keychain.Platform {
 func whereKept(t *testing.T, platform keychain.Platform) string {
 	t.Helper()
 
-	home := t.TempDir()
+	home := clitest.Home(t)
 	clitest.WriteFile(t, home, `{"jira": {"base_url": "https://jira.example.com"}}`)
 
 	printed, _ := clitest.RunStreamsAt(t, clitest.Place{Dir: home, Home: home, Keychain: platform},
@@ -241,7 +241,7 @@ func TestDoctorSaysWhereCredentialsAreKept(t *testing.T) {
 func ignoringPlace(t *testing.T) clitest.Place {
 	t.Helper()
 
-	home := t.TempDir()
+	home := clitest.Home(t)
 	clitest.WriteFile(t, home, `{"jira": {"base_url": "https://jira.example.com", "token": "`+jiraSecret+`"}, `+
 		`"messaging": {"webhook": "team", "webhook_url": "https://hooks.slack.example/services/`+jiraSecret+`"}}`)
 
@@ -441,7 +441,7 @@ func TestDoctorJSONSaysWhyThereIsNoKeychain(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	home := t.TempDir()
+	home := clitest.Home(t)
 	clitest.WriteFile(t, home, `{"jira": {"base_url": "https://jira.example.com", "token": "`+jiraSecret+`"}}`)
 	where := clitest.Place{Dir: home, Home: home, Keychain: linuxWith(nil, false)}
 
@@ -459,7 +459,7 @@ func TestDoctorJSONSaysWhyTheSecretServiceGivesNone(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	home := t.TempDir()
+	home := clitest.Home(t)
 	clitest.WriteFile(t, home, `{"jira": {"base_url": "https://jira.example.com", "token": "`+jiraSecret+`"}}`)
 	where := clitest.Place{Dir: home, Home: home, Keychain: secretService{refusal: lockedCollection}.platform()}
 

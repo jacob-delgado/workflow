@@ -45,7 +45,7 @@ func reviewsRepo(t *testing.T) string {
 	t.Helper()
 
 	repo := clitest.GithubRepo(t, "work")
-	clitest.WriteFile(t, repo, reviewsForgeConfig)
+	clitest.WriteFile(t, clitest.Home(t), reviewsForgeConfig)
 
 	return repo
 }

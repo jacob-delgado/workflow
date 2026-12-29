@@ -44,7 +44,7 @@ func TestBareWorkflowWithNoTerminalSaysWhatToRunAndExits2(t *testing.T) {
 	}
 
 	// Act
-	_, _, err := executeRoot(t, clitest.Place{Dir: dir, Home: t.TempDir()}, noTerminal, noWeb)
+	_, _, err := executeRoot(t, clitest.Place{Dir: dir, Home: clitest.Home(t)}, noTerminal, noWeb)
 
 	// Assert
 	if cli.ExitStatus(err) != 2 {

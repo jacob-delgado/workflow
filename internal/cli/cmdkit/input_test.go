@@ -31,7 +31,7 @@ func TestACommandReadsTheInputItsEnvironmentNames(t *testing.T) {
 	var read string
 
 	env := clitest.EnvironmentFor(t, clitest.Place{
-		Dir: t.TempDir(), Home: t.TempDir(), Input: strings.NewReader("hello\n"),
+		Dir: t.TempDir(), Home: clitest.Home(t), Input: strings.NewReader("hello\n"),
 	})
 
 	// Act

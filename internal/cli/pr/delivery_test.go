@@ -52,7 +52,7 @@ func TestAnnounceYesDeliversTheAnnouncement(t *testing.T) {
 
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: clitest.OpenPull("Add login")})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
-	clitest.WriteFile(t, repo, announcingConfig(webhook(t, &posts)))
+	clitest.WriteFile(t, clitest.Home(t), announcingConfig(webhook(t, &posts)))
 
 	// Act
 	printed, err := clitest.RunStreams(t, repo, clitest.UnusedPrompt(t), "announce", "--yes")
@@ -75,9 +75,9 @@ func TestAnnounceRemembersADeliveredAnnouncement(t *testing.T) {
 
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: clitest.OpenPull("Add login")})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
-	clitest.WriteFile(t, repo, announcingConfig(webhook(t, &posts)))
+	clitest.WriteFile(t, clitest.Home(t), announcingConfig(webhook(t, &posts)))
 
-	where := clitest.Place{Dir: repo, Home: t.TempDir()}
+	where := clitest.Place{Dir: repo, Home: clitest.Home(t)}
 
 	_, err := clitest.RunStreamsAt(t, where, clitest.UnusedPrompt(t), "announce", "--yes")
 	if err != nil {
@@ -103,7 +103,7 @@ func TestAnnounceRefusedForItsChannelSaysTheFixAndNoKey(t *testing.T) {
 		clitest.SlackPostMessage: {Status: http.StatusOK, Body: `{"ok":false,"error":"not_in_channel"}`},
 	})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
-	clitest.WriteFile(t, repo, clitest.SlackLoggedInConfig())
+	clitest.WriteFile(t, clitest.Home(t), clitest.SlackLoggedInConfig())
 
 	// Act
 	_, err := clitest.Run(t, repo, "announce", "--yes")
@@ -127,9 +127,9 @@ func TestAnnounceTheStoreCannotClaimPostsNothingAndSaysWhy(t *testing.T) {
 
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: clitest.OpenPull("Add login")})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
-	clitest.WriteFile(t, repo, announcingConfig(webhook(t, &posts)))
+	clitest.WriteFile(t, clitest.Home(t), announcingConfig(webhook(t, &posts)))
 
-	where := clitest.Place{Dir: repo, Home: t.TempDir(), State: t.TempDir()}
+	where := clitest.Place{Dir: repo, Home: clitest.Home(t), State: t.TempDir()}
 	writeStoreBlocker(t, where.State)
 
 	// Act

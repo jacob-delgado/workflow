@@ -70,7 +70,7 @@ func commentJira(t *testing.T, markdown bool) (string, *commentsPosted) {
 	t.Cleanup(server.Close)
 
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, `{"jira":{"base_url":"`+server.URL+`","token":"t","markdown_comments":`+
+	clitest.WriteFile(t, clitest.Home(t), `{"jira":{"base_url":"`+server.URL+`","token":"t","markdown_comments":`+
 		strconv.FormatBool(markdown)+`}}`)
 
 	return dir, posted
@@ -267,7 +267,7 @@ func TestCommentWithAConfigurationItCannotReadPostsNothing(t *testing.T) {
 
 	// Arrange
 	dir, posted := commentJira(t, false)
-	clitest.WriteFile(t, dir, `{`)
+	clitest.WriteFile(t, clitest.Home(t), `{`)
 
 	// Act
 	_, err := clitest.RunStreams(t, dir, typed(t, "hello"), "comment", "PROJ-7", "--yes")

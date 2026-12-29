@@ -46,7 +46,7 @@ func TestStatusOfTwoDirectoriesNamedRelativelyReadsTheWorkingDirectoryOnce(t *te
 
 	// Arrange
 	args := []string{statusCommand, ".", "."}
-	env := clitest.EnvironmentFor(t, clitest.Place{Dir: t.TempDir(), Home: t.TempDir()})
+	env := clitest.EnvironmentFor(t, clitest.Place{Dir: t.TempDir(), Home: clitest.Home(t)})
 	read := env.WorkingDir
 
 	var reads atomic.Int32

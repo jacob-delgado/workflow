@@ -36,7 +36,7 @@ func slackAddressBeside(t *testing.T, sections string) clitest.Place {
 	t.Helper()
 
 	_, url := hearingJira(t)
-	where := clitest.Place{Dir: t.TempDir(), Home: t.TempDir()}
+	where := clitest.Place{Dir: t.TempDir(), Home: clitest.Home(t)}
 	clitest.WriteFile(t, where.Home, `{"jira": {"base_url": "`+url+`", "token": "`+fileJiraToken+`"}`+sections+`}`)
 	clitest.SetVariable(t, credentials.SlackAPIVariable, "https://ana:"+slackAddressLogin+"@slack-proxy.example.com/api/")
 	clitest.SetVariable(t, "HTTPS_PROXY", proxyHere)

@@ -76,7 +76,7 @@ func inATempDir(t *testing.T) (cmdkit.Environment, string) {
 
 	dir := t.TempDir()
 
-	return clitest.EnvironmentFor(t, clitest.Place{Dir: dir, Home: t.TempDir()}), dir
+	return clitest.EnvironmentFor(t, clitest.Place{Dir: dir, Home: clitest.Home(t)}), dir
 }
 
 // fromARemovedDirectory is an environment whose working directory cannot be

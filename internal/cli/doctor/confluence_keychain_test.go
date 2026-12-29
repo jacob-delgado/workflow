@@ -22,7 +22,7 @@ const confluenceSecret = "confluence-test-token-not-real"
 func confluenceIgnoringPlace(t *testing.T) clitest.Place {
 	t.Helper()
 
-	home := t.TempDir()
+	home := clitest.Home(t)
 	clitest.WriteFile(t, home, `{"confluence": {"base_url": "https://wiki.example.com", "token": "`+
 		confluenceSecret+`", "token_env": "WIKI_TOKEN"}}`)
 

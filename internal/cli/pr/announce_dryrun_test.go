@@ -19,7 +19,7 @@ func TestAnnounceYesDryRunPreviewsAMomentItWouldLeaveAsItIs(t *testing.T) {
 	// Arrange
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: clitest.OpenPull("Add login")})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
-	clitest.WriteFile(t, repo, clitest.ForgeCLIConfig)
+	clitest.WriteFile(t, clitest.Home(t), clitest.ForgeCLIConfig)
 	home := clitest.AnnouncedEarlier(t, messaging.MomentReady)
 
 	// Act
@@ -47,7 +47,7 @@ func TestAnnounceYesDryRunSaysItWouldAnnounceAMomentNotYetAnnounced(t *testing.T
 	// Arrange
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: clitest.OpenPull("Add login")})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
-	clitest.WriteFile(t, repo, clitest.ForgeCLIConfig)
+	clitest.WriteFile(t, clitest.Home(t), clitest.ForgeCLIConfig)
 
 	// Act
 	printed, err := clitest.RunStreams(t, repo, clitest.UnusedPrompt(t), "announce", "--yes", "--dry-run")
@@ -69,7 +69,7 @@ func TestAnnounceDryRunComposesTheReadyMoment(t *testing.T) {
 	// An open pull request with green CI is ready for review.
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: clitest.OpenPull("Add login")})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
-	clitest.WriteFile(t, repo, clitest.ForgeCLIConfig)
+	clitest.WriteFile(t, clitest.Home(t), clitest.ForgeCLIConfig)
 
 	// Act
 	printed, err := clitest.RunStreams(t, repo, clitest.UnusedPrompt(t), "announce", "--dry-run")
@@ -95,7 +95,7 @@ func TestAnnounceDryRunComposesTheMergedMoment(t *testing.T) {
 	// Arrange
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: clitest.MergedPull("Add login")})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
-	clitest.WriteFile(t, repo, clitest.ForgeCLIConfig)
+	clitest.WriteFile(t, clitest.Home(t), clitest.ForgeCLIConfig)
 
 	// Act
 	output, err := clitest.Run(t, repo, "announce", "--dry-run")
@@ -115,7 +115,7 @@ func TestAnnounceDryRunNamesTheConfiguredChannel(t *testing.T) {
 	// Arrange
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: clitest.OpenPull("Add login")})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
-	clitest.WriteFile(t, repo, `{"forge":{"cli":true,"kind":"github","host":"github.com"},`+
+	clitest.WriteFile(t, clitest.Home(t), `{"forge":{"cli":true,"kind":"github","host":"github.com"},`+
 		`"messaging":{"kind":"slack","client_id":"`+clitest.SlackClientID+`","channel":"#dev"}}`)
 
 	// Act
@@ -136,7 +136,7 @@ func TestAnnounceDryRunNamesNoChannelWhereNoneIsSet(t *testing.T) {
 	// Arrange
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: clitest.OpenPull("Add login")})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
-	clitest.WriteFile(t, repo, `{"forge":{"cli":true,"kind":"github","host":"github.com"},`+
+	clitest.WriteFile(t, clitest.Home(t), `{"forge":{"cli":true,"kind":"github","host":"github.com"},`+
 		`"messaging":{"kind":"slack","client_id":"`+clitest.SlackClientID+`"}}`)
 
 	// Act
@@ -158,7 +158,7 @@ func TestAnnounceDryRunSaysAWebhookKeepsItsOwnChannel(t *testing.T) {
 	// A webhook posts where it is bound, whatever channel the file names.
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: clitest.OpenPull("Add login")})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
-	clitest.WriteFile(t, repo, `{"forge":{"cli":true,"kind":"github","host":"github.com"},`+
+	clitest.WriteFile(t, clitest.Home(t), `{"forge":{"cli":true,"kind":"github","host":"github.com"},`+
 		`"messaging":{"webhook_url":"https://hooks.slack.example/services/x","channel":"#dev"}}`)
 
 	// Act
@@ -180,7 +180,7 @@ func TestAnnounceDryRunComposesForAKeylessBranch(t *testing.T) {
 	// The branch names no issue, so the announcement is composed without one.
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: clitest.OpenPull("Cleanup")})
 	repo := clitest.GithubRepo(t, "chore/cleanup")
-	clitest.WriteFile(t, repo, clitest.ForgeCLIConfig)
+	clitest.WriteFile(t, clitest.Home(t), clitest.ForgeCLIConfig)
 
 	// Act
 	output, err := clitest.Run(t, repo, "announce", "--dry-run")
@@ -204,7 +204,7 @@ func TestAnnounceDryRunWithATrackerConfigured(t *testing.T) {
 	jira := clitest.JiraServer(t, http.StatusOK, clitest.IssueFixture("PROJ-2", "Bug", "thing"), &reached)
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: clitest.OpenPull("Add login")})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
-	clitest.WriteFile(t, repo, `{"jira":{"base_url":"`+jira.URL+`","token":"t"},`+
+	clitest.WriteFile(t, clitest.Home(t), `{"jira":{"base_url":"`+jira.URL+`","token":"t"},`+
 		`"forge":{"cli":true,"kind":"github","host":"github.com"},`+
 		`"messaging":{"webhook_url":"https://hooks.slack.example/services/x"}}`)
 
@@ -231,7 +231,7 @@ func TestAnnounceDryRunWithoutAKnownAuthor(t *testing.T) {
 	// The forge will not name the author, so the announcement reads without one.
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: clitest.OpenPull("Add login"), UserError: true})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
-	clitest.WriteFile(t, repo, clitest.ForgeCLIConfig)
+	clitest.WriteFile(t, clitest.Home(t), clitest.ForgeCLIConfig)
 
 	// Act
 	output, err := clitest.Run(t, repo, "announce", "--dry-run")

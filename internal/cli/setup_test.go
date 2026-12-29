@@ -176,7 +176,7 @@ func TestTheInterfaceSetsUpAFirstFileAndReopensWithIt(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	where := clitest.Place{Dir: t.TempDir(), Home: t.TempDir()}
+	where := clitest.Place{Dir: t.TempDir(), Home: clitest.Home(t)}
 	logPath := filepath.Join(t.TempDir(), "requests.log")
 
 	// Act
@@ -207,7 +207,7 @@ func TestTheInterfacesFirstRunLogsTheCheckWithoutTheToken(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	where := clitest.Place{Dir: t.TempDir(), Home: t.TempDir()}
+	where := clitest.Place{Dir: t.TempDir(), Home: clitest.Home(t)}
 	logPath := filepath.Join(t.TempDir(), "requests.log")
 
 	// Act

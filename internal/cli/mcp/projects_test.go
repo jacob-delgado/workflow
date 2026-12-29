@@ -50,7 +50,7 @@ func TestMCPBoundsWritesToTheProjectsGiven(t *testing.T) {
 			// Arrange
 			repo := clitest.GithubRepo(t, "feat/PROJ-7-redact")
 			if each.configured != "" {
-				clitest.WriteFile(t, repo, `{"jira":{"project":"`+each.configured+`"}}`)
+				clitest.WriteFile(t, clitest.Home(t), `{"jira":{"project":"`+each.configured+`"}}`)
 			}
 
 			args := append([]string{"--tier", "notify"}, each.args...)

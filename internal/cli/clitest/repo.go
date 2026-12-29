@@ -28,7 +28,7 @@ func GitlabRepo(t *testing.T, branch string) string {
 
 	repo := PRRepo(t, branch)
 	Git(t, repo, "remote", "add", "origin", "https://gitlab.com/owner/repo.git")
-	WriteFile(t, repo, gitlabForgeConfig)
+	WriteFile(t, Home(t), gitlabForgeConfig)
 
 	return repo
 }
@@ -159,7 +159,7 @@ func OwnedRepo(t *testing.T) string {
 	Commit(t, repo, "fix: guard the api")
 	Git(t, repo, "remote", "add", "origin", "https://github.com/acme/repo.git")
 	PretendPushed(t, repo)
-	WriteFile(t, repo, `{"forge":{"cli":true,"kind":"github","host":"github.com"}}`)
+	WriteFile(t, Home(t), `{"forge":{"cli":true,"kind":"github","host":"github.com"}}`)
 
 	return repo
 }
@@ -195,7 +195,7 @@ func JiraFeatureRepo(t *testing.T, jiraURL string) string {
 	t.Helper()
 
 	repo := GithubRepo(t, "fix/PROJ-7-login")
-	WriteFile(t, repo, `{"jira":{"base_url":"`+jiraURL+`","token":"t"},`+
+	WriteFile(t, Home(t), `{"jira":{"base_url":"`+jiraURL+`","token":"t"},`+
 		`"forge":{"cli":true,"kind":"github","host":"github.com"}}`)
 
 	return repo

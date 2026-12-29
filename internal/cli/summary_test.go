@@ -203,7 +203,7 @@ func TestSummaryPostYesPostsTheTextRenderedForTheService(t *testing.T) {
 	// Arrange
 	hook := clitest.NewCapturingWebhook(t)
 	repo := workedRepository(t, "Add the widget")
-	clitest.WriteFile(t, repo, `{"messaging":{"webhook_url":"`+hook.URL+`"}}`)
+	clitest.WriteFile(t, clitest.Home(t), `{"messaging":{"webhook_url":"`+hook.URL+`"}}`)
 
 	// Act
 	printed, _ := clitest.RunStreams(t, repo, clitest.UnusedPrompt(t), "summary", "--from", summaryDay, "--to", summaryDay,
@@ -228,7 +228,7 @@ func TestSummaryPostPrintsOnlyTheSummaryOnStdout(t *testing.T) {
 	// Arrange
 	hook := clitest.NewCapturingWebhook(t)
 	repo := workedRepository(t, "Add the widget")
-	clitest.WriteFile(t, repo, `{"messaging":{"webhook_url":"`+hook.URL+`"}}`)
+	clitest.WriteFile(t, clitest.Home(t), `{"messaging":{"webhook_url":"`+hook.URL+`"}}`)
 	read, _ := clitest.RunStreams(t, repo, clitest.UnusedPrompt(t), "summary", "--from", summaryDay, "--to", summaryDay)
 
 	// Act
@@ -248,7 +248,7 @@ func TestSummaryPostRefusesASummaryTooLongForTheServiceBeforeAsking(t *testing.T
 	// Arrange
 	hook := clitest.NewCapturingWebhook(t)
 	repo := workedRepository(t, strings.Repeat("x", 2100))
-	clitest.WriteFile(t, repo, `{"messaging":{"kind":"discord","webhook_url":"`+hook.URL+`"}}`)
+	clitest.WriteFile(t, clitest.Home(t), `{"messaging":{"kind":"discord","webhook_url":"`+hook.URL+`"}}`)
 
 	// Act
 	printed, err := clitest.RunStreams(
@@ -272,7 +272,7 @@ func TestSummaryPostSaysHowLongItIsAgainstTheServicesLimit(t *testing.T) {
 	// Arrange
 	hook := clitest.NewCapturingWebhook(t)
 	repo := workedRepository(t, "Add the widget")
-	clitest.WriteFile(t, repo, `{"messaging":{"kind":"discord","webhook_url":"`+hook.URL+`"}}`)
+	clitest.WriteFile(t, clitest.Home(t), `{"messaging":{"kind":"discord","webhook_url":"`+hook.URL+`"}}`)
 
 	// Act
 	printed, _ := clitest.RunStreams(t, repo, clitest.UnusedPrompt(t), "summary", "--from", summaryDay, "--to", summaryDay,
@@ -291,7 +291,7 @@ func TestSummaryPostDryRunPostsNothing(t *testing.T) {
 	// Arrange
 	hook := clitest.NewCapturingWebhook(t)
 	repo := workedRepository(t, "Add the widget")
-	clitest.WriteFile(t, repo, `{"messaging":{"webhook_url":"`+hook.URL+`"}}`)
+	clitest.WriteFile(t, clitest.Home(t), `{"messaging":{"webhook_url":"`+hook.URL+`"}}`)
 
 	// Act
 	printed, _ := clitest.RunStreams(t, repo, clitest.UnusedPrompt(t), "summary", "--post", "--yes", "--dry-run")
@@ -310,7 +310,7 @@ func TestSummaryPostIsNotPostedWhenDeclined(t *testing.T) {
 	// Arrange
 	hook := clitest.NewCapturingWebhook(t)
 	repo := workedRepository(t, "Add the widget")
-	clitest.WriteFile(t, repo, `{"messaging":{"kind":"teams","webhook_url":"`+hook.URL+`"}}`)
+	clitest.WriteFile(t, clitest.Home(t), `{"messaging":{"kind":"teams","webhook_url":"`+hook.URL+`"}}`)
 
 	// Act
 	printed, _ := clitest.RunStreams(t, repo, clitest.Scripted([]string{"n"}, nil), "summary", "--post")
@@ -345,7 +345,7 @@ func TestSummaryNamesASourceItCouldNotReadAfterPrintingTheRest(t *testing.T) {
 	// Arrange
 	jira := clitest.JiraServer(t, http.StatusUnauthorized, `{}`, new(atomic.Bool))
 	repo := workedRepository(t, "Add the widget")
-	clitest.WriteFile(t, repo, `{"jira":{"base_url":"`+jira.URL+`","token":"t"}}`)
+	clitest.WriteFile(t, clitest.Home(t), `{"jira":{"base_url":"`+jira.URL+`","token":"t"}}`)
 
 	// Act
 	printed, err := clitest.RunStreams(
@@ -396,7 +396,8 @@ func TestSummaryPostReportsAFailedPostByItsService(t *testing.T) {
 	// Arrange
 	// The webhook cannot be reached, so the confirmed post fails.
 	repo := workedRepository(t, "Add the widget")
-	clitest.WriteFile(t, repo, `{"messaging":{"kind":"teams","webhook_url":"https://hooks.teams.example/services/x"}}`)
+	clitest.WriteFile(t, clitest.Home(t),
+		`{"messaging":{"kind":"teams","webhook_url":"https://hooks.teams.example/services/x"}}`)
 
 	// Act
 	_, err := clitest.RunGuided(t, repo, clitest.Scripted([]string{"y"}, nil), "summary", "--post")
@@ -413,7 +414,7 @@ func TestSummaryPostStopsAtTheQuestionWhenNothingCanAnswer(t *testing.T) {
 	// Arrange
 	hook := clitest.NewCapturingWebhook(t)
 	repo := workedRepository(t, "Add the widget")
-	clitest.WriteFile(t, repo, `{"messaging":{"webhook_url":"`+hook.URL+`"}}`)
+	clitest.WriteFile(t, clitest.Home(t), `{"messaging":{"webhook_url":"`+hook.URL+`"}}`)
 
 	// Act
 	_, err := clitest.RunStreams(t, repo, cmdkit.Prompt{Line: clitest.AnswersThenEnds()}, "summary", "--post")
@@ -440,7 +441,7 @@ func TestSummaryPostWhoseSlackTokenCouldNotBeKeptSpendsNothing(t *testing.T) {
 	slack := clitest.FakeSlack(t, map[string]clitest.SlackAnswer{
 		slackRefresh: {Status: http.StatusOK, Body: slackRenewed},
 	})
-	where := clitest.Place{Dir: workedRepository(t, "Add the widget"), Home: t.TempDir(), State: t.TempDir()}
+	where := clitest.Place{Dir: workedRepository(t, "Add the widget"), Home: clitest.Home(t), State: t.TempDir()}
 	home := clitest.WriteFile(t, where.Home, clitest.SlackDueConfig())
 
 	err := os.Chmod(where.Home, 0o500)

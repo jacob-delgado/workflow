@@ -108,7 +108,7 @@ func TestLogReachesSlackLogin(t *testing.T) {
 	person := browserOpening(t, 0, approving(theCode))
 
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, `{"messaging": {"kind": "slack", "client_id": "`+clitest.SlackClientID+`",`+
+	clitest.WriteFile(t, clitest.Home(t), `{"messaging": {"kind": "slack", "client_id": "`+clitest.SlackClientID+`",`+
 		` "channel": "#dev"}}`)
 
 	logPath := filepath.Join(t.TempDir(), "requests.log")

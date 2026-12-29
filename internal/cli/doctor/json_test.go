@@ -42,7 +42,8 @@ func TestDoctorJSONReportsTheFactsAsData(t *testing.T) {
 	// Arrange
 	dir := t.TempDir()
 	clitest.WriteFile(
-		t, dir, `{"jira": {"base_url": "https://jira.example.com", "token": "`+jiraSecret+`"}, `+clitest.SlackWebhook+`}`,
+		t, clitest.Home(t),
+		`{"jira": {"base_url": "https://jira.example.com", "token": "`+jiraSecret+`"}, `+clitest.SlackWebhook+`}`,
 	)
 
 	// Act
@@ -99,7 +100,7 @@ func TestDoctorJSONFailsOnSetButInvalidValues(t *testing.T) {
 
 	// Arrange
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, invalidValuesConfig)
+	clitest.WriteFile(t, clitest.Home(t), invalidValuesConfig)
 
 	// Act
 	output, err := clitest.Run(t, dir, "doctor", "--json")
@@ -121,7 +122,8 @@ func TestDoctorJSONNeverEchoesASecret(t *testing.T) {
 	// Arrange
 	dir := t.TempDir()
 	clitest.WriteFile(
-		t, dir, `{"jira": {"base_url": "https://jira.example.com", "token": "`+jiraSecret+`"}, `+clitest.SlackWebhook+`}`,
+		t, clitest.Home(t),
+		`{"jira": {"base_url": "https://jira.example.com", "token": "`+jiraSecret+`"}, `+clitest.SlackWebhook+`}`,
 	)
 
 	// Act
@@ -184,7 +186,7 @@ func TestDoctorJSONSaysNoCredentialWasCheckedOffline(t *testing.T) {
 
 	// Arrange
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, completeConfig)
+	clitest.WriteFile(t, clitest.Home(t), completeConfig)
 
 	// Act
 	output, _ := clitest.Run(t, dir, "doctor", "--json")
@@ -202,7 +204,7 @@ func TestDoctorJSONCarriesTheAuthModeAndWhetherOthersCanReachTheFile(t *testing.
 	// Arrange
 	dir := t.TempDir()
 
-	err := os.Chmod(clitest.WriteFile(t, dir, completeConfig), 0o644)
+	err := os.Chmod(clitest.WriteFile(t, clitest.Home(t), completeConfig), 0o644)
 	if err != nil {
 		t.Fatalf("chmod: %v", err)
 	}

@@ -46,7 +46,7 @@ func TestQuietDropsANoteAndKeepsTheArtifact(t *testing.T) {
 
 	// Arrange
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, `{}`)
+	clitest.WriteFile(t, clitest.Home(t), `{}`)
 
 	// Act
 	printed, err := clitest.RunStreams(t, dir, clitest.UnusedPrompt(t), "-q", "config", "show")
@@ -80,7 +80,7 @@ func TestVerboseSaysEachRequestAsADebugLine(t *testing.T) {
 
 	// Arrange
 	dir := t.TempDir()
-	clitest.WriteConfigFor(t, dir, clitest.WorkingJira(t))
+	clitest.WriteConfigFor(t, clitest.Home(t), clitest.WorkingJira(t))
 
 	// Act
 	printed, err := clitest.RunStreams(t, dir, clitest.UnusedPrompt(t), "--verbose", "doctor", "--online")
@@ -100,7 +100,7 @@ func TestVerboseKeepsTheRequestLogItIsGiven(t *testing.T) {
 
 	// Arrange
 	dir := t.TempDir()
-	clitest.WriteConfigFor(t, dir, clitest.WorkingJira(t))
+	clitest.WriteConfigFor(t, clitest.Home(t), clitest.WorkingJira(t))
 	logPath := filepath.Join(t.TempDir(), "requests.log")
 
 	// Act

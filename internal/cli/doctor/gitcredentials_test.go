@@ -37,7 +37,7 @@ func helpedRepository(t *testing.T, remote string, helpers ...string) string {
 func doctorOn(t *testing.T, repo string, platform keychain.Platform, args ...string) string {
 	t.Helper()
 
-	printed, _ := clitest.RunStreamsAt(t, clitest.Place{Dir: repo, Home: t.TempDir(), Keychain: platform},
+	printed, _ := clitest.RunStreamsAt(t, clitest.Place{Dir: repo, Home: clitest.Home(t), Keychain: platform},
 		clitest.UnusedPrompt(t), append([]string{doctorCommand}, args...)...)
 
 	return printed.Stdout

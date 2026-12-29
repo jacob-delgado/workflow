@@ -22,7 +22,7 @@ func TestASecondPullRequestIsRefusedAsErrPullAlreadyOpen(t *testing.T) {
 	// Arrange
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: clitest.OpenPull("Add login")})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
-	clitest.WriteFile(t, repo, `{"forge":{"cli":true,"kind":"github","host":"github.com"}}`)
+	clitest.WriteFile(t, clitest.Home(t), `{"forge":{"cli":true,"kind":"github","host":"github.com"}}`)
 
 	// Act
 	_, err := clitest.Run(t, repo, "pr", "--yes")
@@ -56,7 +56,7 @@ func TestABranchWithNoPullRequestIsRefusedAsErrNoPullRequest(t *testing.T) {
 	// Arrange
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: "[]"})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
-	clitest.WriteFile(t, repo, clitest.ForgeCLIConfig)
+	clitest.WriteFile(t, clitest.Home(t), clitest.ForgeCLIConfig)
 
 	// Act
 	_, err := clitest.Run(t, repo, "announce", "--yes")
@@ -75,7 +75,7 @@ func TestAWaitForTheCIOfAMergeIsRefusedAsErrOnlyReadyWaits(t *testing.T) {
 
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: clitest.MergedPull("Add login")})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
-	clitest.WriteFile(t, repo, waitingConfig(webhook(t, &posts)))
+	clitest.WriteFile(t, clitest.Home(t), waitingConfig(webhook(t, &posts)))
 
 	// Act
 	_, err := clitest.Run(t, repo, "announce", "--when-green", "--yes")
@@ -94,7 +94,7 @@ func TestTheBaseItselfIsRefusedAsErrNoCommitsToOpen(t *testing.T) {
 	// Arrange
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: "[]"})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
-	clitest.WriteFile(t, repo, clitest.ForgeCLIConfig)
+	clitest.WriteFile(t, clitest.Home(t), clitest.ForgeCLIConfig)
 	clitest.Git(t, repo, "switch", "--quiet", "main")
 	clitest.Git(t, repo, "update-ref", "refs/remotes/origin/main", "HEAD")
 	clitest.Git(t, repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")

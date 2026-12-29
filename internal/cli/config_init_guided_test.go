@@ -166,7 +166,7 @@ func TestGuidedInitStoresTheTokenInTheKeychainWhereThereIsOne(t *testing.T) {
 
 	// Arrange
 	security := newSecurity()
-	where := clitest.Place{Dir: t.TempDir(), Home: t.TempDir(), Keychain: onMacOS(security)}
+	where := clitest.Place{Dir: t.TempDir(), Home: clitest.Home(t), Keychain: onMacOS(security)}
 	jiraURL := clitest.WorkingJira(t)
 	prompt := clitest.Scripted([]string{jiraURL, ""}, []string{guidedToken, ""})
 
@@ -294,7 +294,7 @@ func TestConfigInitTemplateWritesGloballyToHome(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	where := clitest.Place{Dir: t.TempDir(), Home: t.TempDir()}
+	where := clitest.Place{Dir: t.TempDir(), Home: clitest.Home(t)}
 
 	// Act
 	printed, err := clitest.RunStreamsAt(t, where, clitest.UnusedPrompt(t), "config", "init", "--template", "--global")

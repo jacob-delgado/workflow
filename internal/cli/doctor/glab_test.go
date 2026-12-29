@@ -106,7 +106,7 @@ func TestDoctorOnlineWithNoGitLabTokenAsksThroughGlabsOwnLogin(t *testing.T) {
 	// No token is set anywhere, and forge.cli is off: glab, installed, carries
 	// the check all the same.
 	dir := clitest.RepoWithRemote(t, gitlabSSHRemote)
-	clitest.WriteConfigFor(t, dir, clitest.WorkingJira(t))
+	clitest.WriteConfigFor(t, clitest.Home(t), clitest.WorkingJira(t))
 	gitAndGlab(t)
 
 	// Act
@@ -210,7 +210,7 @@ func TestDoctorSaysWhatGlabCarriesWhenForgeCLIIsOff(t *testing.T) {
 	// The repository is on GitLab with forge.cli off, so a missing glab costs
 	// only what it would carry with no token found, or were forge.cli on.
 	dir := clitest.RepoWithRemote(t, gitlabSSHRemote)
-	clitest.WriteFile(t, dir, completeConfig)
+	clitest.WriteFile(t, clitest.Home(t), completeConfig)
 	pathWithOnlyGit(t)
 
 	// Act

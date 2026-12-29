@@ -41,7 +41,7 @@ func TestProseFailsWhenItsOutputCannotBeWritten(t *testing.T) {
 			t.Parallel()
 
 			// Arrange
-			env := clitest.EnvironmentFor(t, clitest.Place{Dir: where(t), Home: t.TempDir()})
+			env := clitest.EnvironmentFor(t, clitest.Place{Dir: where(t), Home: clitest.Home(t)})
 
 			// Act
 			err := cli.Execute([]string{command}, clitest.RefusingOutput{}, io.Discard, clitest.UnusedPrompt(t), env)

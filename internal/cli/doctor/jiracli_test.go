@@ -61,7 +61,7 @@ func jiraCLIHome(t *testing.T, jiraURL, server string) string {
 func jiraCLIHomeSending(t *testing.T, jiraURL, server, authType string) string {
 	t.Helper()
 
-	home := t.TempDir()
+	home := clitest.Home(t)
 	clitest.WriteFile(t, home, `{"jira": {"base_url": "`+jiraURL+`"}, `+clitest.SlackWebhook+`}`)
 
 	dir := filepath.Join(home, ".config", ".jira")
@@ -332,7 +332,7 @@ func TestDoctorJSONOnlineNamesEachJiraTokenSource(t *testing.T) {
 			t.Parallel()
 
 			// Arrange
-			home := t.TempDir()
+			home := clitest.Home(t)
 			jiraURL := clitest.WorkingJira(t)
 			settings := `"base_url": "` + jiraURL + `"`
 
@@ -363,7 +363,7 @@ func TestDoctorJSONOnlineNamesNoSourceBesideAnotherService(t *testing.T) {
 
 	// Arrange
 	dir := t.TempDir()
-	clitest.WriteConfigFor(t, dir, clitest.WorkingJira(t))
+	clitest.WriteConfigFor(t, clitest.Home(t), clitest.WorkingJira(t))
 
 	// Act
 	output, _ := clitest.Run(t, dir, "doctor", "--json", "--online")

@@ -124,7 +124,8 @@ func TestStatusSaysTheForgeIsNotSetUpWhenItHasNoToken(t *testing.T) {
 	// No token is set, and no gh is installed to carry the forge's requests
 	// with its own login.
 	clitest.WriteFile(
-		t, repo, `{"jira":{"base_url":"`+server.URL+`","token":"t"},"forge":{"kind":"github","host":"github.com"}}`,
+		t, clitest.Home(t),
+		`{"jira":{"base_url":"`+server.URL+`","token":"t"},"forge":{"kind":"github","host":"github.com"}}`,
 	)
 
 	// Act
@@ -149,7 +150,7 @@ func TestStatusSaysTheForgeIsNotSetUpOnceWhenItIsTheTrackerToo(t *testing.T) {
 	// forge, nor a gh to carry its requests: the issue and the pull request
 	// are both unread for the one cause.
 	repo := clitest.GithubRepo(t, "fix/42-thing")
-	clitest.WriteFile(t, repo, `{"forge":{"kind":"github","host":"github.com"}}`)
+	clitest.WriteFile(t, clitest.Home(t), `{"forge":{"kind":"github","host":"github.com"}}`)
 
 	// Act
 	printed, err := clitest.RunStreams(t, repo, clitest.UnusedPrompt(t), "status")

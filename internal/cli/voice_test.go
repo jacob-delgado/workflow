@@ -51,7 +51,7 @@ func TestVerboseWebSaysTheServersRequestsAsDebugLines(t *testing.T) {
 
 	// Arrange
 	dir := t.TempDir()
-	clitest.WriteConfigFor(t, dir, clitest.WorkingJira(t))
+	clitest.WriteConfigFor(t, clitest.Home(t), clitest.WorkingJira(t))
 
 	askingJira := func(cli.WebAt) cli.RunWeb {
 		return func(ctx context.Context, _ config.Config, deps webserver.Deps, _ webserver.Info, _ io.Writer) error {
@@ -65,7 +65,7 @@ func TestVerboseWebSaysTheServersRequestsAsDebugLines(t *testing.T) {
 
 	// Act
 	_, stderr, err := executeRoot(
-		t, clitest.Place{Dir: dir, Home: t.TempDir()}, ran.runInterface, askingJira, "--verbose", "--web",
+		t, clitest.Place{Dir: dir, Home: clitest.Home(t)}, ran.runInterface, askingJira, "--verbose", "--web",
 	)
 
 	// Assert

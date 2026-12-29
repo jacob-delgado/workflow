@@ -95,7 +95,7 @@ func TestSecretSetJiraHeaderWithNoJiraAddressIsAConfigurationError(t *testing.T)
 
 	// Arrange
 	kept := newKeyring()
-	where := clitest.Place{Dir: t.TempDir(), Home: t.TempDir(), Keychain: onMacOS(kept)}
+	where := clitest.Place{Dir: t.TempDir(), Home: clitest.Home(t), Keychain: onMacOS(kept)}
 	clitest.WriteFile(t, where.Home, `{}`)
 
 	// Act

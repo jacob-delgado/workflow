@@ -44,7 +44,7 @@ func storeDirIn(t *testing.T, home string) string {
 func storedHome(t *testing.T) (clitest.Place, string) {
 	t.Helper()
 
-	home := t.TempDir()
+	home := clitest.Home(t)
 	dir := storeDirIn(t, home)
 	kept := store.New(dir, store.ModeWrites)
 
@@ -194,7 +194,7 @@ func TestDBCleanSaysWhenThereIsNothingToRemove(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	where := clitest.Place{Dir: t.TempDir(), Home: t.TempDir()}
+	where := clitest.Place{Dir: t.TempDir(), Home: clitest.Home(t)}
 
 	// Act
 	printed, err := clitest.RunStreamsAt(t, where, clitest.UnusedPrompt(t), "db-clean")
@@ -216,7 +216,7 @@ func TestDBCleanRefusesAFileThatIsNotTheStores(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	home := t.TempDir()
+	home := clitest.Home(t)
 	dir := storeDirIn(t, home)
 	// A symlink where the cache belongs points outside the store.
 	err := os.MkdirAll(dir, 0o700)
@@ -339,7 +339,7 @@ func TestDBCleanThatCannotReadTheStoreSaysSo(t *testing.T) {
 	// Arrange
 	// A file stands where the store's directory's parent belongs, so nothing
 	// in the store can be looked at.
-	home := t.TempDir()
+	home := clitest.Home(t)
 	parent := filepath.Dir(storeDirIn(t, home))
 
 	err := os.MkdirAll(filepath.Dir(parent), 0o700)

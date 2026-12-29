@@ -20,7 +20,7 @@ func TestDoctorJSONFailsWhenItsOutputCannotBeWritten(t *testing.T) {
 	// Arrange
 	// With no configuration, the report would fail on that too, but a report
 	// nobody received has no verdict to give.
-	env := clitest.EnvironmentFor(t, clitest.Place{Dir: t.TempDir(), Home: t.TempDir()})
+	env := clitest.EnvironmentFor(t, clitest.Place{Dir: t.TempDir(), Home: clitest.Home(t)})
 
 	// Act
 	err := cli.Execute(strings.Fields("doctor --json"), clitest.RefusingOutput{}, io.Discard, clitest.UnusedPrompt(t), env)

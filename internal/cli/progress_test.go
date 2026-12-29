@@ -45,7 +45,7 @@ func runWatched(t *testing.T, dir string, both bool, args ...string) (clitest.St
 	}
 
 	err := cli.Execute(
-		args, &stdout, &stderr, prompt, clitest.EnvironmentFor(t, clitest.Place{Dir: dir, Home: t.TempDir()}),
+		args, &stdout, &stderr, prompt, clitest.EnvironmentFor(t, clitest.Place{Dir: dir, Home: clitest.Home(t)}),
 	)
 
 	return clitest.Streams{Stdout: stdout.String(), Stderr: stderr.String()}, err
@@ -66,7 +66,7 @@ func progressCases() map[string]progressCase {
 				t.Helper()
 
 				dir := t.TempDir()
-				clitest.WriteFile(t, dir, `{"jira": {"base_url": "https://jira.invalid", "token": "t"}}`)
+				clitest.WriteFile(t, clitest.Home(t), `{"jira": {"base_url": "https://jira.invalid", "token": "t"}}`)
 
 				return dir, strings.Fields("doctor --online --request-log " + filepath.Join(dir, "requests.log"))
 			},
@@ -80,7 +80,7 @@ func progressCases() map[string]progressCase {
 				repo := workedRepository(t, "Add the widget")
 				clitest.Git(t, repo, "remote", "add", "origin", "https://github.com/owner/repo.git")
 				clitest.WriteFile(
-					t, repo, `{"forge":{"cli":true,"kind":"github","host":"github.com"},"taskwarrior":{"disabled":true}}`,
+					t, clitest.Home(t), `{"forge":{"cli":true,"kind":"github","host":"github.com"},"taskwarrior":{"disabled":true}}`,
 				)
 
 				return repo, strings.Fields("summary --from " + summaryDay + " --to " + summaryDay)

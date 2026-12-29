@@ -170,10 +170,10 @@ func quittingRoot(t *testing.T, run cli.RunInterface, timeout string, said io.Wr
 	t.Helper()
 
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, `{"timing":{"request_timeout":"`+timeout+`"}}`)
+	clitest.WriteFile(t, clitest.Home(t), `{"timing":{"request_timeout":"`+timeout+`"}}`)
 
 	root := cli.NewRootCmdOver(
-		clitest.UnusedPrompt(t), run, nil, clitest.EnvironmentFor(t, clitest.Place{Dir: dir, Home: t.TempDir()}),
+		clitest.UnusedPrompt(t), run, nil, clitest.EnvironmentFor(t, clitest.Place{Dir: dir, Home: clitest.Home(t)}),
 	)
 	root.SetArgs([]string{})
 	root.SetIn(strings.NewReader(""))
@@ -451,7 +451,7 @@ func TestAQuitWaitsForTheWritesSentBeforeASwitch(t *testing.T) {
 
 		return next, err
 	}
-	env := clitest.EnvironmentFor(t, clitest.Place{Dir: start, Home: t.TempDir()})
+	env := clitest.EnvironmentFor(t, clitest.Place{Dir: start, Home: clitest.Home(t)})
 	root := cli.NewRootCmdOver(clitest.UnusedPrompt(t), switchingOnce, nil, env)
 	root.SetArgs([]string{})
 	root.SetIn(strings.NewReader(""))

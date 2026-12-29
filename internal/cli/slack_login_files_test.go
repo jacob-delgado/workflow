@@ -37,7 +37,7 @@ func TestSlackLoginInARepositoryNamesTheAppBesideItsSecretsAtHome(t *testing.T) 
 	t.Parallel()
 
 	// Arrange
-	where := clitest.Place{Dir: t.TempDir(), Home: t.TempDir()}
+	where := clitest.Place{Dir: t.TempDir(), Home: clitest.Home(t)}
 	clitest.WriteFile(t, where.Home, `{}`)
 	repository := clitest.WriteFile(t, where.Dir, slackUserTokenFile)
 	slackExchanging(t, func() {})
@@ -63,7 +63,7 @@ func TestSlackLoginNeverKeepsTheSecretsWithoutTheApp(t *testing.T) {
 
 	// Arrange
 	// The repository's file stops parsing while Slack answers the exchange.
-	where := clitest.Place{Dir: t.TempDir(), Home: t.TempDir()}
+	where := clitest.Place{Dir: t.TempDir(), Home: clitest.Home(t)}
 	clitest.WriteFile(t, where.Home, `{}`)
 	repository := clitest.WriteFile(t, where.Dir, slackUserTokenFile)
 	slackExchanging(t, clitest.BreakFile(t, repository))
@@ -94,7 +94,7 @@ func TestSlackLoginRefusesARepositoryNamingAnotherApp(t *testing.T) {
 	// beside the secrets at home.
 	const otherApp = `{"messaging": {"kind": "slack", "client_id": "9999.0000", "channel": "#dev"}}`
 
-	where := clitest.Place{Dir: t.TempDir(), Home: t.TempDir()}
+	where := clitest.Place{Dir: t.TempDir(), Home: clitest.Home(t)}
 	home := clitest.WriteFile(t, where.Home, `{}`)
 	repository := clitest.WriteFile(t, where.Dir, otherApp)
 

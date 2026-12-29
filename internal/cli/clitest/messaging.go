@@ -214,7 +214,7 @@ const fakePull = 7
 func AnnouncedEarlier(t *testing.T, moment messaging.Moment) string {
 	t.Helper()
 
-	home := t.TempDir()
+	home := Home(t)
 
 	err := RecordAnnounced(t.Context(), home, moment)
 	if err != nil {

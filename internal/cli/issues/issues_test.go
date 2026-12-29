@@ -75,7 +75,7 @@ func TestIssuesListsTheFirstViewScopedToYou(t *testing.T) {
 	// Arrange
 	baseURL, asked := trackerJira(t, trackerAnswers{search: clitest.SearchFixture("PROJ-7", "PROJ-8")})
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, trackerConfig(baseURL, sprintAndTriage))
+	clitest.WriteFile(t, clitest.Home(t), trackerConfig(baseURL, sprintAndTriage))
 
 	// Act
 	printed, err := clitest.RunStreams(t, dir, clitest.UnusedPrompt(t), "issues")
@@ -100,7 +100,7 @@ func TestIssuesWithNoViewsListsTheIssuesAssignedToYou(t *testing.T) {
 	// Arrange
 	baseURL, asked := trackerJira(t, trackerAnswers{search: clitest.SearchFixture("PROJ-7")})
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, trackerConfig(baseURL, ""))
+	clitest.WriteFile(t, clitest.Home(t), trackerConfig(baseURL, ""))
 
 	// Act
 	_, err := clitest.RunStreams(t, dir, clitest.UnusedPrompt(t), "issues")
@@ -117,7 +117,7 @@ func TestIssuesViewFlagListsTheNamedViewAsItIs(t *testing.T) {
 	// Arrange
 	baseURL, asked := trackerJira(t, trackerAnswers{search: clitest.SearchFixture("PROJ-7")})
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, trackerConfig(baseURL, sprintAndTriage))
+	clitest.WriteFile(t, clitest.Home(t), trackerConfig(baseURL, sprintAndTriage))
 
 	// Act
 	_, err := clitest.RunStreams(t, dir, clitest.UnusedPrompt(t), "issues", "--view", "Triage")
@@ -135,7 +135,7 @@ func TestIssuesRefusesAViewNoConfigurationNames(t *testing.T) {
 	// Arrange
 	baseURL, asked := trackerJira(t, trackerAnswers{search: clitest.SearchFixture("PROJ-7")})
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, trackerConfig(baseURL, sprintAndTriage))
+	clitest.WriteFile(t, clitest.Home(t), trackerConfig(baseURL, sprintAndTriage))
 
 	// Act
 	_, err := clitest.RunStreams(t, dir, clitest.UnusedPrompt(t), "issues", "--view", "sprint")
@@ -154,7 +154,7 @@ func TestIssuesJSONPrintsTheWebsIssuesPage(t *testing.T) {
 	// Arrange
 	baseURL, _ := trackerJira(t, trackerAnswers{search: clitest.SearchFixture("PROJ-7")})
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, trackerConfig(baseURL, ""))
+	clitest.WriteFile(t, clitest.Home(t), trackerConfig(baseURL, ""))
 
 	// Act
 	printed, err := clitest.RunStreams(t, dir, clitest.UnusedPrompt(t), "issues", "--json")
@@ -180,7 +180,7 @@ func TestIssuesListsTheForgesIssuesBesideTheFirstView(t *testing.T) {
 
 	baseURL, _ := trackerJira(t, trackerAnswers{search: clitest.SearchFixture("PROJ-7")})
 	repo := clitest.GithubRepo(t, "work")
-	clitest.WriteFile(t, repo, `{"jira":{"base_url":"`+baseURL+`","token":"t"`+sprintAndTriage+`},`+
+	clitest.WriteFile(t, clitest.Home(t), `{"jira":{"base_url":"`+baseURL+`","token":"t"`+sprintAndTriage+`},`+
 		`"issues":{"forge":true},"forge":{"cli":true,"kind":"github","host":"github.com"}}`)
 
 	// Act
@@ -210,7 +210,7 @@ func TestIssuesSaysWhichTrackerCouldNotBeRead(t *testing.T) {
 
 	baseURL, _ := trackerJira(t, trackerAnswers{search: clitest.SearchFixture("PROJ-7")})
 	repo := clitest.GithubRepo(t, "work")
-	clitest.WriteFile(t, repo, `{"jira":{"base_url":"`+baseURL+`","token":"t"},`+
+	clitest.WriteFile(t, clitest.Home(t), `{"jira":{"base_url":"`+baseURL+`","token":"t"},`+
 		`"issues":{"forge":true},"forge":{"cli":true,"kind":"github","host":"github.com"}}`)
 
 	// Act
@@ -231,7 +231,7 @@ func TestIssuesSaysWhenTheViewIsEmpty(t *testing.T) {
 	// Arrange
 	baseURL, _ := trackerJira(t, trackerAnswers{search: clitest.SearchFixture()})
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, trackerConfig(baseURL, sprintAndTriage))
+	clitest.WriteFile(t, clitest.Home(t), trackerConfig(baseURL, sprintAndTriage))
 
 	// Act
 	printed, err := clitest.RunStreams(t, dir, clitest.UnusedPrompt(t), "issues")
@@ -249,7 +249,7 @@ func TestIssuesNotesAListCutShort(t *testing.T) {
 	// Arrange
 	baseURL, _ := trackerJira(t, trackerAnswers{search: searchOf(120, "PROJ-7", "PROJ-8")})
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, trackerConfig(baseURL, sprintAndTriage))
+	clitest.WriteFile(t, clitest.Home(t), trackerConfig(baseURL, sprintAndTriage))
 
 	// Act
 	printed, err := clitest.RunStreams(t, dir, clitest.UnusedPrompt(t), "issues")
@@ -266,7 +266,7 @@ func TestIssuesJSONNamesWhereTheNextPageStarts(t *testing.T) {
 	// Arrange
 	baseURL, _ := trackerJira(t, trackerAnswers{search: searchOf(120, "PROJ-7", "PROJ-8")})
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, trackerConfig(baseURL, sprintAndTriage))
+	clitest.WriteFile(t, clitest.Home(t), trackerConfig(baseURL, sprintAndTriage))
 
 	// Act
 	printed, err := clitest.RunStreams(t, dir, clitest.UnusedPrompt(t), "issues", "--json")
@@ -286,7 +286,7 @@ func TestIssuesNotesNothingOfAListShownWhole(t *testing.T) {
 	// Arrange
 	baseURL, _ := trackerJira(t, trackerAnswers{search: searchOf(2, "PROJ-7", "PROJ-8")})
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, trackerConfig(baseURL, sprintAndTriage))
+	clitest.WriteFile(t, clitest.Home(t), trackerConfig(baseURL, sprintAndTriage))
 
 	// Act
 	printed, err := clitest.RunStreams(t, dir, clitest.UnusedPrompt(t), "issues")
@@ -305,7 +305,7 @@ func TestIssuesSaysWhyTheViewCouldNotBeRead(t *testing.T) {
 	// Arrange
 	baseURL, _ := trackerJira(t, trackerAnswers{search: `{}`, searchCode: http.StatusInternalServerError})
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, trackerConfig(baseURL, sprintAndTriage))
+	clitest.WriteFile(t, clitest.Home(t), trackerConfig(baseURL, sprintAndTriage))
 
 	// Act
 	printed, err := clitest.RunStreams(t, dir, clitest.UnusedPrompt(t), "issues")
@@ -322,7 +322,7 @@ func TestIssueJSONPrintsTheWebsIssueDetail(t *testing.T) {
 	// Arrange
 	baseURL, _ := trackerJira(t, trackerAnswers{})
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, trackerConfig(baseURL, ""))
+	clitest.WriteFile(t, clitest.Home(t), trackerConfig(baseURL, ""))
 
 	// Act
 	printed, err := clitest.RunStreams(t, dir, clitest.UnusedPrompt(t), "issue", trackedIssue, "--json")
@@ -345,7 +345,7 @@ func TestIssueJSONLinksTheKeyTheTrackerAnsweredWith(t *testing.T) {
 	// Arrange
 	baseURL, _ := trackerJira(t, trackerAnswers{})
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, trackerConfig(baseURL, ""))
+	clitest.WriteFile(t, clitest.Home(t), trackerConfig(baseURL, ""))
 
 	// Act
 	printed, err := clitest.RunStreams(t, dir, clitest.UnusedPrompt(t), "issue", movedIssue, "--json")
@@ -368,7 +368,7 @@ func TestIssuePrintsTheIssueInFull(t *testing.T) {
 	// Arrange
 	baseURL, _ := trackerJira(t, trackerAnswers{})
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, trackerConfig(baseURL, ""))
+	clitest.WriteFile(t, clitest.Home(t), trackerConfig(baseURL, ""))
 
 	// Act
 	printed, err := clitest.RunStreams(t, dir, clitest.UnusedPrompt(t), "issue", trackedIssue)
@@ -394,7 +394,7 @@ func TestIssuePrintsOnlyWhatItHasOfASparseIssue(t *testing.T) {
 	// Arrange
 	baseURL, _ := trackerJira(t, trackerAnswers{})
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, trackerConfig(baseURL, ""))
+	clitest.WriteFile(t, clitest.Home(t), trackerConfig(baseURL, ""))
 
 	// Act
 	printed, err := clitest.RunStreams(t, dir, clitest.UnusedPrompt(t), "issue", sparseIssue)
@@ -413,7 +413,7 @@ func TestIssuePrintsNoLinkForAnIssueWithNoPage(t *testing.T) {
 	// Arrange
 	baseURL, _ := trackerJira(t, trackerAnswers{})
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, trackerConfig(baseURL, ""))
+	clitest.WriteFile(t, clitest.Home(t), trackerConfig(baseURL, ""))
 
 	// Act
 	printed, err := clitest.RunStreams(t, dir, clitest.UnusedPrompt(t), "issue", unlinkedIssue)
@@ -431,7 +431,7 @@ func TestIssueNotInTheTrackerExitsAsAFailure(t *testing.T) {
 	// Arrange
 	baseURL, _ := trackerJira(t, trackerAnswers{})
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, trackerConfig(baseURL, ""))
+	clitest.WriteFile(t, clitest.Home(t), trackerConfig(baseURL, ""))
 
 	// Act
 	_, err := clitest.RunStreams(t, dir, clitest.UnusedPrompt(t), "issue", "PROJ-9")
@@ -454,7 +454,7 @@ func TestIssueCommandsCompleteTheirKey(t *testing.T) {
 			// Arrange
 			server := clitest.JiraServer(t, http.StatusOK, clitest.SearchFixture("PROJ-7", "PROJ-8"), new(atomic.Bool))
 			dir := t.TempDir()
-			clitest.WriteConfigFor(t, dir, server.URL)
+			clitest.WriteConfigFor(t, clitest.Home(t), server.URL)
 
 			// Act
 			offered, err := clitest.Run(t, dir, "__complete", command, "")
@@ -474,7 +474,7 @@ func TestIssueCommandsCompleteNothingPastTheKey(t *testing.T) {
 	reached := new(atomic.Bool)
 	server := clitest.JiraServer(t, http.StatusOK, clitest.SearchFixture("PROJ-7", "PROJ-8"), reached)
 	dir := t.TempDir()
-	clitest.WriteConfigFor(t, dir, server.URL)
+	clitest.WriteConfigFor(t, clitest.Home(t), server.URL)
 
 	// Act
 	offered, err := clitest.Run(t, dir, "__complete", "transition", "PROJ-7", "")

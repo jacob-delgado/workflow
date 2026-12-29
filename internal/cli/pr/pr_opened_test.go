@@ -21,7 +21,7 @@ func TestPRReportsAPullRequestOpenedWithoutItsReviewersAsOpened(t *testing.T) {
 	clitest.FakeGh(t, clitest.GhResponses{ReviewersRateLimited: true})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
 	clitest.PretendPushed(t, repo)
-	clitest.WriteFile(t, repo, clitest.ForgeCLIConfig)
+	clitest.WriteFile(t, clitest.Home(t), clitest.ForgeCLIConfig)
 
 	// Act
 	printed, err := clitest.RunStreams(t, repo, clitest.UnusedPrompt(t), "pr", "--yes", "--reviewer", "ana")
@@ -49,7 +49,7 @@ func TestPRAnnounceAnnouncesAPullRequestWhoseLinkFailed(t *testing.T) {
 		jiraAnswers{link: http.StatusInternalServerError, transition: http.StatusNoContent})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
 	clitest.PretendPushed(t, repo)
-	clitest.WriteFile(t, repo, `{"jira":{"base_url":"`+baseURL+`","token":"t",`+
+	clitest.WriteFile(t, clitest.Home(t), `{"jira":{"base_url":"`+baseURL+`","token":"t",`+
 		`"review_status":"`+clitest.StatusInReview+`"},`+
 		`"forge":{"cli":true,"kind":"github","host":"github.com"},`+
 		`"messaging":{"webhook_url":"`+webhook(t, &posts)+`"},"timing":{"ci_interval":"10ms"}}`)

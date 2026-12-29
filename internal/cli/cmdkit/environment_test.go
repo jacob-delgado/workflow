@@ -155,8 +155,8 @@ func TestLoadFromEnvironmentReadsTheFileWhereTheCommandRuns(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	env, dir := inATempDir(t)
-	clitest.WriteFile(t, dir, `{"jira": {"base_url": "https://jira.example.com"}}`)
+	env, _ := inATempDir(t)
+	clitest.WriteFile(t, clitest.Home(t), `{"jira": {"base_url": "https://jira.example.com"}}`)
 
 	var baseURL string
 

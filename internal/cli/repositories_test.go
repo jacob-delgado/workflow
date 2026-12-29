@@ -188,8 +188,8 @@ func TestRepositoriesSaysFavoritesAreNotKept(t *testing.T) {
 
 			// Arrange
 			repo, _ := repoWithWorktree(t)
-			home := t.TempDir()
-			clitest.WriteFile(t, repo, `{}`)
+			home := clitest.Home(t)
+			clitest.WriteFile(t, clitest.Home(t), `{}`)
 			clitest.WriteFile(t, home, tt.home)
 
 			// Act
@@ -212,7 +212,7 @@ func TestRepositoriesWithAConfigurationItCannotReadFails(t *testing.T) {
 
 	// Arrange
 	repo, _ := repoWithWorktree(t)
-	clitest.WriteFile(t, repo, `{`)
+	clitest.WriteFile(t, clitest.Home(t), `{`)
 
 	// Act
 	printed, err := clitest.RunStreams(t, repo, clitest.UnusedPrompt(t), "repositories", "--json")
@@ -229,7 +229,7 @@ func unreadableFavorites(t *testing.T) clitest.Place {
 	t.Helper()
 
 	repo, _ := repoWithWorktree(t)
-	home := t.TempDir()
+	home := clitest.Home(t)
 	dir := storeDirIn(t, home)
 
 	err := os.MkdirAll(dir, 0o700)

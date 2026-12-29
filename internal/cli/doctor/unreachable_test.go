@@ -36,7 +36,7 @@ func TestDoctorOnlineCountsAnAnswerNeverFinishedAsUnreachable(t *testing.T) {
 	t.Cleanup(server.Close)
 
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, `{"jira": {"base_url": "`+server.URL+`", "token": "t"}, `+clitest.SlackWebhook+
+	clitest.WriteFile(t, clitest.Home(t), `{"jira": {"base_url": "`+server.URL+`", "token": "t"}, `+clitest.SlackWebhook+
 		`, "timing": {"request_timeout": "1s"}}`)
 
 	// Act

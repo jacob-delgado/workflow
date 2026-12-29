@@ -24,7 +24,7 @@ func TestAnnounceAsksByTheServiceName(t *testing.T) {
 	// With a Teams webhook, the question names Teams, not Slack.
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: clitest.OpenPull("Add login")})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
-	clitest.WriteFile(t, repo, `{"forge":{"cli":true,"kind":"github","host":"github.com"},`+
+	clitest.WriteFile(t, clitest.Home(t), `{"forge":{"cli":true,"kind":"github","host":"github.com"},`+
 		`"messaging":{"kind":"teams","webhook_url":"https://outlook.office.example/webhook/x"}}`)
 
 	var asked []string
@@ -48,7 +48,7 @@ func TestAnnounceAsksToAnnounce(t *testing.T) {
 	// Arrange
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: clitest.OpenPull("Add login")})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
-	clitest.WriteFile(t, repo, clitest.ForgeCLIConfig)
+	clitest.WriteFile(t, clitest.Home(t), clitest.ForgeCLIConfig)
 
 	var asked []string
 
@@ -73,7 +73,7 @@ func TestAnnounceSaysWhenAlreadyPosted(t *testing.T) {
 	// Arrange
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: clitest.OpenPull("Add login")})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
-	clitest.WriteFile(t, repo, clitest.ForgeCLIConfig)
+	clitest.WriteFile(t, clitest.Home(t), clitest.ForgeCLIConfig)
 	home := clitest.AnnouncedEarlier(t, messaging.MomentReady)
 
 	// Act
@@ -99,7 +99,7 @@ func TestAnnounceYesSkipsWhatWasAlreadyAnnounced(t *testing.T) {
 	// what proves nothing was posted.
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: clitest.OpenPull("Add login")})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
-	clitest.WriteFile(t, repo, clitest.ForgeCLIConfig)
+	clitest.WriteFile(t, clitest.Home(t), clitest.ForgeCLIConfig)
 	home := clitest.AnnouncedEarlier(t, messaging.MomentReady)
 
 	// Act
@@ -125,7 +125,7 @@ func TestAnnounceAsksBeforeAnnouncingAgain(t *testing.T) {
 	// Arrange
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: clitest.OpenPull("Add login")})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
-	clitest.WriteFile(t, repo, clitest.ForgeCLIConfig)
+	clitest.WriteFile(t, clitest.Home(t), clitest.ForgeCLIConfig)
 	home := clitest.AnnouncedEarlier(t, messaging.MomentReady)
 
 	var asked []string
@@ -152,7 +152,7 @@ func TestAnnounceAgainWithNoTerminalDoesNotPointAtYes(t *testing.T) {
 	// send a script there: it names the one way to announce again.
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: clitest.OpenPull("Add login")})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
-	clitest.WriteFile(t, repo, clitest.ForgeCLIConfig)
+	clitest.WriteFile(t, clitest.Home(t), clitest.ForgeCLIConfig)
 	home := clitest.AnnouncedEarlier(t, messaging.MomentReady)
 	noTerminal := cmdkit.Prompt{Line: func(string) (string, error) { return "", io.EOF }}
 
@@ -174,7 +174,7 @@ func TestAnnounceWithNoTerminalPointsAtYes(t *testing.T) {
 	// Nothing was announced before, so --yes is the way on, not a terminal.
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: clitest.OpenPull("Add login")})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
-	clitest.WriteFile(t, repo, clitest.ForgeCLIConfig)
+	clitest.WriteFile(t, clitest.Home(t), clitest.ForgeCLIConfig)
 
 	noTerminal := cmdkit.Prompt{Line: func(string) (string, error) { return "", io.EOF }}
 
@@ -197,7 +197,7 @@ func TestAnnounceOffersAMomentNotYetAnnounced(t *testing.T) {
 	// which is another moment.
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: clitest.OpenPull("Add login")})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
-	clitest.WriteFile(t, repo, clitest.ForgeCLIConfig)
+	clitest.WriteFile(t, clitest.Home(t), clitest.ForgeCLIConfig)
 	home := clitest.AnnouncedEarlier(t, messaging.MomentMerged)
 
 	// Act
@@ -221,7 +221,7 @@ func TestAnnounceRefusesABranchWithNoPullRequest(t *testing.T) {
 	// The forge is reachable and answers that the branch has no pull request.
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: "[]"})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
-	clitest.WriteFile(t, repo, clitest.ForgeCLIConfig)
+	clitest.WriteFile(t, clitest.Home(t), clitest.ForgeCLIConfig)
 
 	// Act
 	_, err := clitest.Run(t, repo, "announce", "--yes")
@@ -241,7 +241,7 @@ func TestAnnounceRefusesABranchWithNoPullRequestInItsOwnWords(t *testing.T) {
 	// The refusal is the command line's own sentence, not the shared layer's.
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: "[]"})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
-	clitest.WriteFile(t, repo, clitest.ForgeCLIConfig)
+	clitest.WriteFile(t, clitest.Home(t), clitest.ForgeCLIConfig)
 
 	// Act
 	_, err := clitest.Run(t, repo, "announce", "--yes")
@@ -258,7 +258,7 @@ func TestNoPullRequestPointsAtPR(t *testing.T) {
 	// Arrange
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: "[]"})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
-	clitest.WriteFile(t, repo, clitest.ForgeCLIConfig)
+	clitest.WriteFile(t, clitest.Home(t), clitest.ForgeCLIConfig)
 
 	// Act
 	_, err := clitest.Run(t, repo, "announce", "--yes")
@@ -290,7 +290,7 @@ func TestAnnounceReportsAFailedPost(t *testing.T) {
 	// The pull request is found, but the Slack webhook cannot be reached.
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: clitest.OpenPull("Add login")})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
-	clitest.WriteFile(t, repo, clitest.ForgeCLIConfig)
+	clitest.WriteFile(t, clitest.Home(t), clitest.ForgeCLIConfig)
 
 	// Act
 	_, err := clitest.Run(t, repo, "announce", "--yes")
@@ -310,7 +310,7 @@ func TestAnnounceOutsideARepositoryReportsSo(t *testing.T) {
 	// Arrange
 	// Slack is configured, but there is no repository to read a branch from.
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, `{"messaging":{"webhook_url":"https://hooks.slack.example/services/x"}}`)
+	clitest.WriteFile(t, clitest.Home(t), `{"messaging":{"webhook_url":"https://hooks.slack.example/services/x"}}`)
 
 	// Act
 	_, err := clitest.Run(t, dir, "announce", "--yes")
@@ -328,7 +328,7 @@ func TestAnnounceReportsWhenThePullRequestCannotBeRead(t *testing.T) {
 	// Slack is configured, so the command gets as far as looking for the pull
 	// request; with no forge there is none it can read.
 	repo := clitest.PRRepo(t, "fix/PROJ-2-thing")
-	clitest.WriteFile(t, repo, `{"messaging": {"webhook_url": "https://hooks.slack.example/services/x"}}`)
+	clitest.WriteFile(t, clitest.Home(t), `{"messaging": {"webhook_url": "https://hooks.slack.example/services/x"}}`)
 
 	// Act
 	_, err := clitest.Run(t, repo, "announce", "--yes")

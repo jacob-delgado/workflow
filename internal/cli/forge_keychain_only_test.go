@@ -19,7 +19,7 @@ func TestEachForgeSourceTheKeychainIgnoresIsWarnedOfOnce(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	where := clitest.Place{Dir: t.TempDir(), Home: t.TempDir(), Keychain: onMacOS(newSecurity())}
+	where := clitest.Place{Dir: t.TempDir(), Home: clitest.Home(t), Keychain: onMacOS(newSecurity())}
 	clitest.WriteFile(t, where.Home, `{"forge": {"token": "file-forge-token-2222", "cli": true}}`)
 	clitest.SetVariable(t, "GITHUB_TOKEN", "variable-forge-token-1111")
 
