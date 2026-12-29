@@ -77,7 +77,7 @@ func TestHasConfigRecognizesEveryNameLefthookReads(t *testing.T) {
 	for _, name := range []string{
 		"lefthook.yml", ".lefthook.yml", "lefthook.yaml", ".lefthook.yaml", "lefthook.toml", ".lefthook.toml",
 		"lefthook.json", ".lefthook.json", "lefthook.jsonc", ".lefthook.jsonc", ".config/lefthook.yml",
-		".config/lefthook.jsonc",
+		".config/lefthook.jsonc", localOverride, ".lefthook-local.toml", ".config/lefthook-local.json",
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -94,7 +94,7 @@ func TestHasConfigSeesNoConfigurationWhereThereIsNone(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	repository := fstest.MapFS{localOverride: {Data: []byte("x")}, "README.md": {Data: []byte("x")}}
+	repository := fstest.MapFS{"lefthook.md": {Data: []byte("x")}, "README.md": {Data: []byte("x")}}
 
 	// Act & Assert
 	if hooks.HasConfig(repository) {

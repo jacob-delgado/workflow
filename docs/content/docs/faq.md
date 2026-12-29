@@ -542,7 +542,10 @@ fails]({{< relref "/docs/usage#when-a-hook-fails" >}}).
 It offers only when all three are true: `lefthook` is installed and on your
 `PATH`, `.git/hooks` holds a runnable hook that is not lefthook's own, and the
 repository has no lefthook configuration yet (a `lefthook.yml`, `.lefthook.yml`
-or `.config/lefthook.yml`, in any format lefthook reads). The Commits pane then
+or `.config/lefthook.yml`, or a local override such as `lefthook-local.yml`
+alone, in any format lefthook reads). An override counts because `lefthook
+install` would install the hooks it defines too, and a clone can commit one
+you have not read; `h` lists them. The Commits pane then
 says `A hook is not managed by lefthook. Press g to set up lefthook.` When git
 cannot say where the hooks directory is, the pane says why, and the
 web's **Set up lefthook** is not shown until it can. In the offer, `enter`
