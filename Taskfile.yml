@@ -534,7 +534,7 @@ tasks:
       - scripts/check-playwright-image.sh
 
   lint:checksums:
-    desc: Check that every build-container download is pinned to a SHA-256 at mise.toml's version
+    desc: Check that every download the build container and the release build make is pinned to a SHA-256 at mise.toml's version
     cmds:
       - scripts/check-tool-checksums.sh
 
