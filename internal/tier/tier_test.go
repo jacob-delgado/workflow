@@ -150,7 +150,6 @@ func TestEveryWriteHasItsTier(t *testing.T) {
 
 		tier.StartRun: tier.Local, tier.SetUpHooks: tier.Local, tier.StopRun: tier.Local,
 		tier.Stage: tier.Local, tier.Unstage: tier.Local, tier.FinishBranch: tier.Local,
-		tier.LinkPerson: tier.Local, tier.ForgetPerson: tier.Local, tier.SetRepoGroups: tier.Local,
 		tier.LinkBranchIssue: tier.Local, tier.UnlinkBranchIssue: tier.Local, tier.Checkout: tier.Local,
 		tier.CreateBranch: tier.Local, tier.CreateWorktree: tier.Local,
 		tier.CancelQueuedAnnouncement: tier.Local, tier.Commit: tier.Local, tier.AddTask: tier.Local,
@@ -165,6 +164,7 @@ func TestEveryWriteHasItsTier(t *testing.T) {
 		tier.OpenPullRequest: tier.Notify, tier.SyncTasks: tier.Notify,
 
 		tier.Announce: tier.Broadcast, tier.PostActivity: tier.Broadcast,
+		tier.LinkPerson: tier.Broadcast, tier.ForgetPerson: tier.Broadcast, tier.SetRepoGroups: tier.Broadcast,
 
 		tier.Discard: tier.Irreversible, tier.MergePullRequest: tier.Irreversible,
 		tier.RemoveLocalData: tier.Irreversible,

@@ -339,3 +339,33 @@ func issueWritesCounted() (webserver.Deps, *int) {
 
 	return deps, asked
 }
+
+func TestAnAgentSessionMayNotChangeWhomAnAnnouncementTags(t *testing.T) {
+	t.Parallel()
+
+	writes := map[string]struct{ method, path, body string }{
+		"a person linked":    {method: http.MethodPut, path: peoplePath, body: `{"owner":"cass","not_on_slack":true}`},
+		"a person forgotten": {method: http.MethodDelete, path: peoplePath + "?owner=cass", body: ""},
+		"the groups set":     {method: http.MethodPut, path: repoGroupsPath, body: `{"ids":[]}`},
+	}
+
+	for name, write := range writes {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			// Arrange
+			handler, _ := webtest.ServeAgent(t, agentWorld(webtest.FilledDeps()),
+				edge.Grant{Name: agentName, Tier: tier.Notify, Bounds: projectBounds(), Life: agentLife})
+
+			// Act
+			recorder := webtest.Send(t, handler, write.method, write.path, write.body)
+
+			// Assert
+			failure := webtest.Decode[api.Problem](t, recorder)
+			if recorder.Code != http.StatusForbidden || failure.Code != api.ProblemCodeNotGranted ||
+				!strings.Contains(failure.Detail, "only the owner") {
+				t.Errorf("answer = %d %+v, want 403 not_granted saying only the owner makes it", recorder.Code, failure)
+			}
+		})
+	}
+}

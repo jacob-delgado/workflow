@@ -1660,7 +1660,7 @@ paths:
         default: {$ref: "#/components/responses/Problem"}
     put:
       operationId: linkPerson
-      x-tier: local
+      x-tier: broadcast
       summary: Record whom a code owner is on Slack, or that they are not on it.
       description: >-
         Links an owner to a Slack user — a team to a user group — or marks
@@ -1694,7 +1694,7 @@ paths:
         default: {$ref: "#/components/responses/Problem"}
     delete:
       operationId: forgetPerson
-      x-tier: local
+      x-tier: broadcast
       summary: Forget what was decided for a code owner, so they are asked again.
       description: >-
         The owner is a query parameter, since a team's name holds a slash.
@@ -1744,7 +1744,7 @@ paths:
         default: {$ref: "#/components/responses/Problem"}
     put:
       operationId: setRepoGroups
-      x-tier: local
+      x-tier: broadcast
       summary: Replace the Slack user groups this repository may tag.
       description: >-
         Replaces the list with the groups named, by ID. A group already

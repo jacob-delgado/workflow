@@ -230,20 +230,24 @@ func Writes() []Write {
 // named nowhere here, a blank one among them, so one added without a tier is
 // refused rather than allowed. A Taskwarrior task is this machine's alone
 // until it is synced, and a finish deletes only a branch whose work is
-// merged; a switch moves every later write, so it is the owner's.
+// merged; a switch moves every later write, so it is the owner's. Whom a
+// code owner is on Slack and the groups a repository may tag are kept on
+// this machine, but they decide whom every later announcement tags, which
+// its preview shows from what is kept rather than asks, so they reach as
+// far as the post does: the owner's, as broadcast writes.
 func (w Write) Tier() Tier {
 	switch w {
 	case NoWrite:
 		return Read
-	case StartRun, SetUpHooks, StopRun, Stage, Unstage, FinishBranch, LinkPerson, ForgetPerson,
-		SetRepoGroups, LinkBranchIssue, UnlinkBranchIssue, Checkout, CreateBranch, CreateWorktree,
+	case StartRun, SetUpHooks, StopRun, Stage, Unstage, FinishBranch,
+		LinkBranchIssue, UnlinkBranchIssue, Checkout, CreateBranch, CreateWorktree,
 		CancelQueuedAnnouncement, Commit, AddTask, TrackIssue, UndoTasks, StartTask, StopTask,
 		CompleteTask, AnnotateTask, ModifyTask, AddFavorite, RemoveFavorite, ParkWrite:
 		return Local
 	case LinkPullRequest, TransitionIssue, AddComment, ChangeStatus, AssignIssue, LogWork,
 		RerunChecks, Push, EditPullRequest, OpenPullRequest, SyncTasks:
 		return Notify
-	case Announce, PostActivity:
+	case Announce, PostActivity, LinkPerson, ForgetPerson, SetRepoGroups:
 		return Broadcast
 	case Discard, MergePullRequest, RemoveLocalData:
 		return Irreversible
