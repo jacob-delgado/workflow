@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/jacob-delgado/workflow/internal/api"
+	"github.com/jacob-delgado/workflow/internal/config"
 	"github.com/jacob-delgado/workflow/internal/jira"
 	"github.com/jacob-delgado/workflow/internal/report"
 	"github.com/jacob-delgado/workflow/internal/seams"
@@ -235,6 +236,25 @@ func TestMCPIssueListRefusesAViewNotConfigured(t *testing.T) {
 	// Assert
 	if !strings.Contains(failure(result), "no view of jira.views goes by that name") {
 		t.Errorf("issue_list of an unknown view failed %q, want it named unknown", failure(result))
+	}
+}
+
+func TestMCPIssueListNamesTheViewsItKnowsWhenOneIsUnknown(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	deps := readDeps(trackerSeams())
+	deps.Config.Jira.Views = []config.JiraView{
+		{Name: "Mine", JQL: "assignee = currentUser()"}, {Name: "Team board", JQL: "project = PROJ"},
+	}
+	session := serve(t, deps)
+
+	// Act
+	result := call(t, session, toolIssueList, map[string]any{"view": "Nowhere"})
+
+	// Assert
+	if said := failure(result); !strings.Contains(said, `"Mine"`) || !strings.Contains(said, `"Team board"`) {
+		t.Errorf("issue_list of an unknown view failed %q, want it to name Mine and Team board", said)
 	}
 }
 
