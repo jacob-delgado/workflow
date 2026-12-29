@@ -104,8 +104,10 @@ internal/demo 13
 # is reviewqueue.go, a request awaiting your review, the orders the queue is
 # listed in and the facets it is narrowed by, out of pulls.go so the facets the
 # terminal and the web each wrote could move here without taking it past the
-# 500-line target.
-internal/forge 18
+# 500-line target; 19 is merge.go, each forge's merge and the merge methods it
+# permits, out of github.go and gitlab.go, both past the 500-line target, so a
+# merge can name the head it was shown without carrying either further.
+internal/forge 19
 
 # internal/gitrepo — reading and changing the repository through git, one file
 # per question asked of it: the branch and its commits (branch.go), starting,
