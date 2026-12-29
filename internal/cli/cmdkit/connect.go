@@ -20,6 +20,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/httpx"
 	"github.com/jacob-delgado/workflow/internal/jira"
 	"github.com/jacob-delgado/workflow/internal/keychain"
+	"github.com/jacob-delgado/workflow/internal/seams"
 	"github.com/jacob-delgado/workflow/internal/setup"
 	"github.com/jacob-delgado/workflow/internal/tui"
 	"github.com/jacob-delgado/workflow/internal/wiring"
@@ -40,6 +41,9 @@ type Connection struct {
 	Where wiring.Workspace
 	// Deps are the seams over the configuration and the repository.
 	Deps tui.Deps
+	// Confluence is what a command asks of the configured Confluence, which
+	// no pane of the terminal reads.
+	Confluence seams.Confluence
 	// Controls are the wiring's own: finding tokens ahead, and applying
 	// settings the web's Settings saves.
 	Controls wiring.Controls
@@ -120,8 +124,8 @@ func ConnectAt(ctx context.Context, cmd *cobra.Command, dir string, requestLog *
 	}
 
 	return Connection{
-		Config: cfg, LoadErr: loadErr, Where: where, Deps: deps, Controls: controls,
-		RequestLog: requestLog, CloseLog: func() {}, Process: process,
+		Config: cfg, LoadErr: loadErr, Where: where, Deps: deps, Confluence: process.ConfluenceDeps(cfg, requestLog),
+		Controls: controls, RequestLog: requestLog, CloseLog: func() {}, Process: process,
 	}
 }
 

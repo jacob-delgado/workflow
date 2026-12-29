@@ -22,6 +22,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/jacob-delgado/workflow/internal/cli/console"
+	"github.com/jacob-delgado/workflow/internal/confluence"
 	"github.com/jacob-delgado/workflow/internal/forge"
 	"github.com/jacob-delgado/workflow/internal/httpx"
 	"github.com/jacob-delgado/workflow/internal/jira"
@@ -452,6 +453,7 @@ func IsAny(err error, targets ...error) bool {
 func ServicesUnreachable() []error {
 	return []error{
 		jira.ErrUnreachable, forge.ErrUnreachable, messaging.ErrUnreachable, slackauth.ErrUnreachable,
+		confluence.ErrUnreachable,
 		httpx.ErrRateLimited, httpx.ErrRedirected, httpx.ErrTimedOut,
 	}
 }

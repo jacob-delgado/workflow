@@ -152,7 +152,7 @@ func TestASaveInSettingsKeepsTheConfluenceTokenEnvAndCommandAsTheFilesHoldThem(t
 
 	// Arrange
 	path, deps := settingsUnder(t, `{"confluence": {"base_url": "https://wiki.example.com", `+
-		`"token_env": "WIKI_TOKEN", "token_command": "pass show wiki"}}`, onMacOS(&fakeSecurity{}))
+		`"token_env": "`+wikiVariable+`", "token_command": "pass show wiki"}}`, onMacOS(&fakeSecurity{}))
 	read, over, _ := deps.Settings.Read()
 
 	// Act
@@ -160,7 +160,7 @@ func TestASaveInSettingsKeepsTheConfluenceTokenEnvAndCommandAsTheFilesHoldThem(t
 
 	// Assert
 	onDisk, _, readErr := config.LoadLayersAt(config.Files{Home: path})
-	if err != nil || readErr != nil || onDisk.Confluence.TokenEnv != "WIKI_TOKEN" ||
+	if err != nil || readErr != nil || onDisk.Confluence.TokenEnv != wikiVariable ||
 		onDisk.Confluence.TokenCommand != "pass show wiki" {
 		t.Errorf("Save = %v; the file holds token_env %q, token_command %q (%v); want both as it held them",
 			err, onDisk.Confluence.TokenEnv, onDisk.Confluence.TokenCommand, readErr)

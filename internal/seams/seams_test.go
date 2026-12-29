@@ -27,6 +27,7 @@ func bundles() map[string]reflect.Type {
 		"Repositories": reflect.TypeFor[seams.Repositories](),
 		"Hooks":        reflect.TypeFor[seams.Hooks](),
 		"Tasks":        reflect.TypeFor[seams.Tasks](),
+		"Confluence":   reflect.TypeFor[seams.Confluence](),
 	}
 }
 
@@ -41,6 +42,8 @@ func withoutContext() map[string]string {
 		"Settings.RemoveLocalData":    "renames and removes files, a clean that must finish once begun",
 		"Setup.Offer":                 "says where the file may go, asking nothing",
 		"Repositories.Subdirectories": "lists a directory through os.ReadDir, which takes no context",
+		"Confluence.Address":          "builds a link for someone to click",
+		"Confluence.Reference":        "reads the words given against the configured address, asking nothing",
 	}
 }
 
