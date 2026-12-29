@@ -50,7 +50,7 @@ const githubActions = "github-actions"
 // one with its id, and whether Actions keeps its log.
 func (run githubCheckRun) check() Check {
 	check := Check{
-		Name: run.Name, State: runState(run.Status, run.Conclusion), URL: run.HTMLURL,
+		Name: sanitize.Line(run.Name), State: runState(run.Status, run.Conclusion), URL: run.HTMLURL,
 		LogAvailable: run.App.Slug == githubActions && run.ID != 0,
 	}
 
@@ -91,7 +91,7 @@ func githubStatus(ctx context.Context, client Client, repo Repo, _ PullRequest, 
 	// statuses at all it says "pending", which would wait forever for CI that
 	// is never coming. Only the statuses themselves count.
 	for _, status := range statuses {
-		tally.add(Check{Name: status.Context, State: statusState(status.State), URL: status.TargetURL})
+		tally.add(Check{Name: sanitize.Line(status.Context), State: statusState(status.State), URL: status.TargetURL})
 	}
 
 	runs, runsCut, err := githubPages(ctx, client, repo, commit+"/check-runs",

@@ -108,7 +108,8 @@ func gitlabFailedJobs(
 	checks := make([]Check, 0, len(jobs))
 	for _, job := range jobs {
 		checks = append(checks, Check{
-			ID: strconv.FormatInt(job.ID, 10), Name: job.Name, Stage: job.Stage, State: CIFailed, URL: job.WebURL,
+			ID: strconv.FormatInt(job.ID, 10), Name: sanitize.Line(job.Name), Stage: sanitize.Line(job.Stage),
+			State: CIFailed, URL: job.WebURL,
 			Reason: job.reason(), LogAvailable: true,
 			Project: pipeline.project,
 		})

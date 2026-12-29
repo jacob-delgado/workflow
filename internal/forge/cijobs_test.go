@@ -18,6 +18,10 @@ const (
 	failedJobsPath  = "/projects/group%2Fsub%2Frepo/pipelines/77/jobs"
 )
 
+// failedMerge is merge request 8 as GitLab answers it once its head pipeline,
+// 77, failed.
+const failedMerge = `{"iid":8,"head_pipeline":{"id":77,"status":"failed","web_url":"https://gl/pipelines/77"}}`
+
 // canceled is what GitLab calls a job stopped before it finished, as a scope
 // to ask for and as the reason it did not pass.
 const canceled = "canceled"
@@ -27,7 +31,7 @@ func TestGitLabCIListsAFailedPipelinesFailedJobsWithWhy(t *testing.T) {
 
 	// Arrange
 	client, seen := recordingForge(t, routing(map[string]string{
-		failedMergePath: `{"iid":8,"head_pipeline":{"id":77,"status":"failed","web_url":"https://gl/pipelines/77"}}`,
+		failedMergePath: failedMerge,
 		failedJobsPath: `[{"id":501,"name":"unit-race","stage":"test","failure_reason":"script_failure",` +
 			`"web_url":"https://gl/jobs/501"}]`,
 	}))
@@ -55,7 +59,7 @@ func TestGitLabCIKeepsThePipelineWhenItsJobsCannotBeRead(t *testing.T) {
 
 	// Arrange
 	client, _ := recordingForge(t, routing(map[string]string{
-		failedMergePath: `{"iid":8,"head_pipeline":{"id":77,"status":"failed","web_url":"https://gl/pipelines/77"}}`,
+		failedMergePath: failedMerge,
 		failedJobsPath:  notJSON,
 	}))
 
