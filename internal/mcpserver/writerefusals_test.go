@@ -177,12 +177,15 @@ func TestStatusChangeWhoseMovesCannotBeReadFails(t *testing.T) {
 	}
 }
 
+// Even where a write may reach a forge issue, no forge keeps a worklog.
 func TestWorklogOnAForgeIssueIsRefused(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
 	made := &writes{}
-	session := serve(t, writingDeps(made))
+	deps := writingDeps(made)
+	deps.ForgeIssues = true
+	session := serve(t, deps)
 
 	// Act
 	result := call(t, session, toolWorklog, map[string]any{keyArg: "42", durationArg: "2h"})

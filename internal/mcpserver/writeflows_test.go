@@ -63,6 +63,7 @@ func writingDeps(made *writes) mcpserver.Deps {
 
 	return mcpserver.Deps{
 		Jira: tracker, Git: startingGit(made), Config: config.Default(), Grant: tier.Notify, Version: testName,
+		Projects: []string{project},
 	}
 }
 

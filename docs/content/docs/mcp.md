@@ -51,13 +51,45 @@ is not offered at all:
 | --- | --- |
 | `read`, the default | the reads alone |
 | `local` | starting work on an issue, which changes this repository alone |
-| `notify` | the writes others are told of: a comment, a status change, an assignee, logged work, and opening the pull request |
+| `notify` | the writes others are told of: a comment, a status change, an assignee, logged work, and opening the pull request, each on an issue of a project it was given, or of the forge where it was given its issues |
 
 Announcing, posting the Summary and merging are never offered, whatever the
 tier, and a `--tier` past `notify` is refused with exit 2. To let the agent
 write, put the tier in the client's arguments, `"args": ["mcp", "--tier",
 "notify"]`. Under the root's `--dry-run` each write says what it would do
 and does none.
+
+### Where a write may land
+
+An agent reads whatever your token can: any issue `jira_search` finds, any
+check's log. At `notify` it can also write where others read, so an
+instruction planted in an issue or a log it read could have it copy what it
+read into an issue the planter watches. So a write reaches a Jira issue only
+of a project you give it: each `--project` names one, and with none,
+`jira.project` is the one. With neither, every write to a Jira issue is
+refused, and so is opening the pull request of a branch that names one. Give
+the projects you work in:
+
+```json
+"args": ["mcp", "--tier", "notify", "--project", "PROJ"]
+```
+
+A forge issue is read by whoever can read the repository, which for a
+public one is anyone, so it is bound too: a write reaches one only with
+`--forge-issues`, and without it every write to a forge issue is refused.
+What an agent could post there it may have read in Jira or a check's log, not
+the repository, so give it only where the repository is no more public than
+what the agent reads, or where you read each write before it is made:
+
+```json
+"args": ["mcp", "--tier", "notify", "--forge-issues"]
+```
+
+Each write's description tells the agent that others read what it writes, and
+never to write there what it read elsewhere unless you asked; within where it
+may write, a client that asks before each write, as
+[Coding agents]({{< relref "/docs/agents" >}}) sets up, is what holds the
+rest.
 
 ## Tools
 

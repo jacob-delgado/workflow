@@ -13,7 +13,9 @@ import (
 
 // grantedDeps are deps over trackerSeams granting grant.
 func grantedDeps(grant tier.Tier) mcpserver.Deps {
-	return mcpserver.Deps{Jira: trackerSeams(), Config: config.Default(), Grant: grant, Version: testName}
+	return mcpserver.Deps{
+		Jira: trackerSeams(), Config: config.Default(), Grant: grant, Version: testName, Projects: []string{project},
+	}
 }
 
 func TestEveryReadIsReadOnlyAndEveryWriteIsNot(t *testing.T) {

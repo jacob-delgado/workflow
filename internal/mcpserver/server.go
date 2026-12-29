@@ -60,6 +60,13 @@ type Deps struct {
 	// Grant is the highest tier a tool may write at; a tool above it is not
 	// offered at all.
 	Grant tier.Tier
+	// Projects are the Jira projects, by key, whose issues a write may
+	// reach; a write to an issue of any other is refused.
+	Projects []string
+	// ForgeIssues lets a write reach an issue of the repository's forge,
+	// which on a public repository anyone reads; without it, every write to
+	// one is refused.
+	ForgeIssues bool
 	// DryRun says what each write would do, and does none.
 	DryRun bool
 	// Version is the build serving, as the client is told.
