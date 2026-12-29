@@ -240,6 +240,15 @@ func (w Write) Tier() Tier {
 	}
 }
 
+// Parks reports whether w waits for its owner's approval when an agent
+// asks for it past what it was granted, rather than being refused: an
+// announcement, a Summary post or a merge, which an agent is never granted
+// but may ask its owner for. Every other write past an agent's grant is
+// refused.
+func (w Write) Parks() bool {
+	return w == Announce || w == PostActivity || w == MergePullRequest
+}
+
 // Destructive reports whether w may replace or remove what was there rather
 // than only add to it: a status or an assignee replaced, an issue moved on as
 // its pull request opens, history rewritten, a branch, a change, a link or a

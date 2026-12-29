@@ -26,6 +26,11 @@
 # *Testing* allows, in the commit that causes the drop. The numbers live here
 # and nowhere else; no document restates them.
 
+# internal/approval decides and runs a write an agent parked, on every
+# surface that approves: an arm it misses runs a write unapproved, twice, as
+# other than it was shown, or spends an approval on one that cannot run.
+internal/approval 98
+
 # internal/armed decides when an announcement armed until CI passes is
 # posted, on every surface: an arm it misses posts on a failed check, posts
 # twice or waits forever.

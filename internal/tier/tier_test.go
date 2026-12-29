@@ -280,3 +280,21 @@ func TestAnUnknownWriteIsDestructive(t *testing.T) {
 		t.Error("an unknown write is not destructive, want it taken at its worst")
 	}
 }
+
+func TestOnlyAnAnnouncementASummaryOrAMergeParks(t *testing.T) {
+	t.Parallel()
+
+	for _, write := range append(tier.Writes(), tier.NoWrite, tier.Write("rewriteHistory")) {
+		t.Run(string(write), func(t *testing.T) {
+			t.Parallel()
+
+			// Arrange
+			want := write == tier.Announce || write == tier.PostActivity || write == tier.MergePullRequest
+
+			// Act & Assert
+			if got := write.Parks(); got != want {
+				t.Errorf("%s parks = %v, want %v", write, got, want)
+			}
+		})
+	}
+}
