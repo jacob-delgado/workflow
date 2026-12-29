@@ -15,6 +15,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/gitrepo"
 	"github.com/jacob-delgado/workflow/internal/jira"
 	"github.com/jacob-delgado/workflow/internal/loop"
+	"github.com/jacob-delgado/workflow/internal/sanitize"
 )
 
 // branchSeams are what `workflow branch` reads and does, so a test can answer
@@ -128,9 +129,11 @@ func runBranch(
 // also switches to it, carrying the working tree across, so every line before
 // the write says so; a worktree leaves the checkout as it is.
 func describeStart(plan loop.StartPlan) string {
-	made := "create " + plan.Name + " from " + baseLabel(plan.Base) + " and switch to it"
+	name := sanitize.Line(plan.Name)
+
+	made := "create " + name + " from " + baseLabel(plan.Base) + " and switch to it"
 	if plan.Worktree {
-		made = "create " + plan.Name + " from " + baseLabel(plan.Base) + " in a new worktree beside the repository"
+		made = "create " + name + " from " + baseLabel(plan.Base) + " in a new worktree beside the repository"
 	}
 
 	if plan.Fetch {
@@ -142,9 +145,11 @@ func describeStart(plan loop.StartPlan) string {
 
 // startQuestion asks for what describeStart says, in fewer words.
 func startQuestion(plan loop.StartPlan) string {
-	made := "create " + plan.Name + " and switch to it?"
+	name := sanitize.Line(plan.Name)
+
+	made := "create " + name + " and switch to it?"
 	if plan.Worktree {
-		made = "create " + plan.Name + " in a new worktree?"
+		made = "create " + name + " in a new worktree?"
 	}
 
 	if plan.Fetch {
@@ -182,10 +187,10 @@ func carryOutStart(ctx context.Context, out cmdkit.Output, seams branchSeams, pl
 	case err != nil:
 		return fmt.Errorf("creating %s: %w", plan.Name, err)
 	case plan.Worktree:
-		out.Notes.Note("Created " + plan.Name + " in a new worktree.")
+		out.Notes.Note("Created " + sanitize.Line(plan.Name) + " in a new worktree.")
 		fmt.Fprintln(out.Artifact, dir)
 	default:
-		fmt.Fprintln(out.Artifact, "Created "+plan.Name)
+		fmt.Fprintln(out.Artifact, "Created "+sanitize.Line(plan.Name))
 	}
 
 	return nil

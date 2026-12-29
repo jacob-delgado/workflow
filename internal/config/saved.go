@@ -83,7 +83,7 @@ func ReplaceFile(locks SaveLocks, path string, cfg Config) (Saved, error) {
 		return Saved{}, err
 	}
 
-	err = writePrivate(path, indented(cfg))
+	err = writeConfig(path, indented(cfg))
 	if err != nil {
 		return Saved{}, fmt.Errorf("writing %s: %w", path, err)
 	}

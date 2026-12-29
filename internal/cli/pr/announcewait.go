@@ -97,7 +97,7 @@ func awaitThenDeliver(
 	ctx context.Context, live console.Wait, seams announceSeams, pending pendingAnnouncement, pull string,
 	age pullAge,
 ) error {
-	lines := &waitLines{live: live, pull: pull, target: seams.Messaging.Target(), told: toldLine{}}
+	lines := &waitLines{live: live, pull: pull, target: sanitize.Line(seams.Messaging.Target()), told: toldLine{}}
 
 	live.Doing("CI on " + pull)
 

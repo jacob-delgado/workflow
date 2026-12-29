@@ -105,6 +105,29 @@ func indented(value any) []byte {
 	return append(encoded, '\n')
 }
 
+// writeConfig replaces the configuration file at path as writePrivate does,
+// with contents a load takes: text it would refuse is refused before
+// anything is written, so no save leaves a file every later load refuses.
+func writeConfig(path string, contents []byte) error {
+	err := loadable(contents)
+	if err != nil {
+		return err
+	}
+
+	return writePrivate(path, contents)
+}
+
+// loadable refuses contents holding what a load refuses before it decodes,
+// a control character among it, as the load does.
+func loadable(contents []byte) error {
+	err := checkDocument(contents)
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrInvalid, err)
+	}
+
+	return nil
+}
+
 // writePrivate replaces the file at path with one only its owner can reach,
 // holding contents. The new file is written in full beside the old one and
 // renamed over it, so a save that fails part way leaves the previous file as it
@@ -161,9 +184,15 @@ func writtenAt(path string) (string, error) {
 
 // createPrivate makes the file at path, which must not exist — not even as a
 // link, which the exclusive create does not follow — holding contents and
-// reachable only by its owner. A write that fails part way removes the file
-// it made.
+// reachable only by its owner. Contents a load would refuse, as writeConfig
+// refuses them, make no file, and a write that fails part way removes the
+// file it made.
 func createPrivate(path string, contents []byte) error {
+	err := loadable(contents)
+	if err != nil {
+		return err
+	}
+
 	//nolint:gosec // the path is the user's own config file, by design
 	file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, FileMode)
 	if err != nil {
@@ -326,9 +355,10 @@ type Edit struct {
 // SaveEdit writes an edited configuration over the read it was made from,
 // keeping each credential the editor left masked, and returns what it wrote
 // with the revision it left. Files changed since the read are refused with
-// ErrChangedOnDisk, and a credential the files read did not hold that would
-// land in a repository's file with ErrCredentialInRepository; either way
-// nothing is written. A Jira or forge token typed is kept in the keychain
+// ErrChangedOnDisk, a credential the files read did not hold that would
+// land in a repository's file with ErrCredentialInRepository, and text a
+// load would refuse, a control character among it, with ErrInvalid; each
+// way nothing is written. A Jira or forge token typed is kept in the keychain
 // item for its address where KeepSecrets is wired, and refused with
 // ErrNoAddress where there is no address; Slack secrets typed are placed
 // where PlaceSlackCredentials is; so none lands in a file.

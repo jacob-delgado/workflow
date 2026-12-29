@@ -198,7 +198,8 @@ unknown keys instead of ignoring them, because a misspelled key that loaded
 silently would look just like a credential you never set. The error names the
 file and the key, as in `/home/you/.workflow.json: invalid .workflow.json: json:
 unknown field "tokenn"`. A key in another letter case than the
-configuration's, or one an object names twice, is refused the same way.
+configuration's, one an object names twice, or text holding a control
+character other than a line feed or a tab, is refused the same way.
 Every command that reads the configuration stops, with
 exit status 3. Before 1.0, a breaking release can rename or remove a
 configuration key, and the old spelling is not kept. Look the key up in that

@@ -243,26 +243,23 @@ func TestDoctorSaysWhatAMissingTaskwarriorCosts(t *testing.T) {
 	}
 }
 
-func TestDoctorNamesTaskWhenTheProgramNeverRunHasNoPrintableName(t *testing.T) {
+func TestDoctorRefusesATaskwarriorProgramMadeOfATerminalControl(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	// taskwarrior.program names a program made only of a terminal control,
-	// which doctor strips before printing, so it has no name left to give.
-	const controlOnly = "\x1b[0m"
-
-	clitest.WriteExecutable(t, filepath.Join(clitest.ProgramsOf(t), controlOnly),
-		"#!/bin/sh\necho 'Cannot proceed without rc file.' >&2; exit 2\n", 0o755)
-
-	// Only the home directory's file may set it.
+	// Only the home directory's file may set it, and not even that file may
+	// name a program in what a terminal obeys rather than draws.
 	home := t.TempDir()
 	clitest.WriteFile(t, home, `{"taskwarrior": {"program": "\u001b[0m"}}`)
 
 	// Act
-	output, _ := clitest.RunAtHome(t, home, "doctor")
+	printed, err := clitest.RunStreamsAt(t, clitest.Place{Dir: home, Home: home}, clitest.UnusedPrompt(t), "doctor")
 
 	// Assert
-	if row, want := taskwarriorRow(output), "not usable — installed but never run; run task once"; row != want {
-		t.Errorf("the taskwarrior row = %q, want %q:\n%s", row, want, output)
+	wantExit(t, err, 3)
+
+	if output := printed.Stdout + printed.Stderr; !strings.Contains(output, "taskwarrior.program") ||
+		strings.Contains(output, "\x1b") {
+		t.Errorf("doctor = %q; want taskwarrior.program refused, with no terminal control", output)
 	}
 }
