@@ -70,9 +70,12 @@ func (g Guide) CheckConfluence(ctx context.Context, settings config.Confluence) 
 // its address and the webhook in the item for its name where there is a
 // keychain. It checks nothing; a form checks the token first and
 // says how that went. Everything that can refuse the write does before the
-// keychain is touched, and the file is made before the keychain keeps the
-// token, so a write that fails leaves the keychain as it was. The keychain
-// keeps the token under ctx.
+// keychain is touched, and the file is made before the keychain keeps
+// anything, so a write refused before then leaves the keychain as it was.
+// Where the keychain refuses a secret, the file is taken back, but a secret
+// it kept before that one, the Jira token ahead of the Confluence token and
+// the webhook, stays kept: the one just answered, in place of what the item
+// held. The keychain keeps each under ctx.
 func (g Guide) Write(ctx context.Context, request Request) (Written, error) {
 	path := g.Where.Path()
 	if path == "" {
