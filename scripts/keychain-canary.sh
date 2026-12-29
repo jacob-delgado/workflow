@@ -10,7 +10,8 @@
 #   scripts/keychain-canary.sh fallback <workflow binary>
 #
 # Every run is in a work directory of its own, removed on exit: a home, a
-# TMPDIR and a git repository whose origin and Jira are on 127.0.0.1:9, where
+# TMPDIR and a git repository whose origin, Jira and Confluence are on
+# 127.0.0.1:9, where
 # nothing answers, so no credential leaves the machine. Each value is a
 # canary, "canary-" and 32 random hex digits, that no other run could hold,
 # and no failure ever prints one: it names the file, the output or the
@@ -22,20 +23,24 @@
 # account's keychains through preferences there and workflow runs it under
 # that home too; the default keychain, as security says there, must be under
 # $RUNNER_TEMP, the throwaway one the job made, or nothing runs. The
-# Jira token, a jira.headers value, the forge token and a webhook are kept
+# Jira token, a jira.headers value, the Confluence token, the forge token
+# and a webhook are kept
 # with `workflow secret set`, typed at a terminal, and each is read back
 # through the platform's own tool. Then, in two rounds, one whose messaging is a webhook
 # and one a Slack user token, as no file may name both, every other source of
 # a credential is planted with a canary of its own: each secret key in the
-# home file, jira.token in the repository's, the six forge variables, the
-# variable jira.token_env names, a jira.token_command program, and gh, glab,
+# home file, jira.token and confluence.token in the repository's, the six
+# forge variables, the variables jira.token_env and confluence.token_env
+# name, the jira.token_command and confluence.token_command program, and gh,
+# glab,
 # security and secret-tool earlier on PATH, each program leaving a marker as
 # it runs. forge.cli is left out: it chooses the route a forge call takes,
 # and with the forge token kept, gh and glab are never asked. `workflow
 # doctor`, `config show`, `status --json` and `--request-log <file> doctor
 # --online` run, and the round fails unless the
 # first three exit 0, doctor says the keychain alone keeps credentials and
-# doctor --online read the Jira and forge tokens from their items, each
+# doctor --online read the Jira, Confluence and forge tokens from their
+# items, each
 # planted source is named once on the stderr of config show and of status
 # (which loads more than once) and once among doctor's Ignored rows, no
 # marker was left, no kept canary is in any file under the work directory or
@@ -57,14 +62,14 @@
 # flavor follows the system it runs on (util-linux's takes the command as one
 # line, BSD's, macOS's, as its arguments), whatever CANARY_SYSTEM says.
 #
-# fallback: no keychain may answer. The Jira token is in the home file, the
-# forge token in $GH_ENTERPRISE_TOKEN, for the host $GH_HOST names, and the
-# webhook in webhook_url, and the run fails unless `workflow secret set
-# jira`, at a terminal, refuses with exit 4, config show and doctor exit 0, doctor says
-# credentials come from files, the environment and programs, doctor
-# --online names the configuration file and the environment as where the
-# tokens came from, nothing is said to be ignored, and no canary is in
-# anything printed.
+# fallback: no keychain may answer. The Jira and Confluence tokens are in the
+# home file, the forge token in $GH_ENTERPRISE_TOKEN, for the host $GH_HOST
+# names, and the webhook in webhook_url, and the run fails unless `workflow
+# secret set jira`, at a terminal, refuses with exit 4, config show and doctor
+# exit 0, doctor says credentials come from files, the environment and
+# programs, doctor --online names the configuration file and the environment
+# as where the tokens came from, Confluence's among them, nothing is said to
+# be ignored, and no canary is in anything printed.
 #
 # Its seams are its environment, for keychain-canary_test.sh: CANARY_SYSTEM
 # stands for `uname -s`, CANARY_SECURITY for /usr/bin/security, and
@@ -76,7 +81,7 @@
 # Exits 0 when every check holds, 1 when one does not, and 2 on a usage error.
 set -euo pipefail
 
-readonly jira_url="http://127.0.0.1:9" forge_host="127.0.0.1:9" header="X-Gateway" webhook="canary"
+readonly jira_url="http://127.0.0.1:9" confluence_url="http://127.0.0.1:9" forge_host="127.0.0.1:9" header="X-Gateway" webhook="canary"
 readonly forge_variables=(GITHUB_TOKEN GH_TOKEN GH_ENTERPRISE_TOKEN GITHUB_ENTERPRISE_TOKEN GITLAB_TOKEN GLAB_TOKEN)
 system="${CANARY_SYSTEM:-$(uname -s)}"
 account="$(id -un 2>/dev/null || printf '%s' "${USER:-}")"
@@ -289,6 +294,7 @@ keep() {
 item() {
   case "$1" in
     jira) printf 'workflow-jira %s' "$2" ;;
+    confluence) printf 'workflow-confluence %s' "$2" ;;
     jira-header) printf 'workflow-jira-header %s %s' "${jira_url}" "$2" ;;
     forge) printf 'workflow-forge %s' "$2" ;;
     webhook) printf 'workflow-webhook %s' "$2" ;;
@@ -320,9 +326,10 @@ remove_each() {
   done
 }
 
-# The configuration every home names its Jira and forge with, and the names
-# of what the keychain keeps for them.
+# The configuration every home names its Jira, Confluence and forge with,
+# and the names of what the keychain keeps for them.
 readonly jira_names='"base_url": "'"${jira_url}"'"'
+readonly confluence_names='"base_url": "'"${confluence_url}"'"'
 readonly forge_names='"kind": "github", "host": "'"${forge_host}"'"'
 
 # prove_keychain keeps a canary of each kind, then proves each round, then
@@ -331,9 +338,11 @@ prove_keychain() {
   require_throwaway_keychain
   local keeping
   keeping="$(home keeping '{"jira": {'"${jira_names}"', "headers": {"'"${header}"'": ""}},
+    "confluence": {'"${confluence_names}"'},
     "messaging": {"webhook": "'"${webhook}"'"}, "forge": {'"${forge_names}"'}}')"
   keep "${keeping}" "the Jira token" "$(canary)" jira "${jira_url}"
   keep "${keeping}" "the ${header} value" "$(canary)" jira-header "${header}"
+  keep "${keeping}" "the Confluence token" "$(canary)" confluence "${confluence_url}"
   keep "${keeping}" "the forge token" "$(canary)" forge "${forge_host%:*}"
   keep "${keeping}" "the webhook" "https://${forge_host}/services/$(canary)" webhook "${webhook}"
   read_back
@@ -357,12 +366,16 @@ prove_round() {
   shift 2
   planted="$(canary)"
   plant_programs "${planted}"
-  printf '{"jira": {"token": "%s"}}\n' "${planted}" >"${repo}/.workflow.json"
+  printf '{"jira": {"token": "%s"}, "confluence": {"token": "%s"}}\n' "${planted}" "${planted}" \
+    >"${repo}/.workflow.json"
   chmod 600 "${repo}/.workflow.json"
 
-  local at_home variables=("CANARY_JIRA_TOKEN=${planted}" "GH_HOST=${forge_host%:*}")
+  local at_home variables=("CANARY_JIRA_TOKEN=${planted}" "CANARY_CONFLUENCE_TOKEN=${planted}")
+  variables+=("GH_HOST=${forge_host%:*}")
   at_home="$(home "${round}" '{"jira": {'"${jira_names}"', "headers": {"'"${header}"'": "PLANTED"},
     "token": "PLANTED", "token_env": "CANARY_JIRA_TOKEN", "token_command": "'"${stubs}"'/print-token"},
+    "confluence": {'"${confluence_names}"', "token": "PLANTED", "token_env": "CANARY_CONFLUENCE_TOKEN",
+    "token_command": "'"${stubs}"'/print-token"},
     "messaging": {'"${messaging}"'},
     "forge": {'"${forge_names}"', "token": "PLANTED"}}')"
   sed -i.bak "s/PLANTED/${planted}/g" "${at_home}/.workflow.json" && rm "${at_home}/.workflow.json.bak"
@@ -374,10 +387,11 @@ prove_round() {
   run "${at_home}" "" "${round}-online" "${variables[@]}" -- --request-log "${out}/${round}-requests.log" doctor --online
 
   local sources=() key
-  for key in jira.token jira.token_env jira.token_command "jira.headers.${header}" forge.token "$@"; do
+  for key in jira.token jira.token_env jira.token_command "jira.headers.${header}" confluence.token \
+    confluence.token_env confluence.token_command forge.token "$@"; do
     sources+=("${key} in ~/.workflow.json")
   done
-  sources+=("jira.token in ${repo}/.workflow.json")
+  sources+=("jira.token in ${repo}/.workflow.json" "confluence.token in ${repo}/.workflow.json")
   for variable in "${forge_variables[@]}"; do sources+=("\$${variable} in the environment"); done
 
   prove_kept_alone "${round}" "${sources[@]}"
@@ -398,7 +412,7 @@ prove_kept_alone() {
   expect_status "${round}-status" 0
   grep -qE '^Credentials: +the .+ alone$' "${out}/${round}-doctor.out" \
     || problem "${round}: doctor does not say the keychain alone keeps credentials"
-  for item in "workflow-jira ${jira_url}" "workflow-forge ${forge_host%:*}"; do
+  for item in "workflow-jira ${jira_url}" "workflow-confluence ${confluence_url}" "workflow-forge ${forge_host%:*}"; do
     grep -qF "the keychain item ${item}" "${out}/${round}-online.out" \
       || problem "${round}: doctor --online did not read ${item}"
   done
@@ -425,9 +439,11 @@ prove_kept_alone() {
 # prove_fallback keeps a canary of each kind where workflow reads them with
 # no keychain, and proves they are read from there and nothing is ignored.
 prove_fallback() {
-  local jira_token forge_token webhook_url at_home
-  jira_token="$(canary)" forge_token="$(canary)" webhook_url="https://${forge_host}/services/$(canary)"
+  local jira_token confluence_token forge_token webhook_url at_home
+  jira_token="$(canary)" confluence_token="$(canary)" forge_token="$(canary)"
+  webhook_url="https://${forge_host}/services/$(canary)"
   at_home="$(home fallback '{"jira": {'"${jira_names}"', "token": "'"${jira_token}"'"},
+    "confluence": {'"${confluence_names}"', "token": "'"${confluence_token}"'"},
     "messaging": {"webhook_url": "'"${webhook_url}"'"}, "forge": {'"${forge_names}"'}}')"
   local variables=("GH_HOST=${forge_host%:*}" "GH_ENTERPRISE_TOKEN=${forge_token}")
 
@@ -443,6 +459,8 @@ prove_fallback() {
     || problem "fallback: doctor does not say credentials come from files, the environment and programs"
   grep -qF "token from the configuration file" "${out}/fallback-online.out" \
     || problem "fallback: doctor --online did not read the Jira token from the file"
+  grep -qE '^  confluence .*\(token from the configuration file\)$' "${out}/fallback-online.out" \
+    || problem "fallback: doctor --online did not read the Confluence token from the file"
   grep -qF "token from the environment" "${out}/fallback-online.out" \
     || problem "fallback: doctor --online did not read the forge token from \$GH_ENTERPRISE_TOKEN"
   if grep -lqF "is ignored" "${out}"/*.err || grep -qF "Ignored:" "${out}/fallback-doctor.out"; then
@@ -450,6 +468,7 @@ prove_fallback() {
   fi
 
   nowhere "the Jira token" "${jira_token}" "${out}"
+  nowhere "the Confluence token" "${confluence_token}" "${out}"
   nowhere "the forge token" "${forge_token}" "${out}"
   nowhere "the webhook" "${webhook_url}" "${out}"
 }

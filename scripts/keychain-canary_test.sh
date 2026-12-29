@@ -44,6 +44,7 @@ item_file() { printf '%s/%s' "${STUB_STORE}" "$(tr ' /:' '___' <<<"$1")"; }
 item() {
   case "$1" in
     jira) printf 'workflow-jira %s' "$2" ;;
+    confluence) printf 'workflow-confluence %s' "$2" ;;
     jira-header) printf 'workflow-jira-header http://127.0.0.1:9 %s' "$2" ;;
     forge) printf 'workflow-forge %s' "$2" ;;
     webhook) printf 'workflow-webhook %s' "$2" ;;
@@ -53,8 +54,10 @@ flaw() { [[ "${STUB_FLAW:-}" == "$1" ]]; }
 keychain() { [[ "${STUB_KEYCHAIN:-yes}" == yes ]]; }
 sources() {
   if keychain && grep -q token_command "${HOME}/.workflow.json"; then
-    local keys=(jira.headers.X-Gateway jira.token jira.token_command jira.token_env)
+    local keys=(jira.headers.X-Gateway jira.token jira.token_command jira.token_env confluence.token_command)
+    keys+=(confluence.token_env)
     flaw miss-warning || keys+=(forge.token)
+    flaw miss-confluence-warning || keys+=(confluence.token)
     if grep -q client_id "${HOME}/.workflow.json"; then
       keys+=(messaging.access_token messaging.refresh_token)
     else
@@ -63,6 +66,7 @@ sources() {
     for key in "${keys[@]}"; do echo "${key} in ~/.workflow.json"; done
     flaw warn-twice && echo "jira.token in ~/.workflow.json"
     echo "jira.token in ${PWD}/.workflow.json"
+    echo "confluence.token in ${PWD}/.workflow.json"
     for name in GH_ENTERPRISE_TOKEN GH_TOKEN GITHUB_ENTERPRISE_TOKEN GITHUB_TOKEN GITLAB_TOKEN GLAB_TOKEN; do
       echo "\$${name} in the environment"
     done
@@ -88,11 +92,15 @@ online() {
   if keychain_said online-elsewhere; then
     echo "  jira  unreachable (token from the keychain item workflow-jira http://127.0.0.1:9)"
     echo "  forge unreachable (token from the keychain item workflow-forge 127.0.0.1)"
+    echo "  confluence unreachable (token from the keychain item workflow-confluence http://127.0.0.1:9)"
   else
     echo "  jira  unreachable (token from the configuration file)"
     echo "  forge unreachable (token from the environment)"
+    echo "  confluence unreachable (token from the configuration file)"
   fi
-  if flaw run-token-command; then "$(sed -n 's/.*"token_command": "\([^"]*\)".*/\1/p' "${HOME}/.workflow.json")"; fi
+  if flaw run-token-command; then
+    "$(sed -n 's/.*"token_command": "\([^"]*\)".*/\1/p' "${HOME}/.workflow.json" | head -n 1)"
+  fi
   if flaw run-gh; then gh >/dev/null; fi
   if flaw run-glab; then glab >/dev/null; fi
   exit 5
@@ -179,20 +187,27 @@ expect_refused keychain run-token-command "webhook: the planted print-token ran"
 expect_refused keychain run-gh "webhook: the planted gh ran"
 expect_refused keychain run-glab "webhook: the planted glab ran"
 expect_refused keychain miss-warning "config show did not warn once of forge.token in ~/.workflow.json"
+expect_refused keychain miss-confluence-warning \
+  "config show did not warn once of confluence.token in ~/.workflow.json"
 expect_refused keychain warn-twice "status did not warn once of jira.token in ~/.workflow.json"
 expect_refused keychain not-kept "workflow-jira http://127.0.0.1:9 does not hold the Jira token"
+expect_refused keychain not-kept "workflow-confluence http://127.0.0.1:9 does not hold the Confluence token"
 expect_refused keychain not-removed "workflow-forge 127.0.0.1 still holds a secret once removed"
+expect_refused keychain not-removed "workflow-confluence http://127.0.0.1:9 still holds a secret once removed"
 expect_refused keychain print-config "out/webhook-config.out holds the planted canary"
 expect_refused keychain leak-webhook-path "out/webhook-config.out holds the webhook"
 expect_refused keychain credentials-elsewhere "webhook: doctor does not say the keychain alone keeps credentials"
 expect_refused keychain online-elsewhere "webhook: doctor --online did not read workflow-jira http://127.0.0.1:9"
 expect_refused keychain online-elsewhere "webhook: doctor --online did not read workflow-forge 127.0.0.1"
+expect_refused keychain online-elsewhere \
+  "webhook: doctor --online did not read workflow-confluence http://127.0.0.1:9"
 expect_refused keychain miss-row "webhook: doctor did not list forge.token in ~/.workflow.json once"
 expect_refused keychain fail-config "webhook-config exited 1, not 0"
 expect_refused keychain fail-doctor "webhook-doctor exited 1, not 0"
 expect_refused keychain fail-status "webhook-status exited 1, not 0"
 expect_refused keychain fail-secret "keep-jira exited 1, not 0"
 expect_refused keychain fail-secret "remove-jira exited 1, not 0"
+expect_refused keychain fail-secret "keep-confluence exited 1, not 0"
 
 expect_output pass "fallback over a stand-in that behaves" "keychain-canary: fallback holds" \
   canary_run fallback "" no
@@ -200,11 +215,14 @@ expect_refused fallback warn-in-fallback "fallback: a source is said to be ignor
 expect_refused fallback "" "fallback-secret exited 0, not 4"
 expect_refused fallback print-config "out/fallback-config.out holds the Jira token" no
 expect_refused fallback print-config "out/fallback-config.out holds the webhook" no
+expect_refused fallback print-config "out/fallback-config.out holds the Confluence token" no
 expect_refused fallback print-environment "out/fallback-config.out holds the forge token" no
 expect_refused fallback leak-webhook-path "out/fallback-config.out holds the webhook" no
 expect_refused fallback credentials-elsewhere \
   "fallback: doctor does not say credentials come from files, the environment and programs" no
 expect_refused fallback online-elsewhere "fallback: doctor --online did not read the Jira token from the file" no
+expect_refused fallback online-elsewhere \
+  "fallback: doctor --online did not read the Confluence token from the file" no
 expect_refused fallback online-elsewhere \
   "fallback: doctor --online did not read the forge token from \$GH_ENTERPRISE_TOKEN" no
 expect_refused fallback fail-config "fallback-config exited 1, not 0" no
