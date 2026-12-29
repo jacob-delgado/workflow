@@ -789,7 +789,10 @@ Create an incoming webhook in the service, set `messaging.kind` to `teams`,
 where there is none. A user
 token and channel do not apply — the webhook carries its own destination. The
 notifier renders each message in the service's own markup: Markdown links for
-Teams and Discord, and a bare URL for a plain webhook.
+Teams and Discord, and a bare URL for a plain webhook. A title or summary is
+anyone's to write, so its Markdown is escaped for Teams and Discord, and for
+Teams, which also reads some HTML, its `&` and `<` are written as HTML
+entities, so a tag in a title shows as text rather than a link or an image.
 
 ### Your team's own words (Slack)
 

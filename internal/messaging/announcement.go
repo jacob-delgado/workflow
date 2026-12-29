@@ -47,9 +47,11 @@ type Announcement struct {
 }
 
 // markup renders a link and escapes text the way one messaging service reads
-// it. Slack uses its own mrkdwn (<url|text>) and must escape &, < and >; Teams
-// and Discord use Markdown links and read those characters literally; a plain
-// webhook shows a bare URL.
+// it. Slack uses its own mrkdwn (<url|text>) and must escape &, < and >;
+// Discord uses Markdown links and reads those characters literally; Teams uses
+// Markdown links too, but reads a subset of HTML in a message's text, links
+// and images among it, so it escapes & and < as HTML as well; a plain webhook
+// shows a bare URL.
 type markup struct {
 	link   func(url, title string) string
 	escape func(string) string
@@ -58,8 +60,10 @@ type markup struct {
 // markupFor is the markup for kind. An empty or unknown kind renders for Slack.
 func markupFor(kind config.MessagingKind) markup {
 	switch kind {
-	case config.KindTeams, config.KindDiscord:
-		return markup{link: markdownLink, escape: sanitize.EscapeMarkdown}
+	case config.KindTeams:
+		return markup{link: markdownLink(teamsEscape), escape: teamsEscape}
+	case config.KindDiscord:
+		return markup{link: markdownLink(sanitize.EscapeMarkdown), escape: sanitize.EscapeMarkdown}
 	case config.KindWebhook:
 		return markup{link: plainLink, escape: keepText}
 	case config.KindSlack:
@@ -78,18 +82,35 @@ func slackMarkup() markup {
 	}
 }
 
-// markdownLink renders a Markdown link, for Teams and Discord. Both halves come
-// from the forge and are anyone's to write, so the title is escaped and the URL
-// has its ")" percent-encoded, closing the two ways a value could otherwise end
-// the link early and inject its own markup. A URL that is not http(s) — a scheme
-// the forge should never return — is dropped to the escaped title alone rather
-// than trusted as a link target.
-func markdownLink(url, title string) string {
-	if !isWebURL(url) {
-		return sanitize.EscapeMarkdown(title)
-	}
+// markdownLink renders a Markdown link, for Teams and Discord, with the title
+// escaped by escape. Both halves come from the forge and are anyone's to
+// write, so the title is escaped and the URL has its ")" percent-encoded,
+// closing the two ways a value could otherwise end the link early and inject
+// its own markup. A URL that is not http(s) — a scheme the forge should never
+// return — is dropped to the escaped title alone rather than trusted as a
+// link target.
+func markdownLink(escape func(string) string) func(url, title string) string {
+	return func(url, title string) string {
+		if !isWebURL(url) {
+			return escape(title)
+		}
 
-	return "[" + sanitize.EscapeMarkdown(title) + "](" + strings.ReplaceAll(url, ")", "%29") + ")"
+		return "[" + escape(title) + "](" + strings.ReplaceAll(url, ")", "%29") + ")"
+	}
+}
+
+// teamsEscape writes text so Teams shows it as written: & and < as HTML
+// entities first, so no tag opens, then Markdown's markup escaped, > among
+// it. The entities hold none of Markdown's markup, so the second escape
+// leaves them whole.
+func teamsEscape(text string) string {
+	return sanitize.EscapeMarkdown(htmlEscape(text))
+}
+
+// htmlEscape writes & and < as HTML entities, which is all it takes for HTML
+// to open no tag and read no entity of the text's own; > alone opens nothing.
+func htmlEscape(text string) string {
+	return strings.NewReplacer("&", "&amp;", "<", "&lt;").Replace(text)
 }
 
 // plainLink renders the title followed by its bare URL, for a plain webhook that
@@ -113,10 +134,11 @@ func isWebURL(raw string) bool {
 }
 
 // Text is the announcement rendered for its kind. Every substituted value is
-// escaped for the kind's markup — Slack mrkdwn, or Markdown for Teams and
-// Discord — and a plain webhook, which reads no markup, takes it as written: a
-// title is anyone's to write, and unescaped, "<!channel>" in one pings a whole
-// Slack channel, and a ">" ends a link early.
+// escaped for the kind's markup — Slack mrkdwn, Markdown for Discord, and
+// Markdown and HTML for Teams — and a plain webhook, which reads no markup,
+// takes it as written: a title is anyone's to write, and unescaped,
+// "<!channel>" in one pings a whole Slack channel, "<img>" loads an image in
+// Teams, and a ">" ends a link early.
 func (a Announcement) Text() string {
 	renderer := markupFor(a.Kind)
 
