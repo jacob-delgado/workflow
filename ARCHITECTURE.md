@@ -231,7 +231,7 @@ flowchart LR
     subgraph config[".workflow.json — intent, hand-authored, read"]
         direction TB
         jiraCfg["jira: base_url, token, views, project"]
-        rest["forge · messaging · commit · branch · pull_request · ui · timing"]
+        rest["confluence · forge · messaging · commit · branch · pull_request · ui · timing · taskwarrior · issues · repositories"]
         storeCfg["store.disabled"]
     end
     subgraph store["store — memory, machine-written, read+write"]
@@ -288,10 +288,10 @@ goes to the server-fixed path, never one a request supplies.
   value is copied into the top level.
 - **Strictness**: the decoder rejects unknown keys, so a misspelled field is an
   error rather than a silently unset credential; the file is decoded *over* the
-  defaults, so an omitted field keeps its default. A short validation chain
-  (version, timing, branch, views, commit, pull-request) runs on load, and every
-  error path still returns usable defaults so a surface can open and explain the
-  problem.
+  defaults, so an omitted field keeps its default. `config.Parse` runs a
+  validator per section on load, and on a configuration written over the web,
+  joining every refusal rather than stopping at the first; every error path
+  still returns usable defaults so a surface can open and explain the problem.
 - **Secrets never leak**: `Config.Redacted()` masks every token, every extra
   header value, the webhook URL, and any credential in a URL's userinfo before
   the config is shown, logged, or rendered — keeping only a token's last four
