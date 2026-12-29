@@ -9,7 +9,7 @@
 # tools, no node and no SBOM generator: it installs Go and task from their
 # pins and embeds the web bundle the repository holds, which the gate's own
 # job proves the frontend's source rebuilds. The SBOM is written in a job of
-# its own that never sees the binaries, the binaries are checksummed where
+# its own from a copy of the binaries, the binaries are checksummed where
 # they were built, and the job that attests and publishes waits on the gate,
 # the build and the SBOM and checks those checksums first. Only then does it
 # let the SBOM into dist/, from a download of its own beside it, and only as
@@ -152,10 +152,27 @@ if [[ -z "${binaries_task}" ]] || grep -n 'web:' <<<"${binaries_task}"; then
   fail_case "the committed web bundle embedded" "Taskfile.yml's release:binaries is missing or rebuilds the web bundle"
 fi
 
+# The SBOM is of what people download: the sbom job takes the build's dist/
+# artifact, a copy of its own, and syft reads it, so the SBOM lists the Go
+# modules and the Go each binary was built from. Only the SBOM leaves the job:
+# the release job takes dist/ from the build and checks it against the
+# build's checksums, never from here.
 sbom_body="$(job "${sbom_job}")"
+sbom_needs="$(needs "${sbom_job}")"
 count_case
-if [[ "${sbom_job}" == "${build_job}" ]] || grep -n 'dist' <<<"${sbom_body}"; then
-  fail_case "the SBOM written apart from the binaries" "job ${sbom_job} writes the SBOM where the binaries are"
+if [[ "${sbom_job}" == "${build_job}" ]] || ! grep -qxF "${build_job}" <<<"${sbom_needs}"; then
+  fail_case "the SBOM written from the binaries" "job ${sbom_job} does not wait on ${build_job}"
+fi
+count_case
+if ! grep -qE '^ +name: dist$' <<<"${sbom_body}" || ! grep -qE '^ +path: binaries$' <<<"${sbom_body}" \
+  || [[ "$(grep -cE '^ +path: binaries$' <<<"${sbom_body}")" != 2 ]]; then
+  fail_case "the SBOM written from the binaries" \
+    "want ${sbom_job} to take the dist artifact into binaries/ and scan it, got:"$'\n'"${sbom_body}"
+fi
+count_case
+if grep -nE '^ +path: \.$' <<<"${sbom_body}" \
+  || [[ "$(grep -cE '^ +path: workflow\.spdx\.json$' <<<"${sbom_body}")" != 1 ]]; then
+  fail_case "the SBOM alone handed on" "want ${sbom_job} to scan no checkout and upload workflow.spdx.json alone"
 fi
 
 gate_body="$(job "${gate_job}")"

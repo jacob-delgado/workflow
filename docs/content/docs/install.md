@@ -107,8 +107,10 @@ gh attestation verify workflow_darwin_arm64 --repo jacob-delgado/workflow \
 <!-- x-release-please-end -->
 
 Each release also carries an SBOM, `workflow.spdx.json`, listing in SPDX format
-the dependencies the binaries were built from — for checking them against
-advisories or a policy.
+the Go modules each binary was built from, read from the binaries themselves,
+and the Go that built them — for checking them against advisories or a policy.
+The web interface's bundle, embedded in every binary, is not in it: its
+packages are those `web/yarn.lock` names at the release's tag.
 
 ## From source
 

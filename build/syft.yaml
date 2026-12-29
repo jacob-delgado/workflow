@@ -1,7 +1,13 @@
-# What the release's SBOM leaves out (.github/workflows/release.yml). It lists
-# the dependencies the binaries are built from, and tmp/, the scratch the gate
-# writes, holds none of them. release.yml's sbom job scans a checkout of its
-# own, where no gate has run, so this keeps a run over a working tree the gate
-# has used to what release.yml writes.
-exclude:
-  - ./tmp/**
+# How the release's SBOM is written (.github/workflows/release.yml). Its sbom
+# job scans the binaries the build job made, a copy of its own, and syft reads
+# each binary's build info: the Go modules it was built from, at their exact
+# versions, and the Go that built it. The go-module-binary-cataloger is named
+# here so it runs whatever syft selects for a directory by default.
+#
+# The web bundle every binary embeds (internal/web/dist) is minified
+# JavaScript with no manifest beside it, so nothing here catalogs the npm
+# packages it was built from: web/yarn.lock at the release's tag names them
+# exactly, and dependabot and the age gate hold them as they hold the Go
+# modules.
+select-catalogers:
+  - "+go-module-binary-cataloger"
