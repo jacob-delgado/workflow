@@ -365,3 +365,16 @@ func isJiraKey(issueKey jira.Key) bool {
 
 	return known && ref.Tracker == convention.TrackerJira
 }
+
+// jiraSources are where the Jira token settings describe may be found.
+func jiraSources(settings config.Jira) tokenSources {
+	sources := tokenSources{
+		service: "Jira", token: settings.Token, variable: settings.TokenEnv, command: settings.TokenCommand,
+		item: "", keepOne: "keep one with `workflow secret set jira`",
+	}
+	if settings.Configured() {
+		sources.item = keychain.JiraToken(settings.BaseURL)
+	}
+
+	return sources
+}

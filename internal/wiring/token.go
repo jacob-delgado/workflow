@@ -60,16 +60,36 @@ var errUnknownCredential = errors.New("no keychain item is named for this creden
 func (e Environment) ResolveToken(
 	ctx context.Context, settings config.Jira,
 ) (config.Secret, credentials.Origin, error) {
+	return e.resolveToken(ctx, jiraSources(settings))
+}
+
+// tokenSources are where a service's token may be found: the file's own, the
+// variable and the command the file names, and the keychain item kept for
+// the service's address, none where no address is set; with the service's
+// name, and how to keep a token in that item, for a refusal to say.
+type tokenSources struct {
+	service  string
+	token    config.Secret
+	variable string
+	command  string
+	item     keychain.Service
+	keepOne  string
+}
+
+// resolveToken finds the token sources give, as ResolveToken says.
+func (e Environment) resolveToken(
+	ctx context.Context, sources tokenSources,
+) (config.Secret, credentials.Origin, error) {
 	store, err := e.CredentialStore(ctx)
 	if err != nil {
 		return "", credentials.Origin{}, err
 	}
 
 	if store == config.CredentialStoreFiles {
-		return e.filesToken(ctx, settings)
+		return e.filesToken(ctx, sources)
 	}
 
-	return e.keychainToken(ctx, settings)
+	return e.keychainToken(ctx, sources)
 }
 
 // CredentialStore is where credentials are kept on this machine, as the
@@ -85,37 +105,37 @@ func (e Environment) CredentialStore(ctx context.Context) (config.CredentialStor
 
 // filesToken is the token the files, the environment or a program give,
 // where there is no keychain.
-func (e Environment) filesToken(ctx context.Context, settings config.Jira) (config.Secret, credentials.Origin, error) {
+func (e Environment) filesToken(
+	ctx context.Context, sources tokenSources,
+) (config.Secret, credentials.Origin, error) {
 	switch {
-	case settings.Token != "":
-		return settings.Token, credentials.Origin{Source: credentials.SourceFile}, nil
-	case settings.TokenEnv != "":
-		variable := settings.TokenEnv
-		origin := credentials.Origin{Source: credentials.SourceVariable, Name: variable}
+	case sources.token != "":
+		return sources.token, credentials.Origin{Source: credentials.SourceFile}, nil
+	case sources.variable != "":
+		origin := credentials.Origin{Source: credentials.SourceVariable, Name: sources.variable}
 
-		return config.Secret(strings.TrimSpace(e.Getenv(variable))), origin, nil
-	case settings.TokenCommand != "":
-		return e.fromCommand(ctx, settings.TokenCommand)
+		return config.Secret(strings.TrimSpace(e.Getenv(sources.variable))), origin, nil
+	case sources.command != "":
+		return e.fromCommand(ctx, sources.command)
 	default:
 		return "", credentials.Origin{Source: credentials.SourceNone}, nil
 	}
 }
 
-// keychainToken is the token the keychain keeps for settings' address, the
-// item named as its origin; none where settings name no Jira.
+// keychainToken is the token the keychain keeps in sources' item, named as
+// its origin; none where sources name no item.
 func (e Environment) keychainToken(
-	ctx context.Context, settings config.Jira,
+	ctx context.Context, sources tokenSources,
 ) (config.Secret, credentials.Origin, error) {
-	if !settings.Configured() {
+	if sources.item == "" {
 		return "", credentials.Origin{Source: credentials.SourceNone}, nil
 	}
 
-	service := keychain.JiraToken(settings.BaseURL)
-	origin := credentials.Origin{Source: credentials.SourceKeychainItem, Name: string(service)}
+	origin := credentials.Origin{Source: credentials.SourceKeychainItem, Name: string(sources.item)}
 
-	token, err := e.readKept(ctx, service, "keep one with `workflow secret set jira`")
+	token, err := e.readKept(ctx, sources.item, sources.keepOne)
 	if err != nil {
-		return "", origin, fmt.Errorf("reading the Jira token from %s: %w", origin, err)
+		return "", origin, fmt.Errorf("reading the %s token from %s: %w", sources.service, origin, err)
 	}
 
 	return config.Secret(strings.TrimSpace(token)), origin, nil
