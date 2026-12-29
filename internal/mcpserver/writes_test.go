@@ -29,6 +29,7 @@ func writeTools() map[string]tier.Tier {
 	return map[string]tier.Tier{
 		toolBranchStart: tier.Local, toolComment: tier.Notify, toolStatusChange: tier.Notify,
 		toolAssign: tier.Notify, toolWorklog: tier.Notify,
+		toolAnnounce: tier.Local, toolSummaryPost: tier.Local, toolMerge: tier.Local,
 	}
 }
 
