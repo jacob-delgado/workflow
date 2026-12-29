@@ -123,7 +123,7 @@ rest.
 | `review_read` | read | the branch's pull request and, while it is open, its CI; whether it was announced is `unknown`, since `workflow mcp` never reads the store |
 | `check_log` | read | the end of the log of a check the current pull request lists now |
 | `review_queue` | read | the pull requests waiting on your review, the longest-waiting first |
-| `summary` | read | what was done over a period, as `workflow summary --json`; never posted |
+| `summary` | read | what was done over a period, as `workflow summary --json`; it posts nothing, and from `local` up `summary_post` asks you to post it |
 | `branch_start` | local | starts work on an issue, as `workflow branch` |
 | `issue_comment` | notify | comments on an issue, as `workflow comment` |
 | `issue_status_change` | notify | moves an issue to a status that asks for no fields, as `workflow transition` |

@@ -28,13 +28,18 @@ type summaryAnswer struct {
 	Untrusted []string     `json:"untrusted"`
 }
 
-// offerSummary adds summary.
+// offerSummary adds summary, saying where its post is asked for: by
+// summary_post, where the grant reaches parking, and nowhere else.
 func (t tools) offerSummary(server *mcp.Server) {
-	offer(server, t, toolSpec{
-		name: "summary", write: tier.NoWrite,
-		about: "Say what was done over a period, the commits, tasks, issues and reviews, as workflow " +
-			"summary --json does. Posting it is never offered.",
-	}, t.summary)
+	about := "Say what was done over a period, the commits, tasks, issues and reviews, as workflow " +
+		"summary --json does."
+	if tier.ParkWrite.Tier() <= t.deps.Grant {
+		about += " This tool posts nothing; summary_post asks the person to post it."
+	} else {
+		about += " Posting it is not offered at this tier."
+	}
+
+	offer(server, t, toolSpec{name: "summary", write: tier.NoWrite, about: about}, t.summary)
 }
 
 // summary reads every source for the period input names, the previous

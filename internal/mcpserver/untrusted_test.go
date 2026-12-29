@@ -10,8 +10,6 @@ import (
 	"sort"
 	"testing"
 
-	"github.com/modelcontextprotocol/go-sdk/mcp"
-
 	"github.com/jacob-delgado/workflow/internal/forge"
 	"github.com/jacob-delgado/workflow/internal/mcpserver"
 	"github.com/jacob-delgado/workflow/internal/store"
@@ -180,20 +178,7 @@ func TestEveryToolOfferedIsCheckedForWhatItMarks(t *testing.T) {
 func outputSchema(t *testing.T, session served, name string) any {
 	t.Helper()
 
-	listed, err := session.client.ListTools(t.Context(), &mcp.ListToolsParams{})
-	if err != nil {
-		t.Fatalf("listing the tools: %v", err)
-	}
-
-	for _, tool := range listed.Tools {
-		if tool.Name == name {
-			return tool.OutputSchema
-		}
-	}
-
-	t.Fatalf("%s is not offered", name)
-
-	return nil
+	return offeredTool(t, session, name).OutputSchema
 }
 
 // stringFields are the paths of the free strings schema holds, as an
