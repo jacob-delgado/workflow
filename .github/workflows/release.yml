@@ -188,10 +188,14 @@ jobs:
             ```
 
             Every binary is built with `CGO_ENABLED=0` and ships alongside an
-            SBOM (`workflow.spdx.json`) and build provenance you can check:
+            SBOM (`workflow.spdx.json`) and build provenance you can check. The
+            flags past `--repo` hold it to this release: signed by
+            `release.yml`, for this tag, on a GitHub-hosted runner.
 
             ```sh
-            gh attestation verify workflow_linux_amd64 --repo ${{ github.repository }}
+            gh attestation verify workflow_linux_amd64 --repo ${{ github.repository }} \
+              --signer-workflow ${{ github.repository }}/.github/workflows/release.yml \
+              --source-ref refs/tags/${{ github.ref_name }} --deny-self-hosted-runners
             ```
           generate_release_notes: true
           fail_on_unmatched_files: true

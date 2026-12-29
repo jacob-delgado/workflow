@@ -90,11 +90,21 @@ mv workflow_darwin_arm64 /usr/local/bin/workflow
 ```
 
 Every binary is built by GitHub Actions and carries a provenance attestation, so
-you can confirm it came from this repository's CI rather than someone's laptop:
+you can confirm it came from this repository's release workflow, for the
+release's own tag, rather than from someone's laptop. `--repo` alone accepts
+an attestation any workflow of the repository signed, on any branch; the flags
+after it hold the binary to `release.yml`, run for the tag on a GitHub-hosted
+runner. Name the tag of the release you downloaded, shown here for the latest:
+
+<!-- x-release-please-start-version -->
 
 ```sh
-gh attestation verify workflow_darwin_arm64 --repo jacob-delgado/workflow
+gh attestation verify workflow_darwin_arm64 --repo jacob-delgado/workflow \
+  --signer-workflow jacob-delgado/workflow/.github/workflows/release.yml \
+  --source-ref refs/tags/v0.16.1 --deny-self-hosted-runners
 ```
+
+<!-- x-release-please-end -->
 
 Each release also carries an SBOM, `workflow.spdx.json`, listing in SPDX format
 the dependencies the binaries were built from — for checking them against

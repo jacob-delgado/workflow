@@ -5,13 +5,19 @@
 # which jobs each needs. A release is something people download and cannot
 # be taken back, so what the workflow checks before it publishes is held
 # here: every job waits on the one that checks the tag is a release of main.
+# So is how a downloader is told to check a release's provenance: every
+# `gh attestation verify` the workflow's release notes or the docs show names
+# release.yml as the signer, a release tag as the source and refuses a
+# self-hosted runner, since --repo alone accepts any workflow of the
+# repository, on any branch.
 #
 # Usage:
 #   scripts/release/release-workflow_test.sh
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-readonly workflow="${here}/../../.github/workflows/release.yml"
+readonly root="${here}/../.."
+readonly workflow="${root}/.github/workflows/release.yml"
 
 # shellcheck source=../lib/testing.sh
 source "${here}/../lib/testing.sh"
@@ -98,6 +104,33 @@ else
   if [[ -n "${unchecked}" ]]; then
     fail_case "the tag checked first" "these jobs run without waiting on ${tag_job}:${unchecked}"
   fi
+fi
+
+# verify_commands prints every `gh attestation verify` command in the files
+# given, a command continued over lines with a backslash joined into one, each
+# as "<file>: <command>".
+#   verify_commands <file>...
+verify_commands() {
+  awk '
+    FNR == 1 { joined = "" }
+    { line = $0 }
+    joined != "" { line = joined " " line; joined = "" }
+    line ~ /\\$/ { sub(/\\$/, "", line); joined = line; next }
+    line ~ /^[ \t]*gh attestation verify / { print FILENAME ": " line }
+  ' "$@"
+}
+
+verify_files=("${workflow}" "${root}"/*.md "${root}"/docs/content/docs/*.md)
+commands="$(verify_commands "${verify_files[@]}")"
+count_case
+if [[ -z "${commands}" ]]; then
+  fail_case "provenance checked against release.yml" "no gh attestation verify was found to check"
+fi
+unpinned="$(awk '!/--signer-workflow ([^ ]+|\$\{\{ github\.repository \}\})\/\.github\/workflows\/release\.yml( |$)/ \
+  || !/--source-ref [^ ]*refs\/tags\// || !/--deny-self-hosted-runners/' <<<"${commands}")"
+if [[ -n "${unpinned}" ]]; then
+  fail_case "provenance checked against release.yml" \
+    "a gh attestation verify leaves the signer, the tag or the runner open:"$'\n'"${unpinned}"
 fi
 
 finish_tests
