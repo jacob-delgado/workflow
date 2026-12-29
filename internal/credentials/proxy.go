@@ -79,13 +79,17 @@ func (l Lookout) carriesACredential(cfg config.Config) bool {
 }
 
 // credentialed is every address cfg sends a credential to: its forge's
-// API, its Jira, and its messaging service's. An address it does not name,
+// API, its Jira, its Confluence, and its messaging service's. An address it does not name,
 // the forge's where forge.host is unset or a webhook a keychain keeps, is
 // one with no host, which NO_PROXY names only as *.
 func (l Lookout) credentialed(cfg config.Config) []string {
 	addresses := []string{unnamed + forge.APIHost(cfg.Forge.Host)}
 	if cfg.Jira.BaseURL != "" {
 		addresses = append(addresses, cfg.Jira.BaseURL)
+	}
+
+	if cfg.Confluence.Configured() {
+		addresses = append(addresses, cfg.Confluence.BaseURL)
 	}
 
 	mode := cfg.Messaging.Mode()

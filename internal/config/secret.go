@@ -127,7 +127,9 @@ const (
 	KeyJiraHeaders = "jira.headers"
 	// KeyConfluenceToken is the Confluence token, sent to
 	// confluence.base_url alone.
-	KeyConfluenceToken = "confluence.token"
+	KeyConfluenceToken        = "confluence.token"
+	KeyConfluenceTokenEnv     = "confluence.token_env"
+	KeyConfluenceTokenCommand = "confluence.token_command"
 )
 
 // heldIn is every credential, and every source of one, the layer decoded as
@@ -139,8 +141,9 @@ func heldIn(layer Layer, cfg Config) []HeldCredential {
 		KeyJiraToken: cfg.Jira.Token.Reveal(), KeyJiraTokenEnv: cfg.Jira.TokenEnv,
 		KeyJiraTokenCommand: cfg.Jira.TokenCommand,
 		KeyRefreshToken:     cfg.Messaging.RefreshToken.Reveal(), KeyAccessToken: cfg.Messaging.AccessToken.Reveal(),
-		KeyConfluenceToken: cfg.Confluence.Token.Reveal(),
-		KeyForgeToken:      cfg.Forge.Token.Reveal(), KeyWebhookURL: cfg.Messaging.WebhookURL.Reveal(),
+		KeyConfluenceToken: cfg.Confluence.Token.Reveal(), KeyConfluenceTokenEnv: cfg.Confluence.TokenEnv,
+		KeyConfluenceTokenCommand: cfg.Confluence.TokenCommand,
+		KeyForgeToken:             cfg.Forge.Token.Reveal(), KeyWebhookURL: cfg.Messaging.WebhookURL.Reveal(),
 	} {
 		if value != "" {
 			held = append(held, HeldCredential{Layer: layer, Key: key})

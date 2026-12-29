@@ -40,12 +40,14 @@ type Ignored []IgnoredSource
 // the sources it ignores there. Where store is a keychain, every credential,
 // and every source of one, the files name is taken out of the configuration
 // (Shown) and listed by where it is: the Jira token, jira.token_env and
-// jira.token_command, the Slack user token's secrets, the forge token, a
-// webhook's URL and each jira.headers value; the keychain alone gives each.
+// jira.token_command, the Confluence token and its two sources alike, the
+// Slack user token's secrets, the forge token, a webhook's URL and each
+// jira.headers value; the keychain alone gives each.
 // forge.cli is no source of a credential, gh or glab carrying the forge's
 // requests with their own login, and is left as the files set it. Where it
 // is the files, cfg is as it was, and a repository's file naming
-// jira.token_env or jira.token_command, or over a home file a webhook's URL
+// jira.token_env or jira.token_command, or Confluence's, or over a home
+// file a webhook's URL
 // or a Slack user token's secrets, which only the home file may, is
 // refused, naming each.
 // A store not looked for is refused with ErrUnknownStore. A map keyed by
@@ -90,10 +92,12 @@ func Shown(cfg config.Config, store config.CredentialStore) config.Config {
 }
 
 // withoutSources is cfg without a credential, or a source of one, a
-// keychain ignores: the Jira token's, the Slack user token's, the forge
-// token, a webhook's URL and each jira.headers value, its name kept.
+// keychain ignores: the Jira token's, the Confluence token's, the Slack
+// user token's, the forge token, a webhook's URL and each jira.headers
+// value, its name kept.
 func withoutSources(cfg config.Config) config.Config {
 	cfg.Jira.Token, cfg.Jira.TokenEnv, cfg.Jira.TokenCommand = "", "", ""
+	cfg.Confluence.Token, cfg.Confluence.TokenEnv, cfg.Confluence.TokenCommand = "", "", ""
 	cfg.Messaging.RefreshToken, cfg.Messaging.AccessToken = "", ""
 	cfg.Forge.Token, cfg.Messaging.WebhookURL = "", ""
 	cfg.Jira.Headers = valuesless(cfg.Jira.Headers)
@@ -131,6 +135,15 @@ func listed(cfg config.Config) Ignored {
 	return slices.Compact(ignored)
 }
 
+// tokenSources are the keys naming where a token is read from, not a
+// token: a program to run and a variable to read, for Jira and Confluence.
+func tokenSources() []string {
+	return []string{
+		config.KeyJiraTokenEnv, config.KeyJiraTokenCommand, config.KeyConfluenceTokenEnv,
+		config.KeyConfluenceTokenCommand,
+	}
+}
+
 // postingCredentials are what a post is sent with: a webhook's URL, which is
 // its own address and is never shown, and a Slack user token's secrets,
 // which post as whoever they belong to. A repository's file naming one over
@@ -152,12 +165,13 @@ func fileOf(layer config.Layer) Where {
 
 // refuseHomeOnly refuses cfg where a repository's file names what only the
 // home file may, naming each, as a read of the files refuses a program: an
-// exit 3, a configuration to fix. That is a source of the Jira token and,
-// beside a home file, what a post is sent with (postingCredentials).
+// exit 3, a configuration to fix. That is a source of the Jira or the
+// Confluence token and, beside a home file, what a post is sent with
+// (postingCredentials).
 func refuseHomeOnly(cfg config.Config) error {
 	var refused []error
 
-	homeOnly := []string{config.KeyJiraTokenEnv, config.KeyJiraTokenCommand}
+	homeOnly := tokenSources()
 	if cfg.Files.Home != "" {
 		homeOnly = append(homeOnly, postingCredentials()...)
 	}
@@ -239,6 +253,7 @@ func keptWith(what string) string {
 		{prefix: config.KeyWebhookURL, command: "workflow secret set webhook"},
 		{prefix: "messaging.", command: "workflow slack login"},
 		{prefix: "jira.", command: "workflow secret set jira"},
+		{prefix: "confluence.", command: "workflow secret set confluence"},
 		{prefix: "$" + jiracli.TokenVariable, command: "workflow secret set jira"},
 		{prefix: "forge.", command: "workflow secret set forge"},
 		{prefix: "$", command: "workflow secret set forge"},

@@ -86,6 +86,20 @@ func TestOneIgnoredCredentialIsNoticedAsOne(t *testing.T) {
 		"Ignoring 1 credential outside the keychain (workflow doctor lists them): jira.token in ~/.workflow.json")
 }
 
+func TestTheFooterNamesAnIgnoredConfluenceToken(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	wiki := credentials.IgnoredSource{Where: credentials.WhereHomeFile, What: config.KeyConfluenceToken}
+
+	// Act
+	model := opened(t, reposWorld(), credentials.Ignored{wiki})
+
+	// Assert
+	requireScreen(t, model.View().Content,
+		"Ignoring 1 credential outside the keychain (workflow doctor lists them): confluence.token in ~/.workflow.json")
+}
+
 func TestNothingIgnoredNoticesNothing(t *testing.T) {
 	t.Parallel()
 

@@ -177,11 +177,10 @@ func (l Lookout) slackAddress(cfg config.Config) Onlookers {
 // from. Every program run as you can read them where the files keep
 // credentials.
 func readableIn(cfg config.Config) Onlookers {
-	sources := []string{config.KeyJiraTokenEnv, config.KeyJiraTokenCommand}
 	readable := make(Onlookers, 0, len(cfg.Held))
 
 	for _, held := range listed(cfg) {
-		if !slices.Contains(sources, held.What) {
+		if !slices.Contains(tokenSources(), held.What) {
 			readable = append(readable, Onlooker{Watch: WatchReadable, Where: held.Where, What: held.What})
 		}
 	}
@@ -190,12 +189,12 @@ func readableIn(cfg config.Config) Onlookers {
 }
 
 // readableVariables is every variable getenv sets that the files have a
-// credential read from: each forge token variable, and the one
-// jira.token_env names.
+// credential read from: each forge token variable, and the ones
+// jira.token_env and confluence.token_env name.
 func readableVariables(cfg config.Config, getenv func(string) string) Onlookers {
 	var readable Onlookers
 
-	for _, name := range append(forge.TokenVariables(), cfg.Jira.TokenEnv) {
+	for _, name := range append(forge.TokenVariables(), cfg.Jira.TokenEnv, cfg.Confluence.TokenEnv) {
 		if name != "" && getenv(name) != "" {
 			readable = append(readable, Onlooker{Watch: WatchReadable, Where: WhereEnvironment, What: "$" + name})
 		}

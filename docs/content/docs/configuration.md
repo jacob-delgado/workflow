@@ -404,6 +404,7 @@ token is read from the keychain item kept for `jira.base_url`, a Slack user
 token's secrets from the item `workflow-slack`, and the forge token from the
 item kept for the forge's host, and from nowhere else. A `jira.token` in any
 `.workflow.json`, `jira.token_env` and `jira.token_command`; a
+`confluence.token`, `confluence.token_env` and `confluence.token_command`; a
 `messaging.refresh_token` or `access_token`; a
 `messaging.webhook_url`; a `jira.headers` value; and a
 `forge.token`, `$GITHUB_TOKEN`, `$GH_TOKEN`,
@@ -421,7 +422,8 @@ WARN jira.token in ~/.workflow.json is ignored: workflow reads credentials from 
 ```
 
 Keep the Jira token in the keychain with `workflow secret set jira`,
-`workflow config init` or Settings, the Slack user token with `workflow
+`workflow config init` or Settings, the Confluence token with `workflow
+secret set confluence` or Settings, the Slack user token with `workflow
 slack login` or Settings, and the forge token with `workflow secret set
 forge` or Settings, then delete the ignored keys from the file and unset the
 ignored variables. A `gh` or `glab` login is not ignored: where the keychain
@@ -583,6 +585,13 @@ Both commands need you at a terminal, and neither takes `--yes`: with no
 terminal to type the value at, or to answer `secret remove`'s question, each
 is refused (exit 2) and keeps or removes nothing, so no program, an agent
 among them, keeps or removes a credential in your name.
+
+`workflow secret set confluence` keeps a Confluence token in the item named
+for its address — `workflow-confluence https://wiki.example.com` — for the
+home file's `confluence.base_url`, or the address given, as `secret set jira`
+does for Jira's; `workflow secret remove confluence` takes it out again. It
+is read for that address alone, and no other program's token is ever read in
+its place.
 
 `workflow secret set forge` keeps a forge token in the item named for its
 host — `workflow-forge github.com` — for the host the base remote points at,

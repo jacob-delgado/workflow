@@ -35,8 +35,13 @@ var ErrCredentialInRepository = errors.New("a credential the configuration files
 // file may: a program to run, or an environment variable to read.
 var ErrHomeOnly = errors.New("only the home directory's file may set it")
 
-// tokenKey is the key a section's token is written under.
-const tokenKey = "token"
+// The keys a section's token, and the two other sources of it, are written
+// under.
+const (
+	tokenKey        = "token"
+	tokenCommandKey = "token_command"
+	tokenEnvKey     = "token_env"
+)
 
 // credentialSection is a section of the configuration that sends a credential
 // to an address it also names.
@@ -55,7 +60,12 @@ func credentialSections() []credentialSection {
 		{
 			name:        "jira",
 			address:     func(cfg Config) string { return cfg.Jira.BaseURL },
-			credentials: []string{tokenKey, "token_command", "token_env", "headers"},
+			credentials: []string{tokenKey, tokenCommandKey, tokenEnvKey, "headers"},
+		},
+		{
+			name:        "confluence",
+			address:     func(cfg Config) string { return cfg.Confluence.BaseURL },
+			credentials: []string{tokenKey, tokenCommandKey, tokenEnvKey},
 		},
 		{
 			name:        "forge",
@@ -96,12 +106,13 @@ func withoutCredentials(beneath any, moved []credentialSection) any {
 	return withoutKeys(beneath, moved, func(any) bool { return true })
 }
 
-// withoutTokenSources is a repository's file without the Jira token's
-// sources it names, whatever their case: only the home file may name one,
+// withoutTokenSources is a repository's file without the Jira and
+// Confluence tokens' sources it names, whatever their case: only the home
+// file may name one,
 // so the read holds them instead of merging them. One the file sets empty is
 // kept, and clears the home file's as it always has.
 func withoutTokenSources(repository any) any {
-	return withoutKeys(repository, []credentialSection{tokenSources()}, func(value any) bool { return value != "" })
+	return withoutKeys(repository, tokenSources(), func(value any) bool { return value != "" })
 }
 
 // withoutKeys is root with every key of each section in sections, matched
@@ -159,6 +170,8 @@ func homeOnlySettings() []homeOnlySetting {
 	return append([]homeOnlySetting{
 		{key: KeyJiraTokenCommand, value: func(cfg Config) string { return cfg.Jira.TokenCommand }},
 		{key: KeyJiraTokenEnv, value: func(cfg Config) string { return cfg.Jira.TokenEnv }},
+		{key: KeyConfluenceTokenCommand, value: func(cfg Config) string { return cfg.Confluence.TokenCommand }},
+		{key: KeyConfluenceTokenEnv, value: func(cfg Config) string { return cfg.Confluence.TokenEnv }},
 		{key: storeDisabledKey, value: func(cfg Config) string { return strconv.FormatBool(cfg.Store.Disabled) }},
 	}, programSettings()...)
 }
@@ -193,18 +206,23 @@ func storeSwitchIn(repository any) (bool, bool) {
 
 // programSettings are the settings only the home directory's file may make
 // that a read of a repository's file refuses: a program workflow runs for
-// itself. The Jira token's sources are not refused at the read but left out
-// of it, and held, since where a keychain keeps the token they are ignored.
+// itself. The Jira and Confluence tokens' sources are not refused at the
+// read but left out of it, and held, since where a keychain keeps the token
+// they are ignored.
 func programSettings() []homeOnlySetting {
 	return []homeOnlySetting{
 		{key: "taskwarrior.program", value: func(cfg Config) string { return cfg.Taskwarrior.Program }},
 	}
 }
 
-// tokenSources is the part of the Jira section a repository's file is read
-// without: the token's sources only the home directory's file may name.
-func tokenSources() credentialSection {
-	return credentialSection{name: "jira", credentials: []string{"token_command", "token_env"}}
+// tokenSources are the parts of the Jira and Confluence sections a
+// repository's file is read without: each token's sources only the home
+// directory's file may name.
+func tokenSources() []credentialSection {
+	return []credentialSection{
+		{name: "jira", credentials: []string{tokenCommandKey, tokenEnvKey}},
+		{name: "confluence", credentials: []string{tokenCommandKey, tokenEnvKey}},
+	}
 }
 
 // refuseHomeOnly refuses layer, the repository's file at path, when it makes

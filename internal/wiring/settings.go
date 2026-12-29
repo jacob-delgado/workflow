@@ -116,9 +116,12 @@ func (e *configEditor) save(
 		return config.Config{}, config.Revision{}, fmt.Errorf("%s: %w", e.files, config.ErrChangedOnDisk)
 	}
 
-	// Settings edits no source of the Jira token, and a read a keychain
-	// stripped showed none, so each is kept as the files hold it.
+	// Settings edits no source of the Jira or the Confluence token, and a
+	// read a keychain stripped showed none, so each is kept as the files hold
+	// it.
 	edited.Jira.TokenEnv, edited.Jira.TokenCommand = e.last.Jira.TokenEnv, e.last.Jira.TokenCommand
+	edited.Confluence.TokenEnv = e.last.Confluence.TokenEnv
+	edited.Confluence.TokenCommand = e.last.Confluence.TokenCommand
 
 	saved, written, err := config.SaveEdit(config.Edit{
 		Files: e.files, Locks: e.locks, Read: e.last, Over: over, Edited: edited, Removed: removed,

@@ -27,10 +27,18 @@ const ignoredToken = "jira.token in ~/.workflow.json is ignored"
 func onMacOSHolding(t *testing.T) cmdkit.Environment {
 	t.Helper()
 
+	return onMacOSWith(t, `{"jira": {"base_url": "https://jira.example.com", "token": "jira-token-1234"}}`)
+}
+
+// onMacOSWith is an environment run from a directory of t's own on macOS,
+// whose home file holds contents.
+func onMacOSWith(t *testing.T, contents string) cmdkit.Environment {
+	t.Helper()
+
 	where := clitest.Place{Dir: t.TempDir(), Home: t.TempDir(), Keychain: keychain.Platform{
 		GOOS: "darwin", CurrentUser: user.Current, Getenv: func(string) string { return "" },
 	}}
-	clitest.WriteFile(t, where.Home, `{"jira": {"base_url": "https://jira.example.com", "token": "jira-token-1234"}}`)
+	clitest.WriteFile(t, where.Home, contents)
 
 	return clitest.EnvironmentFor(t, where)
 }
@@ -53,6 +61,30 @@ func TestEachIgnoredSourceIsWarnedOnceARun(t *testing.T) {
 	// Assert
 	if err != nil || strings.Count(printed.Stderr, ignoredToken) != 1 || strings.Contains(printed.Stderr, "1234") {
 		t.Errorf("probe = %v, stderr %q; want %q once, and no token", err, printed.Stderr, ignoredToken)
+	}
+}
+
+func TestAnIgnoredConfluenceTokenIsWarnedOfOnceNamingItsFix(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	const secret = "confluence-test-token-not-real"
+
+	env := onMacOSWith(t, `{"confluence": {"base_url": "https://wiki.example.com", "token": "`+secret+`"}}`)
+	root := probeTree(env, func(cmd *cobra.Command, _ []string) error {
+		_, err := cmdkit.LoadFromEnvironment(cmd)
+
+		return err
+	})
+
+	// Act
+	printed, err := runTree(t, root, probeCommand)
+
+	// Assert
+	const warned = "confluence.token in ~/.workflow.json is ignored"
+	if err != nil || strings.Count(printed.Stderr, warned) != 1 ||
+		!strings.Contains(printed.Stderr, "`workflow secret set confluence`") || strings.Contains(printed.Stderr, secret) {
+		t.Errorf("probe = %v, stderr %q; want %q once with its fix, and no token", err, printed.Stderr, warned)
 	}
 }
 

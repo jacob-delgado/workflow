@@ -99,3 +99,40 @@ func TestANullConfluenceTokenRemovesIt(t *testing.T) {
 			recorder.Code, err, saved.Confluence.Token != "")
 	}
 }
+
+func TestTheSnapshotListsAnIgnoredConfluenceTokenWithItsFix(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	home := t.TempDir()
+	path := filepath.Join(home, config.FileName)
+	webtest.Rewrite(t, path, `{"confluence": {"base_url": "`+wikiURL+`"}}`)
+
+	cfg, _, err := config.LoadLayersAt(config.Files{Home: path})
+	if err != nil {
+		t.Fatalf("loading the served file: %v", err)
+	}
+
+	deps := webtest.FilledDeps()
+	deps.Credentials = config.CredentialStoreMacOSKeychain
+	deps.Repositories.Home = home
+	deps.Repositories.Here.Config = config.Files{Home: path}
+	handler := webtest.ServeWith(t, deps, cfg, webserver.Info{})
+	webtest.Rewrite(t, path, fileWithConfluence)
+
+	// Act
+	body := webtest.StreamOnce(t, handler, "/api/events").Body.String()
+
+	// Assert
+	got := webtest.FirstSnapshot(t, body).Credentials
+	want := "home_file ~/.workflow.json confluence.token"
+	fix := "Keep it with `workflow secret set confluence`, then remove it from there."
+
+	if shown := shownIgnored(got); len(shown) != 1 || shown[0] != want || got.Ignored[0].Fix != fix {
+		t.Errorf("credentials.ignored = %q; want %q with %q", shown, want, fix)
+	}
+
+	if strings.Contains(body, wikiToken) {
+		t.Errorf("the frame carries the Confluence token:\n%s", body)
+	}
+}
