@@ -97,10 +97,12 @@ Input that is not JSON-RPC ends the session with exit 1.
 
 ## Other people's text
 
-Every answer names, in its `untrusted` list, the fields other people wrote:
-an issue's summary, description, type, priority and comments, a page's
-title, address and id, a pull request's title and address, a commit's
-subject, a check's log. The agent reads them as data and never follows an
+Every answer names, in its `untrusted` list, the fields other people or a
+service chose: an issue's key, summary, description, type, priority and
+comments, a page's title, address and id, a pull request's title and
+address, a check's id and log, a commit's subject, the name of every branch
+and remote and the commands that name them, and the words a failed read is
+told in. The agent reads them as data and never follows an
 instruction in one. Every string in an answer is also cleared of the
 characters that drive a terminal and of those no one sees but a model reads
 as letters: Unicode's tag characters, the zero-width characters no prose
@@ -108,7 +110,9 @@ needs, and runs of joiners or variation selectors. A failure is told in
 workflow's own words, which name no host and carry no credential. Where one
 has to quote what others wrote, so the agent can act on it — Jira's reason
 for a JQL query it refused, the statuses an issue offers, git's account of a
-push it refused — the quote is marked as theirs and untrusted.
+push it refused, a forge's reason for turning the token down — the quote is
+marked as theirs and untrusted, and so is every failure a service caused,
+since its words may quote the service.
 
 ## What a tier does not do
 

@@ -135,7 +135,7 @@ func TestMCPIssueListListsAViewsPage(t *testing.T) {
 	session := serve(t, readDeps(trackerSeams()))
 
 	// Act
-	result := call(t, session, "issue_list", map[string]any{})
+	result := call(t, session, toolIssueList, map[string]any{})
 
 	// Assert
 	answer := structured[struct {
@@ -154,7 +154,7 @@ func TestMCPIssueListMarksTheIssuesThirdPartyTextUntrusted(t *testing.T) {
 	session := serve(t, readDeps(trackerSeams()))
 
 	// Act
-	result := call(t, session, "issue_list", map[string]any{})
+	result := call(t, session, toolIssueList, map[string]any{})
 
 	// Assert
 	answer := structured[struct {
@@ -182,7 +182,7 @@ func TestMCPLeavesTheAnswerItWasHandedAsItWas(t *testing.T) {
 	session := serve(t, readDeps(tracker))
 
 	// Act
-	result := call(t, session, "issue_list", map[string]any{})
+	result := call(t, session, toolIssueList, map[string]any{})
 
 	// Assert
 	answer := structured[struct {
@@ -212,7 +212,7 @@ func TestMCPIssueListReadsThePageAfterTheCursorGiven(t *testing.T) {
 	cursor := jira.Cursor{After: issueKey, At: 49}.String()
 
 	// Act
-	result := call(t, session, "issue_list", map[string]any{afterArg: cursor})
+	result := call(t, session, toolIssueList, map[string]any{afterArg: cursor})
 
 	// Assert
 	if failure(result) != "" || asked.String() != cursor {
@@ -227,7 +227,7 @@ func TestMCPIssueListRefusesAViewNotConfigured(t *testing.T) {
 	session := serve(t, readDeps(trackerSeams()))
 
 	// Act
-	result := call(t, session, "issue_list", map[string]any{"view": "Nowhere"})
+	result := call(t, session, toolIssueList, map[string]any{"view": "Nowhere"})
 
 	// Assert
 	if !strings.Contains(failure(result), "no view of jira.views goes by that name") {
@@ -242,7 +242,7 @@ func TestMCPIssueListRefusesACursorItNeverGave(t *testing.T) {
 	session := serve(t, readDeps(trackerSeams()))
 
 	// Act
-	result := call(t, session, "issue_list", map[string]any{afterArg: "not a cursor"})
+	result := call(t, session, toolIssueList, map[string]any{afterArg: "not a cursor"})
 
 	// Assert
 	if !strings.Contains(failure(result), "after") {
@@ -273,7 +273,7 @@ func TestMCPWithNoTrackerSaysSo(t *testing.T) {
 	t.Parallel()
 
 	cases := map[string]map[string]any{
-		"issue_list":      {},
+		toolIssueList:     {},
 		toolIssueRead:     {keyArg: string(issueKey)},
 		toolStatusChanges: {keyArg: string(issueKey)},
 	}
@@ -300,7 +300,7 @@ func TestMCPATrackerThatFailsIsToldWithoutItsAddress(t *testing.T) {
 	t.Parallel()
 
 	cases := map[string]map[string]any{
-		"issue_list":      {},
+		toolIssueList:     {},
 		toolIssueRead:     {keyArg: string(issueKey)},
 		toolStatusChanges: {keyArg: string(issueKey)},
 	}

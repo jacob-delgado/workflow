@@ -78,6 +78,7 @@ const (
 // The tools the tests call more than once, by name, the arguments they take,
 // and the values the tests give them.
 const (
+	toolIssueList     = "issue_list"
 	toolIssueRead     = "issue_read"
 	toolStatusChanges = "issue_status_changes"
 	toolPages         = "issue_pages"

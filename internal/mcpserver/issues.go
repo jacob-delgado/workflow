@@ -100,7 +100,10 @@ func (t tools) issueList(ctx context.Context, input issueListInput) (issueListAn
 // issuesPageUntrusted are the fields of a page of issues that other people
 // wrote.
 func issuesPageUntrusted() []string {
-	return []string{"page.issues[].summary", "page.issues[].status", "page.issues[].type", "page.issues[].priority"}
+	return []string{
+		"page.issues[].key", "page.issues[].summary", "page.issues[].status", "page.issues[].type",
+		"page.issues[].priority", "page.next",
+	}
 }
 
 // issueRead reads the issue input names in full.
@@ -122,7 +125,7 @@ func (t tools) issueRead(ctx context.Context, input issueKeyInput) (issueAnswer,
 	return issueAnswer{
 		Issue: report.IssueDetail(detail, t.browse(detail.Issue.Key)),
 		Untrusted: []string{
-			"issue.summary", "issue.description", "issue.status", "issue.type", "issue.priority",
+			"issue.key", "issue.url", "issue.summary", "issue.description", "issue.status", "issue.type", "issue.priority",
 			"issue.reporter", "issue.assignee", "issue.comments[].author", "issue.comments[].body",
 		},
 	}, nil
@@ -147,7 +150,8 @@ func (t tools) issueStatusChanges(ctx context.Context, input issueKeyInput) (sta
 	return statusChangesAnswer{
 		Changes: report.StatusChanges(moves),
 		Untrusted: []string{
-			"changes[].name", "changes[].to_status", "changes[].fields[].name", "changes[].fields[].options[].name",
+			"changes[].id", "changes[].name", "changes[].to_status", "changes[].fields[].id", "changes[].fields[].name",
+			"changes[].fields[].options[].id", "changes[].fields[].options[].name",
 		},
 	}, nil
 }

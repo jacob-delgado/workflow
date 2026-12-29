@@ -60,7 +60,8 @@ func (t tools) summary(ctx context.Context, input summaryInput) (summaryAnswer, 
 	return summaryAnswer{
 		Summary: report.Activity(summary, today, now.Location(), report.FaultDetail),
 		Untrusted: []string{
-			"summary.text", "summary.years[].months[].days[].hours[].items[].title",
+			"summary.text", "summary.sources[].detail", "summary.years[].months[].days[].hours[].items[].ref",
+			"summary.years[].months[].days[].hours[].items[].title",
 			"summary.years[].months[].days[].hours[].items[].repository",
 			"summary.years[].months[].days[].hours[].items[].url",
 		},
