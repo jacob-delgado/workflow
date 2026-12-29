@@ -238,7 +238,8 @@ virtual machine that has no keychain and no `.workflow.json` of yours. The
 to set a coding agent up, and what its permissions leave open.
 
 `workflow mcp` offers a coding agent writes only up to the `--tier` its
-client started it with, and never an announcement, a post or a merge. That
+client started it with, and never makes an announcement, a post or a merge:
+it parks each for you to approve. That
 tier is a guardrail, not a boundary: an agent that can edit `.mcp.json`, as
 one working in the repository can, can raise its own `--tier` for its next
 session. A way past `notify` from within `workflow mcp` is a security bug.
@@ -267,12 +268,29 @@ address and the keychain alike. A way past an agent session's tier through
 the API, but by what the repository it can write runs, is a security bug.
 
 workflow records each write the command line, `--web` and `workflow mcp` make
-in `audit.db`, which `workflow audit` lists; the terminal interface's are
-yours, and not recorded. A repository's `.workflow.json` cannot switch the
+in `audit.db`, which `workflow audit` lists, a write an agent session was
+refused among them; the terminal interface's are yours, and not recorded. A repository's `.workflow.json` cannot switch the
 store, and with it the audit, off: only `~/.workflow.json` may set
 `store.disabled`. A program that runs as you can edit that file, and edit or
 remove `audit.db`, as you can, so the audit is a record of what was asked, not
 a proof of what was not.
+
+An agent's announcement, Summary post or merge, through an agent session or
+`workflow mcp`, is parked in `audit.db` for you rather than made, and runs
+only once you approve it, on the page or with `workflow approve` at a
+terminal, exactly as you were shown it: a post's whole text, where it
+goes and the way messaging posts it, an announcement's pull request, the
+head its CI gate reads and whether it waits for that CI to pass, a merge
+only at the commit it was asked at. An agent session granted `read` parks
+nothing, as `workflow mcp` offers its parking tools only from `local` up.
+What is parked is neutralized as it is stored and again as it is read
+back, and a row that reads otherwise than what was shown is not approved.
+Approving text you have not read is a way for an agent to send it out, so
+read it first. A program
+that runs as you can approve its own, as you can, by the means above, or
+plant a write in the file; parking is a guardrail for an agent kept to its
+session or its tools. A way for an agent session or a `workflow mcp` tool
+to send, post or merge without an approval is a security bug.
 
 A way for another user to reach a credential is in scope. A program that runs
 as you reaching one by these means is not a vulnerability, though a way

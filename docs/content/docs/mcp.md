@@ -53,8 +53,9 @@ is not offered at all:
 | `local` | starting work on an issue, which changes this repository alone |
 | `notify` | the writes others are told of: a comment, a status change, an assignee, logged work, and opening the pull request, each on an issue of a project it was given, or of the forge where it was given its issues |
 
-Announcing, posting the Summary and merging are never offered, whatever the
-tier, and a `--tier` past `notify` is refused with exit 2. To let the agent
+Announcing, posting the Summary and merging are never made, whatever the
+tier: from `local` up, a tool asks for each, and parks it for you to approve
+(see [Approvals](#approvals)). A `--tier` past `notify` is refused with exit 2. To let the agent
 write, put the tier in the client's arguments, `"args": ["mcp", "--tier",
 "notify"]`. Under the root's `--dry-run` each write says what it would do
 and does none.
@@ -110,6 +111,10 @@ rest.
 | `issue_status_change` | notify | moves an issue to a status that asks for no fields, as `workflow transition` |
 | `issue_assign` | notify | assigns an issue, as `workflow assign` |
 | `issue_worklog` | notify | logs time on a Jira issue, as `workflow worklog` |
+| `announcement_post` | local | parks the checked-out branch's announcement, as `workflow announce` composes it, for you to approve; sends nothing |
+| `summary_post` | local | parks a Summary's Markdown, checked as `workflow summary --post` checks it, for you to approve; sends nothing |
+| `pull_request_merge` | local | parks the merge of the checked-out branch's pull request, by a method the repository permits, at the commit it is at now, once it can merge; merges nothing |
+| `approval_status` | read | how a write parked in this repository stands: `waiting`, `approved`, `rejected` or `expired`, and until when it waits |
 | `pull_request_open` | notify | pushes the branch and opens its pull request, as `workflow pr --yes`: then links it on the branch's Jira issue and moves the issue to `jira.review_status`. It never arms an announcement, and it refuses the base branch itself, which it would otherwise push before the forge refused it |
 
 A tool of one issue takes its key as a Jira key, `PROJ-7`, or a forge
@@ -126,6 +131,25 @@ called, the reads it makes first among it, goes on to land even if the client
 goes away, and `workflow mcp` waits for it before it exits. A signal stops
 it, and the error `workflow mcp` ends with names each write it cut short.
 Input that is not JSON-RPC ends the session with exit 1.
+
+## Approvals
+
+An agent finishes a task by asking for its last step, and you take it. Each
+of `announcement_post`, `summary_post` and `pull_request_merge` keeps the
+write, as it would run, in the store, and answers the id it is kept under and
+the whole text a post would send. It waits an hour. `workflow approvals`
+lists what waits in the repository, each whole, and `workflow approve ID`
+shows it again and asks, at a terminal alone: approved, it runs once,
+exactly as shown, the announcement through the same CI gate `announce`
+passes, the merge only at the commit it was asked at. A post parked to go
+by another service or another way than messaging posts when you approve
+it, or a write nothing here is set up to run, is refused and still waits.
+`workflow reject ID`
+drops it. The web page's Settings lists and decides them too. Where the store
+keeps nothing, `store.disabled` among it, nothing parks, and the tool
+refuses. `approval_status` tells the agent what became of one. Read a
+post's text before you approve it: an agent that read something planted can
+put it there, and approving it sends it.
 
 ## Other people's text
 

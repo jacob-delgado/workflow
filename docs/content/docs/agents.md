@@ -51,6 +51,12 @@ workflow help agents
   terminal each refuses with exit 2, so neither a pipe nor `--yes` keeps or
   removes a credential in your name. `workflow doctor` tells the agent what
   is set up and what is missing, without a secret.
+- **Approvals are yours too.** An announcement, a Summary post or a merge
+  an agent asks for, through an agent session of `--web` or a `workflow mcp`
+  tool, is parked for you rather than made. `workflow approvals` lists what
+  waits, each whole, and `workflow approve` and `workflow reject` decide one,
+  at a terminal alone, with no `--yes`; the web page's Settings decides them
+  too. An agent never runs them: the rules below deny them.
 
 ## Permissions for Claude Code
 
@@ -72,7 +78,9 @@ where the agent drives workflow, or in your own:
       "Bash(workflow reviews *)",
       "Bash(workflow repositories *)",
       "Bash(workflow doctor *)",
-      "Bash(workflow config show *)"
+      "Bash(workflow config show *)",
+      "Bash(workflow audit *)",
+      "Bash(workflow approvals *)"
     ],
     "ask": [
       "Bash(workflow -*)",
@@ -93,6 +101,10 @@ where the agent drives workflow, or in your own:
       "Bash(workflow slack *)",
       "Bash(workflow * slack *)",
       "Bash(workflow *config*init*)",
+      "Bash(workflow approve *)",
+      "Bash(workflow * approve *)",
+      "Bash(workflow reject *)",
+      "Bash(workflow * reject *)",
       "Bash(workflow *--web*)",
       "Bash(workflow mcp *)",
       "Bash(workflow * mcp *)",
@@ -107,14 +119,16 @@ where the agent drives workflow, or in your own:
 ```
 
 - **allow** holds the reads. `doctor` among them runs `--online` too, which
-  checks each credential with its service and prints none.
+  checks each credential with its service and prints none, and `audit` and
+  `approvals` list what was written and what waits for you.
 - **ask** holds every write, so Claude Code asks you before it runs one, even
   with `--dry-run`: deny, ask and allow are checked in that order, and an
   allow rule never carves an exception out of an ask rule. `summary` is here
   whole, since `summary --post` posts. `workflow -*` catches a command with a
   flag before its name, such as `workflow -q pr --yes`, which the rules
   that name the command would miss.
-- **deny** holds what sets or removes a credential, `--web`, `workflow mcp`
+- **deny** holds what sets or removes a credential, what approves or
+  rejects a write an agent parked, `--web`, `workflow mcp`
   (only the client starts it, with the tier you gave it), the platforms'
   keychain tools (`security` on macOS, `secret-tool` on Linux), `script` and
   `expect`, two of the programs that run another at a terminal of their own
