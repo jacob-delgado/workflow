@@ -81,7 +81,20 @@ where the agent drives workflow, or in your own:
       "Bash(workflow doctor *)",
       "Bash(workflow config show *)",
       "Bash(workflow audit *)",
-      "Bash(workflow approvals *)"
+      "Bash(workflow approvals *)",
+      "mcp__workflow__issue_list",
+      "mcp__workflow__issue_read",
+      "mcp__workflow__issue_status_changes",
+      "mcp__workflow__issue_pages",
+      "mcp__workflow__confluence_search",
+      "mcp__workflow__page_read",
+      "mcp__workflow__jira_search",
+      "mcp__workflow__branch_read",
+      "mcp__workflow__review_read",
+      "mcp__workflow__check_log",
+      "mcp__workflow__review_queue",
+      "mcp__workflow__summary",
+      "mcp__workflow__approval_status"
     ],
     "ask": [
       "Bash(workflow -*)",
@@ -94,7 +107,16 @@ where the agent drives workflow, or in your own:
       "Bash(workflow assign *)",
       "Bash(workflow worklog *)",
       "Bash(workflow summary *)",
-      "Bash(workflow db-clean *)"
+      "Bash(workflow db-clean *)",
+      "mcp__workflow__branch_start",
+      "mcp__workflow__issue_comment",
+      "mcp__workflow__issue_status_change",
+      "mcp__workflow__issue_assign",
+      "mcp__workflow__issue_worklog",
+      "mcp__workflow__pull_request_open",
+      "mcp__workflow__announcement_post",
+      "mcp__workflow__summary_post",
+      "mcp__workflow__pull_request_merge"
     ],
     "deny": [
       "Bash(workflow secret *)",
@@ -122,6 +144,12 @@ where the agent drives workflow, or in your own:
 - **allow** holds the reads. `doctor` among them runs `--online` too, which
   checks each credential with its service and prints none, and `audit` and
   `approvals` list what was written and what waits for you.
+- **allow** holds the `workflow mcp` tools that read too, and **ask** each
+  of its tools that writes or parks a write for you: name each tool, never
+  `mcp__workflow` whole, which would allow every write the tier you gave
+  reaches without asking. The rules name the server `workflow`, as
+  [MCP]({{< relref "/docs/mcp" >}})'s `.mcp.json` does; a server you named
+  otherwise takes its name in their place.
 - **ask** holds every write, so Claude Code asks you before it runs one, even
   with `--dry-run`: deny, ask and allow are checked in that order, and an
   allow rule never carves an exception out of an ask rule. `summary` is here
