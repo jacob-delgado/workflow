@@ -104,12 +104,6 @@ type Narrowing struct {
 	Text   string
 }
 
-// Narrows reports a narrowing that leaves any task out: something picked or
-// typed.
-func (n Narrowing) Narrows() bool {
-	return len(n.Picked) > 0 || n.Text != ""
-}
-
 // ListsWaiting reports a narrowing that asks for the waiting tasks, which the
 // list otherwise only counts.
 func (n Narrowing) ListsWaiting() bool {
