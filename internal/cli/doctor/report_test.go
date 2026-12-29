@@ -58,7 +58,7 @@ func seenBy(path string, keys ...string) string {
 
 // reportHead is every section the report gives before the configuration's,
 // for dir outside any repository, with only git on PATH and the store in
-// store.
+// store, where no agent wrote.
 func reportHead(dir, store string) string {
 	return "Version:       " + buildinfo.Current() + "\n\n" +
 		"Repository:    (none — " + dir + " is not in a git work tree)\n\n" +
@@ -70,7 +70,8 @@ func reportHead(dir, store string) string {
 		"  glab       not found — carries GitLab calls with its own login where no token is found, " +
 		"or forge.cli is on\n" +
 		"  taskwarrior not found — the Tasks pane and section are not offered without it\n\n" +
-		"Store:         " + store + "\n\n"
+		"Store:         " + store + "\n" +
+		"Agents:        no writes over the last day, none waiting for approval\n\n"
 }
 
 // reportIn runs doctor in dir with only git on PATH and returns its report,

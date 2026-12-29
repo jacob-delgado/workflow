@@ -422,7 +422,12 @@ work tree, or that the working directory cannot be read);
 version and path found, or why none is usable);
 `store` (`dir`, where the store keeps its files; `disabled`, `true` when
 `store.disabled` turned it off; or `problem`, why no data directory could be
-found, which leaves the store keeping nothing);
+found, which leaves the store keeping nothing; and `agent_writes`, how many
+writes an agent session or `workflow mcp` made over the last day, in every
+repository, as the audit recorded them, and `approvals_waiting`, how many
+writes an agent parked wait for approval, in every repository, each `0`
+where the store keeps nothing, or where the audit cannot be read, when
+`agents_unread` says why, and is left out otherwise);
 `configuration` (`path`, the file a save writes; `files`, every file read,
 the home directory's before the repository's; `tracker` — `jira`, or `forge` when no `jira.base_url`
 leaves the forge's issues as the tracker — `jira_url`, `jira_auth_mode`,

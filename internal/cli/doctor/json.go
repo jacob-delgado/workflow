@@ -69,7 +69,7 @@ func runDoctorJSON(ctx context.Context, out io.Writer, run doctorRun) error {
 	tooling, toolingErr := toolingFacts(ctx, run, remote)
 
 	report := doctorReport{
-		Version: buildinfo.Current(), Repository: repository, Tooling: tooling, Store: storeFactsFor(run),
+		Version: buildinfo.Current(), Repository: repository, Tooling: tooling, Store: storeFactsFor(ctx, run),
 	}
 
 	// Like the prose report, it checks no credential when the file did not
