@@ -193,8 +193,9 @@ linters:
         # cycle the compiler refuses; this rule holds the rest, so no terminal
         # library or surface drifts into the bundles and any surface can import them
         # without the terminal. strict mode allows only the domain packages,
-        # internal/loop and internal/setup, whose types the bundles speak, and
-        # internal/credentials, whose ignored sources Settings carries.
+        # internal/loop and internal/setup, whose types the bundles speak,
+        # internal/credentials, whose ignored sources Settings carries, and
+        # internal/tier, by whose names a write is recorded.
         seams-below-the-surfaces:
           list-mode: strict
           files:
@@ -215,6 +216,7 @@ linters:
             - github.com/jacob-delgado/workflow/internal/setup
             - github.com/jacob-delgado/workflow/internal/store
             - github.com/jacob-delgado/workflow/internal/taskwarrior
+            - github.com/jacob-delgado/workflow/internal/tier
             - github.com/jacob-delgado/workflow/internal/workdirs
         # internal/mcpserver is a surface beside the command line, the terminal
         # and the web, over the same seams, so it sits beside them. strict

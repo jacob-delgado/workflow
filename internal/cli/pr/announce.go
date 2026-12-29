@@ -167,7 +167,7 @@ func announceSeamsOf(cmd *cobra.Command, conn cmdkit.Connection, prompt cmdkit.P
 	}
 
 	if cfg.Messaging.Mode() != config.MessagingNone {
-		seams.Deliver.Post = deps.Messaging.Post
+		seams.Deliver.Post = conn.Recorder(cmdkit.NotesOf(cmd)).Posting(tier.Announce, deps.Messaging.Post)
 	}
 
 	return seams

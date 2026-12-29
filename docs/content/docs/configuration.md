@@ -1532,8 +1532,9 @@ each view showed, in the interface or with `--web`, so either opens on it
 while the live one loads. It also keeps what
 you decided and could not be seen again: whom each code owner is on Slack, or
 that they are not, the Slack user groups each repository offers, and the
-directories you marked as favorites in the Repositories pane. It lives
-in two small SQLite databases under your platform's data directory:
+directories you marked as favorites in the Repositories pane, and a record of
+the writes made. It lives in three small SQLite databases under your
+platform's data directory:
 
 - macOS — `~/Library/Application Support/workflow`
 - Linux — `$XDG_STATE_HOME/workflow`, or `~/.local/state/workflow`
@@ -1543,6 +1544,15 @@ again. `kept.db`, beside it, is what you decided — the people and group
 associations, and your favorite directories — and is never thrown away on its
 own. A favorite is kept as the directory's path alone; whether it is still
 there, and whether it is a repository, is read from the disk each time.
+`audit.db` is the audit: a line for each write a command, the `--web` page or
+an agent session, or `workflow mcp` made or was refused, once it returned —
+when, the repository, the surface and who asked there (the owner or an agent
+session by its name on the web, the client's name over MCP), the write's name,
+what it was made to (an issue key, a branch, an API path or a channel) and how
+it went, never what was written. A write declined at its question, or under
+`--dry-run`, is not recorded, nor is anything done in the terminal interface,
+which is your own. Each line goes after 90 days, and no clean removes the
+file.
 
 Beside them are empty lock files, which hold nothing and are never a secret:
 `slack-refresh.lock`, which a Slack token's refresh takes, and never follows
@@ -1610,20 +1620,20 @@ schema made is discarded and made again too, and with it every people and group
 association it held, which workflow then asks for again, and your favorites,
 which you mark again.
 
-A `--dry-run` never makes either file or changes what one holds. The interface
-and `--web` read nothing from the cache — Local data still counts what each
+A `--dry-run` never makes any of the files or changes what one holds. The
+interface and `--web` read nothing from the cache — Local data still counts what each
 file holds — and read `kept.db` read-only when it is already there, for whom
 an announcement would tag and your favorites; a command such as `announce` or
 `status` reads the file it needs the same way, and only when it is there. A
-dry run reads either file as empty when a build with another schema made it.
+dry run reads any of them as empty when a build with another schema made it.
 Such a read may leave SQLite's two
 owner-only companion files beside the file it read — `kept.db-wal` and
 `kept.db-shm` after a read of `kept.db`, `workflow.db-wal` and
 `workflow.db-shm` after one of `workflow.db` — until a session without
 `--dry-run` next opens that file and removes them.
 
-To see the two files, their sizes and what each holds, and to remove them, run
-`workflow db-clean` (or open **Local data** in the web interface's Settings, or
+To see the cache and `kept.db`, their sizes and what each holds, and to
+remove them, run `workflow db-clean` (or open **Local data** in the web interface's Settings, or
 with `L` on the terminal's Repositories pane). It
 removes the cache once you confirm; `--all` removes `kept.db` too, and with it
 every people and group association, which workflow then asks for again. Each
@@ -1641,7 +1651,8 @@ linked and offers no link, and `workflow announce` and the web tag no one. No
 announcement is claimed, so nothing keeps one from going twice: not from two
 sessions, and not from one, since once it is posted the interface and the
 `--web` page offer it again and post it again if asked, and `workflow
-announce` posts it again without asking. No favorites are kept:
+announce` posts it again without asking. No favorites are kept, and no write
+is recorded:
 
 ```json
 {

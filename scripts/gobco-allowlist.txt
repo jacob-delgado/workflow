@@ -154,3 +154,10 @@ internal/mcpserver/tools.go outputSchema any 1 err != nil
 # as term.IsTerminal does, just before it holds it.
 internal/ttymode/ttymode.go hold any 2 err != nil
 internal/cli/prompt.go heldAs any 1 err != nil
+
+# The protocol's SDK hands every tool call its request and the session it
+# came on, and serves no call before the session's initialize, whose params
+# it keeps; only a client that leaves its name out reaches the last arm.
+internal/mcpserver/tools.go clientOf any 1 request == nil
+internal/mcpserver/tools.go clientOf any 1 request.Session == nil
+internal/mcpserver/tools.go clientOf any 1 params == nil

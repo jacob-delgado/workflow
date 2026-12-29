@@ -354,7 +354,7 @@ func Handler(ctx context.Context, first World, assets fs.FS, access Access) (htt
 	// The boundary checks each API request against the contract before
 	// held.serve takes it, so a write takes the gate a switch waits on, and is
 	// held to the directory its page shows, only once it presents the session.
-	return edge.Handler(first.Info.DryRun, access.Sessions, assets, held.serve)
+	return edge.Handler(first.Info.DryRun, access.Sessions, assets, edge.Server{Serve: held.serve, Refused: held.refused})
 }
 
 // Access is who the server admits, and how it hands an agent session over to

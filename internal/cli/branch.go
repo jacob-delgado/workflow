@@ -33,6 +33,7 @@ type branchSeams struct {
 	Branch         func(ctx context.Context) (gitrepo.Branch, error)
 	Naming         convention.BranchNaming
 	Confirm        func(question string) (bool, error)
+	Record         cmdkit.Recorder
 }
 
 // newBranchCmd builds `workflow branch <issue>`.
@@ -93,6 +94,7 @@ func runBranchCommand(
 		Branch:         conn.Deps.Git.Branch,
 		Naming:         conn.Config.Branch.Naming(),
 		Confirm:        func(question string) (bool, error) { return cmdkit.Confirm(prompt, question) },
+		Record:         conn.Recorder(cmdkit.NotesOf(cmd)),
 	}
 
 	return runBranch(cmd.Context(), cmdkit.OutputOf(cmd), seams, issueKey, opts, start)
@@ -124,7 +126,20 @@ func runBranch(
 		return err
 	}
 
-	return carryOutStart(ctx, out, seams, plan)
+	err = carryOutStart(ctx, out, seams, plan)
+	seams.Record(ctx, startWrite(plan), plan.Name, err)
+
+	return err
+}
+
+// startWrite is the write plan's start makes: a branch here, or one in a
+// worktree of its own.
+func startWrite(plan loop.StartPlan) tier.Write {
+	if plan.Worktree {
+		return tier.CreateWorktree
+	}
+
+	return tier.CreateBranch
 }
 
 // describeStart says what plan's start does. Creating a branch here

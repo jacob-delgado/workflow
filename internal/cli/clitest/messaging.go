@@ -303,3 +303,21 @@ func (h *CapturingWebhook) Posted() []string {
 
 	return append([]string(nil), h.texts...)
 }
+
+// Audited is every write the audit recorded in the store a run with home as
+// its home keeps, the newest first, failing the test when it cannot be read.
+func Audited(t *testing.T, home string) []store.AuditEntry {
+	t.Helper()
+
+	dir, err := StoreDir(home)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	written, err := store.New(dir, store.ModeWrites).ReadOnly().WritesSince(t.Context(), time.Time{})
+	if err != nil {
+		t.Fatalf("reading the audit: %v", err)
+	}
+
+	return written
+}

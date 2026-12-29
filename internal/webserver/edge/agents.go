@@ -213,7 +213,8 @@ func (n *notGrantedError) Error() string {
 // operation, as Session.admits does, and admits an agent session too, while
 // it lasts, and only to a write up to its tier, refused before anything else
 // about the request is checked; it leaves who presented it in the slot ctx
-// carries for admit to read.
+// carries for admit to read, a session refused its write among them, so the
+// refusal is recorded as that session's.
 func (s *Sessions) admits(ctx context.Context, input *openapi3filter.AuthenticationInput) error {
 	request := input.RequestValidationInput.Request
 	presented := presentedSession(request, input.SecurityScheme)
@@ -234,13 +235,12 @@ func (s *Sessions) admits(ctx context.Context, input *openapi3filter.Authenticat
 	}
 
 	caller := Caller{owner: false, agent: handed}
+	callerSlotOf(ctx).caller = caller
 
 	refusal, refused := caller.refusal(request.Method, input.RequestValidationInput.Route.Operation.OperationID)
 	if refused {
 		return &notGrantedError{detail: refusal}
 	}
-
-	callerSlotOf(ctx).caller = caller
 
 	return nil
 }

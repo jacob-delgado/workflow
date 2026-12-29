@@ -82,7 +82,20 @@ func storeDeps(kept store.Store, cfg config.Config, where Workspace) seams.Store
 
 			return kept.CacheIssues(ctx, instance, view, toCachedIssues(rows), readAt)
 		},
+		RecordWrite: func(ctx context.Context, made seams.Written) error {
+			return kept.RecordWrite(ctx, auditEntry(repo, made, time.Now()))
+		},
 	})
+}
+
+// auditEntry is made, a write made in the repository keyed repo at now, as
+// the audit keeps it: its text neutralized on the way in, since what it names
+// was typed by someone, or read from the tracker or the forge.
+func auditEntry(repo string, made seams.Written, now time.Time) store.AuditEntry {
+	return store.AuditEntry{
+		At: now, Repo: repo, Surface: string(made.Surface), Actor: sanitize.Line(made.Actor),
+		Write: string(made.Write), Subject: sanitize.Line(made.Subject), Outcome: store.AuditOutcome(made.Outcome),
+	}
 }
 
 // announceClaims are the store's claims on announcements in one repository,

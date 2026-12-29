@@ -17,7 +17,9 @@ import (
 	"github.com/jacob-delgado/workflow/internal/jira"
 	"github.com/jacob-delgado/workflow/internal/loop"
 	"github.com/jacob-delgado/workflow/internal/messaging"
+	"github.com/jacob-delgado/workflow/internal/seams"
 	"github.com/jacob-delgado/workflow/internal/store"
+	"github.com/jacob-delgado/workflow/internal/tier"
 	"github.com/jacob-delgado/workflow/internal/wiring"
 )
 
@@ -195,4 +197,68 @@ func storeHoldsToken(t *testing.T, dir, token string) bool {
 	}
 
 	return false
+}
+
+func TestNoCredentialReachesTheAuditFile(t *testing.T) {
+	// Arrange
+	// A credential embedded in an HTTPS remote must never reach the audit
+	// either: a write is recorded under the repository's parsed host and path.
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_STATE_HOME", "")
+
+	const token = "ghp_AUDITSECRET456"
+
+	where := wiring.Workspace{Root: t.TempDir(), Remote: "https://alice:" + token + "@github.com/org/repo.git"}
+	deps := wired(t, config.Default(), where, nil)
+
+	// Act
+	err := deps.Store.RecordWrite(t.Context(), seams.Written{
+		Surface: seams.OnCommandLine, Write: tier.ChangeStatus, Subject: "PROJ-7", Outcome: seams.WriteDone,
+	})
+	// Assert
+	if err != nil {
+		t.Fatalf("recording the write: %v", err)
+	}
+
+	dir, err := store.DefaultDir()
+	if err != nil {
+		t.Fatalf("resolving the store directory: %v", err)
+	}
+
+	written, err := store.New(dir, store.ModeWrites).WritesSince(t.Context(), time.Time{})
+	if err != nil || len(written) != 1 || written[0].Repo != "github.com/org/repo" {
+		t.Errorf("the audit holds %+v (%v), want the write keyed by github.com/org/repo", written, err)
+	}
+
+	if storeHoldsToken(t, dir, token) {
+		t.Errorf("the audit holds the remote's credential %q", token)
+	}
+}
+
+func TestAWriteRecordedIsSanitizedOnTheWayIn(t *testing.T) {
+	// Arrange
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_STATE_HOME", "")
+
+	deps := wired(t, config.Default(), onOrigin(t.TempDir(), "git@github.com:org/repo.git"), nil)
+
+	// Act
+	err := deps.Store.RecordWrite(t.Context(), seams.Written{
+		Surface: seams.OnWeb, Actor: "agent session \x1b[2Jbot", Write: tier.AddComment,
+		Subject: "/api/issues/PROJ-7\x1b[2J/comments", Outcome: seams.WriteRefused,
+	})
+	// Assert
+	if err != nil {
+		t.Fatalf("recording the write: %v", err)
+	}
+
+	dir, _ := store.DefaultDir()
+
+	written, err := store.New(dir, store.ModeWrites).WritesSince(t.Context(), time.Time{})
+	if err != nil || len(written) != 1 || strings.Contains(written[0].Actor+written[0].Subject, "\x1b") ||
+		written[0].Outcome != store.AuditRefused || written[0].Surface != "web" {
+		t.Errorf("the audit holds %+v (%v), want the write refused on the web, its text sanitized", written, err)
+	}
 }

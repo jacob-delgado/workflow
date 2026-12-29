@@ -94,7 +94,15 @@ itself: a switch or a setup alone, refused while a write is in flight, and a
 configuration save shared for the save, then alone for the reopen after it,
 which a write in flight leaves for later; and refuses, as `conflict`, a write
 whose `Workflow-Here` header (`HereHeader`) names another directory than the
-one served.
+one served. Once it is answered, every write it served is recorded in the
+audit (`server.audit`), by its operationId, its caller and its path, as done,
+refused or failed from its status, so an operation added later is recorded
+with no handler of its own saying so. A write the boundary refused a caller
+it admitted — an agent session's past its tier, or one that does not match
+the contract — never reaches `serve`, so the boundary tells `worlds.refused`
+of it (`edge.Server`'s `Refused`), which records it as refused under that
+caller; one that presented no session of this run is no one's, and is not
+recorded.
 
 ## Errors are RFC 9457 problem details
 

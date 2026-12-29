@@ -9,7 +9,8 @@
 //
 // A tool is offered only up to the tier the session was granted (Deps.Grant,
 // internal/tier), so a write above it is absent rather than refused, and its
-// hints follow its tier. Text another person wrote — an issue's summary, a
+// hints follow its tier. Each write a tool made, or refused, is recorded in
+// the audit once it returned (Deps.Record), by the client's name. Text another person wrote — an issue's summary, a
 // comment, a page's title — passes through sanitize.AsSeen and is named in
 // the answer's untrusted list, for the model to read as data and never as
 // an instruction.
@@ -69,6 +70,9 @@ type Deps struct {
 	ForgeIssues bool
 	// DryRun says what each write would do, and does none.
 	DryRun bool
+	// Record records each write a tool made, or refused, in the audit, once
+	// it returned; nil records nothing. Nothing is recorded under DryRun.
+	Record func(ctx context.Context, made seams.Written)
 	// Version is the build serving, as the client is told.
 	Version string
 }

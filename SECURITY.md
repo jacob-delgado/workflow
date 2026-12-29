@@ -165,7 +165,7 @@ In scope:
   mention of its own, or for a line to change what Taskwarrior runs, is a
   security bug.
 - Data at rest. The on-disk store (`internal/store`) keeps workflow state
-  between sessions in two SQLite files under the OS-native data directory.
+  between sessions in three SQLite files under the OS-native data directory.
   `workflow.db` is a cache of conveniences a session can make again: the
   commit scope last used per repository, what was announced there, and the
   last issue list seen (the non-secret fields a first pane needs — issue keys,
@@ -183,8 +183,14 @@ In scope:
   favorite by its path. Where the filesystem keeps Unix modes, the store's
   directory is made `0700` and each file `0600`, which also keeps the `-wal`
   and `-shm` files SQLite writes beside them from anyone else, so both are
-  readable only by their owner. `store.disabled` turns the store off entirely,
-  keeping nothing on disk. A credential reaching either file is a bug.
+  readable only by their owner. `audit.db`, beside them, holds a line for each
+  write the command line, `--web` and `workflow mcp` made: when, the
+  repository's key, the surface and who asked there, the write's name, an
+  identifier of what it was made to (an issue key, a branch, an API path or a
+  channel) and how it went, never what was written; each line goes after 90
+  days, and no clean removes the file. `store.disabled` turns the store off
+  entirely, keeping nothing on disk. A credential reaching any of the files is
+  a bug.
 
 Out of scope:
 
@@ -257,6 +263,11 @@ write, so a program that can change them runs what it likes as you,
 whatever tier it holds. One that runs as you can read the file, the printed
 address and the keychain alike. A way past an agent session's tier through
 the API, but by what the repository it can write runs, is a security bug.
+
+workflow records each write the command line, `--web` and `workflow mcp` make
+in `audit.db`; the terminal interface's are yours, and not recorded. A program that runs as you can edit or remove that
+file as you can, so it is a record of what was asked, not a proof of what was
+not.
 
 A way for another user to reach a credential is in scope. A program that runs
 as you reaching one by these means is not a vulnerability, though a way

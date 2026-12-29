@@ -30,6 +30,7 @@ type commentSeams struct {
 	// it is stored as.
 	Markup  func(issueKey jira.Key) loop.CommentMarkup
 	Confirm func(question string) (bool, error)
+	Record  cmdkit.Recorder
 }
 
 // NewCommentCmd builds `workflow comment <issue>`.
@@ -78,6 +79,7 @@ func runCommentCommand(cmd *cobra.Command, prompt cmdkit.Prompt, issueKey string
 		Comment: conn.Deps.Jira.Comment,
 		Markup:  func(issueKey jira.Key) loop.CommentMarkup { return loop.CommentMarkupOf(conn.Config.Jira, issueKey) },
 		Confirm: func(question string) (bool, error) { return cmdkit.Confirm(prompt, question) },
+		Record:  conn.Recorder(cmdkit.NotesOf(cmd)),
 	}
 
 	return runComment(cmd.Context(), cmdkit.OutputOf(cmd), seams, jira.Key(issueKey), text, opts)
@@ -127,5 +129,6 @@ func runComment(
 
 			return "Commented on " + key + ".", nil
 		},
-	}.run(ctx, out, opts, seams.Confirm)
+		made: tier.AddComment, issue: issueKey,
+	}.run(ctx, out, opts, issueAsking{confirm: seams.Confirm, record: seams.Record})
 }

@@ -139,7 +139,7 @@ func runSummaryCommand(cmd *cobra.Command, prompt cmdkit.Prompt, opts summaryOpt
 	}
 
 	if cfg.Messaging.Mode() != config.MessagingNone {
-		seams.Post = deps.Messaging.Post
+		seams.Post = conn.Recorder(cmdkit.NotesOf(cmd)).Posting(tier.PostActivity, deps.Messaging.Post)
 	}
 
 	return runSummary(cmd.Context(), cmdkit.OutputOf(cmd), seams, opts)

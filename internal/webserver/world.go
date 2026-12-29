@@ -4,6 +4,7 @@
 package webserver
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -15,6 +16,8 @@ import (
 	"github.com/jacob-delgado/workflow/internal/api"
 	"github.com/jacob-delgado/workflow/internal/config"
 	"github.com/jacob-delgado/workflow/internal/lifetime"
+	"github.com/jacob-delgado/workflow/internal/seams"
+	"github.com/jacob-delgado/workflow/internal/tier"
 	"github.com/jacob-delgado/workflow/internal/webserver/edge"
 	"github.com/jacob-delgado/workflow/internal/webserver/problem"
 	"github.com/jacob-delgado/workflow/internal/webserver/runs"
@@ -120,27 +123,32 @@ func (w *worlds) serve(writer http.ResponseWriter, request *http.Request, operat
 	}
 
 	srv, handler := w.served()
-	writer = landingOn(writer, request, &w.landed)
-
-	if !edge.IsSafeMethod(request.Method) && showsAnother(request, srv.deps.Repositories.Here.Dir) {
-		problem.Write(writer, api.ProblemCodeConflict, "the page shows another directory than the server works in; reload it")
+	if edge.IsSafeMethod(request.Method) {
+		handler.ServeHTTP(writer, request)
 
 		return
 	}
 
-	handler.ServeHTTP(writer, request)
-}
+	landing := &landingWriter{ResponseWriter: writer, land: w.landed.land, landed: false, status: 0}
+	defer func() { srv.audit(request, operation, landing.status) }()
 
-// landingOn is writer for request, which, for a write, lands it on landed as
-// the write's answer begins, waking the event streams and numbering the
-// answer: every operation, and any added later, wakes them with no handler of
-// its own saying so. A read's writer is writer itself.
-func landingOn(writer http.ResponseWriter, request *http.Request, landed *landings) http.ResponseWriter {
-	if edge.IsSafeMethod(request.Method) {
-		return writer
+	if showsAnother(request, srv.deps.Repositories.Here.Dir) {
+		problem.Write(landing, api.ProblemCodeConflict,
+			"the page shows another directory than the server works in; reload it")
+
+		return
 	}
 
-	return &landingWriter{ResponseWriter: writer, land: landed.land, landed: false}
+	handler.ServeHTTP(landing, request)
+}
+
+// refused records a write the boundary refused before it reached serve — an
+// agent session's past its tier, or one that did not match the contract —
+// in the audit of the directory worked in, as refused, so the attempts an
+// agent makes past its grant are recorded beside the writes it made.
+func (w *worlds) refused(request *http.Request, operation edge.Operation, status int) {
+	srv, _ := w.served()
+	srv.audit(request, operation, status)
 }
 
 // landings is the signal the event streams wait on for a write to land: a
@@ -194,27 +202,35 @@ func landedDuring(landed <-chan struct{}) bool {
 
 // landingWriter is a write's response writer that calls land once, as the
 // first byte of the answer, its status, is written: the write's effect is
-// done by then, and the page has not yet read that it is. The number land
-// answers goes out in the answer's WriteNumberHeader. It keeps the writer's
-// flushing, which a git run's stream needs.
+// done by then, and the page has not yet read that it is, so every operation,
+// and any added later, wakes the event streams with no handler of its own
+// saying so. The number land answers goes out in the answer's
+// WriteNumberHeader, and the status is kept, for the audit. It keeps the
+// writer's flushing, which a git run's stream needs.
 type landingWriter struct {
 	http.ResponseWriter
 
 	land   func() int
 	landed bool
+	status int
 }
 
 var _ http.Flusher = (*landingWriter)(nil)
 
-// WriteHeader lands the write, then writes the status.
+// WriteHeader lands the write, then writes the status, keeping the first.
 func (l *landingWriter) WriteHeader(status int) {
 	l.landOnce()
+
+	l.status = cmp.Or(l.status, status)
 	l.ResponseWriter.WriteHeader(status)
 }
 
-// Write lands the write, then writes body.
+// Write lands the write, then writes body, its status 200 when none was
+// written before it.
 func (l *landingWriter) Write(body []byte) (int, error) {
 	l.landOnce()
+
+	l.status = cmp.Or(l.status, http.StatusOK)
 
 	return l.ResponseWriter.Write(body) //nolint:wrapcheck // the write the handler made, as the writer answers it
 }
@@ -336,6 +352,48 @@ func showsAnother(request *http.Request, here string) bool {
 	shown, err := url.PathUnescape(escaped)
 
 	return err != nil || shown != here
+}
+
+// audit records the write request made, which the spec names operation, in
+// the audit, by how it was answered, status: done below 400, refused below
+// 500, and failed otherwise, or when nothing was answered. It is recorded as
+// its caller's, the owner's or an agent session's by the name its owner gave
+// it, and by the path it was asked at, which names what it was made to. One
+// the audit cannot keep is heard of as unexpected: the write was answered,
+// and only its record is missing.
+func (s *server) audit(request *http.Request, operation edge.Operation, status int) {
+	if s.deps.Store.RecordWrite == nil {
+		return
+	}
+
+	err := s.deps.Store.RecordWrite(request.Context(), seams.Written{
+		Surface: seams.OnWeb, Actor: actorOf(edge.CallerOf(request.Context())), Write: tier.Write(operation.ID),
+		Subject: request.URL.Path, Outcome: outcomeOf(status),
+	})
+	if err != nil {
+		s.unexpected(fmt.Errorf("recording a write in the audit: %w", err))
+	}
+}
+
+// actorOf is who caller is, as the audit names them.
+func actorOf(caller edge.Caller) string {
+	if agent, presented := caller.Agent(); presented {
+		return "agent session " + agent.Name
+	}
+
+	return "owner"
+}
+
+// outcomeOf is how a write answered status went.
+func outcomeOf(status int) seams.Outcome {
+	switch {
+	case status == 0 || status >= http.StatusInternalServerError:
+		return seams.WriteFailed
+	case status >= http.StatusBadRequest:
+		return seams.WriteRefused
+	default:
+		return seams.WriteDone
+	}
 }
 
 // switchTo wires dir as the first directory was wired, under ctx, and serves
