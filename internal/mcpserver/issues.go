@@ -10,6 +10,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/jacob-delgado/workflow/internal/api"
+	"github.com/jacob-delgado/workflow/internal/convention"
 	"github.com/jacob-delgado/workflow/internal/jira"
 	"github.com/jacob-delgado/workflow/internal/report"
 	"github.com/jacob-delgado/workflow/internal/tier"
@@ -108,7 +109,12 @@ func (t tools) issueRead(ctx context.Context, input issueKeyInput) (issueAnswer,
 		return issueAnswer{}, errNoTracker
 	}
 
-	detail, err := t.deps.Jira.Issue(ctx, jira.Key(input.Key))
+	key, err := issueKey(input.Key)
+	if err != nil {
+		return issueAnswer{}, err
+	}
+
+	detail, err := t.deps.Jira.Issue(ctx, key)
 	if err != nil {
 		return issueAnswer{}, err
 	}
@@ -128,7 +134,12 @@ func (t tools) issueStatusChanges(ctx context.Context, input issueKeyInput) (sta
 		return statusChangesAnswer{}, errNoTracker
 	}
 
-	moves, err := t.deps.Jira.Transitions(ctx, jira.Key(input.Key))
+	key, err := issueKey(input.Key)
+	if err != nil {
+		return statusChangesAnswer{}, err
+	}
+
+	moves, err := t.deps.Jira.Transitions(ctx, key)
 	if err != nil {
 		return statusChangesAnswer{}, err
 	}
@@ -139,6 +150,22 @@ func (t tools) issueStatusChanges(ctx context.Context, input issueKeyInput) (sta
 			"changes[].name", "changes[].to_status", "changes[].fields[].name", "changes[].fields[].options[].name",
 		},
 	}, nil
+}
+
+// errNoSuchKey is a key shaped like no issue's, refused before any tracker
+// is asked.
+var errNoSuchKey = fmt.Errorf("%w: the key is shaped like no issue's: give a Jira key, PROJ-7, "+
+	"or a forge issue's number, 42 or #42", errRefused)
+
+// issueKey is the key an agent gave, refused where it is shaped like no
+// issue's: a key becomes part of a tracker's address, where anything else,
+// "..", say, would name something other than one issue.
+func issueKey(given string) (jira.Key, error) {
+	if _, known := convention.RefOf(given); !known {
+		return "", errNoSuchKey
+	}
+
+	return jira.Key(given), nil
 }
 
 // browse is the issue's page, or "" where the tracker gives none.

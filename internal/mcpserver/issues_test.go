@@ -257,7 +257,7 @@ func TestMCPIssueStatusChangesListsWhatTheIssueOffers(t *testing.T) {
 	session := serve(t, readDeps(trackerSeams()))
 
 	// Act
-	result := call(t, session, "issue_status_changes", map[string]any{keyArg: string(issueKey)})
+	result := call(t, session, toolStatusChanges, map[string]any{keyArg: string(issueKey)})
 
 	// Assert
 	answer := structured[struct {
@@ -273,9 +273,9 @@ func TestMCPWithNoTrackerSaysSo(t *testing.T) {
 	t.Parallel()
 
 	cases := map[string]map[string]any{
-		"issue_list":           {},
-		toolIssueRead:          {keyArg: string(issueKey)},
-		"issue_status_changes": {keyArg: string(issueKey)},
+		"issue_list":      {},
+		toolIssueRead:     {keyArg: string(issueKey)},
+		toolStatusChanges: {keyArg: string(issueKey)},
 	}
 
 	for name, args := range cases {
@@ -300,9 +300,9 @@ func TestMCPATrackerThatFailsIsToldWithoutItsAddress(t *testing.T) {
 	t.Parallel()
 
 	cases := map[string]map[string]any{
-		"issue_list":           {},
-		toolIssueRead:          {keyArg: string(issueKey)},
-		"issue_status_changes": {keyArg: string(issueKey)},
+		"issue_list":      {},
+		toolIssueRead:     {keyArg: string(issueKey)},
+		toolStatusChanges: {keyArg: string(issueKey)},
 	}
 
 	for name, args := range cases {

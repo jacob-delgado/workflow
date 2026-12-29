@@ -45,7 +45,12 @@ func (t tools) issuePages(ctx context.Context, input issueKeyInput) (pagesAnswer
 		return pagesAnswer{}, errNoTracker
 	}
 
-	links, err := t.deps.Jira.LinkedPages(ctx, jira.Key(input.Key))
+	key, err := issueKey(input.Key)
+	if err != nil {
+		return pagesAnswer{}, err
+	}
+
+	links, err := t.deps.Jira.LinkedPages(ctx, key)
 	if err != nil {
 		return pagesAnswer{}, err
 	}
