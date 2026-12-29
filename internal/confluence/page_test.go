@@ -40,7 +40,7 @@ func TestPageTextIsTheStorageAsText(t *testing.T) {
 	page, err := clientOf(server).Page(t.Context(), "98305")
 
 	// Assert
-	if err != nil || page.Text != "# Deploy\n\nRun make deploy." || page.Cut || page.Title != "Deploy runbook" ||
+	if err != nil || page.Text != "# Deploy\n\nRun make deploy." || page.Cut || page.Title != runbook ||
 		page.Space != docsSpace || page.SpaceName != "Documentation" || page.Version != 7 ||
 		page.Kind != confluence.KindPage || page.WebPath != "/pages/viewpage.action?pageId=98305" {
 		t.Errorf("Page = %v, %+v; want the runbook, its text from its storage format", err, page)
@@ -138,7 +138,7 @@ func TestPageTitledRefusesNoneOrTwo(t *testing.T) {
 			server, _ := fakeConfluence(t, answering(t, http.StatusOK, tt.fixture))
 
 			// Act
-			_, err := clientOf(server).PageTitled(t.Context(), docsSpace, "Deploy runbook")
+			_, err := clientOf(server).PageTitled(t.Context(), docsSpace, runbook)
 
 			// Assert
 			if !errors.Is(err, tt.want) {
@@ -148,8 +148,12 @@ func TestPageTitledRefusesNoneOrTwo(t *testing.T) {
 	}
 }
 
-// docsSpace is the space the pages here are in.
-const docsSpace = "DOCS"
+// docsSpace is the space the pages here are in, and runbook the title of
+// the one most of them read.
+const (
+	docsSpace = "DOCS"
+	runbook   = "Deploy runbook"
+)
 
 // wiki is a client of the Confluence at base, which sends nothing.
 func wiki(base string) confluence.Client {

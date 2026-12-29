@@ -1,0 +1,5 @@
+{
+  "results": [],
+  "start": 0, "limit": 25, "size": 0,
+  "_links": {"next": "%zz", "base": "https://wiki.example.com/confluence", "context": "/confluence"}
+}

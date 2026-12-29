@@ -1,0 +1,7 @@
+{
+  "id": "98305", "type": "blogpost", "status": "current", "title": "Deploy runbook",
+  "space": {"id": 1, "key": "DOCS", "name": "Documentation", "type": "global"},
+  "version": {"when": "2026-11-02T10:15:30.000Z", "number": 7, "minorEdit": false},
+  "body": {"storage": {"value": "<h1>Deploy</h1><p>Run <code>make deploy</code>.</p>", "representation": "storage"}},
+  "_links": {"webui": "/pages/viewpage.action?pageId=98305", "tinyui": "/x/AYAB", "base": "https://other.example.net", "context": ""}
+}
