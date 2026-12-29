@@ -75,6 +75,7 @@ internal/report/      what every surface reports in the API's shapes, and a fail
 internal/store/       the on-disk SQLite store; never a secret
 internal/sqlitefile/  a SQLite file opened by its path through the pure-Go driver
 internal/jira/        Jira Data Center REST v2
+internal/confluence/  Confluence Data Center REST, read only: whom a token signs in as, a search by CQL, a page and its storage format as text
 internal/forge/       GitHub and GitLab: remotes, tokens, pull requests, templates, CI, issues
 internal/messaging/   posting to Slack, Teams, Discord or a plain webhook
 internal/messaging/directory/ the Slack directory people are tagged from, read once and held
