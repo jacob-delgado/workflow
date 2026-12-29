@@ -120,7 +120,7 @@ rest.
 | `page_read` | read | a Confluence page or blog post as plain text, by its id or its link on `confluence.base_url`'s host, as `workflow confluence page --json`; a link on any other host is refused, never read; offered only where `confluence.base_url` is set |
 | `jira_search` | read | a JQL query, one page of at most fifty issues at a time; offered only where Jira is the tracker |
 | `branch_read` | read | the checked-out branch and its commits |
-| `review_read` | read | the branch's pull request and, while it is open, its CI; whether it was announced is `unknown`, since `workflow mcp` never reads the store |
+| `review_read` | read | the branch's pull request and, while it is open, its CI; whether it was announced, `posted`, `unconfirmed` or `none`, from the store, or `unknown` where the store keeps nothing or could not be read |
 | `check_log` | read | the end of the log of a check the current pull request lists now |
 | `review_queue` | read | the pull requests waiting on your review, the longest-waiting first |
 | `summary` | read | what was done over a period, as `workflow summary --json`; it posts nothing, and from `local` up `summary_post` asks you to post it |

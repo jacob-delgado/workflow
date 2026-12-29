@@ -453,11 +453,7 @@ func (s *server) reviewAnnounced(ctx context.Context, read forgeRead) api.Review
 		return api.ReviewAnnouncedUnknown
 	}
 
-	return map[loop.Standing]api.ReviewAnnounced{
-		loop.StandingNone:        api.ReviewAnnouncedNone,
-		loop.StandingPosted:      api.ReviewAnnouncedPosted,
-		loop.StandingUnconfirmed: api.ReviewAnnouncedUnconfirmed,
-	}[loop.StandingOf(records, read.pull, read.found)]
+	return report.Announced(loop.StandingOf(records, read.pull, read.found))
 }
 
 // claimedBefore refuses to announce pull at a moment a claim, held as its
