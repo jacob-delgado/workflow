@@ -58,6 +58,12 @@ internal/cli/secret 98
 # someone else could have written.
 internal/config 94
 
+# internal/confluence carries the Confluence token to confluence.base_url
+# alone, and turns other people's markup into the text an agent reads: an
+# arm it misses sends the token elsewhere, follows a link Confluence gave,
+# or lets a page's markup stop the page or reach a terminal.
+internal/confluence 97
+
 # internal/credentials decides which source of a credential is read, and
 # lists every one a keychain leaves unread: an arm it misses reads a token
 # from a file the user was told is ignored, or warns of none.
