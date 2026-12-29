@@ -17,7 +17,14 @@
 # <base-ref>, and asks where each new one came from when it was published:
 # proxy.golang.org for Go modules and the Go toolchain, the npm registry,
 # nodejs.org, and the GitHub release for every other mise tool and the docs'
-# ttyd. A mise tool is read from its version string or an inline table's
+# ttyd. So it does for what else runs in every install or job: the Yarn
+# web/package.json's packageManager names, dated as npm's @yarnpkg/cli-dist;
+# each action a workflow pins by commit, dated by the GitHub release of the
+# tag its comment names, or that tag's commit, and failed outright where the
+# tag is not the commit pinned; and each mcr.microsoft.com image the
+# devcontainer or a workflow pins by digest, dated by its linux/amd64
+# configuration's created date. build/Dockerfile's golang base is not dated
+# here: its Go is held to mise.toml's, which is (scripts/check-go-version.sh). A mise tool is read from its version string or an inline table's
 # version key, under a [tools] header however it is spaced, quoted or
 # commented; one pinned in an inline table naming no version, in a
 # [tools.<name>] table, or by a tools key before any table, whose keys this
@@ -173,24 +180,38 @@ release_repository() {
   esac
 }
 
+# github_get prints GitHub's API answer for a path, asked with Actions' token
+# where there is one, or nothing.
+#   github_get <path>
+github_get() {
+  local -a auth=()
+  if [[ -n "${GITHUB_TOKEN:-}" ]]; then
+    auth=(-H "Authorization: Bearer ${GITHUB_TOKEN}")
+  fi
+  "${get[@]}" ${auth[@]+"${auth[@]}"} "${github_api}$1" 2>/dev/null || true
+}
+
+# tag_published prints when a repository's release of a tag was published.
+#   tag_published <owner/repo> <tag>
+tag_published() {
+  local release
+  release="$(github_get "/repos/$1/releases/tags/$2")"
+  jq -r '.published_at // empty' <<<"${release}" 2>/dev/null || true
+}
+
 # release_published prints when a tool's GitHub release was published, trying
 # the tag spellings releases use: v1.2.3, 1.2.3 and tool-1.2.3, and nothing
 # for a tool release_repository knows no repository of.
 #   release_published <tool> <version>
 release_published() {
   local repository tag published=""
-  local -a auth=()
   repository="$(release_repository "$1")"
   if [[ -z "${repository}" ]]; then
     return
   fi
-  if [[ -n "${GITHUB_TOKEN:-}" ]]; then
-    auth=(-H "Authorization: Bearer ${GITHUB_TOKEN}")
-  fi
   for tag in "v$2" "$2" "$1-$2"; do
     if [[ -z "${published}" ]]; then
-      published="$("${get[@]}" ${auth[@]+"${auth[@]}"} "${github_api}/repos/${repository}/releases/tags/${tag}" \
-        2>/dev/null | jq -r '.published_at // empty' 2>/dev/null || true)"
+      published="$(tag_published "${repository}" "${tag}")"
     fi
   done
   printf '%s' "${published}"
@@ -219,6 +240,8 @@ published() {
     go) go_published "$2" "$3" ;;
     npm) npm_published "$2" "$3" ;;
     mise) mise_published "$2" "$3" ;;
+    action) action_published "$2" "$3" ;;
+    image) image_published "$2" "$3" ;;
     *) ;;
   esac
 }
@@ -314,6 +337,30 @@ check_all() {
   done <<<"$2"
 }
 
+# shellcheck source=lib/dependency-dates.sh
+source "${here}/lib/dependency-dates.sh"
+
+# check_actions holds each "owner/repo commit tag" line to the commit its tag
+# names, and that tag to the age gate: a comment naming another tag than the
+# commit pinned would date, and show a reviewer, a release that is not what
+# runs.
+#   check_actions <lines>
+check_actions() {
+  local repository commit tag answer tagged
+  while read -r repository commit tag; do
+    if [[ -n "${repository}" ]]; then
+      answer="$(github_get "/repos/${repository}/commits/${tag}")"
+      tagged="$(jq -r '.sha // empty' <<<"${answer}" 2>/dev/null || true)"
+      if [[ "${tagged}" != "${commit}" ]]; then
+        echo "FAIL  ${repository}@${commit}: its comment names ${tag}, which is ${tagged:-no commit GitHub knows}, not the commit pinned" >&2
+        failed=1
+      else
+        check action "${repository}" "${tag}"
+      fi
+    fi
+  done <<<"$1"
+}
+
 # media_pins prints "tool version" once for each version the docs' checksums
 # file pins, which holds a line a machine: ttyd is pinned there, not in
 # mise.toml, and dated as a mise tool's GitHub release is.
@@ -407,6 +454,10 @@ check_all npm "$(added "$(at "${base}" web/yarn.lock | yarn_resolutions)" "$(at 
 check_all mise "$(added "$(at "${base}" mise.toml | mise_pins)" "$(at HEAD mise.toml | mise_pins)")"
 check_all mise "$(added "$(at "${base}" "${media_checksums}" | media_pins)" \
   "$(at HEAD "${media_checksums}" | media_pins)")"
+check_all npm "$(added "$(at "${base}" web/package.json | package_manager_pins)" \
+  "$(at HEAD web/package.json | package_manager_pins)")"
+check_actions "$(added "$(workflows_at "${base}" | action_pins)" "$(workflows_at HEAD | action_pins)")"
+check_all image "$(added "$(images_at "${base}" | image_pins)" "$(images_at HEAD | image_pins)")"
 warn_of_waivers
 warn_unlisted_preapprovals
 
