@@ -390,7 +390,8 @@ type ForgeAccess struct {
 // HTTP, the redirect-refusing client the caller built with
 // httpx.Client(Timeout), unless the forge's CLI carries them, when Timeout
 // bounds each run of it. A Timeout that is not positive leaves a run of the
-// CLI unbounded, as proc.CaptureWithin does.
+// CLI unbounded in time, as proc.CaptureBounded does; its answer is bounded
+// in size all the same.
 type Requests struct {
 	HTTP    httpx.Doer
 	Timeout time.Duration

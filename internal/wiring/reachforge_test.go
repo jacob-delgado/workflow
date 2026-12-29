@@ -17,6 +17,7 @@ import (
 
 	"github.com/jacob-delgado/workflow/internal/config"
 	"github.com/jacob-delgado/workflow/internal/forge"
+	"github.com/jacob-delgado/workflow/internal/proc"
 	"github.com/jacob-delgado/workflow/internal/wiring"
 )
 
@@ -209,5 +210,34 @@ func TestAForgeCLIRequestOutlivesTheContextItsConnectionWasMadeUnder(t *testing.
 
 	if response.StatusCode != http.StatusOK {
 		t.Errorf("Doer answered %d, want gh's 200", response.StatusCode)
+	}
+}
+
+func TestAForgeCLIGoneFromPATHAfterTheForgeWasReachedFailsItsRequest(t *testing.T) {
+	// Arrange
+	installForgeCLI(t, "gh", forgeReplies{})
+	cfg, _ := githubCLIWorkspace(t)
+
+	process := processEnvironment()
+
+	access, err := process.ReachForge(t.Context(), cfg.Forge, githubOwnerRepo(), githubAPI, overHTTP())
+	if err != nil {
+		t.Fatalf("ReachForge through gh: %v", err)
+	}
+
+	t.Setenv("PATH", t.TempDir())
+
+	request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, branchPulls, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Act
+	//nolint:bodyclose // no program runs, so there is no answer to close; the Assert requires it nil.
+	response, err := access.Doer(request)
+
+	// Assert
+	if response != nil || !errors.Is(err, proc.ErrNotFound) {
+		t.Errorf("Doer = %v, %v; want no answer and %v", response, err, proc.ErrNotFound)
 	}
 }

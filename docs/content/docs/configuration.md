@@ -821,6 +821,12 @@ neither a token nor the tool, the forge has no token, exit status 3 on the
 command line; a tool that is not signed in, or never answers, is a forge that
 could not be reached, exit status 5.
 
+The tool hands its answer back whole, so workflow holds it to the most it
+reads of an answer over HTTP, 16 MiB of body: a tool that writes past that is
+stopped as it writes and the answer refused as too large. A failed job's log
+longer than that cannot be read through the tool; keep a token for the
+forge's host, and workflow reads the log's end over HTTP, however long it is.
+
 So if you already use `gh auth login` or `glab auth login`, there is nothing
 to configure and no second copy of a credential to keep safe.
 `workflow doctor --online` reports which token it used, or that it went
