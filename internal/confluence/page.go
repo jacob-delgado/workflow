@@ -120,9 +120,12 @@ func (c Client) Address(webPath string) (string, error) {
 		return "", err
 	}
 
+	// A path naming a host, a login among it, or one a browser would read
+	// as another host's, is refused; one that only begins with two slashes
+	// once unescaped stays under the configured host, which builds it.
 	path, err := url.Parse(webPath)
-	if err != nil || path.Scheme != "" || path.Host != "" || path.User != nil || !strings.HasPrefix(path.Path, "/") ||
-		strings.HasPrefix(path.Path, "//") || strings.Contains(webPath, `\`) {
+	if err != nil || path.Scheme != "" || path.Host != "" || !strings.HasPrefix(path.Path, "/") ||
+		strings.Contains(webPath, `\`) {
 		return "", ErrNotAWebPath
 	}
 

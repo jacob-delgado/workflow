@@ -19,40 +19,6 @@ const (
 // data: URL can run to megabytes.
 const shownLink = 500
 
-// macroKind is how the walker writes a macro.
-type macroKind int
-
-const (
-	// macroUnknown is a macro workflow does not know: a marker naming it,
-	// above its body where it has one.
-	macroUnknown macroKind = iota
-	// macroVerbatim is code or noformat: its plain body in a fence.
-	macroVerbatim
-	// macroPanel is info, note, tip, warning, panel or expand: its body under
-	// a marker naming it, with its title.
-	macroPanel
-	// macroLayout is section or column: its body alone.
-	macroLayout
-	// macroStatus is a status lozenge: its title.
-	macroStatus
-)
-
-// kindOfMacro is how a macro named is written.
-func kindOfMacro(name string) macroKind {
-	switch name {
-	case "code", "noformat":
-		return macroVerbatim
-	case "info", "note", "tip", "warning", "panel", "expand":
-		return macroPanel
-	case "section", "column":
-		return macroLayout
-	case "status":
-		return macroStatus
-	default:
-		return macroUnknown
-	}
-}
-
 // elements are the handlers of every element the walker knows, by name.
 func elements() map[string]element {
 	known := map[string]element{
@@ -170,21 +136,16 @@ func (w *walker) item(bullet func(ordered bool, count int) string) {
 	owner := w.nearest(func(open frame) bool {
 		return open.name == "ul" || open.name == "ol" || open.name == "ac:task-list"
 	})
-	ordered, count := false, 1
-
-	if owner != nil {
-		owner.count++
-		ordered, count = owner.done, owner.count
-	}
+	owner.count++
 
 	if w.cells > 0 {
 		w.block(gapLine)
-		w.out.write(bullet(ordered, count), w.prefix())
+		w.out.write(bullet(owner.done, owner.count), w.prefix())
 
 		return
 	}
 
-	w.out.startWith(w.itemPrefix(bullet(ordered, count)), gapLine)
+	w.out.startWith(w.itemPrefix(bullet(owner.done, owner.count)), gapLine)
 }
 
 // closeItem ends an item's, or a row's, last line.
@@ -201,8 +162,7 @@ func taskStatus(_ *walker, _ xml.StartElement, opened *frame) {
 // taskBody opens a task's body under its bullet, checked where the task is
 // complete.
 func taskBody(w *walker, _ xml.StartElement, _ *frame) {
-	task := w.nearest(func(open frame) bool { return open.name == taskElement })
-	complete := task != nil && task.done
+	complete := w.nearest(func(open frame) bool { return open.name == taskElement }).done
 
 	w.item(func(bool, int) string {
 		if complete {
@@ -226,15 +186,12 @@ func row(w *walker, _ xml.StartElement, _ *frame) {
 // cell opens a row's cell, after the separator where it is not the first.
 func cell(w *walker, _ xml.StartElement, _ *frame) {
 	owner := w.nearest(func(open frame) bool { return open.name == "tr" })
-	if owner != nil {
-		if owner.count > 0 {
-			w.out.dropTrailing(cellBreak)
-			w.out.write(cellSeparator, w.prefix())
-		}
-
-		owner.count++
+	if owner.count > 0 {
+		w.out.dropTrailing(cellBreak)
+		w.out.write(cellSeparator, w.prefix())
 	}
 
+	owner.count++
 	w.cells++
 }
 
@@ -306,9 +263,7 @@ func (w *walker) besideItsText(closed frame, address string) {
 // linkBody opens the text a Confluence link is shown with, which goes
 // where the link's own text would have.
 func linkBody(w *walker, _ xml.StartElement, opened *frame) {
-	if owner := w.nearest(func(open frame) bool { return open.name == linkElement }); owner != nil {
-		opened.sink = owner.outer
-	}
+	opened.sink = w.nearest(func(open frame) bool { return open.name == linkElement }).outer
 }
 
 // linkTarget keeps, on the innermost link or image, what a resource
@@ -319,9 +274,6 @@ func linkTarget(w *walker, start xml.StartElement, opened *frame) {
 	opened.sink = sinkDrop
 
 	owner := w.nearest(func(open frame) bool { return open.name == linkElement || open.name == "ac:image" })
-	if owner == nil {
-		return
-	}
 
 	switch nameOf(start.Name) {
 	case "ri:attachment":

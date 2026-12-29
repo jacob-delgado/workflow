@@ -122,8 +122,8 @@ func xmlCharacter(character rune) rune {
 }
 
 // allowedReference is a numeric character reference as the decoder reads it
-// on: one naming a character xmlCharacter would replace, or none at all, made
-// U+FFFD's.
+// on, written in hex with a lowercase x: one naming a character xmlCharacter
+// would replace, or none at all, made U+FFFD's.
 func allowedReference(reference string) string {
 	digits := strings.TrimSuffix(strings.TrimPrefix(reference, "&#"), ";")
 	base := 10
@@ -137,5 +137,6 @@ func allowedReference(reference string) string {
 		return "&#xFFFD;"
 	}
 
-	return reference
+	// The decoder reads a hex reference by its lowercase x alone.
+	return "&#x" + strconv.FormatUint(code, 16) + ";"
 }

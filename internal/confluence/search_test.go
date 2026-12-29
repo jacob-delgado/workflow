@@ -80,7 +80,7 @@ func TestSearchGivesEachHitAsConfluenceDescribesIt(t *testing.T) {
 
 	// Assert
 	want := confluence.Hit{
-		ID: "98305", Kind: confluence.KindPage, Title: "Deploy runbook", Space: docsSpace, SpaceName: "Documentation",
+		ID: "98305", Kind: confluence.KindPage, Title: runbook, Space: docsSpace, SpaceName: "Documentation",
 		WebPath: "/display/DOCS/Deploy+runbook", Version: 7,
 		When: time.Date(2026, time.November, 2, 10, 15, 30, 0, time.UTC),
 	}

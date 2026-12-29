@@ -71,12 +71,39 @@ type walker struct {
 	quotes   int
 	cells    int
 	elements map[string]element
+	voids    map[string]bool
+	styles   map[string]macroStyle
+	sinks    map[sink]func(w *walker, top *frame, text string)
 	out      *textOut
 }
 
 // newWalker is a walker writing text up to limit runes.
 func newWalker(limit int) *walker {
-	return &walker{elements: elements(), out: newTextOut(limit)}
+	return &walker{
+		elements: elements(), voids: voids(), styles: macroStyles(), sinks: sinks(), out: newTextOut(limit),
+	}
+}
+
+// sinks are what each sink does with the text an element holds.
+func sinks() map[sink]func(w *walker, top *frame, text string) {
+	return map[sink]func(w *walker, top *frame, text string){
+		sinkText:      func(w *walker, _ *frame, text string) { w.write(text) },
+		sinkDrop:      func(*walker, *frame, string) {},
+		sinkParameter: func(w *walker, top *frame, text string) { w.keepParameter(top.parameter, text) },
+		sinkVerbatim:  func(w *walker, _ *frame, text string) { w.keepVerbatim(text) },
+		sinkStatus:    func(w *walker, _ *frame, text string) { w.keepStatus(text) },
+	}
+}
+
+// voids are the elements HTML closes as they open, which a page may leave
+// unclosed.
+func voids() map[string]bool {
+	voids := map[string]bool{}
+	for _, name := range []string{"br", "hr", "img", "col", "wbr", "input", "meta", "link", "area", "source"} {
+		voids[name] = true
+	}
+
+	return voids
 }
 
 // take reads one token of the markup.
@@ -102,7 +129,7 @@ func (w *walker) open(start xml.StartElement) {
 	handler.open(w, start, &opened)
 	w.stack = append(w.stack, opened)
 
-	if void(name) {
+	if w.voids[name] {
 		w.close(name)
 	}
 }
@@ -154,18 +181,7 @@ func (w *walker) text(text string) {
 	}
 
 	top := &w.stack[len(w.stack)-1]
-
-	switch top.sink {
-	case sinkText:
-		w.write(text)
-	case sinkParameter:
-		w.keepParameter(top.parameter, text)
-	case sinkVerbatim:
-		w.keepVerbatim(text)
-	case sinkStatus:
-		w.keepStatus(text)
-	case sinkDrop:
-	}
+	w.sinks[top.sink](w, top, text)
 }
 
 // write adds text to the page, its white space collapsed, a pipe in a cell
@@ -186,35 +202,35 @@ func (w *walker) write(text string) {
 // keepParameter adds text to the value of the parameter named of the
 // innermost macro.
 func (w *walker) keepParameter(name, text string) {
-	if found := w.nearest(func(open frame) bool { return open.macro != nil }); found != nil {
-		found.macro.parameters[name] += text
-	}
+	w.nearest(func(open frame) bool { return open.macro != nil }).macro.parameters[name] += text
 }
 
 // keepVerbatim adds text, as written, to the innermost element keeping
 // text verbatim.
 func (w *walker) keepVerbatim(text string) {
-	if found := w.nearest(func(open frame) bool { return open.verbatim != nil }); found != nil {
-		found.verbatim.WriteString(text)
-	}
+	w.nearest(func(open frame) bool { return open.verbatim != nil }).verbatim.WriteString(text)
 }
 
-// keepStatus marks the innermost task complete where text says it is.
+// keepStatus marks the innermost task complete, or not, as text says.
 func (w *walker) keepStatus(text string) {
-	if found := w.nearest(func(open frame) bool { return open.name == taskElement }); found != nil {
-		found.done = found.done || strings.TrimSpace(text) == "complete"
-	}
+	w.nearest(func(open frame) bool { return open.name == taskElement }).done = strings.TrimSpace(text) == "complete"
 }
 
-// nearest is the innermost open frame matching, or none.
+// nearest is the innermost open frame matching, or, where none does, a
+// frame of no element, which nothing writes from: what a handler keeps
+// there goes nowhere, so an element out of its place, as a cell outside a
+// row, reads as text.
 func (w *walker) nearest(matching func(frame) bool) *frame {
-	for index := len(w.stack) - 1; index >= 0; index-- {
-		if matching(w.stack[index]) {
+	for index, open := range slices.Backward(w.stack) {
+		if matching(open) {
 			return &w.stack[index]
 		}
 	}
 
-	return nil
+	return &frame{
+		sink: sinkDrop, outer: sinkDrop, macro: &macro{parameters: map[string]string{}, shown: true},
+		verbatim: &strings.Builder{},
+	}
 }
 
 // prefix is what a line opens with where it continues no list item: a
@@ -265,17 +281,6 @@ func attribute(start xml.StartElement, local string) string {
 	}
 
 	return ""
-}
-
-// void reports an element HTML closes as it opens, which a page may leave
-// unclosed.
-func void(name string) bool {
-	switch name {
-	case "br", "hr", "img", "col", "wbr", "input", "meta", "link", "area", "source":
-		return true
-	default:
-		return false
-	}
 }
 
 // passThrough opens an element whose text is the page's, its sink its

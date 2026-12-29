@@ -26,6 +26,10 @@ const token = "confluence-test-token-not-real"
 // under /confluence does.
 const contextPath = "/confluence"
 
+// wikiBase is a configured Confluence no request reaches, served under a
+// context path.
+const wikiBase = "https://wiki.example.com/confluence"
+
 // The fixtures of an answer a page is not found by, and of one refusing a
 // request.
 const (

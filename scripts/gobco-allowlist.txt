@@ -175,3 +175,10 @@ internal/cli/prompt.go heldAs any 1 err != nil
 internal/mcpserver/tools.go clientOf any 1 request == nil
 internal/mcpserver/tools.go clientOf any 1 request.Session == nil
 internal/mcpserver/tools.go clientOf any 1 params == nil
+
+# A Confluence request's URL is built from confluence.base_url once
+# CheckConfluenceURL has parsed it, a fixed path and url.Values' own
+# encoding, so the request is always built: the arm stays so a failure is
+# reported rather than read past.
+internal/confluence/confluence.go Client.newRequest any 2 err != nil
+
