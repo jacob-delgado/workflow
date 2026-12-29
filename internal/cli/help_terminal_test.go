@@ -38,7 +38,7 @@ func TestHelpIsColoredOnATerminal(t *testing.T) {
 
 	// Act
 	err := cli.Execute([]string{doctorCommand, "--help"}, terminal, io.Discard, clitest.UnusedPrompt(t),
-		clitest.EnvironmentFor(t, clitest.Place{Dir: t.TempDir(), Home: t.TempDir()}))
+		clitest.EnvironmentFor(t, clitest.Place{Dir: t.TempDir(), Home: clitest.Home(t)}))
 
 	// Assert
 	_ = terminal.Close()

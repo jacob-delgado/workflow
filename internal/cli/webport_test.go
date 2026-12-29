@@ -36,7 +36,7 @@ type rootServing struct {
 func serveRoot(t *testing.T, base string, args ...string) rootServing {
 	t.Helper()
 
-	env := clitest.EnvironmentFor(t, clitest.Place{Dir: t.TempDir(), Home: t.TempDir()})
+	env := clitest.EnvironmentFor(t, clitest.Place{Dir: t.TempDir(), Home: clitest.Home(t)})
 
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()

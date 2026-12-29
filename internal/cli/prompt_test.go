@@ -123,7 +123,7 @@ func TestSlackLoginOverAPipeSaysToRunItAtATerminal(t *testing.T) {
 
 	// Arrange
 	dir := t.TempDir()
-	path := clitest.WriteFile(t, dir, slackUserTokenFile)
+	path := clitest.WriteFile(t, clitest.Home(t), slackUserTokenFile)
 
 	// Act
 	_, err := clitest.RunGuided(t, dir, pipedPrompt(t, clitest.SlackClientID+"\n"), "slack", "login")

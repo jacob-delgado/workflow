@@ -70,9 +70,9 @@ func unparsable(t *testing.T) clitest.Place {
 	t.Helper()
 
 	repo := clitest.RepoWithRemote(t, "https://github.com/owner/repo.git")
-	clitest.WriteFile(t, repo, `{"messaging":`)
+	clitest.WriteFile(t, clitest.Home(t), `{"messaging":`)
 
-	return clitest.Place{Dir: repo, Home: t.TempDir()}
+	return clitest.Place{Dir: repo, Home: clitest.Home(t)}
 }
 
 func TestApprovalsAndApproveRefuseAFileThatDoesNotParse(t *testing.T) {
@@ -161,7 +161,7 @@ func TestApproveOfAPostWithNoMessagingSetUpLeavesItWaiting(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	place := clitest.Place{Dir: clitest.RepoWithRemote(t, "https://github.com/owner/repo.git"), Home: t.TempDir()}
+	place := clitest.Place{Dir: clitest.RepoWithRemote(t, "https://github.com/owner/repo.git"), Home: clitest.Home(t)}
 	parked := parkedUnder(t, place.Home, ownerRepo, summaryPost())
 
 	var asked []string

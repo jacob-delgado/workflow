@@ -36,17 +36,17 @@ func webhookJira(path string) string {
 		"Confluence:    (not set) (none)\n" +
 		"Slack:         the channel its webhook is bound to (incoming webhook)\n" +
 		keptInFiles +
-		seenBy(path, config.KeyJiraToken, config.KeyWebhookURL)
+		seenBy(config.KeyJiraToken, config.KeyWebhookURL)
 }
 
-// seenBy is the report's Seen by row where the file at path holds each
+// seenBy is the report's Seen by row where the home file holds each
 // credential keys names, and nothing else watches.
-func seenBy(path string, keys ...string) string {
+func seenBy(keys ...string) string {
 	var rows strings.Builder
 
 	label := "Seen by:      "
 	for _, key := range keys {
-		rows.WriteString(label + " " + key + " in " + path +
+		rows.WriteString(label + " " + key + " in ~/" + config.FileName +
 			" can be read by every program you run as yourself, an agent among them.\n" +
 			"                 workflow keeps credentials in a keychain where it finds one; with none here, run a " +
 			"program you do not trust as another user, or in a container.\n")
@@ -92,7 +92,7 @@ func TestDoctorReportsACompleteConfigurationWordForWord(t *testing.T) {
 
 	// Arrange
 	dir := t.TempDir()
-	path := clitest.WriteFile(t, dir, completeConfig)
+	path := clitest.WriteFile(t, clitest.Home(t), completeConfig)
 
 	// Act
 	got, want := reportIn(t, dir, webhookJira(path)+"\nEverything required is set.\n\n"+notChecked)
@@ -108,7 +108,7 @@ func TestDoctorReportsWhatIsMissingAndWrongWordForWord(t *testing.T) {
 
 	// Arrange
 	dir := t.TempDir()
-	path := clitest.WriteFile(t, dir, `{"jira": {"base_url": "https://jira.example.com", "token": "t"}, `+
+	path := clitest.WriteFile(t, clitest.Home(t), `{"jira": {"base_url": "https://jira.example.com", "token": "t"}, `+
 		`"ui": {"keys": {"commit": "a"}}}`)
 
 	// Act
@@ -118,7 +118,7 @@ func TestDoctorReportsWhatIsMissingAndWrongWordForWord(t *testing.T) {
 		"Confluence:    (not set) (none)\n"+
 		"Slack:         (not set) (none)\n"+
 		keptInFiles+
-		seenBy(path, config.KeyJiraToken)+"\n"+
+		seenBy(config.KeyJiraToken)+"\n"+
 		"Missing:\n"+
 		"  - messaging.client_id (workflow slack login) or messaging.webhook_url\n\n"+
 		"Problems:\n"+
@@ -139,7 +139,7 @@ func TestDoctorReportsAFileOthersCanReachWordForWord(t *testing.T) {
 
 	// Arrange
 	dir := t.TempDir()
-	path := clitest.WriteFile(t, dir, completeConfig)
+	path := clitest.WriteFile(t, clitest.Home(t), completeConfig)
 
 	err := os.Chmod(path, 0o644)
 	if err != nil {
@@ -179,7 +179,7 @@ func TestDoctorOnlineReportsTheCredentialsItCheckedWordForWord(t *testing.T) {
 
 	// Arrange
 	dir := t.TempDir()
-	clitest.WriteConfigFor(t, dir, clitest.WorkingJira(t))
+	clitest.WriteConfigFor(t, clitest.Home(t), clitest.WorkingJira(t))
 
 	// Act
 	printed, _ := clitest.RunStreams(t, dir, clitest.UnusedPrompt(t), "doctor", "--online")

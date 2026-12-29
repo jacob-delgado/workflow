@@ -145,7 +145,7 @@ func huesDrawn(model tui.Model) []string {
 func runRoot(t *testing.T, dir string, args ...string) *rootRun {
 	t.Helper()
 
-	return runRootAt(t, clitest.Place{Dir: dir, Home: t.TempDir()}, args...)
+	return runRootAt(t, clitest.Place{Dir: dir, Home: clitest.Home(t)}, args...)
 }
 
 // runRootAt is runRoot in the home directory the test chose.
@@ -276,8 +276,8 @@ func TestADryRunInterfaceLeavesNoStoreOnDisk(t *testing.T) {
 	// store it is handed. Nothing on disk shows only that none was made; that a
 	// dry run drops the store is TestADryRunInterfaceOpensWithoutTheKeptIssueList.
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, `{"jira": {"base_url": "https://jira.example.net"}}`)
-	where := clitest.Place{Dir: dir, Home: t.TempDir()}
+	clitest.WriteFile(t, clitest.Home(t), `{"jira": {"base_url": "https://jira.example.net"}}`)
+	where := clitest.Place{Dir: dir, Home: clitest.Home(t)}
 
 	// Act
 	ran := runRootAt(t, where, "--dry-run")
@@ -299,8 +299,8 @@ func TestTheInterfaceOpensTheStoreToSeedItsIssueList(t *testing.T) {
 
 	// Arrange
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, `{"jira": {"base_url": "https://jira.example.net"}}`)
-	where := clitest.Place{Dir: dir, Home: t.TempDir()}
+	clitest.WriteFile(t, clitest.Home(t), `{"jira": {"base_url": "https://jira.example.net"}}`)
+	where := clitest.Place{Dir: dir, Home: clitest.Home(t)}
 
 	// Act
 	ran := runRootAt(t, where)
@@ -334,7 +334,7 @@ func TestColorTurnedOffOpensTheInterfaceWithoutHues(t *testing.T) {
 			// A feature branch one commit ahead of main, so the loop's Branch
 			// and Commits stages are done, which the track draws in git's hue.
 			dir := clitest.PRRepo(t, "feat/colors")
-			clitest.WriteFile(t, dir, tt.configuration)
+			clitest.WriteFile(t, clitest.Home(t), tt.configuration)
 			clitest.SetVariable(t, "NO_COLOR", tt.noColor)
 
 			// Act
@@ -360,7 +360,7 @@ func TestColorLeftOnOpensTheInterfaceWithItsHues(t *testing.T) {
 
 	// Arrange
 	dir := clitest.PRRepo(t, "feat/colors")
-	clitest.WriteFile(t, dir, `{}`)
+	clitest.WriteFile(t, clitest.Home(t), `{}`)
 	clitest.SetVariable(t, "NO_COLOR", "")
 
 	// Act
@@ -384,7 +384,7 @@ func TestAConflictingKeymapStopsTheInterfaceBeforeItOpens(t *testing.T) {
 	// commit and stage-all both live on the Commits pane, so binding commit to
 	// stage-all's key is a conflict.
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, `{"ui": {"keys": {"commit": "a"}}}`)
+	clitest.WriteFile(t, clitest.Home(t), `{"ui": {"keys": {"commit": "a"}}}`)
 
 	// Act
 	ran := runRoot(t, dir)
@@ -417,7 +417,7 @@ func TestARefusedKeymapExitsAsAConfigurationProblem(t *testing.T) {
 
 			// Arrange
 			dir := t.TempDir()
-			clitest.WriteFile(t, dir, `{"ui": {"keys": `+keymap+`}}`)
+			clitest.WriteFile(t, clitest.Home(t), `{"ui": {"keys": `+keymap+`}}`)
 
 			// Act
 			ran := runRoot(t, dir)
@@ -435,7 +435,7 @@ func TestTheWebFlagServesTheLoadedConfigurationInsteadOfTheInterface(t *testing.
 
 	// Arrange
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, `{"jira": {"base_url": "https://jira.example.net"}}`)
+	clitest.WriteFile(t, clitest.Home(t), `{"jira": {"base_url": "https://jira.example.net"}}`)
 
 	// Act
 	ran := runRoot(t, dir, "--web")
@@ -478,10 +478,10 @@ func TestTheWebFlagTellsTheServerTheTaskwarriorSettingsItStartedWith(t *testing.
 
 	// Arrange
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, `{"taskwarrior": {"program": "/opt/homebrew/bin/task", "disabled": true}}`)
+	clitest.WriteFile(t, clitest.Home(t), `{"taskwarrior": {"program": "/opt/homebrew/bin/task", "disabled": true}}`)
 
 	// Act
-	ran := runRootAt(t, clitest.Place{Dir: dir, Home: dir}, "--web")
+	ran := runRootAt(t, clitest.Place{Dir: dir, Home: clitest.Home(t)}, "--web")
 
 	// Assert
 	want := config.Taskwarrior{Program: "/opt/homebrew/bin/task", Disabled: true}
@@ -496,7 +496,7 @@ func TestTheWebFlagSaysWhyTheConfigurationDidNotLoadAndServesAnyway(t *testing.T
 
 	// Arrange
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, `{"jira": `)
+	clitest.WriteFile(t, clitest.Home(t), `{"jira": `)
 
 	// Act
 	ran := runRoot(t, dir, "--web")
@@ -601,7 +601,8 @@ func TestTheInterfaceAndTheWebServerStartWithTheTokenCommandsRun(t *testing.T) {
 
 			clitest.WriteExecutable(t, command, "#!/bin/sh\nprintf 'x\\n' >> '"+record+"'\nprintf 'a-token\\n'\n", 0o700)
 
-			clitest.WriteFile(t, dir, `{"jira": {"base_url": "https://jira.example.net", "token_command": "`+command+`"}}`)
+			clitest.WriteFile(t, clitest.Home(t),
+				`{"jira": {"base_url": "https://jira.example.net", "token_command": "`+command+`"}}`)
 
 			runsAtStart := -1
 			countRuns := func() {
@@ -610,7 +611,7 @@ func TestTheInterfaceAndTheWebServerStartWithTheTokenCommandsRun(t *testing.T) {
 			}
 
 			// Act
-			_, _, err := executeRoot(t, clitest.Place{Dir: dir, Home: dir},
+			_, _, err := executeRoot(t, clitest.Place{Dir: dir, Home: clitest.Home(t)},
 				func(context.Context, tui.Model, io.Reader, io.Writer) (tui.Next, error) {
 					countRuns()
 

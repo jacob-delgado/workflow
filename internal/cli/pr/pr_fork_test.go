@@ -39,7 +39,7 @@ func TestPROpensOnTheBaseFromAForksPushRemote(t *testing.T) {
 	sent := filepath.Join(t.TempDir(), "sent")
 	clitest.FakeGh(t, clitest.GhResponses{SentLog: sent})
 	repo, bare := forkRepo(t, "fix/PROJ-2-thing")
-	clitest.WriteFile(t, repo, `{"forge":{"cli":true,"kind":"github","host":"github.com"}}`)
+	clitest.WriteFile(t, clitest.Home(t), `{"forge":{"cli":true,"kind":"github","host":"github.com"}}`)
 
 	// Act
 	output, err := clitest.Run(t, repo, "pr", "--yes")

@@ -136,7 +136,7 @@ func TestStatusAcrossRefusesADirectoryWhoseConfigurationCannotBeRead(t *testing.
 
 	// Arrange
 	repo := clitest.FeatureRepo(t)
-	clitest.WriteFile(t, repo, "{not json")
+	clitest.WriteFile(t, clitest.Home(t), "{not json")
 
 	// Act
 	output, err := clitest.Run(t, t.TempDir(), "status", repo)

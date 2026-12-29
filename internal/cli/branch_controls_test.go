@@ -18,7 +18,7 @@ func TestBranchRefusesATemplateHoldingATerminalControlWithoutPrintingIt(t *testi
 	// Arrange
 	server := clitest.JiraServer(t, http.StatusOK, clitest.IssueFixture("PROJ-7", "Bug", "login"), new(atomic.Bool))
 	repo := repoForBranch(t, server.URL)
-	clitest.WriteFile(t, repo, `{"jira": {"base_url": "`+server.URL+`", "token": "jira-token-for-tests"}, `+
+	clitest.WriteFile(t, clitest.Home(t), `{"jira": {"base_url": "`+server.URL+`", "token": "jira-token-for-tests"}, `+
 		`"branch": {"template": "\u001b]0;title\u0007{key}"}, `+clitest.SlackWebhook+`}`)
 
 	// Act

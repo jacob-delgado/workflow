@@ -33,7 +33,7 @@ func TestAnnounceNamesTheChecksThatFailedAsItWasPosted(t *testing.T) {
 		Pulls: clitest.OpenPull("Add login"), StatusSequence: []string{clitest.PassingStatus(), clitest.FailingStatus()},
 	})
 	repo := clitest.GithubRepo(t, armedBranch)
-	clitest.WriteFile(t, repo, announcingConfig(webhook(t, &posts)))
+	clitest.WriteFile(t, clitest.Home(t), announcingConfig(webhook(t, &posts)))
 
 	// Act
 	_, err := clitest.RunStreams(t, repo, clitest.UnusedPrompt(t), "announce", "--yes")
@@ -59,7 +59,7 @@ func TestAnnounceSaysCIItCouldNotReadAsItWasPosted(t *testing.T) {
 		Pulls: clitest.OpenPull("Add login"), StatusSequence: []string{clitest.PassingStatus(), "{"},
 	})
 	repo := clitest.GithubRepo(t, armedBranch)
-	clitest.WriteFile(t, repo, announcingConfig(webhook(t, &posts)))
+	clitest.WriteFile(t, clitest.Home(t), announcingConfig(webhook(t, &posts)))
 
 	// Act
 	_, err := clitest.RunStreams(t, repo, clitest.UnusedPrompt(t), "announce", "--yes")
@@ -83,7 +83,7 @@ func TestAnnounceAskedAgainPostsAgain(t *testing.T) {
 
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: clitest.OpenPull("Add login"), Status: clitest.PassingStatus()})
 	repo := clitest.GithubRepo(t, armedBranch)
-	clitest.WriteFile(t, repo, announcingConfig(webhook(t, &posts)))
+	clitest.WriteFile(t, clitest.Home(t), announcingConfig(webhook(t, &posts)))
 	home := clitest.AnnouncedEarlier(t, messaging.MomentReady)
 
 	// Act
@@ -125,7 +125,7 @@ func TestAnnounceWhenGreenGivesUpOnAPostTheServiceRefused(t *testing.T) {
 
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: clitest.OpenPull("Add login"), Status: clitest.PassingStatus()})
 	repo := clitest.GithubRepo(t, armedBranch)
-	clitest.WriteFile(t, repo, waitingConfig(refusing(t, &posts)))
+	clitest.WriteFile(t, clitest.Home(t), waitingConfig(refusing(t, &posts)))
 
 	// Act
 	_, err := clitest.RunStreams(t, repo, clitest.UnusedPrompt(t), "announce", "--when-green", "--yes")
@@ -165,7 +165,7 @@ func TestAnnounceStillPostsOnceWhatWasAnnouncedCannotBeRead(t *testing.T) {
 
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: clitest.OpenPull("Add login"), Status: clitest.PassingStatus()})
 	repo := clitest.GithubRepo(t, armedBranch)
-	clitest.WriteFile(t, repo, announcingConfig(webhook(t, &posts)))
+	clitest.WriteFile(t, clitest.Home(t), announcingConfig(webhook(t, &posts)))
 	home := storeInTheWay(t)
 
 	storeDir, err := clitest.StoreDir(home)
@@ -230,8 +230,8 @@ func TestAnnounceWarnsOfAPostTheStoreCouldNotConfirm(t *testing.T) {
 
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: clitest.OpenPull("Add login"), Status: clitest.PassingStatus()})
 	repo := clitest.GithubRepo(t, armedBranch)
-	home := t.TempDir()
-	clitest.WriteFile(t, repo, announcingConfig(storeLostOnPost(t, home, &posts)))
+	home := clitest.Home(t)
+	clitest.WriteFile(t, clitest.Home(t), announcingConfig(storeLostOnPost(t, home, &posts)))
 
 	// Act
 	printed, err := clitest.RunStreamsAt(t, clitest.Place{Dir: repo, Home: home}, clitest.UnusedPrompt(t),

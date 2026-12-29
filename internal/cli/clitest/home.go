@@ -11,6 +11,34 @@ import (
 	"github.com/jacob-delgado/workflow/internal/config"
 )
 
+// Home is test t's home directory, which every run of t that names none of
+// its own is handed, and where the configuration file a run reads is
+// written: one per test, a subtest's apart from its parent's, made on first
+// use as a t.TempDir, and named in t's world for each later call to find.
+func Home(t *testing.T) string {
+	t.Helper()
+
+	named := filepath.Join(worldOf(t), "home")
+
+	kept, err := os.ReadFile(named) //nolint:gosec // a file of the test's own world
+	if err == nil {
+		return string(kept)
+	}
+
+	home := t.TempDir()
+
+	err = os.MkdirAll(filepath.Dir(named), worldDirMode)
+	if err == nil {
+		err = os.WriteFile(named, []byte(home), worldFileMode)
+	}
+
+	if err != nil {
+		t.Fatalf("naming the home directory: %v", err)
+	}
+
+	return home
+}
+
 // homeConfig is the configuration in the home directory the layering tests
 // start a repository's file over.
 const homeConfig = `{"jira": {"base_url": "https://jira.example.com", "token": "jira-token-home-1234"},` +
@@ -26,7 +54,7 @@ const markerMode os.FileMode = 0o700
 func HomeAndRepository(t *testing.T) Place {
 	t.Helper()
 
-	home := t.TempDir()
+	home := Home(t)
 	WriteFile(t, home, homeConfig)
 
 	repo := t.TempDir()

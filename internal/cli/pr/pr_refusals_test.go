@@ -19,7 +19,7 @@ func TestPRReportsAFailedOpen(t *testing.T) {
 	clitest.FakeGh(t, clitest.GhResponses{CreateError: true})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
 	clitest.PretendPushed(t, repo)
-	clitest.WriteFile(t, repo, `{"forge":{"cli":true,"kind":"github","host":"github.com"}}`)
+	clitest.WriteFile(t, clitest.Home(t), `{"forge":{"cli":true,"kind":"github","host":"github.com"}}`)
 
 	// Act
 	_, err := clitest.Run(t, repo, "pr", "--yes")
@@ -40,7 +40,7 @@ func TestPRReportsAFailedPush(t *testing.T) {
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
 	clitest.Git(t, repo, "remote", "add", "push-target", filepath.Join(t.TempDir(), "nonexistent.git"))
 	clitest.Git(t, repo, "config", "remote.pushDefault", "push-target")
-	clitest.WriteFile(t, repo, `{"forge":{"cli":true,"kind":"github","host":"github.com"}}`)
+	clitest.WriteFile(t, clitest.Home(t), `{"forge":{"cli":true,"kind":"github","host":"github.com"}}`)
 
 	// Act
 	_, err := clitest.Run(t, repo, "pr", "--yes")
@@ -60,7 +60,7 @@ func TestPRRefusesASecondPullRequest(t *testing.T) {
 	// The branch already has an open pull request, which the forge reports.
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: clitest.OpenPull("Add login")})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
-	clitest.WriteFile(t, repo, `{"forge":{"cli":true,"kind":"github","host":"github.com"}}`)
+	clitest.WriteFile(t, clitest.Home(t), `{"forge":{"cli":true,"kind":"github","host":"github.com"}}`)
 
 	// Act
 	_, err := clitest.Run(t, repo, "pr", "--yes")
@@ -80,7 +80,7 @@ func TestPRRefusesASecondPullRequestInItsOwnWords(t *testing.T) {
 	// The refusal is the command line's own sentence, not the shared layer's.
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: clitest.OpenPull("Add login")})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
-	clitest.WriteFile(t, repo, `{"forge":{"cli":true,"kind":"github","host":"github.com"}}`)
+	clitest.WriteFile(t, clitest.Home(t), `{"forge":{"cli":true,"kind":"github","host":"github.com"}}`)
 
 	// Act
 	_, err := clitest.Run(t, repo, "pr", "--yes")
@@ -97,7 +97,7 @@ func TestPullAlreadyOpenCarriesItsURL(t *testing.T) {
 	// Arrange
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: clitest.OpenPull("Add login")})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
-	clitest.WriteFile(t, repo, `{"forge":{"cli":true,"kind":"github","host":"github.com"}}`)
+	clitest.WriteFile(t, clitest.Home(t), `{"forge":{"cli":true,"kind":"github","host":"github.com"}}`)
 
 	// Act
 	_, err := clitest.Run(t, repo, "pr", "--yes")

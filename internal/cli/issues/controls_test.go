@@ -16,7 +16,8 @@ func TestAViewNameHoldingATerminalControlIsRefusedWithoutPrintingIt(t *testing.T
 	// Arrange
 	baseURL, _ := trackerJira(t, trackerAnswers{search: clitest.SearchFixture("PROJ-7")})
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, trackerConfig(baseURL, `,"views":[{"name":"\u001b]0;title\u0007Mine","jql":"x"}]`))
+	clitest.WriteFile(t, clitest.Home(t),
+		trackerConfig(baseURL, `,"views":[{"name":"\u001b]0;title\u0007Mine","jql":"x"}]`))
 
 	// Act
 	_, err := clitest.RunStreams(t, dir, clitest.UnusedPrompt(t), "issues", "--view", "nope")

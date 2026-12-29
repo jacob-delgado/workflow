@@ -28,7 +28,7 @@ func repoForBranch(t *testing.T, jiraURL string) string {
 	clitest.GitInit(t, repo)
 	clitest.Git(t, repo, "-c", "user.email=t@example.com", "-c", "user.name=Tester",
 		"commit", "--allow-empty", "-m", "init")
-	clitest.WriteConfigFor(t, repo, jiraURL)
+	clitest.WriteConfigFor(t, clitest.Home(t), jiraURL)
 
 	return repo
 }
@@ -225,7 +225,7 @@ func TestBranchCutsFromHeadWithoutAConventionalBase(t *testing.T) {
 	clitest.Git(t, repo, "-c", "user.email=t@example.com", "-c", "user.name=Tester",
 		"commit", "--allow-empty", "-m", "init")
 	clitest.Git(t, repo, "branch", "-M", "trunk")
-	clitest.WriteConfigFor(t, repo, server.URL)
+	clitest.WriteConfigFor(t, clitest.Home(t), server.URL)
 
 	// Act
 	output, err := clitest.Run(t, repo, "branch", "PROJ-7", "--dry-run")
@@ -294,7 +294,7 @@ func TestBranchReportsAnUnreadableRepository(t *testing.T) {
 	// the existing branches cannot be listed.
 	server := clitest.JiraServer(t, http.StatusOK, clitest.IssueFixture("PROJ-7", "Bug", "login"), new(atomic.Bool))
 	dir := t.TempDir()
-	clitest.WriteConfigFor(t, dir, server.URL)
+	clitest.WriteConfigFor(t, clitest.Home(t), server.URL)
 
 	// Act
 	_, err := clitest.Run(t, dir, "branch", "PROJ-7", "--yes")

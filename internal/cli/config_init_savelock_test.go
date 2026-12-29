@@ -36,7 +36,7 @@ func TestTheWebServersSettingsSaveUnderTheSaveLocksOfTheStoresDirectory(t *testi
 	t.Parallel()
 
 	// Arrange
-	where := clitest.Place{Dir: t.TempDir(), Home: t.TempDir()}
+	where := clitest.Place{Dir: t.TempDir(), Home: clitest.Home(t)}
 
 	// Act
 	ran := runRootSwitching(t, where, nil, "--web")

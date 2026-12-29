@@ -61,7 +61,7 @@ func TestDashNHoldsBackAWrite(t *testing.T) {
 	// Arrange
 	clitest.FakeGh(t, clitest.GhResponses{})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
-	clitest.WriteFile(t, repo, `{"forge":{"cli":true,"kind":"github","host":"github.com"}}`)
+	clitest.WriteFile(t, clitest.Home(t), `{"forge":{"cli":true,"kind":"github","host":"github.com"}}`)
 
 	// Act
 	printed, err := clitest.RunStreams(t, repo, clitest.UnusedPrompt(t), "pr", "-n")
@@ -79,7 +79,7 @@ func TestDashYGoesAheadWithoutAsking(t *testing.T) {
 	clitest.FakeGh(t, clitest.GhResponses{})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
 	clitest.PretendPushed(t, repo)
-	clitest.WriteFile(t, repo, `{"forge":{"cli":true,"kind":"github","host":"github.com"}}`)
+	clitest.WriteFile(t, clitest.Home(t), `{"forge":{"cli":true,"kind":"github","host":"github.com"}}`)
 
 	// Act
 	printed, err := clitest.RunStreams(t, repo, clitest.UnusedPrompt(t), "pr", "-y")

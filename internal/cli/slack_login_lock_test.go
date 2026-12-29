@@ -47,12 +47,12 @@ func TestSlackLoginWaitsForARefreshAnotherWorkflowIsMakingBeforeItExchanges(t *t
 	clitest.FakeSlack(t, map[string]clitest.SlackAnswer{slackRefresh: {Status: http.StatusOK, Body: slackInstalled}})
 	person := browserOpening(t, 0, approving(theCode))
 
-	where := clitest.Place{Dir: t.TempDir(), Home: t.TempDir()}
+	where := clitest.Place{Dir: t.TempDir(), Home: clitest.Home(t)}
 	// The test's world has no keychain, so the file keeps the token, never
 	// the keychain of the machine the test runs on.
 	contents := `{"messaging": {"kind": "slack", "client_id": "` + clitest.SlackClientID + `",` +
 		` "channel": "#dev"}}`
-	path := clitest.WriteFile(t, where.Dir, contents)
+	path := clitest.WriteFile(t, where.Home, contents)
 	heldRefreshLock(t, where)
 
 	// Long enough for the browser to come back, and short of the lock's own

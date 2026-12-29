@@ -31,7 +31,7 @@ const (
 func homeWithConfluence(t *testing.T, kept *keyring) clitest.Place {
 	t.Helper()
 
-	home := t.TempDir()
+	home := clitest.Home(t)
 	clitest.WriteFile(t, home, `{"confluence": {"base_url": "`+wikiAt+`"}}`)
 
 	return clitest.Place{Dir: t.TempDir(), Home: home, Keychain: onMacOS(kept)}
@@ -60,7 +60,7 @@ func TestSecretSetConfluenceKeepsTheTokenForTheAddressGivenWithoutItsTrailingSla
 
 	// Arrange
 	kept := newKeyring()
-	where := clitest.Place{Dir: t.TempDir(), Home: t.TempDir(), Keychain: onMacOS(kept)}
+	where := clitest.Place{Dir: t.TempDir(), Home: clitest.Home(t), Keychain: onMacOS(kept)}
 
 	// Act
 	printed, err := clitest.RunStreamsAt(t, where, typed(confluenceKept), "secret", "set", "confluence", wikiAt+"/")
@@ -104,7 +104,7 @@ func TestSecretSetConfluenceRefusesAnAddressThatIsNoConfluenceAddress(t *testing
 
 	// Arrange
 	kept := newKeyring()
-	where := clitest.Place{Dir: t.TempDir(), Home: t.TempDir(), Keychain: onMacOS(kept)}
+	where := clitest.Place{Dir: t.TempDir(), Home: clitest.Home(t), Keychain: onMacOS(kept)}
 
 	// Act
 	_, err := clitest.RunStreamsAt(t, where, typed(confluenceKept), "secret", "set", "confluence",

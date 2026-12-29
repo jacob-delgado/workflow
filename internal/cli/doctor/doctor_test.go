@@ -36,7 +36,7 @@ func configuredWith(t *testing.T, fields string) string {
 	t.Helper()
 
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, "{"+fields+"}")
+	clitest.WriteFile(t, clitest.Home(t), "{"+fields+"}")
 
 	return dir
 }
@@ -60,7 +60,7 @@ func TestDoctorNamesMissingFields(t *testing.T) {
 
 	// Arrange
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, `{"jira": {"base_url": "https://jira.example.com", "token": "t"}}`)
+	clitest.WriteFile(t, clitest.Home(t), `{"jira": {"base_url": "https://jira.example.com", "token": "t"}}`)
 
 	// Act
 	output, err := clitest.Run(t, dir, "doctor")
@@ -88,7 +88,7 @@ func TestDoctorAcceptsACompleteConfig(t *testing.T) {
 
 	// Arrange
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, `{"jira": {"base_url": "https://jira.example.com", "token": "t"},`+
+	clitest.WriteFile(t, clitest.Home(t), `{"jira": {"base_url": "https://jira.example.com", "token": "t"},`+
 		` "messaging": {"webhook_url": "https://hooks.slack.example/services/not-real"}}`)
 
 	// Act
@@ -107,7 +107,7 @@ func TestDoctorReportsAConflictingKeyOverride(t *testing.T) {
 	// commit and stage-all both live on the Commits pane, so binding commit to
 	// stage-all's key is a conflict doctor should catch.
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, `{"jira": {"base_url": "https://jira.example.com", "token": "t"},`+
+	clitest.WriteFile(t, clitest.Home(t), `{"jira": {"base_url": "https://jira.example.com", "token": "t"},`+
 		` "messaging": {"webhook_url": "https://hooks.slack.example/services/not-real"},`+
 		` "ui": {"keys": {"commit": "a"}}}`)
 
@@ -129,7 +129,7 @@ func TestDoctorFailsOnAConfigurationOthersCanRead(t *testing.T) {
 
 	// Arrange
 	dir := t.TempDir()
-	path := clitest.WriteFile(t, dir, `{"jira": {"base_url": "https://jira.example.com", "token": "t"},`+
+	path := clitest.WriteFile(t, clitest.Home(t), `{"jira": {"base_url": "https://jira.example.com", "token": "t"},`+
 		` "messaging": {"webhook_url": "https://hooks.slack.example/services/not-real"}}`)
 
 	err := os.Chmod(path, 0o644)
@@ -208,7 +208,7 @@ func TestDoctorReportsAMalformedConfiguration(t *testing.T) {
 
 	// Arrange
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, "{not json")
+	clitest.WriteFile(t, clitest.Home(t), "{not json")
 
 	// Act
 	output, err := clitest.Run(t, dir, "doctor")
@@ -235,7 +235,7 @@ func TestDoctorSaysItCannotReadTheConfiguration(t *testing.T) {
 	}
 
 	dir := t.TempDir()
-	path := clitest.WriteFile(t, dir, `{}`)
+	path := clitest.WriteFile(t, clitest.Home(t), `{}`)
 
 	err := os.Chmod(path, 0)
 	if err != nil {
@@ -265,7 +265,7 @@ func TestDoctorAcceptsAWebhookWithoutAChannel(t *testing.T) {
 
 	const webhook = "https://hooks.slack.com/services/T00000000/B00000000/supersecretpayload"
 
-	clitest.WriteFile(t, dir, `{"jira": {"base_url": "https://jira.example.com", "token": "t"},`+
+	clitest.WriteFile(t, clitest.Home(t), `{"jira": {"base_url": "https://jira.example.com", "token": "t"},`+
 		` "messaging": {"webhook_url": "`+webhook+`"}}`)
 
 	// Act
@@ -298,7 +298,7 @@ func TestDoctorDoesNotTouchTheNetworkWithoutTheFlag(t *testing.T) {
 
 	dir := t.TempDir()
 	server := clitest.JiraServer(t, http.StatusOK, clitest.JiraFixture, &reached)
-	clitest.WriteConfigFor(t, dir, server.URL)
+	clitest.WriteConfigFor(t, clitest.Home(t), server.URL)
 
 	// Act
 	output, err := clitest.Run(t, dir, "doctor")
@@ -327,7 +327,7 @@ func TestDoctorReportsSetButInvalidValues(t *testing.T) {
 
 	// Arrange
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, invalidValuesConfig)
+	clitest.WriteFile(t, clitest.Home(t), invalidValuesConfig)
 
 	// Act
 	out, err := clitest.Run(t, dir, "doctor")
@@ -372,7 +372,7 @@ func TestDoctorSaysAnUnparsableFileCannotBeParsedAndChecksNoCredential(t *testin
 
 	// Arrange
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, `{"jira": `)
+	clitest.WriteFile(t, clitest.Home(t), `{"jira": `)
 
 	// Act
 	output, _ := clitest.Run(t, dir, "doctor")

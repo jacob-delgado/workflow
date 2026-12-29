@@ -56,7 +56,7 @@ func TestASwitchOpensTheInterfaceAgainWhereItWasAskedToGo(t *testing.T) {
 	start, other := twoDirectories(t)
 
 	// Act
-	ran := runRootSwitching(t, clitest.Place{Dir: start, Home: t.TempDir()}, []tui.Next{tui.SwitchTo(other)})
+	ran := runRootSwitching(t, clitest.Place{Dir: start, Home: clitest.Home(t)}, []tui.Next{tui.SwitchTo(other)})
 
 	// Assert
 	if ran.err != nil || ran.interfaces != 2 {
@@ -79,7 +79,7 @@ func TestASwitchMovesTheWorkingDirectory(t *testing.T) {
 	start, other := twoDirectories(t)
 
 	// Act
-	ran := runRootSwitching(t, clitest.Place{Dir: start, Home: t.TempDir()}, []tui.Next{tui.SwitchTo(other)})
+	ran := runRootSwitching(t, clitest.Place{Dir: start, Home: clitest.Home(t)}, []tui.Next{tui.SwitchTo(other)})
 
 	// Assert
 	// Whatever the new session runs — an editor, a hook — starts there too.
@@ -127,7 +127,7 @@ func TestASwitchThatCannotBeMadeStaysWhereItWasAndSaysWhy(t *testing.T) {
 			destination := target(t, other)
 
 			// Act
-			ran := runRootSwitching(t, clitest.Place{Dir: start, Home: t.TempDir()}, []tui.Next{tui.SwitchTo(destination)})
+			ran := runRootSwitching(t, clitest.Place{Dir: start, Home: clitest.Home(t)}, []tui.Next{tui.SwitchTo(destination)})
 
 			// Assert
 			if ran.err != nil || ran.interfaces != 2 {
@@ -174,7 +174,7 @@ func TestASwitchTheProcessCannotMoveForStaysWhereItWasAndSaysWhy(t *testing.T) {
 	// Act
 	// The directory is there and its configuration loads, but the process
 	// cannot be moved into it.
-	ran := runRootUnmoving(t, clitest.Place{Dir: start, Home: t.TempDir()}, []tui.Next{tui.SwitchTo(other)})
+	ran := runRootUnmoving(t, clitest.Place{Dir: start, Home: clitest.Home(t)}, []tui.Next{tui.SwitchTo(other)})
 
 	// Assert
 	if ran.err != nil || ran.interfaces != 2 {
@@ -199,7 +199,7 @@ func TestTheWebServerReachesAnotherDirectoryWiredAsTheFirst(t *testing.T) {
 
 	// Arrange
 	start, other := twoDirectories(t)
-	ran := runRootSwitching(t, clitest.Place{Dir: start, Home: t.TempDir()}, nil, "--web")
+	ran := runRootSwitching(t, clitest.Place{Dir: start, Home: clitest.Home(t)}, nil, "--web")
 
 	// Act
 	world, err := ran.deps.Reach(t.Context(), other)
@@ -226,7 +226,7 @@ func TestTheWebServerCannotReachADirectoryWhoseKeysWouldBeRefused(t *testing.T) 
 		t.Fatal(err)
 	}
 
-	ran := runRootSwitching(t, clitest.Place{Dir: start, Home: t.TempDir()}, nil, "--web")
+	ran := runRootSwitching(t, clitest.Place{Dir: start, Home: clitest.Home(t)}, nil, "--web")
 
 	// Act
 	_, err = ran.deps.Reach(t.Context(), other)
@@ -254,7 +254,7 @@ func TestTheWebServerCannotReachADirectoryWhoseConfigurationCannotBeRead(t *test
 		t.Fatal(err)
 	}
 
-	ran := runRootSwitching(t, clitest.Place{Dir: start, Home: t.TempDir()}, nil, "--web")
+	ran := runRootSwitching(t, clitest.Place{Dir: start, Home: clitest.Home(t)}, nil, "--web")
 
 	// Act
 	_, err = ran.deps.Reach(t.Context(), other)
@@ -270,7 +270,7 @@ func TestTheWebServerCannotReachADirectoryNotThere(t *testing.T) {
 
 	// Arrange
 	start, other := twoDirectories(t)
-	ran := runRootSwitching(t, clitest.Place{Dir: start, Home: t.TempDir()}, nil, "--web")
+	ran := runRootSwitching(t, clitest.Place{Dir: start, Home: clitest.Home(t)}, nil, "--web")
 
 	// Act
 	_, err := ran.deps.Reach(t.Context(), filepath.Join(other, "gone"))
@@ -286,7 +286,7 @@ func TestTheWebServerCannotReachADirectoryTheProcessCannotMoveTo(t *testing.T) {
 
 	// Arrange
 	start, other := twoDirectories(t)
-	ran := runRootUnmoving(t, clitest.Place{Dir: start, Home: t.TempDir()}, nil, "--web")
+	ran := runRootUnmoving(t, clitest.Place{Dir: start, Home: clitest.Home(t)}, nil, "--web")
 
 	// Act
 	_, err := ran.deps.Reach(t.Context(), other)

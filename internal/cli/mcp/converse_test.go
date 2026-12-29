@@ -69,7 +69,7 @@ func converse(t *testing.T, requests []string, args ...string) (clitest.Streams,
 func converseIn(t *testing.T, repo string, requests []string, args ...string) (clitest.Streams, error) {
 	t.Helper()
 
-	return converseAt(t, clitest.Place{Dir: repo, Home: t.TempDir()}, requests, args...)
+	return converseAt(t, clitest.Place{Dir: repo, Home: clitest.Home(t)}, requests, args...)
 }
 
 // converseAt is converse where the test chose, its input and output the

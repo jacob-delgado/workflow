@@ -21,7 +21,7 @@ func TestSecretSetForgeDefaultsToTheRemotesHost(t *testing.T) {
 	// Arrange
 	kept := newKeyring()
 	where := clitest.Place{
-		Dir: clitest.RepoWithRemote(t, "git@GitHub.Example.com:owner/repo.git"), Home: t.TempDir(),
+		Dir: clitest.RepoWithRemote(t, "git@GitHub.Example.com:owner/repo.git"), Home: clitest.Home(t),
 		Keychain: onMacOS(kept),
 	}
 
@@ -45,7 +45,7 @@ func TestSecretSetForgeTakesTheHostGiven(t *testing.T) {
 
 	// Arrange
 	kept := newKeyring()
-	where := clitest.Place{Dir: t.TempDir(), Home: t.TempDir(), Keychain: onLinux(kept)}
+	where := clitest.Place{Dir: t.TempDir(), Home: clitest.Home(t), Keychain: onLinux(kept)}
 
 	// Act
 	_, err := clitest.RunStreamsAt(t, where, typed(forgeToken), "secret", "set", "forge", "Git.Example.com:8443")
@@ -61,7 +61,7 @@ func TestSecretSetForgeTakesTheHomeFilesHostWithNoRemote(t *testing.T) {
 
 	// Arrange
 	kept := newKeyring()
-	where := clitest.Place{Dir: t.TempDir(), Home: t.TempDir(), Keychain: onMacOS(kept)}
+	where := clitest.Place{Dir: t.TempDir(), Home: clitest.Home(t), Keychain: onMacOS(kept)}
 	clitest.WriteFile(t, where.Home, `{"forge": {"kind": "gitlab", "host": "gitlab.example.com"}}`)
 
 	// Act
@@ -78,7 +78,7 @@ func TestSecretSetForgeWithNoHostIsAConfigurationError(t *testing.T) {
 
 	// Arrange
 	kept := newKeyring()
-	where := clitest.Place{Dir: t.TempDir(), Home: t.TempDir(), Keychain: onMacOS(kept)}
+	where := clitest.Place{Dir: t.TempDir(), Home: clitest.Home(t), Keychain: onMacOS(kept)}
 	clitest.WriteFile(t, where.Home, `{}`)
 
 	// Act
@@ -98,7 +98,7 @@ func TestSecretRemoveForgeTakesTheTokenOutOfTheItem(t *testing.T) {
 	// Arrange
 	kept := newKeyring()
 	kept.keep("workflow-forge github.com", forgeToken)
-	where := clitest.Place{Dir: t.TempDir(), Home: t.TempDir(), Keychain: onMacOS(kept)}
+	where := clitest.Place{Dir: t.TempDir(), Home: clitest.Home(t), Keychain: onMacOS(kept)}
 
 	// Act
 	_, err := clitest.RunStreamsAt(t, where, confirming(), "secret", "remove", "forge", "github.com")
@@ -114,7 +114,7 @@ func TestSecretSetForgeOfSomethingNoHostIsUsage(t *testing.T) {
 
 	// Arrange
 	kept := newKeyring()
-	where := clitest.Place{Dir: t.TempDir(), Home: t.TempDir(), Keychain: onMacOS(kept)}
+	where := clitest.Place{Dir: t.TempDir(), Home: clitest.Home(t), Keychain: onMacOS(kept)}
 
 	// Act
 	printed, err := clitest.RunStreamsAt(t, where, clitest.UnusedPrompt(t), "secret", "set", "forge", "git example")

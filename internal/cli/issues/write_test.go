@@ -19,7 +19,7 @@ func trackerDir(t *testing.T, answers trackerAnswers) (string, *trackerAsked) {
 
 	baseURL, asked := trackerJira(t, answers)
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, trackerConfig(baseURL, ""))
+	clitest.WriteFile(t, clitest.Home(t), trackerConfig(baseURL, ""))
 
 	return dir, asked
 }
@@ -88,7 +88,7 @@ func TestTransitionRefusesABlankStatusBeforeAskingJira(t *testing.T) {
 	reached := new(atomic.Bool)
 	server := clitest.JiraServer(t, http.StatusOK, trackerMoves, reached)
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, trackerConfig(server.URL, ""))
+	clitest.WriteFile(t, clitest.Home(t), trackerConfig(server.URL, ""))
 
 	// Act
 	_, err := clitest.RunStreams(t, dir, clitest.UnusedPrompt(t), "transition", trackedIssue, "  ", "--yes")
@@ -393,7 +393,7 @@ func TestWorklogWithoutJiraSaysToSetItUp(t *testing.T) {
 
 	// Arrange
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, `{}`)
+	clitest.WriteFile(t, clitest.Home(t), `{}`)
 
 	// Act
 	_, err := clitest.RunStreams(t, dir, clitest.UnusedPrompt(t), "worklog", trackedIssue, "1h", "--yes")

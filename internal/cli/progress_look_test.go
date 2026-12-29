@@ -88,7 +88,7 @@ func TestASlowCommandDrawsItsLiveLineAsItsLookAsks(t *testing.T) {
 			// Arrange
 			dir, args := tt.slow.setUp(t)
 
-			home := t.TempDir()
+			home := clitest.Home(t)
 			if tt.home != "" {
 				clitest.WriteFile(t, home, tt.home)
 			}

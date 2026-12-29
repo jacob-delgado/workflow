@@ -57,8 +57,8 @@ func TestConnectRefusesAConfigurationItCannotRead(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	env, dir := inATempDir(t)
-	clitest.WriteFile(t, dir, `{"jira": `)
+	env, _ := inATempDir(t)
+	clitest.WriteFile(t, clitest.Home(t), `{"jira": `)
 
 	root := probeTree(env, func(cmd *cobra.Command, _ []string) error {
 		_, err := cmdkit.Connect(cmd)
@@ -79,8 +79,8 @@ func TestConnectLenientlyKeepsAConfigurationItCannotRead(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	env, dir := inATempDir(t)
-	clitest.WriteFile(t, dir, `{"jira": `)
+	env, _ := inATempDir(t)
+	clitest.WriteFile(t, clitest.Home(t), `{"jira": `)
 
 	var conn cmdkit.Connection
 

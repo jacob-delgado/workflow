@@ -36,7 +36,7 @@ func TestDoctorJSONOnlineAsksNoJiraAtAnAddressItCannotUse(t *testing.T) {
 			// The file does not load, so the run exits 3 for the address it
 			// names; Jira is never asked, so no credential is what is wrong.
 			dir := t.TempDir()
-			clitest.WriteConfigFor(t, dir, address)
+			clitest.WriteConfigFor(t, clitest.Home(t), address)
 
 			// Act
 			output, err := clitest.Run(t, dir, "doctor", "--json", "--online")
@@ -87,7 +87,7 @@ func TestDoctorOnlinePrintsNoPartOfTheLoginInJiraAddress(t *testing.T) {
 
 			// Arrange
 			dir := t.TempDir()
-			clitest.WriteConfigFor(t, dir, addressWithLogin)
+			clitest.WriteConfigFor(t, clitest.Home(t), addressWithLogin)
 
 			// Act
 			output, err := clitest.Run(t, dir, strings.Fields(command)...)
@@ -111,7 +111,7 @@ func TestDoctorOnlineSaysJiraHasNoTokenToSend(t *testing.T) {
 	// Jira has an address and no token from anywhere, so its auth mode is none
 	// and the check asks Jira itself, whose client refuses to send nothing.
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, `{"jira": {"base_url": "https://jira.invalid"}, `+clitest.SlackWebhook+`}`)
+	clitest.WriteFile(t, clitest.Home(t), `{"jira": {"base_url": "https://jira.invalid"}, `+clitest.SlackWebhook+`}`)
 
 	// Act
 	output, _ := clitest.Run(t, dir, "doctor", "--online")

@@ -86,7 +86,7 @@ func TestAuditSinceReachesFurtherBack(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	home := t.TempDir()
+	home := clitest.Home(t)
 	recordedUnder(t, home, made(time.Now().Add(-48*time.Hour), "cli", "", "assignIssue", "PROJ-1", store.AuditDone))
 
 	// Act
@@ -163,7 +163,7 @@ func TestAuditSanitizesWhatItReadsBack(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	home := t.TempDir()
+	home := clitest.Home(t)
 	recordedUnder(t, home, made(time.Now(), "web", "agent session \x1b[2Jbot", "addComment", "PROJ\x1b]8;;x\x07-7",
 		store.AuditDone))
 
@@ -218,7 +218,7 @@ func TestAuditSaysWhyTheAuditCouldNotBeRead(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	home := t.TempDir()
+	home := clitest.Home(t)
 
 	dir, err := clitest.StoreDir(home)
 	if err != nil {
@@ -256,7 +256,7 @@ func TestAuditLeavesOutWhatWasNotRecorded(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	home := t.TempDir()
+	home := clitest.Home(t)
 	recordedUnder(t, home, made(time.Now().Add(-time.Hour), "cli", "", "push", "", store.AuditDone))
 
 	// Act

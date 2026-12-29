@@ -18,7 +18,7 @@ func TestSecretSetWebhookKeepsItForTheHomeFilesName(t *testing.T) {
 
 	// Arrange
 	kept := newKeyring()
-	where := clitest.Place{Dir: t.TempDir(), Home: t.TempDir(), Keychain: onMacOS(kept)}
+	where := clitest.Place{Dir: t.TempDir(), Home: clitest.Home(t), Keychain: onMacOS(kept)}
 	clitest.WriteFile(t, where.Home, `{"messaging": {"webhook": "team"}}`)
 
 	// Act
@@ -41,7 +41,7 @@ func TestSecretSetWebhookTakesTheNameGiven(t *testing.T) {
 
 	// Arrange
 	kept := newKeyring()
-	where := clitest.Place{Dir: t.TempDir(), Home: t.TempDir(), Keychain: onLinux(kept)}
+	where := clitest.Place{Dir: t.TempDir(), Home: clitest.Home(t), Keychain: onLinux(kept)}
 
 	// Act
 	_, err := clitest.RunStreamsAt(t, where, typed(webhookURL), "secret", "set", "webhook", "releases")
@@ -57,7 +57,7 @@ func TestSecretSetWebhookOfABadNameIsUsage(t *testing.T) {
 
 	// Arrange
 	kept := newKeyring()
-	where := clitest.Place{Dir: t.TempDir(), Home: t.TempDir(), Keychain: onMacOS(kept)}
+	where := clitest.Place{Dir: t.TempDir(), Home: clitest.Home(t), Keychain: onMacOS(kept)}
 
 	// Act
 	printed, err := clitest.RunStreamsAt(t, where, clitest.UnusedPrompt(t), "secret", "set", "webhook",

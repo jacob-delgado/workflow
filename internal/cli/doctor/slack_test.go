@@ -26,7 +26,7 @@ func TestDoctorOnlineSaysWhoseAnAcceptedSlackUserTokenIs(t *testing.T) {
 	clitest.FakeSlack(t, nil)
 
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, clitest.SlackLoggedInConfig())
+	clitest.WriteFile(t, clitest.Home(t), clitest.SlackLoggedInConfig())
 
 	// Act
 	output, _ := clitest.Run(t, dir, "doctor", "--online")
@@ -58,7 +58,7 @@ func TestDoctorOnlineNamesWhereASlackTokenIsKeptWhenItCannotBeReadAgain(t *testi
 	// The file stops parsing once Slack has answered for the token it held,
 	// so how long the token has left cannot be read.
 	dir := t.TempDir()
-	path := clitest.WriteFile(t, dir, clitest.SlackLoggedInConfig())
+	path := clitest.WriteFile(t, clitest.Home(t), clitest.SlackLoggedInConfig())
 	broken := clitest.BreakFile(t, path)
 
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
@@ -85,7 +85,7 @@ func TestDoctorUnderDryRunHoldsBackARefreshThatWouldWrite(t *testing.T) {
 
 	// Arrange
 	dir := t.TempDir()
-	path := clitest.WriteFile(t, dir, `{"messaging":{"client_id":"1234.5678",`+
+	path := clitest.WriteFile(t, clitest.Home(t), `{"messaging":{"client_id":"1234.5678",`+
 		`"refresh_token":"slack-refresh-8888","access_token":"xoxe.xoxp-old","expires_at":"2020-01-01T00:00:00Z",`+
 		`"channel":"#dev"}}`)
 
@@ -121,7 +121,7 @@ func TestDoctorOnlineRefreshesASlackTokenThatIsDue(t *testing.T) {
 	}})
 
 	dir := t.TempDir()
-	path := clitest.WriteFile(t, dir, `{"messaging":{"client_id":"1234.5678",`+
+	path := clitest.WriteFile(t, clitest.Home(t), `{"messaging":{"client_id":"1234.5678",`+
 		`"refresh_token":"slack-refresh-8888","access_token":"xoxe.xoxp-old","expires_at":"2020-01-01T00:00:00Z",`+
 		`"channel":"#dev"}}`)
 
@@ -153,7 +153,7 @@ func TestDoctorUnderDryRunCallsASlackTokenNeverLoggedInMissing(t *testing.T) {
 	// never finished.
 	dir := t.TempDir()
 	clitest.WriteFile(
-		t, dir, `{"messaging":{"client_id":"1234.5678","channel":"#dev"}}`,
+		t, clitest.Home(t), `{"messaging":{"client_id":"1234.5678","channel":"#dev"}}`,
 	)
 
 	// Act
@@ -173,7 +173,7 @@ func TestDoctorUnderDryRunAsksSlackAboutATokenStillGood(t *testing.T) {
 	clitest.FakeSlack(t, nil)
 
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, clitest.SlackLoggedInConfig())
+	clitest.WriteFile(t, clitest.Home(t), clitest.SlackLoggedInConfig())
 
 	// Act
 	output, _ := clitest.Run(t, dir, "doctor", "--online", "--dry-run")
@@ -191,7 +191,7 @@ func TestDoctorUnderDryRunHoldsBackARefreshForATokenNeverHeld(t *testing.T) {
 	// The login kept a refresh token but no access token yet, so the first
 	// post would refresh, which writes.
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, `{"messaging":{"client_id":"1234.5678",`+
+	clitest.WriteFile(t, clitest.Home(t), `{"messaging":{"client_id":"1234.5678",`+
 		`"refresh_token":"slack-refresh-8888","expires_at":"2999-01-01T00:00:00Z","channel":"#dev"}}`)
 
 	// Act
@@ -218,7 +218,7 @@ func TestDoctorJSONOnlineCallsASlackTokenWhoseStoreWillNotKeepItRejected(t *test
 		Body: `{"ok":true,"token_type":"user","access_token":"xoxe.xoxp-1-new",` +
 			`"refresh_token":"xoxe-1-next","expires_in":43200}`,
 	}})
-	where := clitest.Place{Dir: t.TempDir(), Home: t.TempDir(), State: t.TempDir()}
+	where := clitest.Place{Dir: t.TempDir(), Home: clitest.Home(t), State: t.TempDir()}
 	clitest.WriteFile(t, where.Home, clitest.SlackDueConfig())
 
 	err := os.Chmod(where.Home, 0o500)

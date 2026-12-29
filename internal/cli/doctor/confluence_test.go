@@ -69,7 +69,7 @@ func TestDoctorShowsConfluencesAddressAndAuthMode(t *testing.T) {
 
 	// Arrange
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, clitest.WithConfluence("https://wiki.example.com/confluence"))
+	clitest.WriteFile(t, clitest.Home(t), clitest.WithConfluence("https://wiki.example.com/confluence"))
 
 	// Act
 	output, _ := clitest.Run(t, dir, doctorCommand)
@@ -86,7 +86,7 @@ func TestDoctorOnlineSaysWhomTheConfluenceTokenSignsInAs(t *testing.T) {
 
 	// Arrange
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, clitest.WithConfluence(clitest.WorkingConfluence(t)))
+	clitest.WriteFile(t, clitest.Home(t), clitest.WithConfluence(clitest.WorkingConfluence(t)))
 
 	// Act
 	output, err := clitest.Run(t, dir, doctorCommand, "--online")
@@ -106,7 +106,7 @@ func TestDoctorOnlineNamesTheLoginAloneWhereConfluenceWithholdsTheName(t *testin
 	fake.Answer("/rest/api/user/current", `{"type":"known","username":"ana","displayName":""}`)
 
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, clitest.WithConfluence(fake.URL))
+	clitest.WriteFile(t, clitest.Home(t), clitest.WithConfluence(fake.URL))
 
 	// Act
 	output, err := clitest.Run(t, dir, doctorCommand, "--online")
@@ -125,7 +125,7 @@ func TestDoctorOnlineRefusesAnAnonymousConfluenceAnswer(t *testing.T) {
 	fake.Answer("/rest/api/user/current", clitest.ConfluenceAnonymous)
 
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, clitest.WithConfluence(fake.URL))
+	clitest.WriteFile(t, clitest.Home(t), clitest.WithConfluence(fake.URL))
 
 	// Act
 	printed, err := clitest.RunStreams(t, dir, clitest.UnusedPrompt(t), doctorCommand, "--online", "--json")
@@ -150,7 +150,7 @@ func TestDoctorOnlineSaysTheConfluenceTokenIsMissingFromTheKeychain(t *testing.T
 
 	// Arrange
 	fake := clitest.ConfluenceServer(t, http.StatusOK)
-	home := t.TempDir()
+	home := clitest.Home(t)
 	clitest.WriteFile(t, home, clitest.WithConfluence(fake.URL))
 	where := clitest.Place{Dir: t.TempDir(), Home: home, Keychain: keepingNothing()}
 
@@ -169,7 +169,7 @@ func TestDoctorOnlineLeavesAnUnconfiguredConfluenceUnchecked(t *testing.T) {
 
 	// Arrange
 	dir := t.TempDir()
-	clitest.WriteConfigFor(t, dir, clitest.WorkingJira(t))
+	clitest.WriteConfigFor(t, clitest.Home(t), clitest.WorkingJira(t))
 
 	// Act
 	output, _ := clitest.Run(t, dir, doctorCommand, "--online", "--json")
@@ -193,7 +193,7 @@ func TestDoctorJSONCarriesConfluencesURLAndAuthModeAndTokensSource(t *testing.T)
 	// Arrange
 	dir := t.TempDir()
 	address := clitest.WorkingConfluence(t)
-	clitest.WriteFile(t, dir, clitest.WithConfluence(address))
+	clitest.WriteFile(t, clitest.Home(t), clitest.WithConfluence(address))
 
 	// Act
 	output, _ := clitest.Run(t, dir, doctorCommand, "--online", "--json")
@@ -219,7 +219,7 @@ func TestDoctorOnlineExitsFiveWhenConfluenceDoesNotAnswer(t *testing.T) {
 
 	// Arrange
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, `{"jira": {"base_url": "`+clitest.WorkingJira(t)+`", "token": "t"}, `+
+	clitest.WriteFile(t, clitest.Home(t), `{"jira": {"base_url": "`+clitest.WorkingJira(t)+`", "token": "t"}, `+
 		`"confluence": {"base_url": "http://127.0.0.1:9", "token": "`+clitest.ConfluenceToken+`"}, `+
 		clitest.SlackWebhook+`}`)
 

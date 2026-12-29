@@ -55,7 +55,7 @@ func TestTheInterfaceReachesADirectoryWithItsOwnOnlookers(t *testing.T) {
 	// readable there, and not where the switch goes.
 	start, other := twoDirectories(t)
 	clitest.WriteFile(t, start, `{"jira": {"token": "`+fileJiraToken+`"}}`)
-	ran := runRootSwitching(t, clitest.Place{Dir: start, Home: t.TempDir()}, nil, "--web")
+	ran := runRootSwitching(t, clitest.Place{Dir: start, Home: clitest.Home(t)}, nil, "--web")
 
 	// Act
 	world, err := ran.deps.Reach(t.Context(), other)

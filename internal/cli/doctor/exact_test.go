@@ -26,6 +26,7 @@ type ran struct {
 	output string
 	err    error
 	dir    string
+	home   string
 }
 
 // verdict is the error a run returned, said as a script reads it, or "" for
@@ -51,7 +52,7 @@ func doctorIn(t *testing.T, dir string, args ...string) ran {
 
 	output, err := clitest.Run(t, dir, append([]string{doctorCommand}, args...)...)
 
-	return ran{output: output, err: err, dir: dir}
+	return ran{output: output, err: err, dir: dir, home: clitest.Home(t)}
 }
 
 // onlineWith runs doctor --online in a directory outside any repository
@@ -114,7 +115,7 @@ func githubRepository(t *testing.T) string {
 	t.Helper()
 
 	dir := clitest.RepoWithRemote(t, githubSSHRemote)
-	clitest.WriteFile(t, dir, jiraTracker(clitest.WorkingJira(t)))
+	clitest.WriteFile(t, clitest.Home(t), jiraTracker(clitest.WorkingJira(t)))
 
 	return dir
 }
@@ -125,7 +126,7 @@ func onPremisesRepository(t *testing.T) string {
 	t.Helper()
 
 	dir := clitest.RepoWithRemote(t, clitest.OnPremisesRemote)
-	clitest.WriteFile(t, dir, jiraTracker(clitest.WorkingJira(t)))
+	clitest.WriteFile(t, clitest.Home(t), jiraTracker(clitest.WorkingJira(t)))
 
 	return dir
 }
@@ -160,7 +161,7 @@ func tokenVariableGivingNothing(t *testing.T) ran {
 	clitest.SetVariable(t, clitest.EmptyTokenVariable, "")
 	dir := configuredWith(t, `"jira": {"base_url": "`+clitest.WorkingJira(t)+`", "token_env": "`+
 		clitest.EmptyTokenVariable+`"}, `+clitest.SlackWebhook)
-	output, err := clitest.RunAtHome(t, dir, "doctor", "--online")
+	output, err := clitest.Run(t, dir, "doctor", "--online")
 
 	return ran{output: output, err: err}
 }
@@ -377,7 +378,7 @@ func TestDoctorPrintsWhyAFileDoesNotParseBeneathItsRow(t *testing.T) {
 
 	// Arrange
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, `{"jira": `)
+	clitest.WriteFile(t, clitest.Home(t), `{"jira": `)
 
 	// Act
 	printed, err := clitest.RunStreams(t, dir, clitest.UnusedPrompt(t), "doctor")
@@ -398,7 +399,7 @@ func TestDoctorPrintsWhyAFileCannotBeReadBeneathItsRow(t *testing.T) {
 
 	dir := t.TempDir()
 
-	err := os.Chmod(clitest.WriteFile(t, dir, `{}`), 0)
+	err := os.Chmod(clitest.WriteFile(t, clitest.Home(t), `{}`), 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -422,7 +423,7 @@ func TestLogOutlinesDoctorOnlinesSlackCheckUnderSlack(t *testing.T) {
 	clitest.FakeSlack(t, nil)
 
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, clitest.SlackLoggedInConfig())
+	clitest.WriteFile(t, clitest.Home(t), clitest.SlackLoggedInConfig())
 	logPath := filepath.Join(t.TempDir(), "requests.log")
 
 	// Act

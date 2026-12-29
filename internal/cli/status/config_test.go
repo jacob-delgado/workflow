@@ -19,7 +19,7 @@ func TestStatusRefusesAConfigurationItCannotRead(t *testing.T) {
 
 	// Arrange
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, "{not json")
+	clitest.WriteFile(t, clitest.Home(t), "{not json")
 
 	// Act
 	_, err := clitest.Run(t, dir, statusCommand)

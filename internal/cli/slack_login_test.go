@@ -78,7 +78,7 @@ func TestSlackLoginAsksForTheClientIDOnScreenAndNothingOffIt(t *testing.T) {
 	clitest.FakeSlack(t, map[string]clitest.SlackAnswer{slackRefresh: {Status: http.StatusOK, Body: slackInstalled}})
 	person := browserOpening(t, 0, approving(theCode))
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, slackUserTokenFile)
+	clitest.WriteFile(t, clitest.Home(t), slackUserTokenFile)
 
 	var askedLine, askedSecret []string
 
@@ -102,7 +102,7 @@ func TestSlackLoginOffersTheClientIDTheFileNames(t *testing.T) {
 	clitest.FakeSlack(t, map[string]clitest.SlackAnswer{slackRefresh: {Status: http.StatusOK, Body: slackInstalled}})
 	person := browserOpening(t, 0, approving(theCode))
 	dir := t.TempDir()
-	path := clitest.WriteFile(t, dir, slackAppFile)
+	path := clitest.WriteFile(t, clitest.Home(t), slackAppFile)
 
 	var askedLine []string
 
@@ -128,7 +128,7 @@ func TestSlackLoginStopsAtAnEmptyClientIDBeforeTheBrowser(t *testing.T) {
 
 	// Arrange
 	dir := t.TempDir()
-	path := clitest.WriteFile(t, dir, slackUserTokenFile)
+	path := clitest.WriteFile(t, clitest.Home(t), slackUserTokenFile)
 	opened := browserRecording(t)
 
 	// Act
@@ -146,7 +146,7 @@ func TestSlackLoginRefusesASlackPostingThroughAWebhook(t *testing.T) {
 	// Arrange
 	dir := t.TempDir()
 	contents := `{"messaging": {"kind": "slack", "webhook_url": "https://hooks.slack.example/services/not-real"}}`
-	path := clitest.WriteFile(t, dir, contents)
+	path := clitest.WriteFile(t, clitest.Home(t), contents)
 
 	// Act
 	_, err := clitest.Run(t, dir, "slack", "login")
@@ -165,7 +165,7 @@ func TestSlackLoginRefusesASlackPostingThroughAKeptWebhook(t *testing.T) {
 	// Arrange
 	dir := t.TempDir()
 	contents := `{"messaging": {"kind": "slack", "webhook": "slack", "channel": "#dev"}}`
-	path := clitest.WriteFile(t, dir, contents)
+	path := clitest.WriteFile(t, clitest.Home(t), contents)
 
 	// Act
 	_, err := clitest.RunStreams(t, dir, clitest.UnusedPrompt(t), "slack", "login")
@@ -185,7 +185,7 @@ func TestSlackLoginUnderDryRunAsksAndOpensNothing(t *testing.T) {
 
 	// Arrange
 	dir := t.TempDir()
-	path := clitest.WriteFile(t, dir, slackUserTokenFile)
+	path := clitest.WriteFile(t, clitest.Home(t), slackUserTokenFile)
 	opened := browserRecording(t)
 
 	// Act
@@ -232,7 +232,7 @@ func TestSlackLoginKeepsWhatSlackGivesBackAndSaysWhoseItIs(t *testing.T) {
 	dir := t.TempDir()
 	// The test's world has no keychain, so the file keeps the token, never
 	// the keychain of the machine the test runs on.
-	path := clitest.WriteFile(t, dir, slackAppFile)
+	path := clitest.WriteFile(t, clitest.Home(t), slackAppFile)
 
 	// Act
 	printed, err := clitest.RunStreams(t, dir, loginTyped(), "slack", "login")
@@ -293,7 +293,7 @@ func TestSlackLoginRefusalsExitInTheirFamily(t *testing.T) {
 			// Arrange
 			dir := t.TempDir()
 			if tt.contents != "" {
-				clitest.WriteFile(t, dir, tt.contents)
+				clitest.WriteFile(t, clitest.Home(t), tt.contents)
 			}
 
 			// Act
@@ -310,7 +310,7 @@ func TestSlackLoginWithNoTerminalSaysToRunItAtOne(t *testing.T) {
 
 	// Arrange
 	dir := t.TempDir()
-	path := clitest.WriteFile(t, dir, slackAppFile)
+	path := clitest.WriteFile(t, clitest.Home(t), slackAppFile)
 	prompt := cmdkit.Prompt{Line: clitest.AnswersThenEnds(), Secret: clitest.AnswersThenEnds()}
 
 	// Act
@@ -334,7 +334,7 @@ func TestSlackLoginThatSlackRefusesLeavesTheFileAsItWas(t *testing.T) {
 	})
 	person := browserOpening(t, 0, approving(theCode))
 	dir := t.TempDir()
-	path := clitest.WriteFile(t, dir, slackAppFile)
+	path := clitest.WriteFile(t, clitest.Home(t), slackAppFile)
 
 	// Act
 	_, err := clitest.RunGuided(t, dir, loginTyped(), "slack", "login")
@@ -379,7 +379,7 @@ func TestSlackLoginStopsWhenAnAnswerCannotBeRead(t *testing.T) {
 
 	// Arrange
 	dir := t.TempDir()
-	path := clitest.WriteFile(t, dir, slackUserTokenFile)
+	path := clitest.WriteFile(t, clitest.Home(t), slackUserTokenFile)
 	broken := func(string) (string, error) { return "", errPromptBroke }
 
 	// Act
@@ -398,7 +398,7 @@ func TestSlackLoginWithAFileThatDoesNotParseAsksNothing(t *testing.T) {
 
 	// Arrange
 	dir := t.TempDir()
-	path := clitest.WriteFile(t, dir, `{`)
+	path := clitest.WriteFile(t, clitest.Home(t), `{`)
 
 	// Act
 	_, err := clitest.RunGuided(t, dir, clitest.UnusedPrompt(t), "slack", "login")
@@ -418,7 +418,7 @@ func TestSlackLoginThatCannotKeepThePairSaysSo(t *testing.T) {
 	// The file keeps the token; it stops parsing while Slack answers the
 	// exchange.
 	dir := t.TempDir()
-	path := clitest.WriteFile(t, dir, slackAppFile)
+	path := clitest.WriteFile(t, clitest.Home(t), slackAppFile)
 	slackExchanging(t, clitest.BreakFile(t, path))
 	person := browserOpening(t, 0, approving(theCode))
 
@@ -444,9 +444,8 @@ func TestSlackLoginThatCannotWriteItsFileOpensNoBrowser(t *testing.T) {
 	// The home file, which keeps the pair and the app, sits in a directory
 	// nothing can be written in; the state directory the locks are taken in
 	// stays writable, so it is the file's write that is refused.
-	where := clitest.Place{Dir: t.TempDir(), Home: t.TempDir(), State: t.TempDir()}
-	home := clitest.WriteFile(t, where.Home, `{}`)
-	path := clitest.WriteFile(t, where.Dir, slackUserTokenFile)
+	where := clitest.Place{Dir: t.TempDir(), Home: clitest.Home(t), State: t.TempDir()}
+	home := clitest.WriteFile(t, where.Home, slackUserTokenFile)
 	opened := browserRecording(t)
 
 	var exchanges atomic.Int32
@@ -471,8 +470,7 @@ func TestSlackLoginThatCannotWriteItsFileOpensNoBrowser(t *testing.T) {
 	}
 
 	wantExit(t, err, 1)
-	unchanged(t, home, `{}`)
-	unchanged(t, path, slackUserTokenFile)
+	unchanged(t, home, slackUserTokenFile)
 	nothingOpened(t, opened)
 }
 
@@ -487,7 +485,7 @@ func TestSlackLoginWhoseTokenSlackThenRefusesSaysSoHavingKeptIt(t *testing.T) {
 	person := browserOpening(t, 0, approving(theCode))
 
 	dir := t.TempDir()
-	path := clitest.WriteFile(t, dir, slackAppFile)
+	path := clitest.WriteFile(t, clitest.Home(t), slackAppFile)
 
 	// Act
 	printed, err := clitest.RunStreams(t, dir, loginTyped(), "slack", "login")

@@ -105,7 +105,7 @@ func TestDoctorTellsGoTaskFromTaskwarrior(t *testing.T) {
 	fakeTaskwarrior(t, "", "")
 
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, completeConfig)
+	clitest.WriteFile(t, clitest.Home(t), completeConfig)
 
 	// Act
 	output, err := clitest.Run(t, dir, "doctor")
@@ -144,7 +144,7 @@ func TestDoctorSaysTaskwarriorIsDisabled(t *testing.T) {
 	fakeTaskwarrior(t, "3.5.0", "")
 
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, `{"taskwarrior": {"disabled": true}}`)
+	clitest.WriteFile(t, clitest.Home(t), `{"taskwarrior": {"disabled": true}}`)
 
 	// Act
 	output, _ := clitest.Run(t, dir, "doctor")
@@ -230,7 +230,7 @@ func TestDoctorSaysWhatAMissingTaskwarriorCosts(t *testing.T) {
 
 	// Arrange
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, completeConfig)
+	clitest.WriteFile(t, clitest.Home(t), completeConfig)
 	pathWithOnlyGit(t)
 
 	// Act
@@ -249,7 +249,7 @@ func TestDoctorRefusesATaskwarriorProgramMadeOfATerminalControl(t *testing.T) {
 	// Arrange
 	// Only the home directory's file may set it, and not even that file may
 	// name a program in what a terminal obeys rather than draws.
-	home := t.TempDir()
+	home := clitest.Home(t)
 	clitest.WriteFile(t, home, `{"taskwarrior": {"program": "\u001b[0m"}}`)
 
 	// Act

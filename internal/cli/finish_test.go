@@ -33,7 +33,7 @@ func finishRepo(t *testing.T, pulls func(head string) string) string {
 
 	repo := clitest.GithubRepo(t, finishedBranch)
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: pulls(headOf(t, repo))})
-	clitest.WriteFile(t, repo, `{"forge":{"cli":true,"kind":"github","host":"github.com"}}`)
+	clitest.WriteFile(t, clitest.Home(t), `{"forge":{"cli":true,"kind":"github","host":"github.com"}}`)
 
 	return repo
 }
@@ -106,7 +106,7 @@ func pullHeadElsewhere(t *testing.T, shape func(t *testing.T, other string), pus
 	clitest.Git(t, other, "push", "--quiet", "origin", "HEAD:"+pushedTo)
 
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: mergedPullAt("work", headOf(t, other))})
-	clitest.WriteFile(t, repo, `{"forge":{"cli":true,"kind":"github","host":"github.com"}}`)
+	clitest.WriteFile(t, clitest.Home(t), `{"forge":{"cli":true,"kind":"github","host":"github.com"}}`)
 
 	return repo
 }
@@ -475,7 +475,7 @@ func TestFinishSaysWhyThePullRequestCouldNotBeRead(t *testing.T) {
 	// Arrange
 	// A feature branch with no origin: the forge has no repository to read.
 	repo := clitest.PRRepo(t, finishedBranch)
-	clitest.WriteFile(t, repo, `{"forge":{"cli":true,"kind":"github","host":"github.com"}}`)
+	clitest.WriteFile(t, clitest.Home(t), `{"forge":{"cli":true,"kind":"github","host":"github.com"}}`)
 
 	// Act
 	_, err := clitest.RunStreams(t, repo, clitest.UnusedPrompt(t), "finish", "--yes")

@@ -53,7 +53,7 @@ func TestWebConfigReadAfterAHandEditReadsTheItemAlone(t *testing.T) {
 	jira, url := hearingJira(t)
 	security := newSecurity()
 	security.kept["workflow-jira "+url] = itemJiraToken
-	where := clitest.Place{Dir: t.TempDir(), Home: t.TempDir(), Keychain: onMacOS(security)}
+	where := clitest.Place{Dir: t.TempDir(), Home: clitest.Home(t), Keychain: onMacOS(security)}
 	clitest.WriteFile(t, where.Home, `{"jira": {"base_url": "`+url+`", "project": "PROJ"}}`)
 	clitest.SetVariable(t, jiraTokenVariable, variableJiraToken)
 	handler := servedOnMacOS(t, where)
@@ -93,7 +93,7 @@ func TestWebSettingsKeepsATypedForgeTokenForTheRemotesHost(t *testing.T) {
 	// Arrange
 	security := newSecurity()
 	repo := clitest.RepoWithRemote(t, "git@github.com:acme/widgets.git")
-	where := clitest.Place{Dir: repo, Home: t.TempDir(), Keychain: onMacOS(security)}
+	where := clitest.Place{Dir: repo, Home: clitest.Home(t), Keychain: onMacOS(security)}
 	clitest.WriteFile(t, where.Home, `{"jira": {"project": "PROJ"}}`)
 	handler := servedOnMacOS(t, where)
 	read := webtest.Get(t, handler, "/api/config")

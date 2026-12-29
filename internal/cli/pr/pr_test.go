@@ -45,7 +45,7 @@ func TestPRQuestionNamesThePush(t *testing.T) {
 				clitest.Git(t, repo, "config", "branch.fix/PROJ-2-thing.pushRemote", tt.pushRemote)
 			}
 
-			clitest.WriteFile(t, repo, `{"forge":{"cli":true,"kind":"github","host":"github.com"}}`)
+			clitest.WriteFile(t, clitest.Home(t), `{"forge":{"cli":true,"kind":"github","host":"github.com"}}`)
 
 			var asked []string
 
@@ -68,7 +68,7 @@ func TestPROpensAMergeRequestInGitLabsWords(t *testing.T) {
 	repo := clitest.PRRepo(t, "fix/PROJ-2-thing")
 	clitest.Git(t, repo, "remote", "add", "origin", "https://gitlab.com/owner/repo.git")
 	clitest.PretendPushed(t, repo)
-	clitest.WriteFile(t, repo, `{"forge":{"cli":true,"kind":"gitlab","host":"gitlab.com"}}`)
+	clitest.WriteFile(t, clitest.Home(t), `{"forge":{"cli":true,"kind":"gitlab","host":"gitlab.com"}}`)
 
 	var asked []string
 
@@ -96,7 +96,7 @@ func TestPRDryRunPreviewsWithoutOpening(t *testing.T) {
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
 	// The template becomes the body, which the preview shows in full.
 	clitest.WriteRepoFile(t, repo, ".github/pull_request_template.md", "## Checklist\n\n- [ ] Tests\n")
-	clitest.WriteFile(t, repo, `{"forge":{"cli":true,"kind":"github","host":"github.com"}}`)
+	clitest.WriteFile(t, clitest.Home(t), `{"forge":{"cli":true,"kind":"github","host":"github.com"}}`)
 
 	// Act
 	printed, err := clitest.RunStreams(t, repo, clitest.UnusedPrompt(t), "pr", "--dry-run")
@@ -147,7 +147,7 @@ func TestPRDryRunPreviewsWithATrackerConfigured(t *testing.T) {
 
 	server := clitest.JiraServer(t, http.StatusOK, clitest.IssueFixture("PROJ-2", "Bug", "thing"), &reached)
 	repo := clitest.PRRepo(t, "fix/PROJ-2-thing")
-	clitest.WriteConfigFor(t, repo, server.URL)
+	clitest.WriteConfigFor(t, clitest.Home(t), server.URL)
 
 	// Act
 	output, err := clitest.Run(t, repo, "pr", "--dry-run")
@@ -175,7 +175,7 @@ func TestPRDryRunOnAPushedBranchOmitsThePush(t *testing.T) {
 	clitest.FakeGh(t, clitest.GhResponses{})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
 	clitest.PretendPushed(t, repo)
-	clitest.WriteFile(t, repo, `{"forge":{"cli":true,"kind":"github","host":"github.com"}}`)
+	clitest.WriteFile(t, clitest.Home(t), `{"forge":{"cli":true,"kind":"github","host":"github.com"}}`)
 
 	// Act
 	output, err := clitest.Run(t, repo, "pr", "--dry-run")
@@ -198,7 +198,7 @@ func TestPRTakesItsTitleFromTheConfiguredSource(t *testing.T) {
 	clitest.FakeGh(t, clitest.GhResponses{})
 	baseURL, _ := reviewJira(t)
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
-	clitest.WriteFile(t, repo, `{"jira":{"base_url":"`+baseURL+`","token":"t"},`+
+	clitest.WriteFile(t, clitest.Home(t), `{"jira":{"base_url":"`+baseURL+`","token":"t"},`+
 		`"forge":{"cli":true,"kind":"github","host":"github.com"},`+
 		`"pull_request":{"title_source":"issue"}}`)
 
@@ -224,7 +224,7 @@ func TestPRTitlesAForgeIssueNumberFromItsCommitWithoutAskingJira(t *testing.T) {
 
 	server := clitest.JiraServer(t, http.StatusOK, clitest.IssueFixture("OPS-7", "Bug", "an unrelated issue"), &reached)
 	repo := clitest.PRRepo(t, "fix/42-typo")
-	clitest.WriteFile(t, repo, `{"jira":{"base_url":"`+server.URL+`","token":"t"},`+
+	clitest.WriteFile(t, clitest.Home(t), `{"jira":{"base_url":"`+server.URL+`","token":"t"},`+
 		`"pull_request":{"title_source":"issue"}}`)
 
 	// Act
@@ -247,7 +247,7 @@ func TestPROpensThePullRequest(t *testing.T) {
 	clitest.FakeGh(t, clitest.GhResponses{})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
 	clitest.PretendPushed(t, repo)
-	clitest.WriteFile(t, repo, `{"forge":{"cli":true,"kind":"github","host":"github.com"}}`)
+	clitest.WriteFile(t, clitest.Home(t), `{"forge":{"cli":true,"kind":"github","host":"github.com"}}`)
 
 	// Act
 	output, err := clitest.Run(t, repo, "pr", "--yes")
@@ -270,7 +270,7 @@ func TestPRPrintsTheOpenedPullRequestOnStdout(t *testing.T) {
 	clitest.FakeGh(t, clitest.GhResponses{})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
 	clitest.PretendPushed(t, repo)
-	clitest.WriteFile(t, repo, `{"forge":{"cli":true,"kind":"github","host":"github.com"}}`)
+	clitest.WriteFile(t, clitest.Home(t), `{"forge":{"cli":true,"kind":"github","host":"github.com"}}`)
 
 	// Act
 	printed, err := clitest.RunStreams(t, repo, clitest.UnusedPrompt(t), "pr", "--yes")
@@ -297,7 +297,7 @@ func TestPRPushesThenOpensAnUnpublishedBranch(t *testing.T) {
 	// A repository template becomes the pull request body during compose.
 	clitest.WriteRepoFile(t, repo, ".github/pull_request_template.md", "## Checklist\n\n- [ ] Tests\n")
 	bare := localPushRemote(t, repo)
-	clitest.WriteFile(t, repo, `{"forge":{"cli":true,"kind":"github","host":"github.com"}}`)
+	clitest.WriteFile(t, clitest.Home(t), `{"forge":{"cli":true,"kind":"github","host":"github.com"}}`)
 
 	// Act
 	output, err := clitest.Run(t, repo, "pr", "--yes")
@@ -326,7 +326,7 @@ func TestPRDoesNotMoveAForgeIssueNumberOnJira(t *testing.T) {
 	baseURL, writes := reviewJira(t)
 	repo := clitest.GithubRepo(t, "fix/42-typo")
 	clitest.PretendPushed(t, repo)
-	clitest.WriteFile(t, repo, `{"jira":{"base_url":"`+baseURL+`","token":"t",`+
+	clitest.WriteFile(t, clitest.Home(t), `{"jira":{"base_url":"`+baseURL+`","token":"t",`+
 		`"review_status":"`+clitest.StatusInReview+`"},`+
 		`"forge":{"cli":true,"kind":"github","host":"github.com"}}`)
 
@@ -367,7 +367,7 @@ func TestPRPointsToAnnounceOnlyWhenMessagingIsSetUp(t *testing.T) {
 			clitest.FakeGh(t, clitest.GhResponses{})
 			repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
 			clitest.PretendPushed(t, repo)
-			clitest.WriteFile(t, repo, tt.configuration)
+			clitest.WriteFile(t, clitest.Home(t), tt.configuration)
 
 			// Act
 			printed, err := clitest.RunStreams(t, repo, clitest.UnusedPrompt(t), "pr", "--yes")

@@ -115,7 +115,7 @@ func TestMCPWithAConfigurationThatDoesNotParseExits3(t *testing.T) {
 
 	// Arrange
 	repo := clitest.GithubRepo(t, "feat/PROJ-7-redact")
-	clitest.WriteFile(t, repo, "{")
+	clitest.WriteFile(t, clitest.Home(t), "{")
 
 	// Act
 	printed, err := converseIn(t, repo, []string{initialize})

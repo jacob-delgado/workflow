@@ -40,7 +40,7 @@ func TestDoctorOnlineNamesTheServiceItIsAskingAndHowFarItHasGot(t *testing.T) {
 	t.Cleanup(server.Close)
 
 	dir := t.TempDir()
-	clitest.WriteConfigFor(t, dir, server.URL)
+	clitest.WriteConfigFor(t, clitest.Home(t), server.URL)
 
 	prompt := clitest.UnusedPrompt(t)
 	prompt.IsTerminal = func(io.Writer) bool { return true }

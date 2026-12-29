@@ -88,7 +88,7 @@ func gatewayJira(t *testing.T) (func() []string, string) {
 func gatewayPlace(t *testing.T, url string, items map[string]string) clitest.Place {
 	t.Helper()
 
-	home := t.TempDir()
+	home := clitest.Home(t)
 	clitest.WriteFile(t, home, `{"jira": {"base_url": "`+url+`", "headers": {"`+gatewayHeader+`": ""}}}`)
 
 	return clitest.Place{Dir: t.TempDir(), Home: home, Keychain: keychainHolding(t, items)}

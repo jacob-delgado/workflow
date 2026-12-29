@@ -66,7 +66,7 @@ func TestBranchCompletionFromARemovedDirectoryOffersNothing(t *testing.T) {
 	// Arrange
 	// The home's configuration names a tracker with an issue to offer, but with
 	// no directory to start from, completion looks for nothing.
-	home := t.TempDir()
+	home := clitest.Home(t)
 	server := clitest.JiraServer(t, http.StatusOK, clitest.SearchFixture("PROJ-7"), new(atomic.Bool))
 	clitest.WriteConfigFor(t, home, server.URL)
 
@@ -91,7 +91,7 @@ func TestDoctorLoggingRelativelyReadsTheDirectoryItWasRunFromOnce(t *testing.T) 
 
 	// Arrange
 	args := []string{logOption, relativeLog, doctorCommand}
-	env := clitest.EnvironmentFor(t, clitest.Place{Dir: t.TempDir(), Home: t.TempDir()})
+	env := clitest.EnvironmentFor(t, clitest.Place{Dir: t.TempDir(), Home: clitest.Home(t)})
 	read := env.WorkingDir
 
 	var reads atomic.Int32

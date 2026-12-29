@@ -24,7 +24,7 @@ func TestSlackLoginRunsSecurityFromUsrBin(t *testing.T) {
 	person := browserOpening(t, 0, approving(theCode))
 
 	security := &securityAt{kept: map[string]string{}}
-	where := clitest.Place{Dir: t.TempDir(), Home: t.TempDir(), Keychain: onMacOS(security)}
+	where := clitest.Place{Dir: t.TempDir(), Home: clitest.Home(t), Keychain: onMacOS(security)}
 	clitest.WriteFile(t, where.Home, slackUserTokenFile)
 
 	var askedLine, askedSecret []string

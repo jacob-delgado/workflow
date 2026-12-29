@@ -64,7 +64,7 @@ func TestDoctorReportsOnTheOneReadingOfItsDirectory(t *testing.T) {
 	// The directory is removed once doctor has read it: every section reports
 	// on that one reading, so none of them finds it gone.
 	dir := t.TempDir()
-	env := clitest.EnvironmentFor(t, clitest.Place{Dir: dir, Home: t.TempDir()})
+	env := clitest.EnvironmentFor(t, clitest.Place{Dir: dir, Home: clitest.Home(t)})
 
 	var reads atomic.Int32
 

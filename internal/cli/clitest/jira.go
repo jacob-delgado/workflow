@@ -24,11 +24,11 @@ const SlackWebhook = `"messaging": {"webhook_url": "https://hooks.slack.example/
 // a variable the shell never exported.
 const EmptyTokenVariable = "WORKFLOW_TEST_EMPTY_TOKEN" //nolint:gosec // G101: the name of a variable, not a credential
 
-// WriteConfigFor writes a configuration pointing Jira at baseURL.
-func WriteConfigFor(t *testing.T, dir, baseURL string) {
+// WriteConfigFor writes a configuration into home pointing Jira at baseURL.
+func WriteConfigFor(t *testing.T, home, baseURL string) {
 	t.Helper()
 
-	WriteFile(t, dir, `{"jira": {"base_url": "`+baseURL+`", "token": "jira-token-for-tests"}, `+SlackWebhook+`}`)
+	WriteFile(t, home, `{"jira": {"base_url": "`+baseURL+`", "token": "jira-token-for-tests"}, `+SlackWebhook+`}`)
 }
 
 // JiraServer answers one myself request with status and body, recording whether

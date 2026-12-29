@@ -64,7 +64,7 @@ func settingAValueWrong(t *testing.T) string {
 	t.Helper()
 
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, invalidValuesConfig)
+	clitest.WriteFile(t, clitest.Home(t), invalidValuesConfig)
 
 	return dir
 }
@@ -75,7 +75,7 @@ func sharingTheFile(t *testing.T) string {
 
 	dir := t.TempDir()
 
-	err := os.Chmod(clitest.WriteFile(t, dir, completeConfig), 0o644)
+	err := os.Chmod(clitest.WriteFile(t, clitest.Home(t), completeConfig), 0o644)
 	if err != nil {
 		t.Fatalf("chmod: %v", err)
 	}

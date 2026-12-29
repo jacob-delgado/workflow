@@ -24,7 +24,7 @@ func wikiAt(t *testing.T, fake *clitest.ConfluenceFake) string {
 	t.Helper()
 
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, clitest.WithConfluence(fake.URL))
+	clitest.WriteFile(t, clitest.Home(t), clitest.WithConfluence(fake.URL))
 
 	return dir
 }
@@ -148,7 +148,7 @@ func TestConfluenceWithNoBaseURLExitsThree(t *testing.T) {
 
 	// Arrange
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, `{`+clitest.SlackWebhook+`}`)
+	clitest.WriteFile(t, clitest.Home(t), `{`+clitest.SlackWebhook+`}`)
 
 	// Act
 	printed, err := clitest.RunStreams(t, dir, clitest.UnusedPrompt(t), confluenceCommand, "search", "type = page")
@@ -167,7 +167,7 @@ func TestConfluenceWithATokenRefusedExitsThree(t *testing.T) {
 	// Arrange
 	fake := clitest.ConfluenceServer(t, http.StatusOK)
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, strings.Replace(clitest.WithConfluence(fake.URL), clitest.ConfluenceToken,
+	clitest.WriteFile(t, clitest.Home(t), strings.Replace(clitest.WithConfluence(fake.URL), clitest.ConfluenceToken,
 		"another-token-for-tests", 1))
 
 	// Act
@@ -186,7 +186,7 @@ func TestConfluenceUnreachableExitsFive(t *testing.T) {
 
 	// Arrange
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, clitest.WithConfluence("http://127.0.0.1:9"))
+	clitest.WriteFile(t, clitest.Home(t), clitest.WithConfluence("http://127.0.0.1:9"))
 
 	// Act
 	printed, err := clitest.RunStreams(t, dir, clitest.UnusedPrompt(t), confluenceCommand, "search", "type = page")
@@ -263,7 +263,7 @@ func TestAConfigurationThatCannotBeReadExitsThree(t *testing.T) {
 
 			// Arrange
 			dir := t.TempDir()
-			clitest.WriteFile(t, dir, `{"confluence": `)
+			clitest.WriteFile(t, clitest.Home(t), `{"confluence": `)
 
 			// Act
 			_, err := clitest.RunStreams(t, dir, clitest.UnusedPrompt(t), append([]string{confluenceCommand},

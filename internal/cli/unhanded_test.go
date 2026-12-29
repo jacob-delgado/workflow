@@ -80,7 +80,7 @@ func TestACommandWhoseOwnHookKeepsTheRootsSaysItHasNoEnvironment(t *testing.T) {
 
 	// Arrange
 	root := cli.NewRootCmdOver(
-		clitest.UnusedPrompt(t), nil, nil, clitest.EnvironmentFor(t, clitest.Place{Dir: t.TempDir(), Home: t.TempDir()}),
+		clitest.UnusedPrompt(t), nil, nil, clitest.EnvironmentFor(t, clitest.Place{Dir: t.TempDir(), Home: clitest.Home(t)}),
 	)
 	root.SetArgs(configShow())
 

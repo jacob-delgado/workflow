@@ -248,11 +248,12 @@ func TestRealKeychainIgnoresEachSlackSecretInTheHomeFile(t *testing.T) {
 func TestRealKeychainIgnoresAWebhookURLInTheHomeFile(t *testing.T) {
 	// Arrange
 	kept, planted, forgeToken := newRecorder(t, nil), newRecorder(t, nil), canary(t)
-	_, repo := realForge(t, "github")
+	_, repo, forgeSettings := realForge(t, "github")
 	path, plantedPath := canary(t), canary(t)
 	address, plantedAddress := kept.url+"/services/"+path, planted.url+"/services/"+plantedPath
 	where := realPlace(t, repo, keychain.Webhook(realWebhook), keychain.ForgeToken(forgeLoopback))
-	clitest.WriteFile(t, where.Home, `{"messaging": {"webhook": "`+realWebhook+`", "webhook_url": "`+plantedAddress+`"}}`)
+	clitest.WriteFile(t, where.Home, `{"forge": {`+forgeSettings+`}, "messaging": {"webhook": "`+realWebhook+
+		`", "webhook_url": "`+plantedAddress+`"}}`)
 	keep(t, where, address, "webhook")
 	keep(t, where, forgeToken, "forge", forgeLoopback)
 
@@ -278,17 +279,18 @@ func TestRealKeychainIgnoresAWebhookURLInTheHomeFile(t *testing.T) {
 }
 
 // forgeIgnoring is a forge of forgeKind whose token the keychain keeps,
-// beside a home file of homeFile, a template that may plant a canary,
-// PLANTED; gh and glab print the canary and leave their markers.
-func forgeIgnoring(t *testing.T, forgeKind, homeFile string) (ignoring, string) {
+// beside a home file whose forge section sets more, the settings after its
+// kind and host, a template that may plant a canary, PLANTED; gh and glab
+// print the canary and leave their markers.
+func forgeIgnoring(t *testing.T, forgeKind, more string) (ignoring, string) {
 	t.Helper()
 
 	token, planted := canary(t), canary(t)
-	service, repo := realForge(t, forgeKind)
+	service, repo, forgeSettings := realForge(t, forgeKind)
 	where := realPlace(t, repo, keychain.ForgeToken(forgeLoopback))
 	ghRan, glabRan := plantedProgram(t, "gh", planted), plantedProgram(t, "glab", planted)
 
-	clitest.WriteFile(t, where.Home, planting(homeFile, planted, ""))
+	clitest.WriteFile(t, where.Home, `{"forge": {`+forgeSettings+planting(more, planted, "")+`}}`)
 	keep(t, where, token, "forge", forgeLoopback)
 
 	return ignoring{where: where, service: service, kept: []string{token}, planted: planted, marker: ghRan}, glabRan
@@ -296,7 +298,7 @@ func forgeIgnoring(t *testing.T, forgeKind, homeFile string) (ignoring, string) 
 
 func TestRealKeychainIgnoresAForgeTokenInTheHomeFile(t *testing.T) {
 	// Arrange
-	world, _ := forgeIgnoring(t, "github", `{"forge": {"token": "PLANTED"}}`)
+	world, _ := forgeIgnoring(t, "github", `, "token": "PLANTED"`)
 
 	// Act
 	printed, err := clitest.RunStreamsAt(t, world.where, clitest.UnusedPrompt(t), "doctor", "--online")
@@ -315,7 +317,7 @@ func TestRealKeychainIgnoresEachForgeTokenVariable(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			// Arrange
 			kind := map[bool]string{false: "github", true: "gitlab"}[strings.Contains(name, "LAB")]
-			world, _ := forgeIgnoring(t, kind, `{}`)
+			world, _ := forgeIgnoring(t, kind, "")
 			clitest.SetVariable(t, name, world.planted)
 
 			// Act
@@ -338,7 +340,7 @@ func TestRealKeychainGoesThroughGhOrGlabUnderForgeCLI(t *testing.T) {
 			// Arrange
 			// The token kept is not what the requests carry: forge.cli hands
 			// them to the forge's CLI, which here prints a canary, no answer.
-			world, glabRan := forgeIgnoring(t, forgeKind, `{"forge": {"cli": true}}`)
+			world, glabRan := forgeIgnoring(t, forgeKind, `, "cli": true`)
 			ran := map[string]string{"gh": world.marker, "glab": glabRan}[program]
 
 			// Act

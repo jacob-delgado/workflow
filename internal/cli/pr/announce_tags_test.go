@@ -67,7 +67,7 @@ func requireSeeded(t *testing.T, seeds ...error) {
 func keptLinks(t *testing.T) string {
 	t.Helper()
 
-	home := t.TempDir()
+	home := clitest.Home(t)
 	kept, workspace, now := keptIn(t, home), clitest.SlackWorkspace, time.Now()
 
 	requireSeeded(t,
@@ -87,7 +87,7 @@ func TestAnnounceTagsNoOneWithoutAWorkspaceToReadLinksIn(t *testing.T) {
 	// workspace it is for, and links kept in any workspace are left alone.
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: clitest.OpenPull("Add login")})
 	repo := clitest.OwnedRepo(t)
-	clitest.WriteFile(t, repo, slackUserConfig)
+	clitest.WriteFile(t, clitest.Home(t), slackUserConfig)
 	home := keptLinks(t)
 
 	// Act
@@ -110,7 +110,7 @@ func TestAnnounceTagsNoOneThroughAWebhook(t *testing.T) {
 	// Arrange
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: clitest.OpenPull("Add login")})
 	repo := clitest.OwnedRepo(t)
-	clitest.WriteFile(t, repo, `{"forge":{"cli":true,"kind":"github","host":"github.com"},`+
+	clitest.WriteFile(t, clitest.Home(t), `{"forge":{"cli":true,"kind":"github","host":"github.com"},`+
 		`"messaging":{"webhook_url":"https://hooks.slack.example/services/x","channel":"#dev"}}`)
 	home := keptLinks(t)
 
@@ -135,7 +135,7 @@ func TestAnnounceTagsTheOwnersAndGroupsLinkedInTheWorkspaceInUse(t *testing.T) {
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: clitest.OpenPull("Add login")})
 	slack := clitest.FakeSlack(t, nil)
 	repo := clitest.OwnedRepo(t)
-	clitest.WriteFile(t, repo, clitest.SlackLoggedInConfig())
+	clitest.WriteFile(t, clitest.Home(t), clitest.SlackLoggedInConfig())
 	home := keptLinks(t)
 
 	// Act
@@ -172,7 +172,7 @@ func TestAnnounceTagsTheGroupsOfAChangeNoOneOwns(t *testing.T) {
 	repo := clitest.PRRepo(t, "fix/PROJ-2-thing")
 	clitest.Git(t, repo, "remote", "add", "origin", "https://github.com/acme/repo.git")
 	clitest.PretendPushed(t, repo)
-	clitest.WriteFile(t, repo, clitest.SlackLoggedInConfig())
+	clitest.WriteFile(t, clitest.Home(t), clitest.SlackLoggedInConfig())
 	home := keptLinks(t)
 
 	// Act
@@ -202,8 +202,8 @@ func TestAnnounceTagsALinkedTeamAsItsGroupAlone(t *testing.T) {
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: clitest.OpenPull("Add login")})
 	clitest.FakeSlack(t, nil)
 	repo := clitest.OwnedRepo(t)
-	clitest.WriteFile(t, repo, clitest.SlackLoggedInConfig())
-	home := t.TempDir()
+	clitest.WriteFile(t, clitest.Home(t), clitest.SlackLoggedInConfig())
+	home := clitest.Home(t)
 	team := store.OnSlackAs("acme/control-plane", true, store.SlackTarget{ID: "S0CP", Label: "control-plane"})
 	requireSeeded(t,
 		keptIn(t, home).LinkOwner(t.Context(), "github.com", clitest.SlackWorkspace, team, time.Now()))
@@ -232,8 +232,8 @@ func TestAnnounceRemembersNoGroupChoiceWhereNoGroupWasOffered(t *testing.T) {
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: clitest.OpenPull("Add login")})
 	slack := clitest.FakeSlack(t, nil)
 	repo := clitest.OwnedRepo(t)
-	clitest.WriteFile(t, repo, clitest.SlackLoggedInConfig())
-	home := t.TempDir()
+	clitest.WriteFile(t, clitest.Home(t), clitest.SlackLoggedInConfig())
+	home := clitest.Home(t)
 	requireSeeded(t,
 		keptIn(t, home).LinkOwner(t.Context(), "github.com", clitest.SlackWorkspace, anaLinked(), time.Now()))
 
@@ -282,11 +282,11 @@ func TestAnnounceWithNoOneToTagPreviewsNoTags(t *testing.T) {
 	repo := clitest.PRRepo(t, "fix/PROJ-2-thing")
 	clitest.Git(t, repo, "remote", "add", "origin", "https://github.com/acme/repo.git")
 	clitest.PretendPushed(t, repo)
-	clitest.WriteFile(t, repo, clitest.SlackLoggedInConfig())
+	clitest.WriteFile(t, clitest.Home(t), clitest.SlackLoggedInConfig())
 
 	// Act
 	printed, err := clitest.RunStreamsAt(
-		t, clitest.Place{Dir: repo, Home: t.TempDir()}, clitest.UnusedPrompt(t), "announce", "--yes",
+		t, clitest.Place{Dir: repo, Home: clitest.Home(t)}, clitest.UnusedPrompt(t), "announce", "--yes",
 	)
 	// Assert
 	if err != nil || !untagged(slack.Post(t)) {
@@ -307,7 +307,7 @@ func TestAnnounceTagsNoOneLinkedOnlyInAnotherWorkspace(t *testing.T) {
 		clitest.SlackAuthTest: {Status: http.StatusOK, Body: `{"ok":true,"team":"Other","user":"ana","team_id":"T0OTHER"}`},
 	})
 	repo := clitest.OwnedRepo(t)
-	clitest.WriteFile(t, repo, clitest.SlackLoggedInConfig())
+	clitest.WriteFile(t, clitest.Home(t), clitest.SlackLoggedInConfig())
 	home := keptLinks(t)
 
 	// Act
@@ -348,7 +348,7 @@ func releaseBranchRepo(t *testing.T) string {
 	clitest.Commit(t, repo, "fix: guard the api")
 	clitest.Git(t, repo, "remote", "add", "origin", "https://github.com/acme/repo.git")
 	clitest.PretendPushed(t, repo)
-	clitest.WriteFile(t, repo, clitest.SlackLoggedInConfig())
+	clitest.WriteFile(t, clitest.Home(t), clitest.SlackLoggedInConfig())
 
 	return repo
 }

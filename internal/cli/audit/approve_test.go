@@ -39,9 +39,9 @@ func approving(t *testing.T, hook *clitest.CapturingWebhook) clitest.Place {
 	t.Helper()
 
 	repo := clitest.RepoWithRemote(t, "https://github.com/owner/repo.git")
-	clitest.WriteFile(t, repo, `{"messaging":{"webhook_url":"`+hook.URL+`"}}`)
+	clitest.WriteFile(t, clitest.Home(t), `{"messaging":{"webhook_url":"`+hook.URL+`"}}`)
 
-	return clitest.Place{Dir: repo, Home: t.TempDir()}
+	return clitest.Place{Dir: repo, Home: clitest.Home(t)}
 }
 
 // parkedUnder parks write in repo, in the store a run with home keeps, as an

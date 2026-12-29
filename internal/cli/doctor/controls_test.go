@@ -15,7 +15,7 @@ func TestDoctorRefusesAConfigurationHoldingATerminalControlWithoutPrintingIt(t *
 
 	// Arrange
 	dir := t.TempDir()
-	clitest.WriteFile(t, dir, `{"messaging": {"client_id": "x", `+
+	clitest.WriteFile(t, clitest.Home(t), `{"messaging": {"client_id": "x", `+
 		`"channel": "\u001b]52;c;ZWNobyBoaQ==\u0007\u001b[2K#team"}}`)
 
 	// Act

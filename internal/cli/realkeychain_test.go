@@ -115,10 +115,11 @@ func realJira(t *testing.T) *recorder {
 	return newRecorder(t, map[string]string{jiraMyself: clitest.JiraFixture, jiraSearch: clitest.SearchFixture("PROJ-1")})
 }
 
-// realForge is a GitHub Enterprise of the test's own, on this machine, and
-// the repository on realBranch whose origin it serves, which forgeKind names
-// the kind of.
-func realForge(t *testing.T, forgeKind string) (*recorder, string) {
+// realForge is a GitHub Enterprise of the test's own, on this machine, the
+// repository on realBranch whose origin it serves, and the home file's forge
+// settings that name it, of the kind forgeKind names, which the test writes
+// beside its own: the home file is the one file read.
+func realForge(t *testing.T, forgeKind string) (*recorder, string, string) {
 	t.Helper()
 
 	forge := newRecorder(t, map[string]string{
@@ -133,9 +134,8 @@ func realForge(t *testing.T, forgeKind string) (*recorder, string) {
 	repo := clitest.PRRepo(t, realBranch)
 	clitest.Git(t, repo, "remote", "add", "origin", forge.url+"/owner/repo.git")
 	host := strings.TrimPrefix(forge.url, "https://")
-	clitest.WriteFile(t, repo, `{"forge": {"kind": "`+forgeKind+`", "host": "`+host+`"}}`)
 
-	return forge, repo
+	return forge, repo, `"kind": "` + forgeKind + `", "host": "` + host + `"`
 }
 
 // realPlace is a world in dir with a home of its own, on this machine's own
@@ -143,7 +143,7 @@ func realForge(t *testing.T, forgeKind string) (*recorder, string) {
 func realPlace(t *testing.T, dir string, touched ...keychain.Service) clitest.Place {
 	t.Helper()
 
-	return clitest.Place{Dir: dir, Home: t.TempDir(), Keychain: clitest.RealKeychain(t, touched...)}
+	return clitest.Place{Dir: dir, Home: clitest.Home(t), Keychain: clitest.RealKeychain(t, touched...)}
 }
 
 // keep keeps secret with `workflow secret set` and the arguments given,
@@ -227,10 +227,11 @@ func kept(t *testing.T, where clitest.Place, service keychain.Service) (string, 
 func TestRealKeychainKeepsTokensSecretSetAndDoctorSendsEachToItsService(t *testing.T) {
 	// Arrange
 	jira, jiraToken, headerValue, forgeToken := realJira(t), canary(t), canary(t), canary(t)
-	forge, repo := realForge(t, "github")
+	forge, repo, forgeSettings := realForge(t, "github")
 	where := realPlace(t, repo, keychain.JiraToken(jira.url), keychain.JiraHeader(jira.url, realHeaderName),
 		keychain.ForgeToken(forgeLoopback))
-	clitest.WriteFile(t, where.Home, `{"jira": {"base_url": "`+jira.url+`", "headers": {"`+realHeaderName+`": ""}}}`)
+	clitest.WriteFile(t, where.Home, `{"forge": {`+forgeSettings+`}, "jira": {"base_url": "`+jira.url+
+		`", "headers": {"`+realHeaderName+`": ""}}}`)
 	keep(t, where, jiraToken, "jira")
 	keep(t, where, headerValue, "jira-header", realHeaderName)
 	keep(t, where, forgeToken, "forge", forgeLoopback)
@@ -254,10 +255,10 @@ func TestRealKeychainKeepsTokensSecretSetAndDoctorSendsEachToItsService(t *testi
 func TestRealKeychainPostsToTheWebhookKeptForItsName(t *testing.T) {
 	// Arrange
 	hook, path, forgeToken := newRecorder(t, nil), canary(t), canary(t)
-	forge, repo := realForge(t, "github")
+	forge, repo, forgeSettings := realForge(t, "github")
 	address := hook.url + "/services/" + path
 	where := realPlace(t, repo, keychain.Webhook(realWebhook), keychain.ForgeToken(forgeLoopback))
-	clitest.WriteFile(t, where.Home, `{"messaging": {"webhook": "`+realWebhook+`"}}`)
+	clitest.WriteFile(t, where.Home, `{"forge": {`+forgeSettings+`}, "messaging": {"webhook": "`+realWebhook+`"}}`)
 	keep(t, where, address, "webhook")
 	keep(t, where, forgeToken, "forge", forgeLoopback)
 

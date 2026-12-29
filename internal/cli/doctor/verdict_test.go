@@ -30,7 +30,7 @@ func withEveryKindOfFault(t *testing.T) string {
 	clitest.SetVariable(t, "PATH", t.TempDir())
 	dir := t.TempDir()
 
-	err := os.Chmod(clitest.WriteFile(t, dir, `{"jira": {"base_url": "https://jira.example.com", `+
+	err := os.Chmod(clitest.WriteFile(t, clitest.Home(t), `{"jira": {"base_url": "https://jira.example.com", `+
 		`"token": "t"}, "ui": {"keys": {"commit": "a"}}}`), 0o644)
 	if err != nil {
 		t.Fatalf("chmod: %v", err)
@@ -100,13 +100,13 @@ func verdictCases() map[string]fixedCase {
 
 				clitest.SetVariable(t, "PATH", t.TempDir())
 				dir := t.TempDir()
-				clitest.WriteFile(t, dir, `{"jira": `)
+				clitest.WriteFile(t, clitest.Home(t), `{"jira": `)
 
 				return doctorIn(t, dir)
 			},
 			// The file's path is the test's own; the verdict is held to the rest.
-			read: func(done ran) string { return strings.ReplaceAll(done.verdict(), done.dir, "DIR") },
-			want: "required tooling is missing: git\nDIR/" + config.FileName + ": invalid " + config.FileName +
+			read: func(done ran) string { return strings.ReplaceAll(done.verdict(), done.home, "HOME") },
+			want: "required tooling is missing: git\nHOME/" + config.FileName + ": invalid " + config.FileName +
 				": unexpected EOF",
 		},
 		"every kind of fault at once": {

@@ -17,7 +17,7 @@ func TestAnnounceRefusesAPullRequestACheckFailedOn(t *testing.T) {
 	// Arrange
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: clitest.OpenPull("Add login"), Status: clitest.FailingStatus()})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
-	clitest.WriteFile(t, repo, clitest.ForgeCLIConfig)
+	clitest.WriteFile(t, clitest.Home(t), clitest.ForgeCLIConfig)
 
 	// Act
 	printed, err := clitest.RunStreams(t, repo, clitest.UnusedPrompt(t), "announce", "--yes")
@@ -44,7 +44,7 @@ func TestAnnounceReadsCIAtThePullRequestsHeadNotTheCheckouts(t *testing.T) {
 		Pulls: clitest.OpenPull("Add login"), Status: clitest.FailingStatus(), StatusElsewhere: clitest.PassingStatus(),
 	})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
-	clitest.WriteFile(t, repo, clitest.ForgeCLIConfig)
+	clitest.WriteFile(t, clitest.Home(t), clitest.ForgeCLIConfig)
 
 	// Act
 	printed, err := clitest.RunStreams(t, repo, clitest.UnusedPrompt(t), "announce", "--yes")
@@ -66,7 +66,7 @@ func TestAnnounceNamesOnlyTheChecksThatFailed(t *testing.T) {
 		`{"state":"failure","context":"lint","target_url":"https://x"}]}`
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: clitest.OpenPull("Add login"), Status: mixed})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
-	clitest.WriteFile(t, repo, clitest.ForgeCLIConfig)
+	clitest.WriteFile(t, clitest.Home(t), clitest.ForgeCLIConfig)
 
 	// Act
 	_, err := clitest.Run(t, repo, "announce", "--yes")
@@ -83,7 +83,7 @@ func TestAnnounceDryRunRefusesAFailedCheck(t *testing.T) {
 	// Arrange
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: clitest.OpenPull("Add login"), Status: clitest.FailingStatus()})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
-	clitest.WriteFile(t, repo, clitest.ForgeCLIConfig)
+	clitest.WriteFile(t, clitest.Home(t), clitest.ForgeCLIConfig)
 
 	// Act
 	printed, err := clitest.RunStreams(t, repo, clitest.UnusedPrompt(t), "announce", "--dry-run")
@@ -101,7 +101,7 @@ func TestAnnounceAnnouncesWhileCIRuns(t *testing.T) {
 	// Arrange
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: clitest.OpenPull("Add login"), Status: clitest.RunningStatus()})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
-	clitest.WriteFile(t, repo, clitest.ForgeCLIConfig)
+	clitest.WriteFile(t, clitest.Home(t), clitest.ForgeCLIConfig)
 
 	// Act
 	printed, err := clitest.RunStreams(t, repo, clitest.UnusedPrompt(t), "announce", "--dry-run")
@@ -119,7 +119,7 @@ func TestAnnounceRefusesWhatItCannotConfirm(t *testing.T) {
 	// An unreadable answer stands for a read of CI that failed.
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: clitest.OpenPull("Add login"), Status: "{"})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
-	clitest.WriteFile(t, repo, clitest.ForgeCLIConfig)
+	clitest.WriteFile(t, clitest.Home(t), clitest.ForgeCLIConfig)
 
 	// Act
 	printed, err := clitest.RunStreams(t, repo, clitest.UnusedPrompt(t), "announce", "--yes")
@@ -138,7 +138,7 @@ func TestAnnounceSaysToReRunTheChecksOfAMergeACheckFailedOn(t *testing.T) {
 	// A merge cannot wait for CI, so it is not pointed at --when-green.
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: clitest.MergedPull("Add login"), Status: clitest.FailingStatus()})
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
-	clitest.WriteFile(t, repo, clitest.ForgeCLIConfig)
+	clitest.WriteFile(t, clitest.Home(t), clitest.ForgeCLIConfig)
 
 	// Act
 	_, err := clitest.RunStreams(t, repo, clitest.UnusedPrompt(t), "announce", "--yes")

@@ -94,7 +94,7 @@ func TestPRSaysTheMergeRequestOpenedWhenAReviewerCouldNotBeAdded(t *testing.T) {
 	clitest.Commit(t, repo, "fix: guard the api")
 	clitest.Git(t, repo, "remote", "add", "origin", "https://gitlab.com/owner/repo.git")
 	clitest.PretendPushed(t, repo)
-	clitest.WriteFile(t, repo, `{"forge":{"cli":true,"kind":"gitlab","host":"gitlab.com"}}`)
+	clitest.WriteFile(t, clitest.Home(t), `{"forge":{"cli":true,"kind":"gitlab","host":"gitlab.com"}}`)
 
 	// Act
 	printed, err := clitest.RunStreams(t, repo, clitest.UnusedPrompt(t), "pr", "--yes")

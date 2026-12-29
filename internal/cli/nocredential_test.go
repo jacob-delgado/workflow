@@ -20,11 +20,12 @@ func TestAJiraTokenVariableThatGivesNothingIsNamedNotCalledUnconfigured(t *testi
 
 	repo := repoForBranch(t, "https://jira.example.net")
 	clitest.WriteFile(
-		t, repo, `{"jira": {"base_url": "https://jira.example.net", "token_env": "`+clitest.EmptyTokenVariable+`"}}`,
+		t, clitest.Home(t),
+		`{"jira": {"base_url": "https://jira.example.net", "token_env": "`+clitest.EmptyTokenVariable+`"}}`,
 	)
 
 	// Act
-	_, err := clitest.RunAtHome(t, repo, "branch", "PROJ-7", "--yes")
+	_, err := clitest.Run(t, repo, "branch", "PROJ-7", "--yes")
 
 	// Assert
 	if err == nil || strings.Contains(err.Error(), "is configured") ||
@@ -44,7 +45,7 @@ func TestASlackUserTokenNotLoggedInNamesTheLogin(t *testing.T) {
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: clitest.OpenPull("Add login")})
 
 	repo := clitest.GithubRepo(t, "fix/PROJ-2-thing")
-	clitest.WriteFile(t, repo, `{"forge":{"cli":true,"kind":"github","host":"github.com"},`+
+	clitest.WriteFile(t, clitest.Home(t), `{"forge":{"cli":true,"kind":"github","host":"github.com"},`+
 		`"messaging":{"client_id":"1234.5678","channel":"#dev"}}`)
 
 	// Act

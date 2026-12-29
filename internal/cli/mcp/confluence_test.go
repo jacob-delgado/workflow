@@ -16,7 +16,7 @@ func TestMCPOffersTheConfluenceToolsWhereConfluenceIsSet(t *testing.T) {
 
 	// Arrange
 	repo := clitest.GithubRepo(t, "feat/PROJ-7-redact")
-	clitest.WriteFile(t, repo, clitest.WithConfluence("https://wiki.example.com"))
+	clitest.WriteFile(t, clitest.Home(t), clitest.WithConfluence("https://wiki.example.com"))
 
 	// Act
 	printed, err := converseIn(t, repo, []string{initialize, initialized, listTools})
