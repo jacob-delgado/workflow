@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/jacob-delgado/workflow/internal/forge"
+	"github.com/jacob-delgado/workflow/internal/httpx"
 	"github.com/jacob-delgado/workflow/internal/proc"
 )
 
@@ -28,17 +29,31 @@ func (e Environment) throughCLI(repo forge.Repo, base string, requests Requests)
 	}
 
 	return ForgeAccess{
-		Doer:    forgeCLIDoer(e.captureWithin(requests.Timeout), program, base, repo.Kind),
+		Doer:    forgeCLIDoer(e.captureAnswer(requests.Timeout), program, base, repo.Kind),
 		Token:   cliToken,
 		Via:     "through " + program + "'s own login",
 		Through: program,
 	}, true
 }
 
-// captureWithin is capture bounded by timeout.
-func (e Environment) captureWithin(timeout time.Duration) forgeCapture {
+// cliHeadersLimit bounds the status line and headers a CLI writes ahead of
+// an answer's body, as net/http's own client bounds a response's headers.
+const cliHeadersLimit = 1 << 20
+
+// captureAnswer is capture bounded by timeout, and by the most the forge
+// client reads of an answer, with its headers: past it, the CLI is stopped
+// as it writes, rather than its answer held whole before the client refuses
+// it.
+func (e Environment) captureAnswer(timeout time.Duration) forgeCapture {
+	bounds := proc.Bounds{Time: timeout, Output: forge.BodyLimit + cliHeadersLimit}
+
 	return func(ctx context.Context, program proc.Command, input []byte) ([]byte, error) {
-		return e.CaptureWithin(ctx, timeout, program, input)
+		found, err := e.found(program)
+		if err != nil {
+			return nil, err
+		}
+
+		return proc.CaptureBounded(ctx, bounds, found, input)
 	}
 }
 
@@ -60,8 +75,9 @@ type forgeCapture func(ctx context.Context, program proc.Command, input []byte) 
 // reads. It runs under the request's own context, as net/http would, and
 // capture bounds it as the HTTP client bounds a request: the transport
 // outlives the call that chose it, kept with its connection. The CLI hands
-// back its answer whole, a job log's too, so the bound is on the whole
-// request, where over HTTP a log is bounded part by part.
+// back its answer whole, a job log's too, so the bounds are on the whole
+// request, where over HTTP a log is bounded part by part: its time, and its
+// size, which past the most the client reads stops the CLI as it writes.
 func forgeCLIDoer(capture forgeCapture, program, base string, kind forge.Kind) forge.Doer {
 	return func(request *http.Request) (*http.Response, error) {
 		body, err := requestBody(request)
@@ -106,6 +122,10 @@ var errUnreadableReply = errors.New("unreadable response: not an HTTP answer")
 // parse's own error is left out: it quotes what the program printed, which
 // could be anything, a credential among it, and a failure reaches the screen.
 func cliFailure(program string, runErr error) error {
+	if errors.Is(runErr, proc.ErrOutputTooLarge) {
+		return fmt.Errorf("%s api: %w (%d bytes)", program, httpx.ErrAnswerTooLarge, forge.BodyLimit)
+	}
+
 	if runErr != nil {
 		return fmt.Errorf("%s api: %w", program, runErr)
 	}

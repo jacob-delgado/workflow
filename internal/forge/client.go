@@ -31,8 +31,9 @@ const userPath = "/user"
 // no User-Agent — a status that would otherwise read as a refused credential.
 const userAgent = "workflow (+https://github.com/jacob-delgado/workflow)"
 
-// bodyLimit bounds how much of an answer is read.
-const bodyLimit = 16 << 20
+// BodyLimit bounds how much of an answer is read, over HTTP or through the
+// forge's CLI.
+const BodyLimit = 16 << 20
 
 // jsonMediaType is what an API answer must be before it is decoded.
 const jsonMediaType = "application/json"
@@ -316,7 +317,7 @@ func (c Client) asWritten(request *http.Request) ([]byte, error) {
 		return nil, err
 	}
 
-	body, err := httpx.Read(response.Body, bodyLimit)
+	body, err := httpx.Read(response.Body, BodyLimit)
 	if err != nil {
 		return nil, fmt.Errorf("reading the answer from %s: %w", c.base, err)
 	}
