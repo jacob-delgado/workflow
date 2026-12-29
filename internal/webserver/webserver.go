@@ -428,8 +428,9 @@ const (
 	idleTimeout       = time.Minute
 )
 
-// shutdownGrace is how long in-flight requests are given to finish when the
-// context is canceled before the listener is closed.
+// shutdownGrace is how long the requests in flight are given to finish once
+// the context is canceled: the listener closes at once, so no new request is
+// taken meanwhile.
 const shutdownGrace = 5 * time.Second
 
 // Serve runs handler on listener until ctx is canceled, then ends the context
