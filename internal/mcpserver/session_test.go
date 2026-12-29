@@ -176,3 +176,24 @@ func toolNames(t *testing.T, session served) map[string]*mcp.ToolAnnotations {
 
 	return names
 }
+
+// offeredTool is the tool named, as session lists it, failing the test when
+// it is not offered.
+func offeredTool(t *testing.T, session served, name string) *mcp.Tool {
+	t.Helper()
+
+	listed, err := session.client.ListTools(t.Context(), &mcp.ListToolsParams{})
+	if err != nil {
+		t.Fatalf("listing the tools: %v", err)
+	}
+
+	for _, tool := range listed.Tools {
+		if tool.Name == name {
+			return tool
+		}
+	}
+
+	t.Fatalf("%s is not offered", name)
+
+	return nil
+}
