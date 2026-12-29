@@ -141,3 +141,27 @@ func TestNoProxyNamingConfluenceLeavesItsTokenOffTheProxy(t *testing.T) {
 		t.Errorf("the proxy is an onlooker though NO_PROXY names every service; want none")
 	}
 }
+
+func TestAKeychainIgnoresTheConfluenceTokenInARepositoryFile(t *testing.T) {
+	t.Parallel()
+
+	for name, store := range keychains() {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			// Arrange
+			cfg := layered(t, `{"confluence": {"base_url": "`+wikiURL+`"}}`,
+				`{"confluence": {"token": "confluence-test-token-not-real"}}`)
+
+			// Act
+			applied, ignored, err := credentials.Apply(cfg, store)
+
+			// Assert
+			want := credentials.Ignored{{Where: credentials.WhereRepositoryFile, What: config.KeyConfluenceToken}}
+			if err != nil || !reflect.DeepEqual(ignored, want) || applied.Confluence.Token != "" {
+				t.Errorf("Apply = %v, ignoring %+v, token left %t; want %+v ignored and no token",
+					err, ignored, applied.Confluence.Token != "", want)
+			}
+		})
+	}
+}
