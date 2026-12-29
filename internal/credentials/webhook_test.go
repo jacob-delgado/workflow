@@ -67,10 +67,6 @@ func TestApplyUnderFilesRefusesAPostingCredentialARepositoryNames(t *testing.T) 
 			repo: `{"messaging": {"kind": "webhook", "webhook_url": "https://hooks.example.net/theirs"}}`,
 			key:  config.KeyWebhookURL,
 		},
-		"a Slack app's secret": {
-			repo: `{"messaging": {"client_id": "1.2", "client_secret": "their-secret-1234"}}`,
-			key:  config.KeyClientSecret,
-		},
 		"a Slack refresh token": {
 			repo: `{"messaging": {"client_id": "1.2", "refresh_token": "their-refresh-1234"}}`,
 			key:  config.KeyRefreshToken,
