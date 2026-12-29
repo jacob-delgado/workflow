@@ -52,12 +52,17 @@ func (f settingsForm) editedText(field setting) string {
 	return f.shown(field)
 }
 
-// edited is the home file as read with the edits laid over it, every
-// repository's section as read, held to the standard a file on disk is.
+// edited is the home file as read with the edits laid over it, those to this
+// repository's section laid over it and every other section as read, held
+// to the standard a file on disk is.
 func (f settingsForm) edited() (config.File, error) {
-	values := maps.Clone(f.values())
+	values := withHereEdits(maps.Clone(f.values()), f.key, f.edits)
 
 	for path, value := range f.edits {
+		if strings.HasPrefix(path, herePath) {
+			continue
+		}
+
 		section, name, _ := strings.Cut(path, ".")
 
 		// Every section is in the configuration's JSON form, which encodes
