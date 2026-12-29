@@ -2,20 +2,35 @@ name: Release
 
 # Builds the cross-platform binaries for a vX.Y.Z tag, publishes the GitHub
 # Release with them attached, republishes the documentation site and updates
-# the Homebrew tap, in five jobs:
+# the Homebrew tap, in seven jobs:
 #
 #   tag      refuses a tag that is not a release of main before any other job
 #            runs: scripts/release/check-release-tag.sh says what one is.
-#   build    runs the gate, cross-compiles every release target, checks that
-#            each one built, writes the SBOM, and hands dist/ on as a workflow
-#            artifact.
-#   release  takes that dist/, checksums it, attests its provenance and
-#            publishes the release. It checks nothing out and builds nothing,
-#            so what it attests and publishes is exactly what build verified.
+#   gate     runs the gate, every linter and the web's node tree with it, and
+#            hands nothing on.
+#   build    installs Go and task alone, from their pins, cross-compiles every
+#            release target against the web bundle the repository holds,
+#            checks that each one built, checksums them, and hands dist/ on as
+#            a workflow artifact.
+#   sbom     writes the SBOM from a checkout of its own.
+#   release  waits on all three, checks dist/ against the checksums the build
+#            wrote, only then adds the SBOM, one regular file, to it, attests
+#            its provenance and publishes the release. It checks nothing out
+#            and builds nothing, so what it attests and publishes is exactly
+#            what build made.
 #   docs     dispatches pages.yml on main once the release is out, so the site
 #            describes the version people just got.
 #   packages dispatches packages.yml on main once the release is out, so the
 #            tap installs the version people just got, the latest.
+#
+# The gate and the SBOM run third-party tools a release does not need to
+# build: linters, the web's npm dev tree, syft. Each runs on a runner of its
+# own, so none of them can touch the toolchain, the source or dist/ the
+# binaries come from, which only Go, task and the module's own dependencies,
+# each checked against a pinned hash, ever do. The binaries embed
+# internal/web/dist as committed, so no node runs where they are built: the
+# gate's web:dist:check proves that bundle is what the frontend's source
+# rebuilds, and `go install` users get the same one.
 #
 # Normally dispatched by release-please.yml right after it pushes the tag; the
 # push trigger is the manual path, for a tag pushed by hand, held by the tag job
@@ -56,8 +71,10 @@ jobs:
       - name: Refuse a tag that is not a release of main
         run: scripts/release/check-release-tag.sh
 
-  build:
-    name: Build and verify
+  # Produces nothing the release takes: the tools it runs never run where
+  # the binaries are built.
+  gate:
+    name: Run the gate
     needs: tag
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -69,10 +86,9 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      # cache: false is deliberate. This job builds the artifacts people
-      # download, and a restored tool cache is state carried in from an
-      # earlier run. Provisioning from scratch costs a minute and keeps the
-      # cache out of what goes into a release. VHS, pinned for the docs'
+      # cache: false is deliberate. This gate decides whether a release ships,
+      # and a restored tool cache is state carried in from an earlier run.
+      # Provisioning from scratch costs a minute. VHS, pinned for the docs'
       # recordings, is left out: this job makes none.
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
@@ -86,9 +102,33 @@ jobs:
       - name: Verify
         run: task check
 
+  build:
+    name: Build and verify
+    needs: tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      # The Go installed below builds everything, never one go.mod's toolchain
+      # line would have it download.
+      GOTOOLCHAIN: local
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Go from its archive, checked against the SHA-256 build/tool-checksums.txt
+      # pins, and task built by that Go: nothing else is installed here.
+      - name: Install Go and task from their pins
+        run: |
+          scripts/release/install-build-tools.sh "${RUNNER_TEMP}/tools"
+          printf '%s\n' "${RUNNER_TEMP}/tools/go/bin" "${RUNNER_TEMP}/tools/bin" >>"${GITHUB_PATH}"
+
       # Cross-compiles every platform RELEASE_PLATFORMS in Taskfile.yml names
-      # into dist/, with CGO_ENABLED=0, here on the runner with mise's tools:
-      # the same task `task container:release` runs inside the build container.
+      # into dist/, with CGO_ENABLED=0, embedding internal/web/dist as
+      # committed: the same task `task container:release` runs inside the
+      # build container.
       - name: Build release binaries
         run: task release:binaries
 
@@ -97,23 +137,21 @@ jobs:
       - name: Verify every platform built
         run: task release:verify
 
-      # An SBOM of the module, so a downloader can see exactly which dependencies
-      # went into the binaries and check them against advisories. Attached to the
-      # release and attested alongside the binaries by the release job.
-      - name: Generate an SBOM
-        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
-        with:
-          path: .
-          # Leaves out the gate's scratch in tmp/, which never ships in the
-          # binary; build/syft.yaml says why.
-          config: build/syft.yaml
-          format: spdx-json
-          output-file: dist/workflow.spdx.json
-          upload-artifact: false
-          upload-release-assets: false
+      # Here, where the binaries were built, before any other job or tool
+      # touches them: the release job checks dist/ against these before it
+      # attests anything.
+      - name: Generate SHA256 checksums
+        working-directory: dist
+        run: |
+          set -euo pipefail
+          for f in workflow_*; do
+            sha256sum "$f" > "$f.sha256"
+          done
+          sha256sum workflow_* > SHA256SUMS
+          cat SHA256SUMS
 
-      # The binaries and the SBOM, exactly as verified above, are what the
-      # release job checksums, attests and publishes.
+      # The binaries and their checksums, exactly as verified above, are what
+      # the release job attests and publishes.
       - name: Hand dist/ to the release job
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -122,9 +160,43 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  # An SBOM of the module, so a downloader can see exactly which dependencies
+  # went into the binaries and check them against advisories. Written from a
+  # checkout of its own, so syft, which the action downloads as it runs, never
+  # sees the binaries. Attached to the release and attested alongside them.
+  sbom:
+    name: Generate the SBOM
+    needs: tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          path: .
+          # build/syft.yaml says what it leaves out, and why.
+          config: build/syft.yaml
+          format: spdx-json
+          output-file: workflow.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+
+      - name: Hand the SBOM to the release job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom
+          path: workflow.spdx.json
+          if-no-files-found: error
+          retention-days: 7
+
   release:
     name: Attest and publish
-    needs: build
+    needs: [gate, build, sbom]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -138,15 +210,31 @@ jobs:
           name: dist
           path: dist
 
-      - name: Generate SHA256 checksums
+      - name: Check dist/ against the checksums the build wrote
         working-directory: dist
+        run: sha256sum -c SHA256SUMS
+
+      # Beside dist/, never in it: the artifact is whatever the sbom job's
+      # runner uploaded once syft had run there, and a directory in place of
+      # the SBOM would unpack binaries and checksums of its own over the
+      # build's.
+      - name: Take the SBOM from the sbom job
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sbom
+          path: sbom
+
+      # Only once dist/ has matched the build's checksums, and only the SBOM:
+      # one regular file and nothing beside it, or nothing.
+      - name: Add the SBOM to dist/
         run: |
           set -euo pipefail
-          for f in workflow_*; do
-            sha256sum "$f" > "$f.sha256"
-          done
-          sha256sum workflow_* > SHA256SUMS
-          cat SHA256SUMS
+          entries="$(find sbom -mindepth 1 -printf '%P\n')"
+          if [[ "${entries}" != workflow.spdx.json || -L sbom/workflow.spdx.json || ! -f sbom/workflow.spdx.json ]]; then
+            echo "::error::The sbom artifact must hold workflow.spdx.json alone, a regular file; it holds: ${entries:-nothing}"
+            exit 1
+          fi
+          cp -- sbom/workflow.spdx.json dist/workflow.spdx.json
 
       # Provenance lets anyone verify a downloaded binary was built by this
       # workflow from this commit, with `gh attestation verify`. The checksum

@@ -1,5 +1,7 @@
 # What the release's SBOM leaves out (.github/workflows/release.yml). It lists
 # the dependencies the binaries are built from, and tmp/, the scratch the gate
-# that runs before it writes, holds none of them.
+# writes, holds none of them. release.yml's sbom job scans a checkout of its
+# own, where no gate has run, so this keeps a run over a working tree the gate
+# has used to what release.yml writes.
 exclude:
   - ./tmp/**

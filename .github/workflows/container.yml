@@ -2,7 +2,8 @@ name: Container
 
 # The build container is what `task container:check` runs the gate inside and
 # `task container:release` cross-compiles in, both by hand; the release itself
-# is built on a runner by release.yml, with mise. So nothing else builds the
+# is built on a runner by release.yml, with the Go and task
+# scripts/release/install-build-tools.sh installs. So nothing else builds the
 # image in CI, and a drift in build/Dockerfile (a dead download URL, a base
 # image that moved, a tool version that no longer resolves) would surface only
 # when someone built it. Build it and run the full gate inside it weekly and on
