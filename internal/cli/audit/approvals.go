@@ -105,17 +105,17 @@ func waitingIn(ctx context.Context, parking seams.Parking) ([]store.PendingWrite
 // terminal, as what runs is.
 func showWrite(out io.Writer, write store.PendingWrite, settings config.Messaging, zone *time.Location) {
 	fmt.Fprintf(out, "%s  %s (%s)  asked by %s on %s; waits until %s\n",
-		sanitize.Line(write.ID), sanitize.Line(write.Write), tier.Write(write.Write).Tier(),
+		sanitize.Line(write.ID), sanitize.Line(string(write.Write)), write.Write.Tier(),
 		sanitize.Line(write.Actor), sanitize.Line(write.Surface), write.Expires().In(zone).Format(shownAt))
 
-	if tier.Write(write.Write) == tier.MergePullRequest {
+	if write.Write == tier.MergePullRequest {
 		fmt.Fprintf(out, "  merges #%d by %s, only while its branch is at %s\n",
 			write.Pull, sanitize.Line(write.Method), sanitize.Line(write.Head))
 
 		return
 	}
 
-	if tier.Write(write.Write) == tier.Announce {
+	if write.Write == tier.Announce {
 		fmt.Fprintf(out, "  %s\n", announcing(write))
 	}
 
@@ -185,12 +185,12 @@ func approvalsOf(waiting []store.PendingWrite, settings config.Messaging) approv
 
 	for _, write := range waiting {
 		destination := ""
-		if tier.Write(write.Write) != tier.MergePullRequest {
+		if write.Write != tier.MergePullRequest {
 			destination = destinationOf(write, settings)
 		}
 
 		listed = append(listed, pendingWrite{
-			ID: sanitize.Line(write.ID), Write: sanitize.Line(write.Write), Tier: tier.Write(write.Write).Tier().String(),
+			ID: sanitize.Line(write.ID), Write: sanitize.Line(string(write.Write)), Tier: write.Write.Tier().String(),
 			Surface: sanitize.Line(write.Surface), Actor: sanitize.Line(write.Actor), ParkedAt: write.ParkedAt.UTC(),
 			ExpiresAt: write.Expires().UTC(), Destination: destination, Text: sanitize.Text(write.Text),
 			Pull: write.Pull, Head: sanitize.Line(write.Head), Moment: sanitize.Line(write.Moment),

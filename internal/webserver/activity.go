@@ -106,7 +106,7 @@ func (s *server) PostActivity(
 
 	if asking {
 		return parkedAs(s.park(ctx, store.PendingWrite{
-			Write: string(tier.PostActivity), Channel: channel, Text: body.Text,
+			Write: tier.PostActivity, Channel: channel, Text: body.Text,
 		}), func(parked api.Problem) api.PostActivityResponseObject {
 			return api.PostActivity403ApplicationProblemPlusJSONResponse(parked)
 		}, func(failed api.Problem) api.PostActivityResponseObject {

@@ -14,6 +14,8 @@ import (
 	"fmt"
 	"strconv"
 	"time"
+
+	"github.com/jacob-delgado/workflow/internal/tier"
 )
 
 // ApprovalLife is how long a parked write waits for its approver: one not
@@ -75,7 +77,7 @@ type PendingWrite struct {
 	Repo     string
 	Surface  string
 	Actor    string
-	Write    string
+	Write    tier.Write
 	Channel  string
 	Text     string
 	// Via is the messaging service a post goes to and how it posts there,
@@ -114,7 +116,7 @@ func (p PendingWrite) Digest() string {
 	hash := sha256.New()
 
 	for _, field := range []string{
-		p.ID, p.Repo, p.Write, p.Channel, p.Text, p.Via, strconv.Itoa(p.Pull), p.Head, p.Moment,
+		p.ID, p.Repo, string(p.Write), p.Channel, p.Text, p.Via, strconv.Itoa(p.Pull), p.Head, p.Moment,
 		strconv.FormatBool(p.WhenCIPasses), p.Method,
 	} {
 		_ = binary.Write(hash, binary.BigEndian, uint64(len(field)))

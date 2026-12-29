@@ -29,7 +29,7 @@ const hookVia = "Slack, by incoming webhook"
 // summaryPost is a Summary post an agent asked for over MCP.
 func summaryPost() store.PendingWrite {
 	return store.PendingWrite{
-		Surface: "mcp", Actor: "claude-code", Write: string(tier.PostActivity), Text: summaryText, Via: hookVia,
+		Surface: "mcp", Actor: "claude-code", Write: tier.PostActivity, Text: summaryText, Via: hookVia,
 	}
 }
 

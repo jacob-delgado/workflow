@@ -20,7 +20,7 @@ import (
 // summaryPost is a Summary post an agent asked for.
 func summaryPost() store.PendingWrite {
 	return store.PendingWrite{
-		Surface: "mcp", Actor: "claude-code", Write: string(tier.PostActivity), Channel: "#standup",
+		Surface: "mcp", Actor: "claude-code", Write: tier.PostActivity, Channel: "#standup",
 		Text: "Yesterday: PROJ-7 merged.", Via: slackVia,
 	}
 }

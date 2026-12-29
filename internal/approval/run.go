@@ -49,7 +49,7 @@ func run(ctx context.Context, runners Runners, approved store.PendingWrite) erro
 	// What runs is neutralized as every surface shows it, so a write planted
 	// in the store with a control in it runs as its approver read it.
 	approved.Channel, approved.Text = sanitize.Line(approved.Channel), sanitize.Text(approved.Text)
-	write := tier.Write(approved.Write)
+	write := approved.Write
 
 	if write == tier.Announce {
 		return announce(ctx, runners, approved)

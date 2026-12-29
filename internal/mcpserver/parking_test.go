@@ -127,7 +127,7 @@ func TestTheAnnounceToolParksAndPostsNothing(t *testing.T) {
 
 	want := store.PendingWrite{
 		ID: answer.ID, ParkedAt: waiting[0].ParkedAt, Repo: parkedRepo, Surface: "mcp", Actor: testName,
-		Write: string(tier.Announce), Channel: "#team", Text: answer.Text, Via: hookVia, Pull: 42,
+		Write: tier.Announce, Channel: "#team", Text: answer.Text, Via: hookVia, Pull: 42,
 		Head: parkedHead, Moment: "ready", Decision: store.Waiting,
 	}
 	if waiting[0] != want || !strings.Contains(answer.Text, "pull/42") {
@@ -149,7 +149,7 @@ func TestTheSummaryPostToolParksTheWholeText(t *testing.T) {
 	// Assert
 	waiting := waitingIn(t, kept)
 	if answer := structured[parkedAnswer](t, result); !answer.Parked || len(waiting) != 1 ||
-		waiting[0].Write != string(tier.PostActivity) || waiting[0].Text != summaryMarkdown ||
+		waiting[0].Write != tier.PostActivity || waiting[0].Text != summaryMarkdown ||
 		waiting[0].Channel != "#standup" {
 		t.Errorf("%s = %+v (failure %q), waiting %+v; want the Summary parked whole, to #standup",
 			toolSummaryPost, answer, failure(result), waiting)
@@ -170,7 +170,7 @@ func TestTheMergeToolParksAtTheHeadItReadAndMergesNothing(t *testing.T) {
 	// Assert
 	waiting := waitingIn(t, kept)
 	if answer := structured[parkedAnswer](t, result); !answer.Parked || len(*merged) != 0 || len(waiting) != 1 ||
-		waiting[0].Write != string(tier.MergePullRequest) || waiting[0].Head != parkedHead ||
+		waiting[0].Write != tier.MergePullRequest || waiting[0].Head != parkedHead ||
 		waiting[0].Method != string(forge.MergeSquash) || waiting[0].Pull != 42 {
 		t.Errorf("%s = %+v (failure %q), merged %v, waiting %+v; want #42 parked at its head, nothing merged",
 			toolMerge, answer, failure(result), *merged, waiting)

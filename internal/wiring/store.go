@@ -18,6 +18,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/sanitize"
 	"github.com/jacob-delgado/workflow/internal/seams"
 	"github.com/jacob-delgado/workflow/internal/store"
+	"github.com/jacob-delgado/workflow/internal/tier"
 )
 
 // ReadOnlyStore is the store's seams for a dry run: they read what an earlier
@@ -136,7 +137,7 @@ func parkingIn(kept store.Store, repo string) seams.Parking {
 // surface shows it.
 func neutralized(write store.PendingWrite) store.PendingWrite {
 	write.ID, write.Surface, write.Actor, write.Write = sanitize.Line(write.ID), sanitize.Line(write.Surface),
-		sanitize.Line(write.Actor), sanitize.Line(write.Write)
+		sanitize.Line(write.Actor), tier.Write(sanitize.Line(string(write.Write)))
 	write.Channel, write.Text, write.Via = sanitize.Line(write.Channel), sanitize.Text(write.Text),
 		sanitize.Line(write.Via)
 	write.Head, write.Moment, write.Method = sanitize.Line(write.Head), sanitize.Line(write.Moment),
@@ -151,7 +152,7 @@ func neutralized(write store.PendingWrite) store.PendingWrite {
 func auditEntry(repo string, made seams.Written, now time.Time) store.AuditEntry {
 	return store.AuditEntry{
 		At: now, Repo: repo, Surface: string(made.Surface), Actor: sanitize.Line(made.Actor),
-		Write: string(made.Write), Subject: sanitize.Line(made.Subject), Outcome: store.AuditOutcome(made.Outcome),
+		Write: made.Write, Subject: sanitize.Line(made.Subject), Outcome: store.AuditOutcome(made.Outcome),
 	}
 }
 

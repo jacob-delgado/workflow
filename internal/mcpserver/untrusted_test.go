@@ -122,7 +122,7 @@ func parkingAnswers(tool string, deps mcpserver.Deps) mcpserver.Deps {
 	}
 
 	deps.Parking.Parked = func(_ context.Context, id string) (store.PendingWrite, bool, error) {
-		return store.PendingWrite{ID: id, Write: string(tier.Announce), Decision: store.Waiting}, true, nil
+		return store.PendingWrite{ID: id, Write: tier.Announce, Decision: store.Waiting}, true, nil
 	}
 
 	return deps

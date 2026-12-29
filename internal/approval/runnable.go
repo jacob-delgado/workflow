@@ -20,7 +20,7 @@ import (
 // request or merge it; and an announcement asked for once its CI passes,
 // while CI at its head has not.
 func runnable(ctx context.Context, runners Runners, parked store.PendingWrite) error {
-	write := tier.Write(parked.Write)
+	write := parked.Write
 	if write == tier.MergePullRequest {
 		return mergeRunnable(runners)
 	}

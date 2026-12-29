@@ -24,7 +24,7 @@ func parkedWithoutAsking(t *testing.T, kept store.Store, repo string, parkedAt t
 
 	parked, err := kept.Park(t.Context(), store.PendingWrite{
 		ParkedAt: parkedAt, Repo: repo, Surface: "web", Actor: "agent session other",
-		Write: string(tier.PostActivity), Channel: "#releases", Text: summaryMarkdown, Via: hookVia,
+		Write: tier.PostActivity, Channel: "#releases", Text: summaryMarkdown, Via: hookVia,
 	})
 	if err != nil {
 		t.Fatalf("parking: %v", err)
