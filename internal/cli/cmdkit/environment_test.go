@@ -5,7 +5,10 @@ package cmdkit_test
 
 import (
 	"errors"
+	"net/url"
+	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -192,5 +195,33 @@ func TestLoadFromEnvironmentSaysWhenTheWorkingDirectoryCannotBeNamed(t *testing.
 	// Assert
 	if err == nil || !strings.Contains(err.Error(), clitest.WorkdirUnread) {
 		t.Errorf("load from a removed directory = %v, want it to say it cannot name the directory", err)
+	}
+}
+
+func TestATestsWorldIsNoDirectoryAnotherUserCouldMakeFirst(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	// A directory at the name a test's world once took from the process id,
+	// in the shared temporary directory anyone may write to, holding a
+	// variable for this test's runs.
+	guessed := filepath.Join(os.TempDir(), "workflow-cli-tests-"+strconv.Itoa(os.Getpid()), url.QueryEscape(t.Name()))
+	t.Cleanup(func() { _ = os.RemoveAll(guessed) })
+
+	err := os.MkdirAll(filepath.Join(guessed, "env"), 0o700)
+	if err == nil {
+		err = os.WriteFile(filepath.Join(guessed, "env", "WORKFLOW_PLANTED"), []byte("planted"), 0o600)
+	}
+
+	if err != nil {
+		t.Fatalf("planting a world: %v", err)
+	}
+
+	// Act
+	env := clitest.EnvironmentFor(t, clitest.Place{Dir: t.TempDir(), Home: t.TempDir()})
+
+	// Assert
+	if planted := env.Process.Getenv("WORKFLOW_PLANTED"); planted != "" {
+		t.Errorf("the run read %q from a world another user could have made first", planted)
 	}
 }
