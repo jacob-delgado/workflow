@@ -92,7 +92,7 @@ func TestReachingAForgeWithNoTokenGoesThroughItsCLI(t *testing.T) {
 	access, err := process.ReachForge(t.Context(), config.Forge{}, gitlabOwnerRepo(), gitlabAPI, overHTTP())
 
 	// Assert
-	if err != nil || access.Through != "glab" || access.Via != "through glab's own login" {
+	if err != nil || access.Through != glabProgram || access.Via != "through glab's own login" {
 		t.Errorf("ReachForge = %+v, %v; want the forge reached through glab's own login", access, err)
 	}
 

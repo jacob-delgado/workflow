@@ -102,7 +102,7 @@ func TestReachForgeUnderTheKeychainWithNoItemGoesThroughTheForgesCLI(t *testing.
 		program string
 	}{
 		"GitHub": {repo: githubOwnerRepo(), base: githubAPI, program: "gh"},
-		"GitLab": {repo: gitlabOwnerRepo(), base: gitlabAPI, program: "glab"},
+		"GitLab": {repo: gitlabOwnerRepo(), base: gitlabAPI, program: glabProgram},
 	}
 
 	for name, tt := range cases {
