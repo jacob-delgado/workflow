@@ -134,8 +134,11 @@ function SetUpSaid({ result }: { result: SetupResult }) {
   if (result.jira_user !== '') {
     parts.push(`Jira knows the token as ${result.jira_user}.`)
   }
+  if (result.confluence_user !== '') {
+    parts.push(`Confluence knows the token as ${result.confluence_user}.`)
+  }
   if (result.keychain) {
-    parts.push('Your keychain keeps the token.')
+    parts.push('Your keychain keeps each token.')
   }
   if (result.not_ignored) {
     parts.push('git does not ignore it, and it holds credentials: add it to .gitignore.')

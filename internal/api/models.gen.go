@@ -3061,13 +3061,19 @@ type SetupPlaceName string
 
 // SetupRequest defines model for SetupRequest.
 type SetupRequest struct {
+	// ConfluenceBaseURL Confluence's address; empty leaves Confluence out, and no page is read.
+	ConfluenceBaseURL string `json:"confluence_base_url"`
+
+	// ConfluenceToken The Confluence personal access token, kept in the keychain item for Confluence's address where there is a keychain and in the file where there is none. Never echoed back.
+	ConfluenceToken string `json:"confluence_token"`
+
 	// JiraBaseURL Jira's address; empty leaves Jira out, and the forge's issues are the tracker.
 	JiraBaseURL string `json:"jira_base_url"`
 
 	// JiraToken The Jira personal access token, kept in the keychain where there is one and in the file where there is none. Never echoed back.
 	JiraToken string `json:"jira_token"`
 
-	// KeepUnchecked Write Jira's address and token even when Jira does not accept them, or cannot be asked. An address that is not an https address, or http to this machine, or that carries a username and password, is never kept.
+	// KeepUnchecked Write Jira's and Confluence's addresses and tokens even when either does not accept them, or cannot be asked. An address that is not an https address, or http to this machine, or that carries a username and password, is never kept.
 	KeepUnchecked bool `json:"keep_unchecked"`
 
 	// Place repository is the repository's root, or the working directory outside a repository; home is the home directory.
@@ -3079,10 +3085,13 @@ type SetupRequest struct {
 
 // SetupResult defines model for SetupResult.
 type SetupResult struct {
+	// ConfluenceUser Whom the Confluence token authenticates as; empty when Confluence was left out or kept unchecked.
+	ConfluenceUser string `json:"confluence_user"`
+
 	// JiraUser Whom the token authenticates as; empty when Jira was left out or kept unchecked.
 	JiraUser string `json:"jira_user"`
 
-	// Keychain The keychain keeps the token, in the item for Jira's address, and the file holds none.
+	// Keychain The keychain keeps the tokens, each in the item for its service's address, and the file holds none.
 	Keychain bool `json:"keychain"`
 
 	// NotIgnored The file is in a repository that does not ignore it, so it could be committed.

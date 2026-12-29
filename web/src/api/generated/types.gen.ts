@@ -2147,11 +2147,19 @@ export type SetupRequest = {
      */
     jira_token: string;
     /**
+     * Confluence's address; empty leaves Confluence out, and no page is read.
+     */
+    confluence_base_url: string;
+    /**
+     * The Confluence personal access token, kept in the keychain item for Confluence's address where there is a keychain and in the file where there is none. Never echoed back.
+     */
+    confluence_token: string;
+    /**
      * A Slack incoming webhook, saved unchecked; empty posts with the Slack user token. Where there is a keychain it is kept in the keychain item workflow-webhook slack, and the file names it, messaging.webhook "slack", rather than holding it.
      */
     webhook_url: string;
     /**
-     * Write Jira's address and token even when Jira does not accept them, or cannot be asked. An address that is not an https address, or http to this machine, or that carries a username and password, is never kept.
+     * Write Jira's and Confluence's addresses and tokens even when either does not accept them, or cannot be asked. An address that is not an https address, or http to this machine, or that carries a username and password, is never kept.
      */
     keep_unchecked: boolean;
 };
@@ -2170,7 +2178,11 @@ export type SetupResult = {
      */
     jira_user: string;
     /**
-     * The keychain keeps the token, in the item for Jira's address, and the file holds none.
+     * Whom the Confluence token authenticates as; empty when Confluence was left out or kept unchecked.
+     */
+    confluence_user: string;
+    /**
+     * The keychain keeps the tokens, each in the item for its service's address, and the file holds none.
      */
     keychain: boolean;
     /**
@@ -3891,7 +3903,7 @@ export type SetUpErrors = {
      */
     409: Problem;
     /**
-     * Jira did not accept the token, or could not be asked, and the request did not say to keep it unchecked (code check_failed; send keep_unchecked to write it anyway); or Jira's address is not an https address, or http to this machine, without a username and password, which is never kept, keep_unchecked or not (code unprocessable). Nothing was written.
+     * Jira or Confluence did not accept its token, or could not be asked, and the request did not say to keep it unchecked (code check_failed, whose detail names the service; send keep_unchecked to write it anyway); or Jira's or Confluence's address is not an https address, or http to this machine, without a username and password, which is never kept, keep_unchecked or not (code unprocessable). Nothing was written.
      */
     422: Problem;
     /**
@@ -3904,7 +3916,7 @@ export type SetUpError = SetUpErrors[keyof SetUpErrors];
 
 export type SetUpResponses = {
     /**
-     * The file written, and whom the token authenticates as.
+     * The file written, and whom each token authenticates as.
      */
     200: SetupResult;
 };

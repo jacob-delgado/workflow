@@ -1296,6 +1296,8 @@ export const zSetupRequest = z.object({
     place: zSetupPlaceName,
     jira_base_url: z.string(),
     jira_token: z.string(),
+    confluence_base_url: z.string(),
+    confluence_token: z.string(),
     webhook_url: z.string(),
     keep_unchecked: z.boolean()
 });
@@ -1304,6 +1306,7 @@ export const zSetupResult = z.object({
     path: z.string(),
     shown: z.string(),
     jira_user: z.string(),
+    confluence_user: z.string(),
     keychain: z.boolean(),
     not_ignored: z.boolean(),
     reopened: z.boolean()
@@ -1888,7 +1891,7 @@ export const zGetSetupResponse = zSetupOffer;
 export const zSetUpBody = zSetupRequest;
 
 /**
- * The file written, and whom the token authenticates as.
+ * The file written, and whom each token authenticates as.
  */
 export const zSetUpResponse = zSetupResult;
 

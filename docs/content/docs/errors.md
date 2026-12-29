@@ -331,10 +331,11 @@ git's own reason, which the detail leaves out because it names the remote.
 ## Check failed
 
 Status 422. Setting up a first configuration file checks the Jira token with
-Jira before anything is written, as `workflow config init` does, and the check
-did not pass: Jira did not accept the token, or could not be reached at the
-address given. Nothing was written. The detail says which, naming no address
-and no token. (An address that is not an https address, or http to this
+Jira, and the Confluence token with Confluence, before anything is written, as
+`workflow config init` does, and a check did not pass: Jira or Confluence did
+not accept its token, or could not be reached at the address given. Nothing
+was written. The detail says which service, and why, naming no address and no
+token. (An address that is not an https address, or http to this
 machine, or that carries a username and password, is never kept, and is
 refused as
 [Unprocessable](#unprocessable) instead.) Settings offers to keep the

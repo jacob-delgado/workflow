@@ -44,8 +44,7 @@ not be ignored by git, and writes what passed — nothing is echoed as you type 
 token or the webhook. Add `--global`
 to write it to your home directory, or `--template` to write a blank file to
 fill in by hand instead of being asked. With no file, the terminal interface
-asks the same questions in a form, and the web's Settings all but
-Confluence's, which its Settings take afterwards; each asks where to write it
+and the web's Settings ask the same questions in a form, where to write it
 first ([Using workflow]({{< relref "/docs/usage#setting-up" >}}),
 [Web]({{< relref "/docs/web#setting-up" >}})).
 

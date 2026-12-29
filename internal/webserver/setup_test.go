@@ -38,21 +38,29 @@ const (
 
 // firstRun is a server with no configuration file, over a setup that writes
 // into directories of the test's own and checks with a Jira answering with
-// status; reached records each directory the server took up again.
+// status, and a Confluence with confluenceStatus; stored is the last secret
+// the keychain kept, and items each under its item; reached records each
+// directory the server took up again.
 type firstRun struct {
-	where    setup.Where
-	status   int
-	keychain bool
-	stored   string
-	reached  []string
-	noted    []string
+	where            setup.Where
+	status           int
+	confluenceStatus int
+	keychain         bool
+	stored           string
+	items            map[keychain.Service]string
+	reached          []string
+	noted            []string
 }
 
-// newFirstRun is a first run over a Jira that answers with status.
+// newFirstRun is a first run over a Jira that answers with status, and a
+// Confluence that knows any token.
 func newFirstRun(t *testing.T, status int) *firstRun {
 	t.Helper()
 
-	return &firstRun{where: setup.Where{WorkDir: t.TempDir(), HomeDir: t.TempDir()}, status: status}
+	return &firstRun{
+		where: setup.Where{WorkDir: t.TempDir(), HomeDir: t.TempDir()}, status: status,
+		confluenceStatus: http.StatusOK, items: map[keychain.Service]string{},
+	}
 }
 
 // jira answers who the token is with the run's status.
@@ -69,12 +77,13 @@ func (r *firstRun) deps(t *testing.T) webserver.Deps {
 	t.Helper()
 
 	guide := setup.Guide{
-		Where: r.where, Doer: jira.Doer(r.jira), Credentials: config.CredentialStoreFiles, Git: proc.Run,
+		Where: r.where, Doer: jira.Doer(r.jira), Confluence: jira.Doer(r.confluence),
+		Credentials: config.CredentialStoreFiles, Git: proc.Run,
 	}
 	if r.keychain {
 		guide.Credentials = config.CredentialStoreMacOSKeychain
-		guide.StoreSecret = func(_ context.Context, _ keychain.Service, secret string) error {
-			r.stored = secret
+		guide.StoreSecret = func(_ context.Context, service keychain.Service, secret string) error {
+			r.stored, r.items[service] = secret, secret
 
 			return nil
 		}
@@ -86,9 +95,10 @@ func (r *firstRun) deps(t *testing.T) webserver.Deps {
 		Unexpected:   func(_ config.Config, err error) { r.noted = append(r.noted, err.Error()) },
 		Settings: seams.Settings{
 			Setup: seams.Setup{
-				Offer: guide.Offer,
-				Check: guide.Check,
-				Write: guide.Write,
+				Offer:           guide.Offer,
+				Check:           guide.Check,
+				CheckConfluence: guide.CheckConfluence,
+				Write:           guide.Write,
 			},
 		},
 	}
@@ -125,7 +135,8 @@ func setupBodyAt(t *testing.T, place api.SetupPlaceName, keep bool) string {
 	t.Helper()
 
 	body, err := json.Marshal(api.SetupRequest{
-		Place: place, JiraBaseURL: setupJira, JiraToken: setupToken, WebhookURL: "", KeepUnchecked: keep,
+		Place: place, JiraBaseURL: setupJira, JiraToken: setupToken, ConfluenceBaseURL: "", ConfluenceToken: "",
+		WebhookURL: "", KeepUnchecked: keep,
 	})
 	if err != nil {
 		t.Fatalf("encoding the request: %v", err)
@@ -388,7 +399,8 @@ func TestSetupWithJiraLeftOutAsksNoOne(t *testing.T) {
 
 	// Arrange
 	run := newFirstRun(t, http.StatusUnauthorized)
-	body := `{"place":"home","jira_base_url":"","jira_token":"","webhook_url":"","keep_unchecked":false}`
+	body := `{"place":"home","jira_base_url":"","jira_token":"","confluence_base_url":"","confluence_token":"",` +
+		`"webhook_url":"","keep_unchecked":false}`
 
 	// Act
 	recorder := webtest.Send(t, run.handler(t), http.MethodPost, setupPath, body)

@@ -83,7 +83,10 @@ for (const theme of themes) {
           )
         : route.fallback(),
     )
-    await page.getByRole('textbox', { name: 'Address' }).fill('https://jira.example.com')
+    await page
+      .getByRole('group', { name: 'Jira' })
+      .getByRole('textbox', { name: 'Address' })
+      .fill('https://jira.example.com')
     await page.getByRole('button', { name: 'Write ~/src/api/.workflow.json' }).click()
     await expect(page.getByRole('button', { name: 'Write it anyway' })).toBeVisible()
 

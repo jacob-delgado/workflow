@@ -1452,12 +1452,12 @@ paths:
       summary: Write a first configuration file, as workflow config init does.
       description: >-
         Asks what workflow config init asks, in one request: checks the Jira
-        token with Jira over the server's own transport before anything is
-        written, keeps it in the keychain item for Jira's address where there
-        is a keychain, so the file holds no token, and in the file, which only
-        you can read, where there is none; and saves a Slack
-        incoming webhook unchecked. A blank Jira
-        address or webhook leaves that part out. Once the file is written the
+        token with Jira, and the Confluence token with Confluence, over the
+        server's own transport before anything is written, keeps each in the
+        keychain item for its service's address where there is a keychain, so
+        the file holds no token, and in the file, which only you can read,
+        where there is none; and saves a Slack incoming webhook unchecked. A
+        blank Jira or Confluence address or webhook leaves that part out. Once the file is written the
         server works with it, as after a switch: open event streams end,
         asking the page to reconnect, and every read after answers with it.
         No answer carries a credential. Refused with 409 while a configuration
@@ -1473,7 +1473,7 @@ paths:
               $ref: "#/components/schemas/SetupRequest"
       responses:
         "200":
-          description: The file written, and whom the token authenticates as.
+          description: The file written, and whom each token authenticates as.
           content:
             application/json:
               schema:
@@ -1492,9 +1492,10 @@ paths:
               schema: {$ref: "#/components/schemas/Problem"}
         "422":
           description: >-
-            Jira did not accept the token, or could not be asked, and the
-            request did not say to keep it unchecked (code check_failed; send
-            keep_unchecked to write it anyway); or Jira's address is not an
+            Jira or Confluence did not accept its token, or could not be
+            asked, and the request did not say to keep it unchecked (code
+            check_failed, whose detail names the service; send keep_unchecked
+            to write it anyway); or Jira's or Confluence's address is not an
             https address, or http to this machine, without a username and
             password, which is never kept, keep_unchecked or not (code
             unprocessable). Nothing was written.
@@ -6409,7 +6410,14 @@ components:
 
     SetupRequest:
       type: object
-      required: [place, jira_base_url, jira_token, webhook_url, keep_unchecked]
+      required:
+        - place
+        - jira_base_url
+        - jira_token
+        - confluence_base_url
+        - confluence_token
+        - webhook_url
+        - keep_unchecked
       properties:
         place: {$ref: "#/components/schemas/SetupPlaceName"}
         jira_base_url:
@@ -6420,6 +6428,15 @@ components:
           description: >-
             The Jira personal access token, kept in the keychain where there is
             one and in the file where there is none. Never echoed back.
+        confluence_base_url:
+          type: string
+          description: Confluence's address; empty leaves Confluence out, and no page is read.
+        confluence_token:
+          type: string
+          description: >-
+            The Confluence personal access token, kept in the keychain item for
+            Confluence's address where there is a keychain and in the file
+            where there is none. Never echoed back.
         webhook_url:
           type: string
           description: >-
@@ -6430,26 +6447,31 @@ components:
         keep_unchecked:
           type: boolean
           description: >-
-            Write Jira's address and token even when Jira does not accept them,
-            or cannot be asked. An address that is not an https address, or
-            http to this machine, or that carries a username and password, is
-            never kept.
+            Write Jira's and Confluence's addresses and tokens even when either
+            does not accept them, or cannot be asked. An address that is not an
+            https address, or http to this machine, or that carries a username
+            and password, is never kept.
       additionalProperties: false
 
     SetupResult:
       type: object
-      required: [path, shown, jira_user, keychain, not_ignored, reopened]
+      required: [path, shown, jira_user, confluence_user, keychain, not_ignored, reopened]
       properties:
         path: {type: string, description: "The file written, as an absolute path."}
         shown: {type: string, description: "The file written from your home."}
         jira_user:
           type: string
           description: Whom the token authenticates as; empty when Jira was left out or kept unchecked.
+        confluence_user:
+          type: string
+          description: >-
+            Whom the Confluence token authenticates as; empty when Confluence
+            was left out or kept unchecked.
         keychain:
           type: boolean
           description: >-
-            The keychain keeps the token, in the item for Jira's address, and
-            the file holds none.
+            The keychain keeps the tokens, each in the item for its service's
+            address, and the file holds none.
         not_ignored:
           type: boolean
           description: The file is in a repository that does not ignore it, so it could be committed.
