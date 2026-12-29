@@ -132,7 +132,7 @@ rest.
 | `announcement_post` | local | parks the checked-out branch's announcement, as `workflow announce` composes it, for you to approve; sends nothing |
 | `summary_post` | local | parks a Summary's Markdown, checked as `workflow summary --post` checks it, for you to approve; sends nothing |
 | `pull_request_merge` | local | parks the merge of the checked-out branch's pull request, by a method the repository permits, at the commit it is at now, once it can merge; merges nothing |
-| `approval_status` | read | how a write parked in this repository stands: `waiting`, `approved`, `rejected` or `expired`, and until when it waits |
+| `approval_status` | read | how a write parked in this repository stands: `waiting`, `approved`, `rejected` or `expired`, and until when it waits; `approved` is your decision, not whether the write then ran |
 | `pull_request_open` | notify | pushes the branch and opens its pull request, as `workflow pr --yes`: then links it on the branch's Jira issue and moves the issue to `jira.review_status`. It never arms an announcement, and it refuses the base branch itself, which it would otherwise push before the forge refused it |
 
 A tool of one issue takes its key as a Jira key, `PROJ-7`, or a forge
@@ -168,7 +168,10 @@ keeps nothing, `store.disabled` among it, nothing parks, and the tool
 refuses. A text holding characters no one sees, tag or zero-width characters,
 is refused rather than parked, so what you approve is all that it posts. Write
 a flag spelled with tag characters into a post of your own.
-`approval_status` tells the agent what became of one. Read a
+`approval_status` tells the agent what became of one: `approved` says you
+approved it, and the store keeps no record of whether it then ran or failed,
+which `workflow approve` tells you alone, so the agent confirms an approved
+write with `review_read` or `branch_read`. Read a
 post's text before you approve it: an agent that read something planted can
 put it there, and approving it sends it.
 

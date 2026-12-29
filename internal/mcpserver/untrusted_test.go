@@ -40,7 +40,7 @@ func workflowsOwn() map[string][]string {
 		toolAnnounce:       {"id"},
 		toolSummaryPost:    {"id"},
 		toolMerge:          {"id"},
-		toolApprovalStatus: {"expires_at", "decided_at"},
+		toolApprovalStatus: {"expires_at", "decided_at", "note"},
 		"review_queue": {
 			"queue.facet_order[].kind", "queue.requests[].ci", "queue.requests[].facets[].kind",
 			"queue.requests[].opened_at",

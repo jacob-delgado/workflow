@@ -81,15 +81,22 @@ type approvalInput struct {
 }
 
 // approvalAnswer is how a parked write stands: waiting, approved, rejected
-// or expired, and until when it waits.
+// or expired, until when it waits, and, once approved, what approved does
+// not say.
 type approvalAnswer struct {
 	ID        string     `json:"id"`
 	Write     string     `json:"write"`
 	Decision  string     `json:"decision"`
 	ExpiresAt time.Time  `json:"expires_at"`
 	DecidedAt *time.Time `json:"decided_at,omitempty"`
+	Note      string     `json:"note,omitempty"`
 	Untrusted []string   `json:"untrusted"`
 }
+
+// approvedIsNotRan is what an approved write's answer adds: the store keeps
+// the person's decision, and the run that followed tells only the person.
+const approvedIsNotRan = "approved means the person approved the write; whether it then ran, or failed, " +
+	"is not recorded: confirm it with review_read or branch_read"
 
 // waitsForThePerson is what every parking tool's description says.
 const waitsForThePerson = " Nothing is sent: the write is parked for the person to approve, for an hour, " +
@@ -116,7 +123,8 @@ func (t tools) offerParking(server *mcp.Server) {
 	offer(server, t, toolSpec{
 		name: "approval_status", write: tier.NoWrite,
 		about: "Say how a write a parking tool parked stands: waiting, approved, rejected, or expired once " +
-			"it waited past its hour.",
+			"it waited past its hour. Approved is the person's decision, not the run's outcome, which is not " +
+			"recorded: confirm an approved write landed with review_read or branch_read.",
 	}, t.approvalStatus)
 }
 
@@ -336,6 +344,10 @@ func (t tools) approvalStatus(ctx context.Context, input approvalInput) (approva
 	if !parked.DecidedAt.IsZero() {
 		decided := parked.DecidedAt.UTC()
 		answer.DecidedAt = &decided
+	}
+
+	if parked.Decision == store.Approved {
+		answer.Note = approvedIsNotRan
 	}
 
 	return answer, nil
