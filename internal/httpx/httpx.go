@@ -85,6 +85,8 @@ type RateLimitError struct {
 	Wait time.Duration
 }
 
+var _ error = (*RateLimitError)(nil)
+
 // Error says to wait, and how long.
 func (e *RateLimitError) Error() string {
 	return fmt.Sprintf("%s (in %s)", ErrRateLimited, e.Wait)

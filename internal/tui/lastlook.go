@@ -48,6 +48,8 @@ type lastLook struct {
 	problem error
 }
 
+var _ floating = lastLook{}
+
 var (
 	_ sender[lastLook] = lastLook{}
 	_ floating         = lastLook{}

@@ -99,6 +99,11 @@ type prComposer struct {
 }
 
 var (
+	_ relaying = prComposer{}
+	_ waiting  = prComposer{}
+)
+
+var (
 	_ editable           = prComposer{}
 	_ sender[prComposer] = prComposer{}
 	_ pasteable          = prComposer{}

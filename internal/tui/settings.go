@@ -83,6 +83,8 @@ type settingsForm struct {
 	said string
 }
 
+var _ relaying = settingsForm{}
+
 var (
 	_ sender[settingsForm] = settingsForm{}
 	_ pasteable            = settingsForm{}

@@ -42,11 +42,15 @@ type startInput struct {
 	Fetch bool   `json:"fetch,omitempty" jsonschema:"fetch the base remote first, to start from what it holds now"`
 }
 
+var _ subjected = startInput{}
+
 // commentInput is what issue_comment is asked.
 type commentInput struct {
 	Key  string `json:"key"  jsonschema:"the issue to comment on"`
 	Text string `json:"text" jsonschema:"the comment, in Markdown"`
 }
+
+var _ subjected = commentInput{}
 
 // statusInput is what issue_status_change is asked.
 type statusInput struct {
@@ -54,11 +58,15 @@ type statusInput struct {
 	Status string `json:"status" jsonschema:"the to_status of one of issue_status_changes' moves, not its name"`
 }
 
+var _ subjected = statusInput{}
+
 // assignInput is what issue_assign is asked.
 type assignInput struct {
 	Key      string `json:"key"      jsonschema:"the issue to assign"`
 	Username string `json:"username" jsonschema:"who to assign it to: a Jira username, or the forge's"`
 }
+
+var _ subjected = assignInput{}
 
 // worklogInput is what issue_worklog is asked.
 type worklogInput struct {
@@ -66,6 +74,8 @@ type worklogInput struct {
 	Duration string `json:"duration"          jsonschema:"the time spent, in Jira's words: 2h, 30m, 1d 4h"`
 	Comment  string `json:"comment,omitempty" jsonschema:"a note on the work"`
 }
+
+var _ subjected = worklogInput{}
 
 // subject is the issue a start of work is asked for.
 func (i startInput) subject() string { return i.Key }

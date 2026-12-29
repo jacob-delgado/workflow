@@ -76,6 +76,8 @@ type MissingScopeError struct {
 	Needed string
 }
 
+var _ error = (*MissingScopeError)(nil)
+
 // Error names the scope the token lacks.
 func (e *MissingScopeError) Error() string {
 	return ErrMissingScope.Error() + ": " + e.Needed

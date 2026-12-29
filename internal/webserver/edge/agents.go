@@ -208,6 +208,8 @@ type notGrantedError struct {
 	detail string
 }
 
+var _ error = (*notGrantedError)(nil)
+
 func (n *notGrantedError) Error() string {
 	return n.detail
 }
