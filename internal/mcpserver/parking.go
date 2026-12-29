@@ -141,7 +141,7 @@ func (t tools) announcementPost(ctx context.Context, input announceInput) (parke
 	return t.parked(ctx, "the announcement of #"+strconv.Itoa(composed.Pull.Number), store.PendingWrite{
 		Write: tier.Announce, Channel: cmp.Or(input.Channel, cfg.Messaging.Channel),
 		Text: composed.Announcement.Text(), Pull: composed.Pull.Number, Head: composed.Pull.HeadCommit,
-		Moment: announceMoment(composed),
+		Moment: approval.MomentName(composed.Announcement.Moment),
 	})
 }
 
@@ -154,16 +154,6 @@ func announceRefusal(err error) error {
 	}
 
 	return err
-}
-
-// announceMoment is the name the parked announcement keeps its moment by,
-// as internal/approval reads it.
-func announceMoment(composed loop.Composed) string {
-	if composed.Announcement.Moment == loop.AnnounceMoment(forge.PullRequest{State: forge.StateMerged}) {
-		return "merged"
-	}
-
-	return "ready"
 }
 
 // summaryPost parks the Summary's Markdown asked, once it is one the
