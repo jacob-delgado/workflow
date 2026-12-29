@@ -6,13 +6,17 @@ package mcpserver
 import (
 	"context"
 	"fmt"
+	"strconv"
+	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/jacob-delgado/workflow/internal/api"
+	"github.com/jacob-delgado/workflow/internal/config"
 	"github.com/jacob-delgado/workflow/internal/convention"
 	"github.com/jacob-delgado/workflow/internal/jira"
 	"github.com/jacob-delgado/workflow/internal/report"
+	"github.com/jacob-delgado/workflow/internal/sanitize"
 	"github.com/jacob-delgado/workflow/internal/tier"
 )
 
@@ -26,7 +30,7 @@ var (
 
 // issueListInput is what issue_list is asked.
 type issueListInput struct {
-	View  string `json:"view,omitempty"  jsonschema:"the view of jira.views to list, by name; the first when empty"`
+	View  string `json:"view,omitempty"  jsonschema:"a view of jira.views, by a name a refusal lists; the first if empty"`
 	After string `json:"after,omitempty" jsonschema:"the next value of the page before, to list the page after it"`
 }
 
@@ -75,7 +79,8 @@ func (t tools) offerIssueReads(server *mcp.Server) {
 func (t tools) issueList(ctx context.Context, input issueListInput) (issueListAnswer, error) {
 	listed, ok := jira.ViewNamed(t.deps.Config.Jira.Views, input.View)
 	if !ok {
-		return issueListAnswer{}, fmt.Errorf("%w: %q", errUnknownView, input.View)
+		return issueListAnswer{}, fmt.Errorf("%w: %q; the views are %s", errUnknownView, sanitize.Line(input.View),
+			viewNames(t.deps.Config.Jira.Views))
 	}
 
 	after, err := cursorOf(input.After)
@@ -95,6 +100,19 @@ func (t tools) issueList(ctx context.Context, input issueListInput) (issueListAn
 	return issueListAnswer{
 		Page: report.IssuesPage(result), Untrusted: issuesPageUntrusted(),
 	}, nil
+}
+
+// viewNames are the names of the views configured offers, each quoted on
+// one line: the configuration's, which an agent may be told.
+func viewNames(configured []config.JiraView) string {
+	views := jira.Views(configured)
+	names := make([]string, 0, len(views))
+
+	for _, view := range views {
+		names = append(names, strconv.Quote(sanitize.Line(view.Name)))
+	}
+
+	return strings.Join(names, ", ")
 }
 
 // issuesPageUntrusted are the fields of a page of issues that other people
