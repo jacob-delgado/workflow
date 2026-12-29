@@ -1,0 +1,1 @@
+{"statusCode": 400, "data": {"authorized": false, "valid": true, "allowedInReadOnlyMode": true, "errors": [], "successful": false}, "message": "Could not parse cql : type = page and and", "reason": "Bad Request"}

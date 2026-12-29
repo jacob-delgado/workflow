@@ -1,0 +1,9 @@
+{
+  "type": "known",
+  "username": "ana",
+  "userKey": "8a7f80828f2c1b2a018f2c1b2b1a0000",
+  "profilePicture": {"path": "/confluence/images/icons/profilepics/default.svg", "width": 48, "height": 48, "isDefault": true},
+  "displayName": "Ana Example",
+  "_links": {"base": "https://wiki.example.com/confluence", "context": "/confluence", "self": "https://wiki.example.com/confluence/rest/api/user?key=8a7f80828f2c1b2a018f2c1b2b1a0000"},
+  "_expandable": {"status": ""}
+}

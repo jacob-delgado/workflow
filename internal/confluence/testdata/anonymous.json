@@ -1,0 +1,6 @@
+{
+  "type": "anonymous",
+  "profilePicture": {"path": "/confluence/images/icons/profilepics/anonymous.svg", "width": 48, "height": 48, "isDefault": true},
+  "displayName": "Anonymous",
+  "_links": {"base": "https://wiki.example.com/confluence", "context": "/confluence"}
+}
