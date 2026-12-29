@@ -35,7 +35,7 @@ func agentAsking(ctx context.Context) (edge.AgentSession, bool) {
 // is parked with the way messaging posts now, which it is approved only by.
 func (s *server) park(ctx context.Context, write store.PendingWrite) api.Problem {
 	write.Surface, write.Actor = string(seams.OnWeb), actorOf(edge.CallerOf(ctx))
-	if tier.Write(write.Write) != tier.MergePullRequest {
+	if write.Write != tier.MergePullRequest {
 		write.Via = approval.Via(s.config().Messaging)
 	}
 
@@ -75,8 +75,8 @@ func parkedAs[Answer any](parked api.Problem, refused, failed func(api.Problem) 
 
 // nothingParks is the refusal of the agent's write named write where the
 // store keeps nothing for it to wait for approval in.
-func nothingParks(write string) api.Problem {
-	return problem.New(api.ProblemCodeNotGranted, write+" is a write only the owner makes, "+
+func nothingParks(write tier.Write) api.Problem {
+	return problem.New(api.ProblemCodeNotGranted, string(write)+" is a write only the owner makes, "+
 		"and the store keeps nothing here for an agent's to wait for approval in")
 }
 
@@ -86,7 +86,7 @@ func nothingParks(write string) api.Problem {
 // passes.
 func parkedAnnouncement(delivery loop.Delivery, whenCIPasses bool) store.PendingWrite {
 	return store.PendingWrite{
-		Write: string(tier.Announce), Channel: delivery.Channel, Text: delivery.TextWithTags(),
+		Write: tier.Announce, Channel: delivery.Channel, Text: delivery.TextWithTags(),
 		Pull: delivery.Pull.Number, Head: delivery.Head, Moment: approval.MomentName(delivery.Moment),
 		WhenCIPasses: whenCIPasses,
 	}
@@ -96,7 +96,7 @@ func parkedAnnouncement(delivery loop.Delivery, whenCIPasses bool) store.Pending
 // it was read at.
 func parkedMerge(pull forge.PullRequest, method forge.MergeMethod) store.PendingWrite {
 	return store.PendingWrite{
-		Write: string(tier.MergePullRequest), Pull: pull.Number, Head: pull.HeadCommit, Method: string(method),
+		Write: tier.MergePullRequest, Pull: pull.Number, Head: pull.HeadCommit, Method: string(method),
 	}
 }
 
@@ -175,7 +175,7 @@ func (s *server) ApproveWrite(
 	decided, err := approval.Approve(ctx, s.deps.Store.Parking, s.approvalRunners(),
 		approval.Shown{ID: request.ID, Digest: request.Body.Digest})
 
-	if tier.Write(decided.Write) == tier.MergePullRequest {
+	if decided.Write == tier.MergePullRequest {
 		s.forgeAnswer.drop()
 	}
 
@@ -266,7 +266,7 @@ func (s *server) approvalDTO(write store.PendingWrite) api.PendingApproval {
 		Decision: api.PendingApprovalDecision(write.StandsAt(s.now())), DecidedAt: nil, Digest: write.Digest(),
 	}
 
-	if tier.Write(write.Write) != tier.MergePullRequest {
+	if write.Write != tier.MergePullRequest {
 		shown.Destination = destination(write.Channel, s.config().Messaging)
 	}
 

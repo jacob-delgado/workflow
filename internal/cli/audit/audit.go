@@ -121,7 +121,7 @@ func writeLine(out io.Writer, entry store.AuditEntry, zone *time.Location) {
 
 	fields := []string{
 		entry.At.In(zone).Format(shownAt), fmt.Sprintf("%-7s", string(entry.Outcome)),
-		entry.Write + " (" + tier.Write(entry.Write).Tier().String() + ")", surface, entry.Subject, entry.Repo,
+		string(entry.Write) + " (" + entry.Write.Tier().String() + ")", surface, entry.Subject, entry.Repo,
 	}
 
 	shown := make([]string, 0, len(fields))
@@ -162,8 +162,8 @@ func reportOf(from time.Time, entries []store.AuditEntry) report {
 	for _, entry := range entries {
 		writes = append(writes, written{
 			At: entry.At.UTC(), Repository: sanitize.Line(entry.Repo), Surface: sanitize.Line(entry.Surface),
-			Actor: sanitize.Line(entry.Actor), Write: sanitize.Line(entry.Write),
-			Tier: tier.Write(entry.Write).Tier().String(), Subject: sanitize.Line(entry.Subject),
+			Actor: sanitize.Line(entry.Actor), Write: sanitize.Line(string(entry.Write)),
+			Tier: entry.Write.Tier().String(), Subject: sanitize.Line(entry.Subject),
 			Outcome: string(entry.Outcome),
 		})
 	}

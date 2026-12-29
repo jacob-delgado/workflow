@@ -29,7 +29,7 @@ const listing = "approvals"
 // squashMerge is a merge of #42 an agent asked for over MCP.
 func squashMerge() store.PendingWrite {
 	merge := summaryPost()
-	merge.Write, merge.Text, merge.Via = string(tier.MergePullRequest), "", ""
+	merge.Write, merge.Text, merge.Via = tier.MergePullRequest, "", ""
 	merge.Pull, merge.Head, merge.Method = 42, shownHead, string(forge.MergeSquash)
 
 	return merge

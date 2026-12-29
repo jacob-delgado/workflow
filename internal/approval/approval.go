@@ -21,7 +21,6 @@ import (
 	"github.com/jacob-delgado/workflow/internal/loop"
 	"github.com/jacob-delgado/workflow/internal/seams"
 	"github.com/jacob-delgado/workflow/internal/store"
-	"github.com/jacob-delgado/workflow/internal/tier"
 )
 
 var (
@@ -146,7 +145,7 @@ func refusedHere(ctx context.Context, parking seams.Parking, writeID string) (st
 		return store.PendingWrite{}, store.ErrNoPendingWrite
 	case parked.Repo != parking.Repo:
 		return store.PendingWrite{}, ErrAnotherRepository
-	case !tier.Write(parked.Write).Parks():
+	case !parked.Write.Parks():
 		return store.PendingWrite{}, fmt.Errorf("%w, not %s", ErrNotParkable, parked.Write)
 	default:
 		return parked, nil

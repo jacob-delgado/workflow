@@ -12,6 +12,7 @@ import (
 
 	"github.com/jacob-delgado/workflow/internal/cli/clitest"
 	"github.com/jacob-delgado/workflow/internal/store"
+	"github.com/jacob-delgado/workflow/internal/tier"
 )
 
 func TestAConfirmedTransitionIsAudited(t *testing.T) {
@@ -92,10 +93,10 @@ func TestEveryIssueWriteIsAuditedByItsName(t *testing.T) {
 
 	cases := map[string]struct {
 		args  []string
-		write string
+		write tier.Write
 	}{
-		writeWorklog: {args: []string{writeWorklog, trackedIssue, "2h", "--yes"}, write: "logWork"},
-		writeAssign:  {args: []string{writeAssign, trackedIssue, "bo", "--yes"}, write: "assignIssue"},
+		writeWorklog: {args: []string{writeWorklog, trackedIssue, "2h", "--yes"}, write: tier.LogWork},
+		writeAssign:  {args: []string{writeAssign, trackedIssue, "bo", "--yes"}, write: tier.AssignIssue},
 	}
 
 	for name, tt := range cases {

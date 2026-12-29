@@ -9,6 +9,8 @@ import (
 	"errors"
 	"fmt"
 	"time"
+
+	"github.com/jacob-delgado/workflow/internal/tier"
 )
 
 // auditName is the audit's file name, beside the cache's and the kept
@@ -57,7 +59,7 @@ type AuditEntry struct {
 	Repo    string
 	Surface string
 	Actor   string
-	Write   string
+	Write   tier.Write
 	Subject string
 	Outcome AuditOutcome
 }

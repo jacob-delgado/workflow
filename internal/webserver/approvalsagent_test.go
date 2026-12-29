@@ -113,7 +113,7 @@ func TestAWriteParkedInAnotherRepositoryIsNotShownHere(t *testing.T) {
 
 	elsewhere, err := kept.Park(t.Context(), store.PendingWrite{
 		ParkedAt: time.Now(), Repo: "github.com/example/other", Surface: "web", Actor: "agent session other",
-		Write: string(tier.PostActivity), Channel: "#other", Text: "Only the other repository's to read.",
+		Write: tier.PostActivity, Channel: "#other", Text: "Only the other repository's to read.",
 	})
 	if err != nil {
 		t.Fatalf("parking elsewhere: %v", err)
@@ -136,7 +136,7 @@ func TestAWriteLeftPastItsHourReadsExpired(t *testing.T) {
 
 	stale, err := kept.Park(t.Context(), store.PendingWrite{
 		ParkedAt: time.Now().Add(-2 * store.ApprovalLife), Repo: parkedRepo, Surface: "web",
-		Actor: "agent session reviewer", Write: string(tier.PostActivity), Channel: "#team", Text: "Late.",
+		Actor: "agent session reviewer", Write: tier.PostActivity, Channel: "#team", Text: "Late.",
 	})
 	if err != nil {
 		t.Fatalf("parking: %v", err)

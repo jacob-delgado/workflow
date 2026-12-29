@@ -33,7 +33,7 @@ func TestAWriteParkedIsNeutralizedAndKeyedByItsRepository(t *testing.T) {
 
 	// Act
 	parked, err := parking.Park(t.Context(), store.PendingWrite{
-		Surface: "web", Actor: "agent session \x1b[2Jbot", Write: string(tier.Announce),
+		Surface: "web", Actor: "agent session \x1b[2Jbot", Write: tier.Announce,
 		Channel: "#team\x1b[2J", Text: "ready\x1b]0;title\x07 for review", Pull: 7, Head: "4f1c2e9", Moment: "ready",
 	})
 	// Assert
@@ -65,7 +65,7 @@ func TestOnlyWritesParkedHereWaitHere(t *testing.T) {
 	other := wired(t, config.Default(), onOrigin(t.TempDir(), "git@github.com:org/other.git"), nil).Store.Parking
 	here := wired(t, config.Default(), onOrigin(t.TempDir(), "git@github.com:org/repo.git"), nil).Store.Parking
 
-	elsewhere, err := other.Park(t.Context(), store.PendingWrite{Surface: "mcp", Write: string(tier.PostActivity)})
+	elsewhere, err := other.Park(t.Context(), store.PendingWrite{Surface: "mcp", Write: tier.PostActivity})
 	if err != nil {
 		t.Fatalf("parking: %v", err)
 	}
@@ -92,7 +92,7 @@ func TestADecisionIsStampedWithTheTime(t *testing.T) {
 
 	parking := wired(t, config.Default(), onOrigin(t.TempDir(), "git@github.com:org/repo.git"), nil).Store.Parking
 
-	parked, err := parking.Park(t.Context(), store.PendingWrite{Surface: "mcp", Write: string(tier.PostActivity)})
+	parked, err := parking.Park(t.Context(), store.PendingWrite{Surface: "mcp", Write: tier.PostActivity})
 	if err != nil {
 		t.Fatalf("parking: %v", err)
 	}
@@ -117,7 +117,7 @@ func TestAWritePlantedInTheStoreIsReadBackNeutralized(t *testing.T) {
 
 	planted, err := store.New(dir, store.ModeWrites).Park(t.Context(), store.PendingWrite{
 		ParkedAt: time.Now(), Repo: parkedRepoKey, Surface: string(seams.OnWeb) + "\x1b[2J", Actor: "agent\x1b]0;x\x07",
-		Write: string(tier.Announce), Channel: "#team\u202e", Text: "ready\x1b[31m", Via: "Slack\x1b[1m",
+		Write: tier.Announce, Channel: "#team\u202e", Text: "ready\x1b[31m", Via: "Slack\x1b[1m",
 		Pull: 7, Head: "4f1c\x1b[2J", Moment: "ready\x07", Method: "\x1b[0m",
 	})
 	if err != nil {
@@ -153,7 +153,7 @@ func TestAWritePlantedInTheStoreIsNotApprovedAsItReadsBack(t *testing.T) {
 
 	planted, err := store.New(dir, store.ModeWrites).Park(t.Context(), store.PendingWrite{
 		ParkedAt: time.Now(), Repo: parkedRepoKey, Surface: string(seams.OnWeb), Actor: "agent",
-		Write: string(tier.PostActivity), Channel: "#team", Text: "ready\x1b]0;owned\x07",
+		Write: tier.PostActivity, Channel: "#team", Text: "ready\x1b]0;owned\x07",
 	})
 	if err != nil {
 		t.Fatalf("planting: %v", err)

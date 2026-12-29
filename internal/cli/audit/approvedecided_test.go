@@ -23,7 +23,7 @@ const shownHead = "4f1c2e9a7b3d"
 // once its CI passes.
 func announcementOnceCIPasses() store.PendingWrite {
 	return store.PendingWrite{
-		Surface: "web", Actor: "agent session claude", Write: string(tier.Announce), Channel: "#dev",
+		Surface: "web", Actor: "agent session claude", Write: tier.Announce, Channel: "#dev",
 		Text: "PROJ-42 is ready for review", Via: hookVia, Pull: 42, Head: shownHead, Moment: "ready",
 		WhenCIPasses: true,
 	}
@@ -116,7 +116,7 @@ func TestAnApprovalRefusedIsAuditedAsRefused(t *testing.T) {
 
 	written, err := keptUnder(t, place.Home).WritesSince(t.Context(), time.Now().Add(-time.Hour))
 	if err != nil || len(written) != 1 || written[0].Outcome != store.AuditRefused ||
-		written[0].Write != string(tier.ApproveWrite) {
+		written[0].Write != tier.ApproveWrite {
 		t.Errorf("the audit = %+v (%v), want the approval recorded once, refused", written, err)
 	}
 

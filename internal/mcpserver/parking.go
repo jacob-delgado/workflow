@@ -139,7 +139,7 @@ func (t tools) announcementPost(ctx context.Context, input announceInput) (parke
 	}
 
 	return t.parked(ctx, "the announcement of #"+strconv.Itoa(composed.Pull.Number), store.PendingWrite{
-		Write: string(tier.Announce), Channel: cmp.Or(input.Channel, cfg.Messaging.Channel),
+		Write: tier.Announce, Channel: cmp.Or(input.Channel, cfg.Messaging.Channel),
 		Text: composed.Announcement.Text(), Pull: composed.Pull.Number, Head: composed.Pull.HeadCommit,
 		Moment: announceMoment(composed),
 	})
@@ -186,7 +186,7 @@ func (t tools) summaryPost(ctx context.Context, input summaryPostInput) (parkedA
 	}
 
 	return t.parked(ctx, "the Summary", store.PendingWrite{
-		Write: string(tier.PostActivity), Channel: cmp.Or(input.Channel, settings.Channel), Text: input.Text,
+		Write: tier.PostActivity, Channel: cmp.Or(input.Channel, settings.Channel), Text: input.Text,
 	})
 }
 
@@ -200,7 +200,7 @@ func (t tools) pullRequestMerge(ctx context.Context, input mergeInput) (parkedAn
 	}
 
 	return t.parked(ctx, fmt.Sprintf("the merge of #%d by %s", pull.Number, input.Method), store.PendingWrite{
-		Write: string(tier.MergePullRequest), Pull: pull.Number, Head: pull.HeadCommit, Method: input.Method,
+		Write: tier.MergePullRequest, Pull: pull.Number, Head: pull.HeadCommit, Method: input.Method,
 	})
 }
 
@@ -287,7 +287,7 @@ func (t tools) parked(ctx context.Context, said string, write store.PendingWrite
 	}
 
 	write.Surface, write.Actor = string(seams.OverMCP), clientIn(ctx)
-	if tier.Write(write.Write) != tier.MergePullRequest {
+	if write.Write != tier.MergePullRequest {
 		write.Via = approval.Via(t.deps.Config.Messaging)
 	}
 
@@ -325,7 +325,7 @@ func (t tools) approvalStatus(ctx context.Context, input approvalInput) (approva
 	}
 
 	answer := approvalAnswer{
-		ID: parked.ID, Write: parked.Write, Decision: string(parked.StandsAt(t.deps.Now())),
+		ID: parked.ID, Write: string(parked.Write), Decision: string(parked.StandsAt(t.deps.Now())),
 		ExpiresAt: parked.Expires().UTC(),
 		DecidedAt: nil, Untrusted: []string{"id", "write", "decision"},
 	}

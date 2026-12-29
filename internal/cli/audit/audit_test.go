@@ -23,7 +23,9 @@ const repoKey = "github.com/org/repo"
 
 // made is a write made at, on surface, by actor, as write to subject, going
 // as outcome.
-func made(at time.Time, surface, actor, write, subject string, outcome store.AuditOutcome) store.AuditEntry {
+func made(
+	at time.Time, surface, actor string, write tier.Write, subject string, outcome store.AuditOutcome,
+) store.AuditEntry {
 	return store.AuditEntry{
 		At: at, Repo: repoKey, Surface: surface, Actor: actor, Write: write, Subject: subject, Outcome: outcome,
 	}

@@ -116,7 +116,7 @@ func park(t *testing.T, parking seams.Parking, write store.PendingWrite) store.P
 // readyAnnouncement is an announcement an agent asked for.
 func readyAnnouncement() store.PendingWrite {
 	return store.PendingWrite{
-		Surface: "web", Actor: "agent session reviewer", Write: string(tier.Announce),
+		Surface: "web", Actor: "agent session reviewer", Write: tier.Announce,
 		Channel: "#team", Text: readyText, Via: slackVia, Pull: 7, Head: shownHead, Moment: approval.MomentName(0),
 	}
 }
@@ -124,7 +124,7 @@ func readyAnnouncement() store.PendingWrite {
 // squashMerge is a merge an agent asked for, at shownHead.
 func squashMerge() store.PendingWrite {
 	return store.PendingWrite{
-		Surface: "mcp", Actor: "claude-code", Write: string(tier.MergePullRequest),
+		Surface: "mcp", Actor: "claude-code", Write: tier.MergePullRequest,
 		Pull: 7, Head: shownHead, Method: string(forge.MergeSquash),
 	}
 }
@@ -274,7 +274,7 @@ func TestAWriteThatNeverParksIsNotRun(t *testing.T) {
 	// Arrange
 	parking := parkingIn(store.New(t.TempDir(), store.ModeWrites), here)
 	world := &world{head: shownHead}
-	parked := park(t, parking, store.PendingWrite{Surface: "web", Actor: "agent", Write: string(tier.UpdateConfig)})
+	parked := park(t, parking, store.PendingWrite{Surface: "web", Actor: "agent", Write: tier.UpdateConfig})
 
 	// Act
 	_, err := approval.Approve(t.Context(), parking, world.runners(),
