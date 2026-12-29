@@ -187,19 +187,19 @@ func environment(dir string) string {
 	return "env > \"" + dir + "/environment\"\n"
 }
 
-// variable is the variable name as the fake's last run saw it, and whether
-// it was set at all.
-func (f *forgeCLI) variable(name string) (string, bool) {
+// variable is the variable name as the fake's last run saw it, empty where
+// it was empty or unset.
+func (f *forgeCLI) variable(name string) string {
 	data, _ := os.ReadFile(filepath.Join(f.dir, "environment"))
 
 	for line := range strings.Lines(string(data)) {
 		value, found := strings.CutPrefix(strings.TrimSuffix(line, "\n"), name+"=")
 		if found {
-			return value, true
+			return value
 		}
 	}
 
-	return "", false
+	return ""
 }
 
 // tokenLookups is how many times the fake was asked for a token.
