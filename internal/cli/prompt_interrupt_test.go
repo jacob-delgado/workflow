@@ -89,13 +89,14 @@ func (s *shownText) keep(shown []byte) {
 }
 
 // atThePrompt is config init running at a pseudo-terminal: the side keys are
-// typed into, what the terminal has shown, the directory it runs in, and its
-// end once it has one.
+// typed into, the terminal itself, what it has shown, the directory config
+// init runs in, and its end once it has one.
 type atThePrompt struct {
-	typing *os.File
-	shown  *shownText
-	dir    string
-	ended  chan error
+	typing   *os.File
+	terminal *os.File
+	shown    *shownText
+	dir      string
+	ended    chan error
 }
 
 // startAtThePrompt starts config init in a child whose controlling terminal
@@ -104,7 +105,9 @@ func startAtThePrompt(t *testing.T) atThePrompt {
 	t.Helper()
 
 	typing, terminal := ptytest.Open(t)
-	run := atThePrompt{typing: typing, shown: new(shownText), dir: t.TempDir(), ended: make(chan error, 1)}
+	run := atThePrompt{
+		typing: typing, terminal: terminal, shown: new(shownText), dir: t.TempDir(), ended: make(chan error, 1),
+	}
 
 	child := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^$")
 
@@ -211,6 +214,25 @@ func (r atThePrompt) echoes(t *testing.T) bool {
 	return true
 }
 
+// interruptsAgain reports whether Ctrl+C is the terminal's interrupt again
+// once config init has ended: whether it discards the line it is typed on,
+// as a prompt's hold, where Ctrl+C ends the line, would not. It reads the
+// terminal itself, which no one else reads once the child has gone.
+func (r atThePrompt) interruptsAgain(t *testing.T) bool {
+	t.Helper()
+
+	r.typeKeys(t, "half"+ctrlC+"whole\r")
+
+	line := make([]byte, 256)
+
+	read, err := r.terminal.Read(line)
+	if err != nil {
+		t.Fatalf("reading the terminal: %v", err)
+	}
+
+	return string(line[:read]) == "whole\n"
+}
+
 // lineAfter is what the terminal showed after the last place it showed
 // shown, to the end of that line, without the carriage return before it.
 func (r atThePrompt) lineAfter(shown string) string {
@@ -302,8 +324,8 @@ func TestCtrlCAtALinePromptEndsTheCommandAsInterrupted(t *testing.T) {
 		t.Error("config init wrote a configuration after Ctrl+C, want nothing typed used")
 	}
 
-	if !run.echoes(t) {
-		t.Error("the terminal no longer echoes what is typed after Ctrl+C at the address's prompt")
+	if !run.interruptsAgain(t) {
+		t.Error("Ctrl+C is not the terminal's interrupt again after Ctrl+C at the address's prompt")
 	}
 }
 
