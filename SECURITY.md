@@ -218,6 +218,16 @@ tier is a guardrail, not a boundary: an agent that can edit `.mcp.json`, as
 one working in the repository can, can raise its own `--tier` for its next
 session. A way past `notify` from within `workflow mcp` is a security bug.
 
+At `notify` an agent can read what your token reaches and write where others
+read, so an instruction planted in what it reads could have it copy private
+text into a comment someone else watches. A write therefore reaches a Jira
+issue only of a project `--project` or `jira.project` names, and a forge
+issue, which on a public repository anyone reads, only with `--forge-issues`;
+opening a pull request is refused for a branch naming a Jira issue of any
+other project. A write that lands outside them is a security bug. Within
+where a write may land, the client asking before each write is the guard, as
+the agents page sets up.
+
 An agent session of `workflow --web` keeps the session it prints from the
 program it is handed to, and refuses that program a write past the tier it
 was granted, until it expires, is revoked or the run stops; its token goes

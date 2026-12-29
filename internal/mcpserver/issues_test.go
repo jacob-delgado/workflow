@@ -17,8 +17,11 @@ import (
 	"github.com/jacob-delgado/workflow/internal/seams"
 )
 
-// issueKey is the issue the tests read.
-const issueKey jira.Key = "PROJ-7"
+// issueKey is the issue the tests read, of the project writes are given.
+const (
+	issueKey jira.Key = "PROJ-7"
+	project  string   = "PROJ"
+)
 
 // browseBase is where the fake tracker's issues are browsed.
 const browseBase = "https://jira.example.com/browse/"

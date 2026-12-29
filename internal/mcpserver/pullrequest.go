@@ -55,7 +55,8 @@ func (t tools) offerPullRequestOpen(server *mcp.Server) {
 	offer(server, t, toolSpec{
 		name: "pull_request_open", write: tier.OpenPullRequest,
 		about: "Push the checked-out branch and open its pull request, as workflow pr --yes does: then link it " +
-			"on the branch's Jira issue and move the issue to the review status. No announcement is armed.",
+			"on the branch's Jira issue and move the issue to the review status. No announcement is armed." +
+			seenByOthers,
 	}, t.pullRequestOpen)
 }
 
@@ -75,6 +76,13 @@ func (t tools) pullRequestOpen(ctx context.Context, _ noInput) (openAnswer, erro
 	request, branch, err := t.composePull(ctx)
 	if err != nil {
 		return openAnswer{}, err
+	}
+
+	if issueKey, named := loop.JiraIssue(branch, t.deps.Config.Jira.Project); named {
+		err = t.withinBounds(issueKey)
+		if err != nil {
+			return openAnswer{}, err
+		}
 	}
 
 	answer := openAnswer{Said: "open " + request.Title, Untrusted: []string{

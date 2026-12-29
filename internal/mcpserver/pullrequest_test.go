@@ -72,7 +72,7 @@ func openingDeps(made *writes) mcpserver.Deps {
 
 	return mcpserver.Deps{
 		Jira: tracker, Git: openingGit(made), Forge: openingForge(made), Config: cfg, Grant: tier.Notify,
-		Version: testName,
+		Version: testName, Projects: []string{project},
 	}
 }
 

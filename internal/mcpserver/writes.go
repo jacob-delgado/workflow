@@ -74,17 +74,18 @@ func (t tools) offerWrites(server *mcp.Server) {
 		about: "Start work on an issue: create its branch, named by the convention, off the base and switch to it.",
 	}, t.branchStart)
 	offer(server, t, toolSpec{
-		name: "issue_comment", write: tier.AddComment, about: "Comment on an issue, which its watchers are told of.",
+		name: "issue_comment", write: tier.AddComment,
+		about: "Comment on an issue, which its watchers are told of." + seenByOthers,
 	}, t.issueComment)
 	offer(server, t, toolSpec{
 		name: "issue_status_change", write: tier.ChangeStatus,
-		about: "Move an issue to a status it offers from where it stands, one that asks for no fields.",
+		about: "Move an issue to a status it offers from where it stands, one that asks for no fields." + seenByOthers,
 	}, t.issueStatusChange)
 	offer(server, t, toolSpec{
-		name: "issue_assign", write: tier.AssignIssue, about: "Assign an issue to someone, by username.",
+		name: "issue_assign", write: tier.AssignIssue, about: "Assign an issue to someone, by username." + seenByOthers,
 	}, t.issueAssign)
 	offer(server, t, toolSpec{
-		name: "issue_worklog", write: tier.LogWork, about: "Log time spent on a Jira issue, with a note.",
+		name: "issue_worklog", write: tier.LogWork, about: "Log time spent on a Jira issue, with a note." + seenByOthers,
 	}, t.issueWorklog)
 }
 
@@ -180,17 +181,17 @@ func startSaid(plan loop.StartPlan) string {
 // issueComment comments on the issue input names, in the markup its tracker
 // stores.
 func (t tools) issueComment(ctx context.Context, input commentInput) (writeAnswer, error) {
+	key, err := t.writable(input.Key)
+	if err != nil {
+		return writeAnswer{}, err
+	}
+
 	if t.deps.Jira.Comment == nil {
 		return writeAnswer{}, errNoTracker
 	}
 
 	if strings.TrimSpace(input.Text) == "" {
 		return writeAnswer{}, errBlank
-	}
-
-	key, err := issueKey(input.Key)
-	if err != nil {
-		return writeAnswer{}, err
 	}
 
 	stored := loop.CommentMarkupOf(t.deps.Config.Jira, key).Stored(input.Text)
@@ -206,6 +207,11 @@ func (t tools) issueComment(ctx context.Context, input commentInput) (writeAnswe
 // the tracker offers it from where the issue stands; a status it does not
 // offer, or a move that asks for fields, is refused, naming what it does.
 func (t tools) issueStatusChange(ctx context.Context, input statusInput) (writeAnswer, error) {
+	key, err := t.writable(input.Key)
+	if err != nil {
+		return writeAnswer{}, err
+	}
+
 	// The wiring binds a tracker's moves and its move together.
 	if t.deps.Jira.Transitions == nil {
 		return writeAnswer{}, errNoTracker
@@ -213,11 +219,6 @@ func (t tools) issueStatusChange(ctx context.Context, input statusInput) (writeA
 
 	if strings.TrimSpace(input.Status) == "" {
 		return writeAnswer{}, errBlank
-	}
-
-	key, err := issueKey(input.Key)
-	if err != nil {
-		return writeAnswer{}, err
 	}
 
 	move, err := loop.TransitionTo(ctx, t.deps.Jira.Transitions, key, input.Status)
@@ -238,6 +239,11 @@ func (t tools) issueStatusChange(ctx context.Context, input statusInput) (writeA
 
 // issueAssign assigns the issue input names to the username it names.
 func (t tools) issueAssign(ctx context.Context, input assignInput) (writeAnswer, error) {
+	key, err := t.writable(input.Key)
+	if err != nil {
+		return writeAnswer{}, err
+	}
+
 	if t.deps.Jira.Assign == nil {
 		return writeAnswer{}, errNoTracker
 	}
@@ -245,11 +251,6 @@ func (t tools) issueAssign(ctx context.Context, input assignInput) (writeAnswer,
 	username := strings.TrimSpace(input.Username)
 	if username == "" {
 		return writeAnswer{}, errBlank
-	}
-
-	key, err := issueKey(input.Key)
-	if err != nil {
-		return writeAnswer{}, err
 	}
 
 	said := "assign " + input.Key + " to " + username
@@ -261,7 +262,7 @@ func (t tools) issueAssign(ctx context.Context, input assignInput) (writeAnswer,
 
 // issueWorklog logs the time input names on its Jira issue.
 func (t tools) issueWorklog(ctx context.Context, input worklogInput) (writeAnswer, error) {
-	key, err := issueKey(input.Key)
+	key, err := t.writable(input.Key)
 	if err != nil {
 		return writeAnswer{}, err
 	}

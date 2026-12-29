@@ -24,6 +24,12 @@ a status change, an assignee, logged work and opening the pull request.
 Announcing, posting and merging are never offered. Under --dry-run each
 write says what it would do and does none.
 
+A write reaches a Jira issue only of a project --project names, or of
+jira.project where it names none, and a forge issue only with
+--forge-issues, which on a public repository anyone reads, so an
+instruction planted in what the agent reads cannot have it copy that
+into an issue anywhere else.
+
 ```
 workflow mcp [flags]
 ```
@@ -33,13 +39,17 @@ workflow mcp [flags]
 ```
   claude mcp add workflow -- workflow mcp                  # reads only, in Claude Code
   claude mcp add workflow -- workflow mcp --tier notify    # and the writes others are told of
+  claude mcp add workflow -- workflow mcp --tier notify --project PROJ --project OPS
+  claude mcp add workflow -- workflow mcp --tier notify --forge-issues  # writes on the forge's issues
 ```
 
 ### Options
 
 ```
-  -h, --help[=true|false]   help for mcp
-      --tier string         the highest tier of write to offer: read, local or notify (default "read")
+      --forge-issues[=true|false]   let a write reach the forge's issues, which on a public repository anyone reads
+  -h, --help[=true|false]           help for mcp
+      --project stringArray         a Jira project, by key, whose issues a write may reach; repeat for more (default jira.project)
+      --tier string                 the highest tier of write to offer: read, local or notify (default "read")
 ```
 
 ### Options inherited from parent commands

@@ -88,7 +88,7 @@ func answeringDeps(tool string) mcpserver.Deps {
 	deps.Git.Branches, deps.Git.CreateBranch = startingGit(&writes{}).Branches, startingGit(&writes{}).CreateBranch
 	deps.Forge = reviewingForge(&[]string{})
 	deps.Forge.Kind, deps.Forge.CreatePullRequest = forge.KindGitHub, openingForge(&writes{}).CreatePullRequest
-	deps.Now, deps.Grant, deps.DryRun = summaryDay, tier.Notify, true
+	deps.Now, deps.Grant, deps.DryRun, deps.Projects = summaryDay, tier.Notify, true, []string{project}
 
 	if tool == toolOpen {
 		deps.Forge.FindPullRequest = openingForge(&writes{}).FindPullRequest
