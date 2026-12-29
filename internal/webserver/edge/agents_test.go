@@ -20,8 +20,8 @@ import (
 
 // The writes these tests make, one at each tier an agent session may meet:
 // a checkout (local), a push (notify), and the Summary's post (broadcast),
-// the local data's removal (irreversible) and a switch of directory
-// (credential), which only the owner makes.
+// which parks for the owner, the local data's removal (irreversible) and a
+// switch of directory (credential), which only the owner makes.
 func localWrite() call {
 	return call{method: http.MethodPost, target: checkoutPath, body: `{"branch":"fix/PROJ-1"}`}
 }
@@ -105,9 +105,7 @@ func TestAnAgentSessionIsRefusedAWriteAboveItsTier(t *testing.T) {
 func TestAWriteOnlyTheOwnerMakesIsRefusedEveryAgentSessionSayingSo(t *testing.T) {
 	t.Parallel()
 
-	for name, write := range map[string]call{
-		"broadcast": broadcastWrite(), "irreversible": irreversibleWrite(), "credential": credentialWrite(),
-	} {
+	for name, write := range map[string]call{"irreversible": irreversibleWrite(), "credential": credentialWrite()} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
@@ -132,6 +130,54 @@ func TestAWriteOnlyTheOwnerMakesIsRefusedEveryAgentSessionSayingSo(t *testing.T)
 				t.Error("the refused write reached the server")
 			}
 		})
+	}
+}
+
+func TestAWriteThatParksReachesTheServerAsTheAgentSessions(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	sessions := edge.NewSessions(t.Context(), edge.NewSession())
+	handed := handedOver(t, sessions, edge.Grant{Name: agentName, Tier: tier.Local})
+	ops := &operations{}
+	handler := serveAgents(t, sessions, ops)
+
+	// Act
+	recorder := broadcastWrite().asAgent(handed).send(t, handler)
+
+	// Assert
+	if recorder.Code != http.StatusOK || ops.reached.Load() != 1 {
+		t.Fatalf("status = %d and reached %d times, want the write handed to the server to park; body %q",
+			recorder.Code, ops.reached.Load(), recorder.Body.String())
+	}
+
+	if agent, presented := ops.caller.Load().Agent(); !presented || agent.Name != agentName {
+		t.Errorf("the server was handed it as %+v, want the agent session's, for it to park", ops.caller.Load())
+	}
+}
+
+func TestAWriteThatParksIsRefusedAnAgentSessionGrantedRead(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	sessions := edge.NewSessions(t.Context(), edge.NewSession())
+	handed := handedOver(t, sessions, edge.Grant{Name: agentName, Tier: tier.Read})
+	ops := &operations{}
+	handler := serveAgents(t, sessions, ops)
+
+	// Act
+	recorder := broadcastWrite().asAgent(handed).send(t, handler)
+
+	// Assert
+	refused := decode[api.Problem](t, recorder)
+	if recorder.Code != http.StatusForbidden || refused.Code != api.ProblemCodeNotGranted ||
+		!strings.Contains(refused.Detail, "granted writes up to read") || !strings.Contains(refused.Detail, "local") {
+		t.Errorf("status = %d, problem %+v; want 403 not_granted naming the read ceiling and the local tier parking takes",
+			recorder.Code, refused)
+	}
+
+	if ops.reached.Load() != 0 {
+		t.Error("the write a read session may not park reached the server")
 	}
 }
 

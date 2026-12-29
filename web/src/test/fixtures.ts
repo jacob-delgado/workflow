@@ -97,6 +97,7 @@ export function makeSnapshot(overrides: Partial<Snapshot> = {}): Snapshot {
     subject_limit: 72,
     suggested_scope: '',
     hooks_unmanaged: 0,
+    approvals_waiting: 0,
     tasks: { available: true, reason: '', linked: [] },
     credentials: { store: 'files', ignored: [], onlookers: [] },
     ...overrides,

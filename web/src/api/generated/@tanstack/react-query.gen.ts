@@ -3,8 +3,8 @@
 import { type InfiniteData, infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { getActivity, getAnnouncement, getBranch, getChangeDiff, getCheckLog, getConfig, getContract, getDirectories, getHealth, getHookSetup, getIssue, getKeys, getLocalData, getMergeMethods, getMessaging, getPeople, getPullRequestDraft, getPullRequestText, getRepoGroups, getRepositories, getReview, getSession, getSetup, getSlackGroups, getSlackMembers, listAgentSessions, listChanges, listHooks, listIssues, listReviews, listStatusChanges, listTasks, listViews, type Options, previewBranchIssue, proveSession } from '../sdk.gen';
-import type { GetActivityData, GetActivityError, GetActivityResponse, GetAnnouncementData, GetAnnouncementError, GetAnnouncementResponse, GetBranchData, GetBranchError, GetBranchResponse, GetChangeDiffData, GetChangeDiffError, GetChangeDiffResponse, GetCheckLogData, GetCheckLogError, GetCheckLogResponse, GetConfigData, GetConfigError, GetConfigResponse, GetContractData, GetContractError, GetContractResponse, GetDirectoriesData, GetDirectoriesError, GetDirectoriesResponse, GetHealthData, GetHealthError, GetHealthResponse, GetHookSetupData, GetHookSetupError, GetHookSetupResponse, GetIssueData, GetIssueError, GetIssueResponse, GetKeysData, GetKeysError, GetKeysResponse, GetLocalDataData, GetLocalDataError, GetLocalDataResponse, GetMergeMethodsData, GetMergeMethodsError, GetMergeMethodsResponse, GetMessagingData, GetMessagingError, GetMessagingResponse, GetPeopleData, GetPeopleError, GetPeopleResponse, GetPullRequestDraftData, GetPullRequestDraftError, GetPullRequestDraftResponse, GetPullRequestTextData, GetPullRequestTextError, GetPullRequestTextResponse, GetRepoGroupsData, GetRepoGroupsError, GetRepoGroupsResponse, GetRepositoriesData, GetRepositoriesError, GetRepositoriesResponse, GetReviewData, GetReviewError, GetReviewResponse, GetSessionData, GetSessionError, GetSessionResponse, GetSetupData, GetSetupError, GetSetupResponse, GetSlackGroupsData, GetSlackGroupsError, GetSlackGroupsResponse, GetSlackMembersData, GetSlackMembersError, GetSlackMembersResponse, ListAgentSessionsData, ListAgentSessionsError, ListAgentSessionsResponse, ListChangesData, ListChangesError, ListChangesResponse, ListHooksData, ListHooksError, ListHooksResponse, ListIssuesData, ListIssuesError, ListIssuesResponse, ListReviewsData, ListReviewsError, ListReviewsResponse, ListStatusChangesData, ListStatusChangesError, ListStatusChangesResponse, ListTasksData, ListTasksError, ListTasksResponse, ListViewsData, ListViewsError, ListViewsResponse, PreviewBranchIssueData, PreviewBranchIssueError, PreviewBranchIssueResponse, ProveSessionData, ProveSessionError, ProveSessionResponse } from '../types.gen';
+import { getActivity, getAnnouncement, getApproval, getBranch, getChangeDiff, getCheckLog, getConfig, getContract, getDirectories, getHealth, getHookSetup, getIssue, getKeys, getLocalData, getMergeMethods, getMessaging, getPeople, getPullRequestDraft, getPullRequestText, getRepoGroups, getRepositories, getReview, getSession, getSetup, getSlackGroups, getSlackMembers, listAgentSessions, listApprovals, listChanges, listHooks, listIssues, listReviews, listStatusChanges, listTasks, listViews, type Options, previewBranchIssue, proveSession } from '../sdk.gen';
+import type { GetActivityData, GetActivityError, GetActivityResponse, GetAnnouncementData, GetAnnouncementError, GetAnnouncementResponse, GetApprovalData, GetApprovalError, GetApprovalResponse, GetBranchData, GetBranchError, GetBranchResponse, GetChangeDiffData, GetChangeDiffError, GetChangeDiffResponse, GetCheckLogData, GetCheckLogError, GetCheckLogResponse, GetConfigData, GetConfigError, GetConfigResponse, GetContractData, GetContractError, GetContractResponse, GetDirectoriesData, GetDirectoriesError, GetDirectoriesResponse, GetHealthData, GetHealthError, GetHealthResponse, GetHookSetupData, GetHookSetupError, GetHookSetupResponse, GetIssueData, GetIssueError, GetIssueResponse, GetKeysData, GetKeysError, GetKeysResponse, GetLocalDataData, GetLocalDataError, GetLocalDataResponse, GetMergeMethodsData, GetMergeMethodsError, GetMergeMethodsResponse, GetMessagingData, GetMessagingError, GetMessagingResponse, GetPeopleData, GetPeopleError, GetPeopleResponse, GetPullRequestDraftData, GetPullRequestDraftError, GetPullRequestDraftResponse, GetPullRequestTextData, GetPullRequestTextError, GetPullRequestTextResponse, GetRepoGroupsData, GetRepoGroupsError, GetRepoGroupsResponse, GetRepositoriesData, GetRepositoriesError, GetRepositoriesResponse, GetReviewData, GetReviewError, GetReviewResponse, GetSessionData, GetSessionError, GetSessionResponse, GetSetupData, GetSetupError, GetSetupResponse, GetSlackGroupsData, GetSlackGroupsError, GetSlackGroupsResponse, GetSlackMembersData, GetSlackMembersError, GetSlackMembersResponse, ListAgentSessionsData, ListAgentSessionsError, ListAgentSessionsResponse, ListApprovalsData, ListApprovalsError, ListApprovalsResponse, ListChangesData, ListChangesError, ListChangesResponse, ListHooksData, ListHooksError, ListHooksResponse, ListIssuesData, ListIssuesError, ListIssuesResponse, ListReviewsData, ListReviewsError, ListReviewsResponse, ListStatusChangesData, ListStatusChangesError, ListStatusChangesResponse, ListTasksData, ListTasksError, ListTasksResponse, ListViewsData, ListViewsError, ListViewsResponse, PreviewBranchIssueData, PreviewBranchIssueError, PreviewBranchIssueResponse, ProveSessionData, ProveSessionError, ProveSessionResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -778,4 +778,44 @@ export const listAgentSessionsOptions = (options?: Options<ListAgentSessionsData
         return data;
     },
     queryKey: listAgentSessionsQueryKey(options)
+});
+
+export const listApprovalsQueryKey = (options?: Options<ListApprovalsData>) => createQueryKey('listApprovals', options);
+
+/**
+ * The writes parked in this repository, waiting for approval.
+ *
+ * Every write an agent session or workflow mcp asked for past what it was granted — an announcement, a Summary post or a merge — parked in this repository and still waiting: neither approved, rejected nor past its hour. Each carries everything it would do, the whole text and where it would go among it, and the digest of that, which an approval sends back, the oldest first. None when the store keeps nothing, since nothing parks then.
+ */
+export const listApprovalsOptions = (options?: Options<ListApprovalsData>) => queryOptions<ListApprovalsResponse, ListApprovalsError, ListApprovalsResponse, ReturnType<typeof listApprovalsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listApprovals({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listApprovalsQueryKey(options)
+});
+
+export const getApprovalQueryKey = (options: Options<GetApprovalData>) => createQueryKey('getApproval', options);
+
+/**
+ * One parked write, however it stands.
+ *
+ * The write parked by the id an approval_required problem named, waiting, approved, rejected or expired, so the agent that asked can tell what became of it. Refused with 404 when none was parked by that id in this repository: one parked in another is not shown here.
+ */
+export const getApprovalOptions = (options: Options<GetApprovalData>) => queryOptions<GetApprovalResponse, GetApprovalError, GetApprovalResponse, ReturnType<typeof getApprovalQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getApproval({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getApprovalQueryKey(options)
 });

@@ -69,6 +69,7 @@ const emptySnapshot = {
   subject_limit: 72,
   suggested_scope: '',
   hooks_unmanaged: 0,
+  approvals_waiting: 0,
   tasks: { available: true, reason: '', linked: [] },
   credentials: { store: 'files', ignored: [], onlookers: [] },
 } satisfies Snapshot
@@ -232,6 +233,7 @@ const meanings: Record<Problem['code'], { status: number; title: string }> = {
   bad_request: { status: 400, title: 'Bad request' },
   unauthorized: { status: 401, title: 'Unauthorized' },
   not_granted: { status: 403, title: 'Not granted' },
+  approval_required: { status: 403, title: 'Approval required' },
   not_found: { status: 404, title: 'Not found' },
   method_not_allowed: { status: 405, title: 'Method not allowed' },
   conflict: { status: 409, title: 'Conflict' },

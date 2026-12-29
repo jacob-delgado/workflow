@@ -184,7 +184,18 @@ const (
 	HandOverAgentSession Write = "handOverAgentSession"
 	// RevokeAgentSession ends an agent session.
 	RevokeAgentSession Write = "revokeAgentSession"
+	// ApproveWrite approves a write an agent parked, which then runs.
+	ApproveWrite Write = "approveWrite"
+	// RejectWrite rejects a write an agent parked.
+	RejectWrite Write = "rejectWrite"
 )
+
+// ParkWrite is a write parked in the store for the person to approve, which
+// changes nothing beyond this machine until they do: what workflow mcp's
+// announcement, Summary post and merge tools make, and the tier an agent
+// session is granted before the web parks one for it. No operation names
+// it: the web parks those writes as the operations they are.
+const ParkWrite Write = "parkWrite"
 
 // The writes only the command line makes, each named for its command, since
 // no operation names them.
@@ -207,7 +218,8 @@ func Writes() []Write {
 		CancelQueuedAnnouncement, Push, Commit, EditPullRequest, OpenPullRequest, AddTask,
 		TrackIssue, UndoTasks, SyncTasks, StartTask, StopTask, CompleteTask, AnnotateTask,
 		ModifyTask, PostActivity, SwitchRepository, AddFavorite, RemoveFavorite, ChooseFolder,
-		HandOverAgentSession, RevokeAgentSession, SecretSet, SecretRemove, SlackLogin,
+		HandOverAgentSession, RevokeAgentSession, ApproveWrite, RejectWrite, ParkWrite, SecretSet, SecretRemove,
+		SlackLogin,
 	}
 }
 
@@ -223,7 +235,7 @@ func (w Write) Tier() Tier {
 	case StartRun, SetUpHooks, StopRun, Stage, Unstage, FinishBranch, LinkPerson, ForgetPerson,
 		SetRepoGroups, LinkBranchIssue, UnlinkBranchIssue, Checkout, CreateBranch, CreateWorktree,
 		CancelQueuedAnnouncement, Commit, AddTask, TrackIssue, UndoTasks, StartTask, StopTask,
-		CompleteTask, AnnotateTask, ModifyTask, AddFavorite, RemoveFavorite:
+		CompleteTask, AnnotateTask, ModifyTask, AddFavorite, RemoveFavorite, ParkWrite:
 		return Local
 	case LinkPullRequest, TransitionIssue, AddComment, ChangeStatus, AssignIssue, LogWork,
 		RerunChecks, Push, EditPullRequest, OpenPullRequest, SyncTasks:
@@ -233,7 +245,7 @@ func (w Write) Tier() Tier {
 	case Discard, MergePullRequest, RemoveLocalData:
 		return Irreversible
 	case UpdateConfig, SetUp, SwitchRepository, ChooseFolder, HandOverAgentSession, RevokeAgentSession,
-		SecretSet, SecretRemove, SlackLogin:
+		ApproveWrite, RejectWrite, SecretSet, SecretRemove, SlackLogin:
 		return Credential
 	default:
 		return Credential
@@ -259,13 +271,13 @@ func (w Write) Destructive() bool {
 	case NoWrite, LinkPullRequest, AddComment, LogWork, Stage, Unstage, RerunChecks, SetUp,
 		Checkout, CreateBranch, CreateWorktree, Announce, Push, Commit, AddTask, TrackIssue,
 		SyncTasks, StartTask, StopTask, AnnotateTask, PostActivity, AddFavorite, ChooseFolder,
-		HandOverAgentSession:
+		HandOverAgentSession, ParkWrite:
 		return false
 	case TransitionIssue, ChangeStatus, AssignIssue, StartRun, SetUpHooks, StopRun, Discard,
 		MergePullRequest, FinishBranch, UpdateConfig, RemoveLocalData, LinkPerson, ForgetPerson,
 		SetRepoGroups, LinkBranchIssue, UnlinkBranchIssue, CancelQueuedAnnouncement, EditPullRequest,
 		OpenPullRequest, UndoTasks, CompleteTask, ModifyTask, SwitchRepository, RemoveFavorite,
-		RevokeAgentSession, SecretSet, SecretRemove, SlackLogin:
+		RevokeAgentSession, ApproveWrite, RejectWrite, SecretSet, SecretRemove, SlackLogin:
 		return true
 	default:
 		return true

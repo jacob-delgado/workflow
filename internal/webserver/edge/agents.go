@@ -304,16 +304,30 @@ func callerSlotOf(ctx context.Context) *callerSlot {
 
 // refusal is why the agent session c may not make what a request by method
 // asks of operationID, if it may not: a read is anyone's, and a write is
-// its up to its tier. Past that, the refusal names the ceiling when another
-// agent session could be granted the write, and the owner when none could.
+// its up to its tier. A write that parks past it is admitted to a session
+// granted the tier parking takes (tier.ParkWrite's, as workflow mcp offers
+// its parking tools), for the server to park for the owner rather than
+// make. Past that, the refusal names the ceiling when another agent session
+// could be granted the write, or park it, and the owner when none could.
 func (c Caller) refusal(method, operationID string) (string, bool) {
 	if IsSafeMethod(method) {
 		return "", false
 	}
 
-	reach := tier.Write(operationID).Tier()
+	write := tier.Write(operationID)
+
+	reach := write.Tier()
+	if write.Parks() {
+		reach = tier.ParkWrite.Tier()
+	}
+
 	if reach <= c.agent.Tier {
 		return "", false
+	}
+
+	if write.Parks() {
+		return fmt.Sprintf("this agent session was granted writes up to %s, and %s parks for the owner's "+
+			"approval, a %s write, past that ceiling", c.agent.Tier, operationID, reach), true
 	}
 
 	if !reach.Grantable() {

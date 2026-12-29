@@ -194,8 +194,10 @@ internal/tui 95
 # picker, one file as each operation is. 32 since agentsessions.go: the
 # session read and the agent sessions handed over, listed and revoked, four
 # operations over one run's sessions in one file, as a pair of writes that
-# share their checks is.
-internal/webserver 32
+# share their checks is. 33 since approvals.go: the writes an agent parked,
+# listed, read, approved and rejected, four operations over one queue in one
+# file, with the parking the announcement, Summary post and merge share.
+internal/webserver 33
 
 # internal/cli — the Cobra command tree, spelled one file per command, or per
 # family of commands over one seam that share their checks (or per section of a

@@ -3,6 +3,52 @@
 import * as z from 'zod';
 
 /**
+ * A write an agent asked for past what it was granted, parked for the owner: who asked and where, everything it would do — the whole text and where it would go for a post, the pull request, its head and the method for a merge, and for an announcement its pull request, head, moment and whether it waits for CI to pass — and how it stands. digest is a hash of what it would do, which an approval sends back, so a write that changed since it was shown is not run.
+ */
+export const zPendingApproval = z.object({
+    id: z.string(),
+    write: z.enum([
+        'announce',
+        'postActivity',
+        'mergePullRequest'
+    ]),
+    surface: z.enum(['web', 'mcp']),
+    actor: z.string(),
+    parked_at: z.iso.datetime({ offset: true }),
+    expires_at: z.iso.datetime({ offset: true }),
+    destination: z.string(),
+    channel: z.string(),
+    text: z.string(),
+    pull: z.int(),
+    head: z.string(),
+    moment: z.string(),
+    when_ci_passes: z.boolean(),
+    method: z.string(),
+    decision: z.enum([
+        'waiting',
+        'approved',
+        'rejected',
+        'expired'
+    ]),
+    decided_at: z.iso.datetime({ offset: true }).optional(),
+    digest: z.string()
+});
+
+/**
+ * The writes parked in this repository that wait for approval, the oldest first.
+ */
+export const zApprovals = z.object({
+    approvals: z.array(zPendingApproval)
+});
+
+/**
+ * The digest of the write as the page showed it.
+ */
+export const zApprovalRequest = z.object({
+    digest: z.string().min(1).max(128)
+});
+
+/**
  * A directory the server works in, as it is now. Each path is also written from your home, as ~/src/api, for showing.
  */
 export const zPlace = z.object({
@@ -164,6 +210,7 @@ export const zProblem = z.object({
         'bad_request',
         'unauthorized',
         'not_granted',
+        'approval_required',
         'not_found',
         'method_not_allowed',
         'conflict',
@@ -181,6 +228,7 @@ export const zProblem = z.object({
         'internal'
     ]),
     retry_after: z.int().gte(1).optional(),
+    approval: z.string().optional(),
     fields: z.array(zRefusedSetting).optional()
 });
 
@@ -1212,6 +1260,7 @@ export const zSnapshot = z.object({
     unstarted_stages: z.array(zStage),
     messaging: zMessagingDestination,
     queued_announcement: zQueuedAnnouncement.optional(),
+    approvals_waiting: z.int().gte(0),
     hooks_unmanaged: z.int(),
     run: zRun.optional(),
     branches: z.array(zTaskBranch),
@@ -1510,6 +1559,11 @@ export const zActivity = z.object({
     text: z.string(),
     post_length: zPostLength.optional()
 });
+
+/**
+ * The parked write's id, as an approval_required problem or the list gives it.
+ */
+export const zApprovalId = z.string().min(1).max(64);
 
 /**
  * The task's uuid, as the task list gives it.
@@ -2118,3 +2172,37 @@ export const zRevokeAgentSessionPath = z.object({
  * The agent session has ended, and its file is gone.
  */
 export const zRevokeAgentSessionResponse = z.void();
+
+/**
+ * The writes waiting.
+ */
+export const zListApprovalsResponse = zApprovals;
+
+export const zGetApprovalPath = z.object({
+    id: z.string().min(1).max(64)
+});
+
+/**
+ * The write parked.
+ */
+export const zGetApprovalResponse = zPendingApproval;
+
+export const zApproveWriteBody = zApprovalRequest;
+
+export const zApproveWritePath = z.object({
+    id: z.string().min(1).max(64)
+});
+
+/**
+ * The write, approved and run.
+ */
+export const zApproveWriteResponse = zPendingApproval;
+
+export const zRejectWritePath = z.object({
+    id: z.string().min(1).max(64)
+});
+
+/**
+ * The write, rejected.
+ */
+export const zRejectWriteResponse = zPendingApproval;
