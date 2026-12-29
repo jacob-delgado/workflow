@@ -136,3 +136,37 @@ func credentials(cfg config.Config) []config.Secret {
 		},
 		maps.Values(cfg.Jira.Headers))
 }
+
+// The property: whatever a remote's userinfo holds, and however many slashes
+// follow its scheme, net/url able to read it or not, RedactURL shows none of
+// it, and keeps the address it was sent to.
+func FuzzRedactURLShowsNoUserinfo(f *testing.F) {
+	f.Add("alice", "sekret", uint8(2))
+	f.Add("user", "pa^ss", uint8(2))
+	f.Add("oauth2", "token-abc{def", uint8(2))
+	f.Add("u", "p%zz", uint8(2))
+	f.Add("", "", uint8(2))
+	f.Add("alice", "sekret", uint8(3))
+	f.Add("alice", "sekret", uint8(1))
+	f.Add("user", "pa^ss", uint8(3))
+	f.Add("user", "pa^ss", uint8(1))
+
+	f.Fuzz(func(t *testing.T, user, password string, slashCount uint8) {
+		// Arrange
+		if strings.ContainsAny(user+password, "/?#@") || slashCount == 0 || slashCount > 3 {
+			return
+		}
+
+		const address = "git.example.com/o/r.git"
+
+		scheme := "https:" + strings.Repeat("/", int(slashCount))
+
+		// Act
+		redacted := config.RedactURL(scheme + user + ":" + password + "@" + address)
+
+		// Assert
+		if want := scheme + "xxxxx@" + address; redacted != want {
+			t.Errorf("RedactURL = %q, want %q", redacted, want)
+		}
+	})
+}

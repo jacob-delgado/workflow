@@ -72,13 +72,69 @@ func redactHeaders(headers map[string]Secret) map[string]Secret {
 // from here.
 func RedactURL(raw string) string {
 	parsed, err := url.Parse(raw)
-	if err != nil || parsed.User == nil {
-		return raw
+
+	switch {
+	case err != nil:
+		return maskUnparsed(raw)
+	case parsed.User == nil:
+		return maskMisreadAuthority(raw)
 	}
 
 	parsed.User = url.User(maskedUserinfo)
 
 	return parsed.String()
+}
+
+// maskUnparsed masks what may be the userinfo of raw, an address net/url
+// refuses. git and curl read an address more leniently, so a password with a
+// caret, a brace or a bare percent sign in it is still sent, and printed
+// raw, it would reach a public issue. Everything from the slashes after the
+// scheme to the last @ is masked, which may hide more than the userinfo but
+// never less; an address with no slash after a colon, as git's scp-like
+// one, carries no password.
+func maskUnparsed(raw string) string {
+	prefix, rest, hasScheme := cutScheme(raw)
+	lastAt := strings.LastIndex(rest, "@")
+
+	if !hasScheme || lastAt < 0 {
+		return raw
+	}
+
+	return prefix + maskedUserinfo + rest[lastAt:]
+}
+
+// maskMisreadAuthority masks the userinfo git and curl read in raw, an
+// address net/url reads with none. Both take any number of slashes after the
+// scheme, so https:///alice:sekret@host sends alice's password, where net/url
+// reads an empty host and alice:sekret@host as the path. The authority they
+// read ends at the first /, ? or #, so an @ past it, as in a path, is kept.
+func maskMisreadAuthority(raw string) string {
+	prefix, rest, hasScheme := cutScheme(raw)
+	authority, _, _ := strings.Cut(rest, "/")
+	authority, _, _ = strings.Cut(authority, "?")
+	authority, _, _ = strings.Cut(authority, "#")
+	lastAt := strings.LastIndex(authority, "@")
+
+	if !hasScheme || lastAt < 0 {
+		return raw
+	}
+
+	return prefix + maskedUserinfo + rest[lastAt:]
+}
+
+// cutScheme cuts raw after its scheme's colon and every slash that follows
+// it, as git and curl read them, and returns the scheme with its slashes as
+// written, then the rest. An address with no slash after its first colon
+// has no scheme to cut.
+func cutScheme(raw string) (string, string, bool) {
+	_, afterColon, hasColon := strings.Cut(raw, ":")
+	rest := strings.TrimLeft(afterColon, "/")
+
+	if !hasColon || len(rest) == len(afterColon) {
+		return raw, "", false
+	}
+
+	return raw[:len(raw)-len(rest)], rest, true
 }
 
 // DisplayURL is a URL as it may be shown: a password in it masked, and an unset
