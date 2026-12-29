@@ -8,11 +8,13 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"strings"
 
 	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
+	"github.com/jacob-delgado/workflow/internal/api"
 	"github.com/jacob-delgado/workflow/internal/lifetime"
 	"github.com/jacob-delgado/workflow/internal/report"
 	"github.com/jacob-delgado/workflow/internal/seams"
@@ -81,7 +83,7 @@ func offer[In, Out any](
 		if err != nil {
 			var none Out
 
-			return nil, none, told(err)
+			return nil, none, told(spec, err)
 		}
 
 		return nil, answer, nil
@@ -221,12 +223,13 @@ var (
 	errRefused = errors.New("refused")
 )
 
-// told is err as the client is told it: a tool's own refusal as it is, and
-// any other failure in the words report gives its class, which never carry a
-// host, a path or a credential, with the problem code a script would read on
-// the web. Those words can quote a service, as a forge's reason for turning
-// the token down, so they are marked as quoting others, untrusted.
-func told(err error) error {
+// told is err, which the tool spec describes failed with, as the client is
+// told it: a tool's own refusal as it is, and any other failure in the words
+// report gives its class, which never carry a host, a path or a credential,
+// with the problem code a script would read on the web. Those words can
+// quote a service, as a forge's reason for turning the token down, so they
+// are marked as quoting others, untrusted.
+func told(spec toolSpec, err error) error {
 	if errors.Is(err, errRefused) {
 		return err
 	}
@@ -234,5 +237,25 @@ func told(err error) error {
 	fault, _ := report.Classify(err, report.SharedFaults().All())
 
 	return fmt.Errorf("%w: %s: %s", errToolFailed, fault.Code,
-		quoted("workflow's words, which may quote the tracker or the forge", fault.Detail))
+		quoted("workflow's words, which may quote the tracker or the forge", detailOf(spec, fault)))
+}
+
+// mayHaveLanded is what a write that failed without an answer saying it did
+// not land is told in place of trying again.
+const mayHaveLanded = "the write may have landed; read it back (issue_read for an issue, branch_read or " +
+	"review_read for a branch or a pull request) before trying again"
+
+// detailOf is fault's detail as a call of spec is told it: a write the
+// service may have taken before it failed — it timed out, was cut off, or
+// failed in a way no class names — says it may have landed, where trying it
+// again could make it twice; any other failure keeps its class's words.
+func detailOf(spec toolSpec, fault report.Fault) string {
+	unanswered := fault.Code == api.ProblemCodeUnreachable || fault.Code == api.ProblemCodeInternal
+	if spec.write == tier.NoWrite || !unanswered {
+		return fault.Detail
+	}
+
+	what, _, _ := strings.Cut(fault.Detail, ";")
+
+	return what + "; " + mayHaveLanded
 }
