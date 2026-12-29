@@ -261,7 +261,7 @@ func readTrusted(file *os.File) ([]byte, error) {
 	// The file was opened a moment ago, and its stat is taken not to fail.
 	info, err := file.Stat()
 	if err == nil {
-		err = refuseUntrusted(info)
+		err = RefuseUntrusted(info)
 	}
 
 	var contents []byte

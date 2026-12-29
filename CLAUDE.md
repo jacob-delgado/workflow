@@ -41,6 +41,7 @@ internal/cli/secret/  workflow secret: keeping a credential in the keychain, and
 internal/config/      .workflow.json loading, saving, redaction, validation
 internal/keychain/    storing a token in the OS keychain and reading it back
 internal/handover/    the file an agent session of --web is handed over in, its owner's alone
+internal/jiracli/     jira-cli's configuration, whether its server is Jira's, and its token outside a keychain
 internal/credentials/ where each credential is read from, which sources a keychain ignores, and who else sees one
 internal/setup/       the first run: where the file goes, the Jira check, the token kept where credentials are
 internal/seams/       the seams every surface shares, over domain and loop types
