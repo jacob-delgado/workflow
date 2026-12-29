@@ -212,7 +212,11 @@ refused]({{< relref "/docs/faq#when-the-configuration-file-is-refused" >}}).
 | `taskwarrior.disabled` | no | Turn the Taskwarrior integration off even where Taskwarrior is installed. Defaults to `false`. A change applies when workflow next starts or switches directory, or Settings reopens it after a save. |
 
 Unknown keys are an error rather than being ignored. A misspelled key that
-loaded silently would look exactly like a credential you never set.
+loaded silently would look exactly like a credential you never set. So is a
+key spelled in another letter case than this table's, such as `Jira` or
+`PROGRAM`, and a key an object names twice, in either case: each could be
+read two ways, and a repository's file could use the second reading to set
+what only your home file may.
 
 ## Jira token (on-premises / Data Center)
 

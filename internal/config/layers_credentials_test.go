@@ -4,6 +4,7 @@
 package config_test
 
 import (
+	"errors"
 	"os"
 	"reflect"
 	"strings"
@@ -202,7 +203,7 @@ func TestMovingJiraInTheRepositoryNeverCopiesTheHomeCredentialsThere(t *testing.
 	}
 }
 
-func TestAMovedJiraInheritsNoTokenWhateverItsCase(t *testing.T) {
+func TestAHomeFileSpellingACredentialInAnotherCaseIsRefused(t *testing.T) {
 	t.Parallel()
 
 	const address = `"base_url": "https://jira.example.com", `
@@ -237,8 +238,8 @@ func TestAMovedJiraInheritsNoTokenWhateverItsCase(t *testing.T) {
 			cfg, _, err := config.LoadLayersAt(files)
 
 			// Assert
-			if got := credentialsOf(cfg); err != nil || !reflect.DeepEqual(got, heldCredentials{}) {
-				t.Errorf("credentials = %+v, %v; want none lent to the moved address", got, err)
+			if got := credentialsOf(cfg); !errors.Is(err, config.ErrInvalid) || !reflect.DeepEqual(got, heldCredentials{}) {
+				t.Errorf("credentials = %+v, %v; want ErrInvalid and none lent to the moved address", got, err)
 			}
 		})
 	}

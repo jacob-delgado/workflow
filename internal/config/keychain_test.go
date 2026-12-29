@@ -56,8 +56,8 @@ func TestHeldRecordsEachLayersKeys(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	files := layeredOver(t, `{"jira": {"base_url": "`+jiraURL+`", "Token": "jira-token-home-1234",
-		"token_env": "JIRA_TOKEN"}, "messaging": {"Refresh_Token": "xoxe-1-home", "access_token": ""},
+	files := layeredOver(t, `{"jira": {"base_url": "`+jiraURL+`", "token": "jira-token-home-1234",
+		"token_env": "JIRA_TOKEN"}, "messaging": {"refresh_token": "xoxe-1-home", "access_token": ""},
 		"forge": {"token": "forge-token-home", "cli": true}}`,
 		`{"jira": {"token_command": "pass show jira", "token": ""},
 		"messaging": {"access_token": "xoxe.xoxp-repo"}, "forge": {"cli": false}}`)
@@ -90,7 +90,7 @@ func TestTokenSourcesInARepositoryAreHeldAndNeverMerged(t *testing.T) {
 
 	// Arrange
 	files := layeredOver(t, `{"jira": {"base_url": "`+jiraURL+`"}}`,
-		`{"jira": {"Token_Command": "pass show jira", "token_env": "JIRA_TOKEN"}}`)
+		`{"jira": {"token_command": "pass show jira", "token_env": "JIRA_TOKEN"}}`)
 
 	// Act
 	cfg, _, err := config.LoadLayersAt(files)
