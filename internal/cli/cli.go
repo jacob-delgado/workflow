@@ -30,6 +30,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/config"
 	"github.com/jacob-delgado/workflow/internal/lifetime"
 	"github.com/jacob-delgado/workflow/internal/seams"
+	"github.com/jacob-delgado/workflow/internal/tier"
 	"github.com/jacob-delgado/workflow/internal/tui"
 	"github.com/jacob-delgado/workflow/internal/workdirs"
 )
@@ -205,6 +206,7 @@ func NewRootCmdOver(prompt cmdkit.Prompt, run RunInterface, serveAt RunWebAt, en
 	opening := surfaces{run: run, serveAt: serveAt}
 	root := &cobra.Command{
 		Use:               "workflow",
+		Annotations:       cmdkit.Makes(tier.NoWrite),
 		Short:             "Run your Jira, Git forge and messaging workflow, in the terminal or a browser",
 		Long:              longHelp,
 		Version:           buildinfo.Current(),

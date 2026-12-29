@@ -17,6 +17,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/jira"
 	"github.com/jacob-delgado/workflow/internal/loop"
 	"github.com/jacob-delgado/workflow/internal/report"
+	"github.com/jacob-delgado/workflow/internal/tier"
 )
 
 // issueWrite is a change to an issue a command makes: the preview it prints,
@@ -65,8 +66,9 @@ func NewTransitionCmd(prompt cmdkit.Prompt) *cobra.Command {
 	var opts cmdkit.WriteOptions
 
 	cmd := &cobra.Command{
-		Use:   "transition <issue> <status>",
-		Short: "Move an issue to a status, in Jira or on the forge",
+		Use:         "transition <issue> <status>",
+		Annotations: cmdkit.Makes(tier.ChangeStatus),
+		Short:       "Move an issue to a status, in Jira or on the forge",
 		Long: "Move an issue to the status named, matched whatever its case, by the move the\n" +
 			"tracker offers from where the issue stands. The move is printed and confirmed\n" +
 			"before it is made. A status the tracker does not offer is refused, naming those\n" +
@@ -156,8 +158,9 @@ func NewAssignCmd(prompt cmdkit.Prompt) *cobra.Command {
 	var opts cmdkit.WriteOptions
 
 	cmd := &cobra.Command{
-		Use:   "assign <issue> <username>",
-		Short: "Assign an issue to someone, in Jira or on the forge",
+		Use:         "assign <issue> <username>",
+		Annotations: cmdkit.Makes(tier.AssignIssue),
+		Short:       "Assign an issue to someone, in Jira or on the forge",
 		Long: "Assign an issue to the person a username names: their Jira username for a\n" +
 			"Jira issue, their forge login for a forge issue. The assignment is printed and\n" +
 			"confirmed before it is made. A blank username is refused before anything is\n" +
@@ -252,8 +255,9 @@ func NewWorklogCmd(prompt cmdkit.Prompt) *cobra.Command {
 	)
 
 	cmd := &cobra.Command{
-		Use:   "worklog <issue> <duration>",
-		Short: "Log work on a Jira issue",
+		Use:         "worklog <issue> <duration>",
+		Annotations: cmdkit.Makes(tier.LogWork),
+		Short:       "Log work on a Jira issue",
 		Long: "Log work on a Jira issue: how long, in Jira's own form (2h, 30m, 1d 4h), with\n" +
 			"--comment's note beside it. The worklog is printed and confirmed before it is\n" +
 			"logged. A forge issue keeps no worklog, so its number is refused, as is a blank\n" +

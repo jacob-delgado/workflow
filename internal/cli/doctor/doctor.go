@@ -27,6 +27,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/keychain"
 	"github.com/jacob-delgado/workflow/internal/proc"
 	"github.com/jacob-delgado/workflow/internal/sanitize"
+	"github.com/jacob-delgado/workflow/internal/tier"
 	"github.com/jacob-delgado/workflow/internal/wiring"
 )
 
@@ -76,8 +77,9 @@ func NewCmd(prompt cmdkit.Prompt) *cobra.Command {
 	)
 
 	cmd := &cobra.Command{
-		Use:   "doctor",
-		Short: "Report the repository, tooling, and configuration in effect",
+		Use:         "doctor",
+		Annotations: cmdkit.Makes(tier.NoWrite),
+		Short:       "Report the repository, tooling, and configuration in effect",
 		Long: "Report the git repository this session is in, which external\n" +
 			"programs are installed, where the store keeps its files — or why it\n" +
 			"keeps none — which " + config.FileName + " is in effect, which\n" +

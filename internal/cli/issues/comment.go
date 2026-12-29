@@ -15,6 +15,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/cli/cmdkit"
 	"github.com/jacob-delgado/workflow/internal/jira"
 	"github.com/jacob-delgado/workflow/internal/loop"
+	"github.com/jacob-delgado/workflow/internal/tier"
 )
 
 // ErrCommentBlank refuses a comment with no text: standard input held nothing
@@ -36,8 +37,9 @@ func NewCommentCmd(prompt cmdkit.Prompt) *cobra.Command {
 	var opts cmdkit.WriteOptions
 
 	cmd := &cobra.Command{
-		Use:   "comment <issue>",
-		Short: "Comment on an issue, in Jira or on the forge, with the text on standard input",
+		Use:         "comment <issue>",
+		Annotations: cmdkit.Makes(tier.AddComment),
+		Short:       "Comment on an issue, in Jira or on the forge, with the text on standard input",
 		Long: "Comment on an issue with the text read from standard input to its end — as\n" +
 			"`git commit -F -` reads a message — so a script never quotes it; at a terminal,\n" +
 			"end the text with Ctrl+D. A Jira issue's comment is written in Markdown and\n" +

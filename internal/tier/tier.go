@@ -9,10 +9,11 @@
 // grant of Notify allows every write up to Notify and none above, and no
 // grant reaches past Notify.
 //
-// A write is named here by the web API's operationId where it is one, by a
-// name of its own where only the command line makes it, and only once a
-// surface offers it to an agent; a write named nowhere reads as Credential,
-// so a write added without a tier is refused rather than allowed.
+// A write is named here by the web API's operationId where it is one, and by
+// a name of its own where only the command line makes it; a command that
+// makes what an operation does names the operation's write. A write named
+// nowhere reads as Credential, so a write added without a tier is refused
+// rather than allowed.
 package tier
 
 import (
@@ -185,6 +186,17 @@ const (
 	RevokeAgentSession Write = "revokeAgentSession"
 )
 
+// The writes only the command line makes, each named for its command, since
+// no operation names them.
+const (
+	// SecretSet keeps a credential in the keychain, over one kept there.
+	SecretSet Write = "secretSet"
+	// SecretRemove removes a credential from the keychain.
+	SecretRemove Write = "secretRemove"
+	// SlackLogin signs in to Slack, keeping the user token it is given.
+	SlackLogin Write = "slackLogin"
+)
+
 // Writes is every write named here.
 func Writes() []Write {
 	return []Write{
@@ -195,7 +207,7 @@ func Writes() []Write {
 		CancelQueuedAnnouncement, Push, Commit, EditPullRequest, OpenPullRequest, AddTask,
 		TrackIssue, UndoTasks, SyncTasks, StartTask, StopTask, CompleteTask, AnnotateTask,
 		ModifyTask, PostActivity, SwitchRepository, AddFavorite, RemoveFavorite, ChooseFolder,
-		HandOverAgentSession, RevokeAgentSession,
+		HandOverAgentSession, RevokeAgentSession, SecretSet, SecretRemove, SlackLogin,
 	}
 }
 
@@ -220,7 +232,8 @@ func (w Write) Tier() Tier {
 		return Broadcast
 	case Discard, MergePullRequest, RemoveLocalData:
 		return Irreversible
-	case UpdateConfig, SetUp, SwitchRepository, ChooseFolder, HandOverAgentSession, RevokeAgentSession:
+	case UpdateConfig, SetUp, SwitchRepository, ChooseFolder, HandOverAgentSession, RevokeAgentSession,
+		SecretSet, SecretRemove, SlackLogin:
 		return Credential
 	default:
 		return Credential
@@ -243,7 +256,7 @@ func (w Write) Destructive() bool {
 		MergePullRequest, FinishBranch, UpdateConfig, RemoveLocalData, LinkPerson, ForgetPerson,
 		SetRepoGroups, LinkBranchIssue, UnlinkBranchIssue, CancelQueuedAnnouncement, EditPullRequest,
 		OpenPullRequest, UndoTasks, CompleteTask, ModifyTask, SwitchRepository, RemoveFavorite,
-		RevokeAgentSession:
+		RevokeAgentSession, SecretSet, SecretRemove, SlackLogin:
 		return true
 	default:
 		return true

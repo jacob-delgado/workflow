@@ -9,6 +9,8 @@ weight: 20
 
 Open a pull or merge request for the current branch
 
+Tier: broadcast (writes: push, openPullRequest, linkPullRequest, transitionIssue, announce)
+
 ### Synopsis
 
 Compose a pull request for the checked-out branch from its commits, the

@@ -9,6 +9,8 @@ weight: 20
 
 Comment on an issue, in Jira or on the forge, with the text on standard input
 
+Tier: notify (writes: addComment)
+
 ### Synopsis
 
 Comment on an issue with the text read from standard input to its end — as

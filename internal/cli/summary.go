@@ -20,6 +20,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/loop"
 	"github.com/jacob-delgado/workflow/internal/report"
 	"github.com/jacob-delgado/workflow/internal/sanitize"
+	"github.com/jacob-delgado/workflow/internal/tier"
 )
 
 // errFlagsApart refuses flags summary does not take together: --json is the
@@ -65,8 +66,9 @@ func newSummaryCmd(prompt cmdkit.Prompt) *cobra.Command {
 	var opts summaryOptions
 
 	cmd := &cobra.Command{
-		Use:   "summary",
-		Short: "Say what you did over a period — commits, tasks, issues and reviews — and post it",
+		Use:         "summary",
+		Annotations: cmdkit.Makes(tier.PostActivity),
+		Short:       "Say what you did over a period — commits, tasks, issues and reviews — and post it",
 		Long: "Read back what you did, as the Summary pane and the web's Summary section read\n" +
 			"it: the commits you wrote, the Taskwarrior tasks you touched, what you did to Jira\n" +
 			"issues, and the pull or merge requests you opened, had merged and reviewed. It\n" +

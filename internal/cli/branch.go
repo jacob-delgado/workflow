@@ -16,6 +16,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/jira"
 	"github.com/jacob-delgado/workflow/internal/loop"
 	"github.com/jacob-delgado/workflow/internal/sanitize"
+	"github.com/jacob-delgado/workflow/internal/tier"
 )
 
 // branchSeams are what `workflow branch` reads and does, so a test can answer
@@ -42,8 +43,9 @@ func newBranchCmd(prompt cmdkit.Prompt) *cobra.Command {
 	)
 
 	cmd := &cobra.Command{
-		Use:   "branch <issue>",
-		Short: "Start work on an issue: create its branch, named by the convention, and switch to it",
+		Use:         "branch <issue>",
+		Annotations: cmdkit.Makes(tier.CreateBranch, tier.CreateWorktree),
+		Short:       "Start work on an issue: create its branch, named by the convention, and switch to it",
 		Long: "Start work on an issue: name its branch the way the interface does — from\n" +
 			"the issue's type and summary — then create it off the current branch's base and\n" +
 			"switch to it, which moves the working tree onto the new branch. A preview is\n" +

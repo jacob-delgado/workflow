@@ -22,6 +22,13 @@ workflow config init --help
 `workflow --help` is also where the token setup instructions live, for when the
 website is not to hand.
 
+A command that changes something says how far it reaches on a `Tier:` line
+under its description, with the writes it can make: the same tiers, and the
+same names, that `workflow mcp --tier` and an agent session are granted by
+([Agents]({{< relref "/docs/agents" >}})), from `read` through `local`,
+`notify`, `broadcast` and `irreversible` to `credential`. A command with no
+such line changes nothing itself.
+
 What a script can rely on — the exit status of each kind of failure, which
 stream carries what, and the JSON shapes — is on
 [Scripting]({{< relref "/docs/scripting" >}}), beside each scriptable command's examples.

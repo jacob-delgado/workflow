@@ -9,6 +9,8 @@ weight: 20
 
 Announce the branch's pull or merge request to your team's chat
 
+Tier: broadcast (writes: announce)
+
 ### Synopsis
 
 Announce what the messaging pane would — the branch's pull request, its

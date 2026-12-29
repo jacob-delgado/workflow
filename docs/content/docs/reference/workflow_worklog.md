@@ -9,6 +9,8 @@ weight: 20
 
 Log work on a Jira issue
 
+Tier: notify (writes: logWork)
+
 ### Synopsis
 
 Log work on a Jira issue: how long, in Jira's own form (2h, 30m, 1d 4h), with

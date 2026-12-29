@@ -20,6 +20,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/loop"
 	"github.com/jacob-delgado/workflow/internal/messaging"
 	"github.com/jacob-delgado/workflow/internal/sanitize"
+	"github.com/jacob-delgado/workflow/internal/tier"
 	"github.com/jacob-delgado/workflow/internal/tui"
 )
 
@@ -68,8 +69,9 @@ func NewAnnounceCmd(prompt cmdkit.Prompt) *cobra.Command {
 	var flags announceFlags
 
 	cmd := &cobra.Command{
-		Use:   "announce",
-		Short: "Announce the branch's pull or merge request to your team's chat",
+		Use:         "announce",
+		Annotations: cmdkit.Makes(tier.Announce),
+		Short:       "Announce the branch's pull or merge request to your team's chat",
 		Long: "Announce what the messaging pane would — the branch's pull request, its\n" +
 			"issue, and where it stands (ready for review, or merged) — to the\n" +
 			"configured Slack, Teams, Discord or webhook. A preview is printed and\n" +

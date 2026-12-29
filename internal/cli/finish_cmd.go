@@ -17,6 +17,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/forge"
 	"github.com/jacob-delgado/workflow/internal/gitrepo"
 	"github.com/jacob-delgado/workflow/internal/loop"
+	"github.com/jacob-delgado/workflow/internal/tier"
 )
 
 // finishSeams are what `workflow finish` reads and does, so a test can answer
@@ -53,8 +54,9 @@ func newFinishCmd(prompt cmdkit.Prompt) *cobra.Command {
 	var opts cmdkit.WriteOptions
 
 	cmd := &cobra.Command{
-		Use:   "finish",
-		Short: "Finish a merged branch: switch to its base, catch the base up, and delete the branch",
+		Use:         "finish",
+		Annotations: cmdkit.Makes(tier.FinishBranch),
+		Short:       "Finish a merged branch: switch to its base, catch the base up, and delete the branch",
 		Long: "Finish the checked-out branch once its pull or merge request has merged: switch\n" +
 			"to its base, fast-forward the base from the base remote — upstream in a fork's\n" +
 			"clone, else origin — with git pull --ff-only, and delete the branch: the three\n" +

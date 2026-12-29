@@ -15,6 +15,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/cli/cmdkit"
 	"github.com/jacob-delgado/workflow/internal/forge"
 	"github.com/jacob-delgado/workflow/internal/report"
+	"github.com/jacob-delgado/workflow/internal/tier"
 )
 
 // errUnknownSort is a --sort naming no order the queue can be listed in.
@@ -45,8 +46,9 @@ func newReviewsCmd() *cobra.Command {
 	var opts reviewsOptions
 
 	cmd := &cobra.Command{
-		Use:   "reviews",
-		Short: "List the pull or merge requests that are waiting on your review",
+		Use:         "reviews",
+		Annotations: cmdkit.Makes(tier.NoWrite),
+		Short:       "List the pull or merge requests that are waiting on your review",
 		Long: "List the open pull or merge requests on your forge that request your\n" +
 			"review, oldest first, with the author, how CI stands and how long each has\n" +
 			"been waiting. The forge is the one your repository's remote points at.\n" +

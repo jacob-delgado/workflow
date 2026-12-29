@@ -171,6 +171,7 @@ func TestEveryWriteHasItsTier(t *testing.T) {
 		tier.UpdateConfig: tier.Credential, tier.SetUp: tier.Credential,
 		tier.SwitchRepository: tier.Credential, tier.ChooseFolder: tier.Credential,
 		tier.HandOverAgentSession: tier.Credential, tier.RevokeAgentSession: tier.Credential,
+		tier.SecretSet: tier.Credential, tier.SecretRemove: tier.Credential, tier.SlackLogin: tier.Credential,
 	}
 
 	for _, write := range tier.Writes() {
@@ -250,6 +251,7 @@ func TestEveryWriteThatReplacesWhatWasThereIsDestructive(t *testing.T) {
 		tier.CancelQueuedAnnouncement: true, tier.EditPullRequest: true, tier.OpenPullRequest: true,
 		tier.UndoTasks: true, tier.CompleteTask: true, tier.ModifyTask: true,
 		tier.SwitchRepository: true, tier.RemoveFavorite: true, tier.RevokeAgentSession: true,
+		tier.SecretSet: true, tier.SecretRemove: true, tier.SlackLogin: true,
 	}
 
 	for _, write := range tier.Writes() {

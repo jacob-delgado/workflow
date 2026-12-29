@@ -19,6 +19,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/cli/cmdkit"
 	"github.com/jacob-delgado/workflow/internal/config"
 	"github.com/jacob-delgado/workflow/internal/keychain"
+	"github.com/jacob-delgado/workflow/internal/tier"
 )
 
 // ErrNoKeychain reports a machine with no keychain to keep a credential in:
@@ -47,8 +48,9 @@ const mostArguments = 2
 // NewCmd is `workflow secret`, which groups set and remove.
 func NewCmd(prompt cmdkit.Prompt) *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "secret",
-		Short: "Keep a credential in the keychain, or remove it",
+		Use:         "secret",
+		Annotations: cmdkit.Makes(tier.NoWrite),
+		Short:       "Keep a credential in the keychain, or remove it",
 		Long: "Keep a credential in the keychain, or remove it, where there is one: macOS,\n" +
 			"or Linux with secret-tool and a Secret Service. There workflow reads\n" +
 			"credentials from the keychain alone. Its address stays in " + config.FileName + ";\n" +
@@ -82,8 +84,9 @@ const kindsHelp = "The kinds, and the address each is kept for:\n" +
 // newSetCmd is `workflow secret set`.
 func newSetCmd(prompt cmdkit.Prompt) *cobra.Command {
 	return &cobra.Command{
-		Use:   "set <kind> [<address>]",
-		Short: "Keep a credential in the keychain",
+		Use:         "set <kind> [<address>]",
+		Annotations: cmdkit.Makes(tier.SecretSet),
+		Short:       "Keep a credential in the keychain",
 		Long: "Keep a credential of <kind> for <address> in the keychain, replacing any kept\n" +
 			"for it. The value is typed at a hidden prompt; with no terminal to type it at\n" +
 			"it is refused, exit 2, and nothing piped in is read. Nothing is printed on\n" +
@@ -107,8 +110,9 @@ func newSetCmd(prompt cmdkit.Prompt) *cobra.Command {
 // newRemoveCmd is `workflow secret remove`.
 func newRemoveCmd(prompt cmdkit.Prompt) *cobra.Command {
 	return &cobra.Command{
-		Use:   "remove <kind> [<address>]",
-		Short: "Remove a credential from the keychain",
+		Use:         "remove <kind> [<address>]",
+		Annotations: cmdkit.Makes(tier.SecretRemove),
+		Short:       "Remove a credential from the keychain",
 		Long: "Remove the credential of <kind> kept for <address> from the keychain, once you\n" +
 			"confirm it at the terminal; one it holds none for is removed already. With no\n" +
 			"terminal to answer the question it is refused, exit 2. <address> defaults as\n" +

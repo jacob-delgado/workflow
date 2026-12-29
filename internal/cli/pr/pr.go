@@ -29,6 +29,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/jira"
 	"github.com/jacob-delgado/workflow/internal/loop"
 	"github.com/jacob-delgado/workflow/internal/proc"
+	"github.com/jacob-delgado/workflow/internal/tier"
 )
 
 // ErrNoCommitsToOpen refuses opening a pull request with nothing to propose.
@@ -92,7 +93,10 @@ func NewCmd(prompt cmdkit.Prompt) *cobra.Command {
 	var opts prOptions
 
 	cmd := &cobra.Command{
-		Use:   "pr",
+		Use: "pr",
+		Annotations: cmdkit.Makes(
+			tier.Push, tier.OpenPullRequest, tier.LinkPullRequest, tier.TransitionIssue, tier.Announce,
+		),
 		Short: "Open a pull or merge request for the current branch",
 		Long: "Compose a pull request for the checked-out branch from its commits, the\n" +
 			"issue and the repository's template — the same as the interface — pushing the\n" +

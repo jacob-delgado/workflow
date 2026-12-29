@@ -9,6 +9,8 @@ weight: 20
 
 Say what you did over a period — commits, tasks, issues and reviews — and post it
 
+Tier: broadcast (writes: postActivity)
+
 ### Synopsis
 
 Read back what you did, as the Summary pane and the web's Summary section read

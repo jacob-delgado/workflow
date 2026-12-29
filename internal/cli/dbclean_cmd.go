@@ -13,6 +13,7 @@ import (
 
 	"github.com/jacob-delgado/workflow/internal/cli/cmdkit"
 	"github.com/jacob-delgado/workflow/internal/store"
+	"github.com/jacob-delgado/workflow/internal/tier"
 )
 
 // keptWarning is what --all says before removing the kept file: what it holds
@@ -29,8 +30,9 @@ func newDBCleanCmd(prompt cmdkit.Prompt) *cobra.Command {
 	)
 
 	cmd := &cobra.Command{
-		Use:   "db-clean",
-		Short: "Remove workflow's local data, the databases it keeps between sessions",
+		Use:         "db-clean",
+		Annotations: cmdkit.Makes(tier.RemoveLocalData),
+		Short:       "Remove workflow's local data, the databases it keeps between sessions",
 		Long: "List the database files workflow keeps between sessions, with each one's size\n" +
 			"and what it holds, then remove the cache (workflow.db) once confirmed: the last\n" +
 			"scope, what was announced and the cached issue lists, which a session makes\n" +
