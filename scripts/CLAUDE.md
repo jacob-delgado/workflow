@@ -152,8 +152,9 @@ as its status, so a gate that fails for the wrong reason fails the test.
   and `ci.yml`'s Cross-compile job runs `package-manifests.sh` and
   `check-formula.sh` on every pull request that changes code. `release.yml`
   runs `check-release-tag.sh` in its first job, which every other job waits
-  on; the tasks it runs are `task check`, `task release:binaries` and `task
-  release:verify`.
+  on, and `install-build-tools.sh` in the job that builds the binaries; the
+  tasks it runs are `task check`, in a job of its own, and `task
+  release:binaries` and `task release:verify`.
 
 ## Data files and their reasons
 

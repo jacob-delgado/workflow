@@ -345,7 +345,9 @@ commit messages above, so a well-formed commit is also a changelog entry:
    publishes until they do.
 3. Merging tags `vX.Y.Z`, which runs `.github/workflows/release.yml`: it runs
    the gate, builds a binary for each platform `RELEASE_PLATFORMS` in
-   `Taskfile.yml` names, publishes the GitHub Release with everything
+   `Taskfile.yml` names in a job of its own that installs only Go and task,
+   from their pins, and embeds the committed web bundle, publishes the GitHub
+   Release with everything
    [a release carries](https://jacob-delgado.github.io/workflow/docs/install/#from-a-release)
    attached, and then republishes the documentation site and dispatches
    `.github/workflows/packages.yml`, which points the Homebrew tap at the

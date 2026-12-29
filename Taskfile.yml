@@ -767,13 +767,15 @@ tasks:
   # Linux checkout. The init at PID 1 reaps the orphans a cancel test waits to
   # see gone.
   #
-  # The anonymous volume over web/node_modules keeps the host's out of the
-  # container: its native bindings are built for the host's platform (darwin on
-  # a Mac) and fail to load on Linux, and an install inside the container would
-  # otherwise overwrite them. The container installs its own, and --rm drops
-  # them with it. Each task first makes web/node_modules on the host, as the
-  # invoking user: a missing mount point is made by the runtime as root, in the
-  # checkout, before the user flag applies, and --rm leaves it behind.
+  # container:check mounts an anonymous volume over web/node_modules, which
+  # keeps the host's out of the container: its native bindings are built for
+  # the host's platform (darwin on a Mac) and fail to load on Linux, and an
+  # install inside the container would otherwise overwrite them. The container
+  # installs its own, and --rm drops them with it. The task first makes
+  # web/node_modules on the host, as the invoking user: a missing mount point
+  # is made by the runtime as root, in the checkout, before the user flag
+  # applies, and --rm leaves it behind. container:release runs no node, so it
+  # needs neither.
   container:check:
     desc: Run the full gate inside the build container
     deps: [container:build]
@@ -788,17 +790,17 @@ tasks:
     desc: Cross-compile release binaries into dist/
     deps: [container:build]
     cmds:
-      - mkdir -p web/node_modules
       - >-
         {{.CONTAINER_RUNTIME}} run --rm --init {{.CONTAINER_USER}}
-        -v "$(pwd)":/src -v /src/web/node_modules -w /src
+        -v "$(pwd)":/src -w /src
         {{.BUILD_IMAGE}} task release:binaries
 
   release:binaries:
     desc: Cross-compile every release platform into dist/ (the release job runs it on its runner)
-    # web:build produces internal/web/dist once; every platform embeds the same
-    # frontend below.
-    deps: [web:build]
+    # Every platform embeds internal/web/dist as committed, which web:dist:check
+    # in the gate proves `task web:build` rebuilds unchanged, and which `go
+    # install` embeds too. So it rebuilds no frontend and needs no node:
+    # release.yml's build job installs Go and task alone.
     cmds:
       - mkdir -p dist
       - for:
