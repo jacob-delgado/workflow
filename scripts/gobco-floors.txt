@@ -45,6 +45,11 @@ internal/cli/audit 98
 # masks the origin and base remote addresses it reports.
 internal/cli/doctor 98
 
+# internal/cli/wiki reads Confluence for a script, and refuses a link on
+# another host before anything is asked: an arm it misses asks Confluence
+# about a page someone else's link named, or exits as the wrong family.
+internal/cli/wiki 98
+
 # internal/cli/mcp holds an agent's session to the tier it was granted: an
 # arm it misses serves writes no one granted, or past the ceiling.
 internal/cli/mcp 98

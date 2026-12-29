@@ -80,6 +80,15 @@ registers its six commands, and `exitstatus.go`'s families name the six
 sentinels it exports. Its tests live beside it as status's do, with the fake
 Jira they alone need (`trackerfake_test.go`).
 
+`workflow confluence` lives as `internal/cli/wiki` from the start, named
+apart from the client it reads with, `internal/confluence`, as `cli/mcp` is
+from `mcpserver`: `confluence search` and `confluence page`, which only
+read, over `cmdkit.Connection`'s `Confluence` seam. `cli.go` registers its
+one export, `wiki.NewCmd`, and `exitstatus.go`'s configuration family names
+the client's sentinels. Its tests live beside it, through `cli.Execute`,
+over `clitest.ConfluenceServer`, which doctor's tests share, with a
+`TestMain` and a proof of their own.
+
 `workflow mcp` lives as `internal/cli/mcp` from the start: the command, its
 `--tier`, and the wiring from `cmdkit.Connect` to `internal/mcpserver`,
 which holds every tool and is the one package that calls the protocol's SDK

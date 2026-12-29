@@ -109,19 +109,31 @@ func TestTheReviewsSummaryNamesBothForgesNouns(t *testing.T) {
 	}
 }
 
-func TestTheRootLongHelpFitsInEightyColumns(t *testing.T) {
+func TestTheRootAndTheAgentsGuideFitInEightyColumns(t *testing.T) {
 	t.Parallel()
 
-	// Arrange
-	const columns = 80
+	for name, path := range map[string][]string{"the root": nil, "the agents guide": {"agents"}} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 
-	// Act
-	root := cli.NewRootCmd(cmdkit.Prompt{})
+			// Arrange
+			const columns = 80
 
-	// Assert
-	for line := range strings.Lines(root.Long) {
-		if width := utf8.RuneCountInString(strings.TrimRight(line, "\n")); width > columns {
-			t.Errorf("the root's long help has a line %d columns wide, past %d: %q", width, columns, line)
-		}
+			// Act
+			command, _, err := cli.NewRootCmd(cmdkit.Prompt{}).Find(path)
+			// Assert
+			if err != nil {
+				t.Fatalf("find %v: %v", path, err)
+			}
+
+			// A line naming an address runs as long as the address, which
+			// cannot be broken.
+			for line := range strings.Lines(command.Long) {
+				width := utf8.RuneCountInString(strings.TrimRight(line, "\n"))
+				if width > columns && !strings.Contains(line, "https://") {
+					t.Errorf("%s's long help has a line %d columns wide, past %d: %q", name, width, columns, line)
+				}
+			}
+		})
 	}
 }

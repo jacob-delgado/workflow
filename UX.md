@@ -146,6 +146,9 @@ belongs to `--web` alone, as its sessions do.
 | Change its status | `transition KEY STATUS`, a move asking no fields; `pr` offers `jira.review_status` | `t` | Change status, with the transition's fields |
 | Assign; log work | `assign KEY USERNAME`; `worklog KEY DURATION` | `a`; `w` | Assign; Log work |
 | Track it in Taskwarrior | not for scripts | `T` | Track in Taskwarrior |
+| **Confluence** | | | |
+| Search Confluence by CQL | `confluence search CQL [--limit N] [--json]` | — UX-155 | — UX-155 |
+| Read a page as text | `confluence page PAGE [--json]`, by its id or a link on `confluence.base_url` | — UX-155 | — UX-155 |
 | **Branch** | | | |
 | Start work | `branch KEY [--fetch]` | `b` | Start work |
 | Start work in a new worktree | `branch KEY --worktree` | `b`, then `ctrl+g` | Start work in a new worktree |
@@ -480,8 +483,8 @@ work, with `--json`, and is not a browser.
 
 ## New ideas
 
-An idea this edition adds that no surface has begun: a mode a screen
-reader can follow. One more is a feature
+The ideas this edition adds that no surface has begun: a mode a screen
+reader can follow, and Confluence's pages beyond the command line. One more is a feature
 rather than a change to how the interface is used, so it lives in
 [FEATURES.md](FEATURES.md) and is only pointed at here:
 
@@ -528,6 +531,25 @@ in any frame, and after a fake CI turns green finds one new line "CI
 passed on #42" and no redrawn rail; a test in lines mode presses `t`,
 `2`, enter and finds the issue moved, with each step's question on a line
 of its own.
+
+### UX-155 Confluence pages in the terminal and the web
+
+Impact: medium · Effort: medium
+
+**Today.** The command line and `workflow mcp` read Confluence: a search
+by CQL and a page as plain text (`internal/cli/wiki`,
+`internal/mcpserver/pages.go`). Neither the terminal nor the web shows a
+page, so an issue's linked pages, which `issue_pages` lists, open only in
+a browser, against Principle 6 (the terminal and the web are equals).
+
+**Instead.** A Pages detail beside an issue's: its linked pages, each
+openable as text in a scrolling pane, with a search of Confluence by CQL
+on both surfaces, in the API's `ConfluencePage` shape, over one `--web`
+operation that serves it.
+
+**Done when.** A terminal test opens an issue with a linked page and reads
+its text in the pane; a web test does the same through the new operation;
+the command line's and the MCP's shapes are that operation's.
 
 ## Ideas that would reopen a settled decision
 
