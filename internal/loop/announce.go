@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/jacob-delgado/workflow/internal/config"
 	"github.com/jacob-delgado/workflow/internal/forge"
@@ -185,4 +186,38 @@ func authorName(ctx context.Context, read func(context.Context) (string, error))
 	}
 
 	return name
+}
+
+// ErrChannelNeedsUserToken refuses a channel asked of messaging that posts
+// through a webhook, which posts only to the channel it is bound to.
+var ErrChannelNeedsUserToken = errors.New("a channel takes effect only with a Slack user token; " +
+	"a webhook posts to the channel it is bound to")
+
+// PostingChannel is the channel a post asked for channel goes to under
+// settings: the one asked, trimmed, or DefaultChannel when none is. A
+// webhook posts only where it is bound, so asking one for a channel is
+// refused (ErrChannelNeedsUserToken) on every surface rather than shown,
+// parked or approved going somewhere it will not.
+func PostingChannel(settings config.Messaging, channel string) (string, error) {
+	asked := strings.TrimSpace(channel)
+
+	switch {
+	case asked == "":
+		return DefaultChannel(settings), nil
+	case settings.Mode() == config.MessagingWebhook:
+		return "", ErrChannelNeedsUserToken
+	default:
+		return asked, nil
+	}
+}
+
+// DefaultChannel is where a post that names no channel goes under settings:
+// the configured channel, or, through a webhook, none, since a webhook posts
+// only to the channel it is bound to, whatever messaging.channel says.
+func DefaultChannel(settings config.Messaging) string {
+	if settings.Mode() == config.MessagingWebhook {
+		return ""
+	}
+
+	return settings.Channel
 }

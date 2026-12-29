@@ -279,6 +279,46 @@ func TestApprovalsListsTheWritesWaitingHereWhole(t *testing.T) {
 	}
 }
 
+func TestApprovalsShowsAPostGoingToTheWebhooksOwnChannelWhateverItNames(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	place := approving(t, clitest.NewCapturingWebhook(t))
+	elsewhere := summaryPost()
+	elsewhere.Channel = "#elsewhere"
+	parkedUnder(t, place.Home, ownerRepo, elsewhere)
+
+	// Act
+	printed, err := clitest.RunStreamsAt(t, place, clitest.UnusedPrompt(t), "approvals")
+
+	// Assert
+	if err != nil || !strings.Contains(printed.Stdout, "the channel its webhook is bound to") ||
+		strings.Contains(printed.Stdout, "#elsewhere") {
+		t.Errorf("approvals = %v, printed:\n%s\nwant the post shown going to the webhook's own channel", err,
+			printed.Stdout)
+	}
+}
+
+func TestApprovalsShowsAPostGoingToTheChannelItNamesWithAUserToken(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	place := clitest.Place{Dir: clitest.RepoWithRemote(t, "https://github.com/owner/repo.git"), Home: clitest.Home(t)}
+	clitest.WriteFile(t, place.Home, `{"messaging":{"kind":"slack","client_id":"1234.5678","channel":"#team"}}`)
+
+	elsewhere := summaryPost()
+	elsewhere.Channel = "#elsewhere"
+	parkedUnder(t, place.Home, ownerRepo, elsewhere)
+
+	// Act
+	printed, err := clitest.RunStreamsAt(t, place, clitest.UnusedPrompt(t), "approvals")
+
+	// Assert
+	if err != nil || !strings.Contains(printed.Stdout, "posts to #elsewhere") {
+		t.Errorf("approvals = %v, printed:\n%s\nwant the post shown going to #elsewhere", err, printed.Stdout)
+	}
+}
+
 func TestApprovalsSaysWhenNothingWaits(t *testing.T) {
 	t.Parallel()
 

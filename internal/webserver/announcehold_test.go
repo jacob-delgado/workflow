@@ -107,7 +107,7 @@ func TestOpeningAPullRequestNeverReplacesAnotherWaitingAnnouncement(t *testing.T
 	world.gone = false
 	handler := webtest.Serve(t, deps, webhookConfig())
 	cancelHeld(t, handler)
-	announceWhenGreen(t, handler, nil)
+	announceWhenGreen(t, handler, throughTheWebhook())
 	world.turn(func(w *forgeWorld) { w.gone, w.pull = true, 43 })
 
 	// Act

@@ -2018,7 +2018,8 @@ paths:
           description: >-
             The channel the preview would post to, whose members an owner not
             yet linked is checked against; the configured channel when left
-            out.
+            out. It applies only with a Slack user token: through a webhook,
+            which posts only where it is bound, one named is refused with 422.
           schema: {type: string, maxLength: 200}
       responses:
         "200":
@@ -2044,7 +2045,9 @@ paths:
       description: >-
         Posts the composed announcement (see GET /api/announcement) to the
         configured service — to the given channel, or the configured one when
-        none is given, or the webhook's own channel. Given the text a preview
+        none is given, or the webhook's own channel; a channel given through a
+        webhook, which posts only where it is bound, is refused with 422 and
+        nothing is posted or parked. Given the text a preview
         showed, it posts only that text: when the announcement composed now
         reads differently (the pull request merged, say), nothing is
         posted and the answer is 409, so the caller previews it again. Refused
@@ -2860,7 +2863,9 @@ paths:
         Posts text — the Summary's Markdown for the days from and to, as GET
         /api/activity wrote it, or as a preview edited it — to the configured
         service: to the given channel, or the configured one when none is
-        given, or the webhook's own channel. The Markdown is rendered for the
+        given, or the webhook's own channel; a channel given through a
+        webhook, which posts only where it is bound, is refused with 422 and
+        nothing is posted or parked. The Markdown is rendered for the
         service as it is posted: on Slack, which shows no heading, a heading
         is a bold line and an item a bullet; on Teams a heading is bold; on
         Discord the first three levels stay headings; and a plain webhook
@@ -3578,8 +3583,8 @@ components:
           type: string
           description: >-
             Where a post would go, in words: the channel, or where the
-            configuration sends a post that names none, a webhook's own;
-            empty for a merge.
+            configuration sends a post that names none, or, whatever it
+            names, a webhook's own; empty for a merge.
         channel:
           type: string
           description: The channel a post names; empty for a merge, or a post to the configured destination.
@@ -4602,7 +4607,10 @@ components:
       properties:
         channel:
           type: string
-          description: The channel to post to; empty uses the configured channel or the webhook.
+          description: >-
+            The channel to post to, which applies only with a Slack user token;
+            empty uses the configured channel or the webhook's own. One named
+            through a webhook is refused with 422.
         text:
           type: string
           description: >-
@@ -6377,7 +6385,9 @@ components:
             for this.
         channel:
           type: string
-          description: The default channel; empty when a webhook carries its own.
+          description: >-
+            The channel a post naming none goes to; empty through a webhook,
+            which posts only to the channel it is bound to.
         channels:
           type: array
           description: The default first, then the alternates.
@@ -7036,7 +7046,10 @@ components:
         channel:
           type: string
           maxLength: 200
-          description: The channel to post to; empty or left out uses the configured channel or the webhook.
+          description: >-
+            The channel to post to, which applies only with a Slack user token;
+            empty or left out uses the configured channel or the webhook's own.
+            One named through a webhook is refused with 422.
       additionalProperties: false
 
     ActivityPost:

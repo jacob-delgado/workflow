@@ -113,9 +113,9 @@ func changesDTO(changes []gitrepo.Change) api.ChangeList {
 	return api.ChangeList{Changes: out}
 }
 
-// messagingDTO maps the messaging destination: the service in use, the channel,
-// its alternates (an empty list rather than null on the wire), and who a post
-// would come from.
+// messagingDTO maps the messaging destination: the service in use, the channel
+// a post naming none goes to, none through a webhook, its alternates (an empty
+// list rather than null on the wire), and who a post would come from.
 func messagingDTO(cfg config.Config, author string) api.MessagingDestination {
 	channels := cfg.Messaging.ChannelChoices()
 	if channels == nil {
@@ -126,7 +126,7 @@ func messagingDTO(cfg config.Config, author string) api.MessagingDestination {
 		Kind:       messagingKind(cfg.Messaging.Kind),
 		Service:    cfg.Messaging.Service(),
 		Configured: cfg.Messaging.Mode() != config.MessagingNone,
-		Channel:    cfg.Messaging.Channel,
+		Channel:    loop.DefaultChannel(cfg.Messaging),
 		Channels:   channels,
 		Author:     author,
 	}

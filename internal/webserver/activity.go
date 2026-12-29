@@ -82,7 +82,12 @@ func (s *server) PostActivity(
 		return activityPostRefused(periodReason(err)), nil
 	}
 
-	settings, channel := s.config().Messaging, s.channelOr(orZero(body.Channel))
+	settings := s.config().Messaging
+
+	channel, err := loop.PostingChannel(settings, orZero(body.Channel))
+	if err != nil {
+		return activityPostRefused(err.Error()), nil
+	}
 
 	post := s.deps.Messaging.Post
 	_, asking := agentAsking(ctx)
@@ -137,9 +142,10 @@ func activityPostRefused(detail string) api.PostActivity422ApplicationProblemPlu
 }
 
 // destination is where a post to channel goes, in words: the channel, or
-// where the configuration sends a post that names none — a webhook's own.
+// where the configuration sends a post that names none, or a webhook's own
+// channel whatever it names, since a webhook posts nowhere else.
 func destination(channel string, settings config.Messaging) string {
-	if channel != "" {
+	if channel != "" && settings.Mode() != config.MessagingWebhook {
 		return channel
 	}
 

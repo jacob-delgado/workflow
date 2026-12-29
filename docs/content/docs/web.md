@@ -1091,7 +1091,9 @@ summary --json` prints what `GET /api/activity` answers for the same period.
 
 `POST /api/activity/post` posts the Summary: `from` and `to`, the period it
 is of, `text`, its Markdown as `GET /api/activity` wrote it or as it was
-edited, and `channel`, or none for the configured one or a webhook's own. The
+edited, and `channel`, or none for the configured one or a webhook's own; a
+`channel` asked through a webhook, which posts only where it is bound, is
+refused with `422`, as `--channel` is at the command line. The
 server renders the Markdown for the service as it posts it and keeps nothing
 of the post; it answers where the text went, in `destination`.
 

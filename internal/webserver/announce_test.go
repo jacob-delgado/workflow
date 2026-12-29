@@ -357,6 +357,45 @@ func TestAnnounceFallsBackToTheConfiguredChannel(t *testing.T) {
 	}
 }
 
+func TestAnnouncingToAChannelAWebhookCannotPostToIsRefused(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	posted := 0
+
+	deps := webtest.FilledDeps()
+	deps.Messaging.Post = func(context.Context, string, string) error {
+		posted++
+
+		return nil
+	}
+
+	// Act
+	recorder := doAnnounce(t, deps, teamsWebhook(), "#releases")
+
+	// Assert
+	failure := webtest.Decode[api.Problem](t, recorder)
+	if recorder.Code != http.StatusUnprocessableEntity || !strings.Contains(failure.Detail, "Slack user token") ||
+		posted != 0 {
+		t.Errorf("POST = %d %+v after %d posts; want 422 naming the user token and nothing posted",
+			recorder.Code, failure, posted)
+	}
+}
+
+func TestAPreviewForAChannelAWebhookCannotPostToIsRefused(t *testing.T) {
+	t.Parallel()
+
+	// Act
+	recorder := webtest.Get(t, webtest.Serve(t, webtest.FilledDeps(), teamsWebhook()),
+		"/api/announcement?channel=%23releases")
+
+	// Assert
+	if failure := webtest.Decode[api.Problem](t, recorder); recorder.Code != http.StatusUnprocessableEntity ||
+		!strings.Contains(failure.Detail, "Slack user token") {
+		t.Errorf("GET = %d %+v, want 422 naming the user token", recorder.Code, failure)
+	}
+}
+
 func TestAnnounceNeverForwardsTheWebhook(t *testing.T) {
 	t.Parallel()
 
