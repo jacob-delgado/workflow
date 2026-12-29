@@ -412,9 +412,21 @@ func LoopbackAddr(port int) string {
 	return net.JoinHostPort("127.0.0.1", strconv.Itoa(port))
 }
 
-// readHeaderTimeout bounds how long a client may take to send its headers, so a
-// slow or stuck connection cannot tie up the server.
-const readHeaderTimeout = 10 * time.Second
+// readHeaderTimeout bounds how long a client may take to send a request's
+// headers, readTimeout how long it may take to send the whole request, its
+// body with them, and idleTimeout how long a connection kept open between
+// requests waits for the next, so no stuck, stalled or idle connection holds
+// a descriptor for good: anyone on this machine can connect without a
+// session. A body left unread, as the guard leaves one without the session,
+// is read away before the answer goes, so it answers to readTimeout too.
+// net/http clears the bound once a request has nothing left to read, its body
+// read to its end or none sent, so the event stream and a run's output still
+// answer for as long as they last.
+const (
+	readHeaderTimeout = 10 * time.Second
+	readTimeout       = 30 * time.Second
+	idleTimeout       = time.Minute
+)
 
 // shutdownGrace is how long in-flight requests are given to finish when the
 // context is canceled before the listener is closed.
@@ -431,6 +443,8 @@ func Serve(ctx context.Context, listener net.Listener, handler http.Handler) err
 	srv := &http.Server{
 		Handler:           handler,
 		ReadHeaderTimeout: readHeaderTimeout,
+		ReadTimeout:       readTimeout,
+		IdleTimeout:       idleTimeout,
 		BaseContext:       func(net.Listener) context.Context { return ctx },
 	}
 
