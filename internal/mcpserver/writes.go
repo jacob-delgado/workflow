@@ -51,7 +51,7 @@ type commentInput struct {
 // statusInput is what issue_status_change is asked.
 type statusInput struct {
 	Key    string `json:"key"    jsonschema:"the issue to move"`
-	Status string `json:"status" jsonschema:"the status to move it to, as issue_status_changes names it"`
+	Status string `json:"status" jsonschema:"the to_status of one of issue_status_changes' moves, not its name"`
 }
 
 // assignInput is what issue_assign is asked.
