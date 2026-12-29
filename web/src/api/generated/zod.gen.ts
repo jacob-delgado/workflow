@@ -59,7 +59,8 @@ export const zPlace = z.object({
     within: z.string(),
     origin: z.string(),
     base: z.string().optional(),
-    config: z.array(z.string())
+    config: z.string(),
+    repository_key: z.string()
 });
 
 /**
@@ -628,11 +629,7 @@ export const zHealth = z.object({
  * A source of a credential a keychain leaves unread: where it is, the file written from your home where it is one, what it is, a key of that file or a variable, never its value, and what to do about it.
  */
 export const zIgnoredCredential = z.object({
-    where: z.enum([
-        'home_file',
-        'repository_file',
-        'environment'
-    ]),
+    where: z.enum(['home_file', 'environment']),
     file: z.string().optional(),
     what: z.string(),
     fix: z.string()
@@ -648,11 +645,7 @@ export const zOnlooker = z.object({
         'slack_address',
         'readable'
     ]),
-    where: z.enum([
-        'home_file',
-        'repository_file',
-        'environment'
-    ]),
+    where: z.enum(['home_file', 'environment']),
     file: z.string().optional(),
     what: z.string(),
     at: z.string().optional(),
@@ -1228,6 +1221,17 @@ export const zMessagingDestination = z.object({
     author: z.string()
 });
 
+export const zRepositoryMessaging = z.object({
+    channel: z.string().optional(),
+    channels: z.array(z.string()).nullish(),
+    webhook: z.string().optional(),
+    auto_announce: z.boolean().optional()
+});
+
+export const zRepositoryIssues = z.object({
+    forge: z.boolean().optional()
+});
+
 /**
  * Where workflow keeps credentials here: keychain is the macOS keychain, secret_service a Linux desktop's Secret Service, which a source the files, the environment or a program would give is ignored beside; files is the configuration files, the environment and programs, where there is no keychain.
  */
@@ -1238,7 +1242,7 @@ export const zCredentialStore = z.enum([
 ]);
 
 /**
- * Where workflow keeps credentials here, each source of one the configuration files name that a keychain leaves ignored in the configuration in effect, and everyone besides its services who can see a credential here: a switch, a setup, a save in Settings, or an edit of the file the server takes up, reads them again.
+ * Where workflow keeps credentials here, each source of one the home file names that a keychain leaves ignored in the configuration in effect, and everyone besides its services who can see a credential here: a switch, a setup, a save in Settings, or an edit of the file the server takes up, reads them again.
  */
 export const zCredentials = z.object({
     store: zCredentialStore.optional(),
@@ -1273,7 +1277,7 @@ export const zSnapshot = z.object({
 });
 
 /**
- * The first-run setup offered where the server works.
+ * The first-run setup offered while there is no ~/.workflow.json.
  */
 export const zSetupOffer = z.object({
     needed: z.boolean(),
@@ -1431,6 +1435,24 @@ export const zViewList = z.object({
     views: z.array(zJiraView)
 });
 
+export const zRepositoryJira = z.object({
+    project: z.string().optional(),
+    views: z.array(zJiraView).nullish(),
+    review_status: z.string().optional()
+});
+
+/**
+ * What a repository's section of the home file may set over the top level. No credential, no address a credential is sent to and no program is among them.
+ */
+export const zRepositorySettings = z.object({
+    jira: zRepositoryJira.optional(),
+    messaging: zRepositoryMessaging.optional(),
+    issues: zRepositoryIssues.optional(),
+    branch: zBranchConfig.optional(),
+    commit: zCommitConfig.optional(),
+    pull_request: zPullRequestConfig.optional()
+});
+
 export const zJiraConfig = z.object({
     base_url: z.string().optional(),
     token: z.string().nullable(),
@@ -1445,7 +1467,7 @@ export const zJiraConfig = z.object({
 });
 
 /**
- * The whole configuration file. On a read, the seven secret fields and the Jira header values are masked; on a write, a masked or empty secret keeps the stored value, and null removes it.
+ * The whole home file, ~/.workflow.json: its top level, which applies everywhere, and a section for each repository that differs from it. On a read, the seven secret fields and the Jira header values are masked; on a write, a masked or empty secret keeps the stored value, and null removes it.
  */
 export const zConfig = z.object({
     version: z.string(),
@@ -1460,7 +1482,8 @@ export const zConfig = z.object({
     pull_request: zPullRequestConfig,
     store: zStoreConfig,
     taskwarrior: zTaskwarriorConfig,
-    issues: zIssuesConfig
+    issues: zIssuesConfig,
+    repositories: z.record(z.string(), zRepositorySettings).optional()
 });
 
 /**

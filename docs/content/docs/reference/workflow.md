@@ -19,11 +19,20 @@ first.
 
 CONFIGURATION
 
-  workflow reads .workflow.json from the current directory or, in a
-  repository, the nearest directory above it up to the repository root, and
-  falls back to your home directory. A file found there is LAYERED over the
-  one in your home directory, setting by setting: the repository's file holds
-  only what that repository changes, and inherits the rest, tokens included.
+  workflow reads one file, ~/.workflow.json, and no other: a
+  .workflow.json in a repository or any other directory is ignored,
+  and workflow doctor names one it finds. What differs between repositories
+  goes in a section of the home file under "repositories", keyed by the base
+  remote's host and path:
+
+      {"repositories": {"github.com/acme/api": {"jira": {"project": "API"}}}}
+
+  A section may set jira.project, jira.views, jira.review_status,
+  messaging.channel, messaging.channels, messaging.webhook,
+  messaging.auto_announce, issues.forge, branch, commit and
+  pull_request.title_source, and applies over the top level in that
+  repository alone. Everything else, every credential among it, is set at
+  the top level.
 
   Set it up, answering the prompts, with:
 

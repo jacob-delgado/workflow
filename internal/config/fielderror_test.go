@@ -13,6 +13,9 @@ import (
 	"github.com/jacob-delgado/workflow/internal/config"
 )
 
+// baseURLKey is jira.base_url's key, as a refusal names it.
+const baseURLKey = "jira.base_url"
+
 // refusedKeys are the keys of the settings err refused, in order.
 func refusedKeys(err error) []string {
 	fields := config.FieldErrors(err)
@@ -32,7 +35,7 @@ func TestEachValidationNamesTheSettingItRefuses(t *testing.T) {
 		contents, key string
 	}{
 		"a version this build does not read": {`{"version":"99"}`, "version"},
-		"a Jira address that is not https":   {`{"jira":{"base_url":"ftp://jira.example.com"}}`, "jira.base_url"},
+		"a Jira address that is not https":   {`{"jira":{"base_url":"ftp://jira.example.com"}}`, baseURLKey},
 		"a forge that is neither":            {`{"forge":{"kind":"bitbucket"}}`, "forge.kind"},
 		"a request timeout that is no time":  {`{"timing":{"request_timeout":"soon"}}`, "timing.request_timeout"},
 		"a CI interval below zero":           {`{"timing":{"ci_interval":"-1s"}}`, ciIntervalKey},
@@ -98,7 +101,7 @@ func TestARefusedSettingStillReadsAsItsKindOfRefusal(t *testing.T) {
 	_, err := config.Parse(strings.NewReader(`{"branch":{"slug_limit":-1}}`))
 
 	// Act
-	fields := config.FieldErrors(fmt.Errorf("reading the repository's file: %w", err))
+	fields := config.FieldErrors(fmt.Errorf("reading the home file: %w", err))
 
 	// Assert
 	if len(fields) != 1 || !errors.Is(fields[0], config.ErrInvalidBranch) || !errors.Is(err, config.ErrInvalid) {
@@ -131,7 +134,7 @@ func TestARefusedAddressNeverQuotesItsPassword(t *testing.T) {
 	fields := config.FieldErrors(err)
 
 	// Assert
-	if len(fields) != 1 || fields[0].Key != "jira.base_url" || strings.Contains(fields[0].Error(), "hunter2") {
+	if len(fields) != 1 || fields[0].Key != baseURLKey || strings.Contains(fields[0].Error(), "hunter2") {
 		t.Errorf("fields %v, want jira.base_url refused without its password", fields)
 	}
 }

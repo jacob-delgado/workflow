@@ -96,22 +96,22 @@ func FuzzLoadNeverLeaksACredential(f *testing.F) {
 		}
 
 		// Act
-		cfg, _, loadErr := config.LoadLayersAt(config.Files{Home: path})
+		cfg, _, loadErr := config.ReadFile(path)
 
 		// Assert
 		if loadErr != nil {
 			// The error is shown to people and pasted into issues, so it must
 			// describe the file rather than quote it.
 			if strings.Contains(loadErr.Error(), string(document)) && len(document) > visibleTail {
-				t.Fatalf("LoadLayersAt error quoted the file's contents: %v", loadErr)
+				t.Fatalf("ReadFile error quoted the file's contents: %v", loadErr)
 			}
 
 			return
 		}
 
-		masked := credentials(cfg.Redacted())
+		masked := credentials(cfg.Config.Redacted())
 
-		for _, credential := range credentials(cfg) {
+		for _, credential := range credentials(cfg.Config) {
 			secret := credential.Reveal()
 			if len(secret) <= visibleTail {
 				continue

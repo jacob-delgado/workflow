@@ -106,20 +106,19 @@ func writeConfig(t *testing.T, contents string) string {
 	return path
 }
 
-// movedJira is the Jira settings in effect where a repository's file points
-// Jira at the second address, over a home file that holds a token of its own.
+// movedJira is the Jira settings of a home file that points Jira at the
+// second address and holds a token of its own.
 func movedJira(t *testing.T) config.Jira {
 	t.Helper()
 
-	home := writeConfig(t, `{"jira": {"base_url": "`+homeJira+`", "token": "`+homeFileToken+`"}}`)
-	repo := writeConfig(t, `{"jira": {"base_url": "`+secondJira+`"}}`)
+	home := writeConfig(t, `{"jira": {"base_url": "`+secondJira+`", "token": "`+homeFileToken+`"}}`)
 
-	cfg, _, err := config.LoadLayersAt(config.Files{Home: home, Repo: repo})
+	file, _, err := config.ReadFile(home)
 	if err != nil {
-		t.Fatalf("loading the layers: %v", err)
+		t.Fatalf("loading the file: %v", err)
 	}
 
-	return cfg.Jira
+	return file.Jira
 }
 
 func TestTheHomeTokenIsNeverSentToASecondAddress(t *testing.T) {

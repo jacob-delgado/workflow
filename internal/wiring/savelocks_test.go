@@ -32,21 +32,21 @@ func savedElsewhere(t *testing.T, contents string) (wiring.Environment, config.C
 		t.Fatalf("writing the configuration: %v", err)
 	}
 
-	cfg, over, err := config.LoadLayersAt(config.Files{Home: path})
+	cfg, over, err := config.ReadFile(path)
 	if err != nil {
 		t.Fatalf("reading the configuration: %v", err)
 	}
 
 	env := stateIn(stateDirAt(t.TempDir()))
 
-	unlock, err := env.SaveLocks().Hold(cfg.Layers())
+	unlock, err := env.SaveLocks().Hold(path)
 	if err != nil {
 		t.Fatalf("holding the save lock: %v", err)
 	}
 
 	t.Cleanup(unlock)
 
-	return env, cfg, over
+	return env, cfg.Config, over
 }
 
 func TestTheTerminalsSettingsSaveIsRefusedWhileAnotherWorkflowHoldsTheSaveLock(t *testing.T) {
@@ -60,14 +60,14 @@ func TestTheTerminalsSettingsSaveIsRefusedWhileAnotherWorkflowHoldsTheSaveLock(t
 			t.Fatalf("reading Settings: %v", err)
 		}
 
-		edited := cfg
+		edited := config.File{Config: cfg}
 		edited.Jira.Project = "EDITED"
 
 		// Act
 		_, _, err = deps.Settings.Save(t.Context(), edited, nil, over)
 
 		// Assert
-		onDisk, _, readErr := config.LoadLayersAt(cfg.Layers())
+		onDisk, _, readErr := config.ReadFile(cfg.Path)
 		if !errors.Is(err, config.ErrSaveLocked) || readErr != nil || onDisk.Jira.Project != "PROJ" {
 			t.Errorf("Save = %v; the file names %q (%v); want %v and the file as it was", err,
 				onDisk.Jira.Project, readErr, config.ErrSaveLocked)
@@ -87,7 +87,7 @@ func TestASlackPairTheFileKeepsIsRefusedWhileAnotherWorkflowHoldsTheSaveLock(t *
 		})
 
 		// Assert
-		now, revErr := config.RevisionOfLayers(cfg.Layers())
+		now, revErr := config.RevisionOf(cfg.Path)
 		if !errors.Is(err, config.ErrSaveLocked) || revErr != nil || now != over {
 			t.Errorf("Save = %v; the file is as it was: %t (%v); want %v and no pair written", err, now == over,
 				revErr, config.ErrSaveLocked)

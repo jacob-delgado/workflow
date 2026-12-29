@@ -21,15 +21,15 @@ import (
 // errSecurityRefused is security refusing to keep anything.
 var errSecurityRefused = errors.New("security refused")
 
-// homeAndRepository are a home file holding nothing and a repository's file
-// over it naming only a channel.
-func homeAndRepository(t *testing.T) config.Files {
+// sectionKey is the repository whose section the home files here hold.
+const sectionKey config.RepoKey = "github.com/acme/api"
+
+// homeWithSection is a home file holding nothing at its top level, with a
+// repository's section naming only a channel.
+func homeWithSection(t *testing.T) string {
 	t.Helper()
 
-	return config.Files{
-		Home: configFile(t, `{}`),
-		Repo: configFile(t, `{"messaging": {"channel": "#dev"}}`),
-	}
+	return configFile(t, `{"repositories": {"`+string(sectionKey)+`": {"messaging": {"channel": "#dev"}}}}`)
 }
 
 // refusingKeychain is a macOS keychain item whose security refuses to keep
@@ -42,35 +42,44 @@ func refusingKeychain(t *testing.T) keychain.Item {
 	return keychainItem(t, macOSRunning(refusing))
 }
 
-// messagingIn is the messaging block the one file at path holds.
+// messagingIn is the messaging block the top level of the file at path holds.
 func messagingIn(t *testing.T, path string) config.Messaging {
 	t.Helper()
 
-	cfg, _, err := config.LoadLayersAt(config.Files{Home: path})
+	return fileAt(t, path).Messaging
+}
+
+// fileAt is the file at path, as it is written.
+func fileAt(t *testing.T, path string) config.File {
+	t.Helper()
+
+	file, _, err := config.ReadFile(path)
 	if err != nil {
 		t.Fatalf("reading %s: %v", path, err)
 	}
 
-	return cfg.Messaging
+	return file
 }
 
 func TestAFileLoginNamesTheAppBesideThePairItKeeps(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	files := homeAndRepository(t)
+	path := homeWithSection(t)
 	pair := pairExpiringIn(0)
 
 	// Act
-	err := slackauth.FileStore(config.SaveLocks{}, files).KeepLogin(t.Context(), clientID, pair)
+	err := slackauth.FileStore(config.SaveLocks{}, path).KeepLogin(t.Context(), clientID, pair)
 
 	// Assert
-	home, repository := messagingIn(t, files.Home), messagingIn(t, files.Repo)
+	file := fileAt(t, path)
+
+	home, section := file.Messaging, file.Repositories[sectionKey].Messaging
 	if err != nil || home.ClientID != clientID || home.Kind != config.KindSlack ||
-		home.RefreshToken != pair.RefreshToken || repository.ClientID != "" || repository.HoldsUserTokenSecrets() {
-		t.Errorf("KeepLogin = %v; the home file names %q (%s) holding the pair %t, the repository's names %q; "+
-			"want the app and the pair together at home, and the repository's file as it was", err, home.ClientID,
-			home.Kind, home.RefreshToken == pair.RefreshToken, repository.ClientID)
+		home.RefreshToken != pair.RefreshToken || section.Channel != "#dev" {
+		t.Errorf("KeepLogin = %v; the top level names %q (%s) holding the pair %t, the section's channel is %q; "+
+			"want the app and the pair together at the top level, and the section as it was", err, home.ClientID,
+			home.Kind, home.RefreshToken == pair.RefreshToken, section.Channel)
 	}
 }
 
@@ -78,8 +87,8 @@ func TestAKeychainLoginNamesTheAppInTheHomeFile(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	files := homeAndRepository(t)
-	store := slackauth.KeychainStore(emptyKeychain(t), config.SaveLocks{}, files)
+	path := homeWithSection(t)
+	store := slackauth.KeychainStore(emptyKeychain(t), config.SaveLocks{}, path)
 	pair := pairExpiringIn(0)
 
 	// Act
@@ -87,7 +96,7 @@ func TestAKeychainLoginNamesTheAppInTheHomeFile(t *testing.T) {
 
 	// Assert
 	kept, loadErr := store.Load(t.Context())
-	home := messagingIn(t, files.Home)
+	home := messagingIn(t, path)
 
 	if err != nil || loadErr != nil || kept != pair || home.ClientID != clientID || home.HoldsUserTokenSecrets() {
 		t.Errorf("KeepLogin = %v, the keychain holds the pair %t (%v), the home file names %q holding secrets %t; "+
@@ -100,16 +109,16 @@ func TestAKeychainLoginTheKeychainRefusesNamesNoApp(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	files := homeAndRepository(t)
+	path := homeWithSection(t)
 	item := refusingKeychain(t)
 
 	// Act
-	err := slackauth.KeychainStore(item, config.SaveLocks{}, files).KeepLogin(t.Context(), clientID, pairExpiringIn(0))
+	err := slackauth.KeychainStore(item, config.SaveLocks{}, path).KeepLogin(t.Context(), clientID, pairExpiringIn(0))
 
 	// Assert
-	if !errors.Is(err, slackauth.ErrNotKept) || messagingIn(t, files.Home).ClientID != "" {
+	if !errors.Is(err, slackauth.ErrNotKept) || messagingIn(t, path).ClientID != "" {
 		t.Errorf("KeepLogin = %v, the home file names %q; want ErrNotKept and no app named",
-			err, messagingIn(t, files.Home).ClientID)
+			err, messagingIn(t, path).ClientID)
 	}
 }
 
@@ -133,8 +142,8 @@ func TestAKeychainLoginThatCannotNameTheAppKeepsNoPair(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	files := config.Files{Home: configFile(t, `{"messaging": `)}
-	store := slackauth.KeychainStore(emptyKeychain(t), config.SaveLocks{}, files)
+	path := configFile(t, `{"messaging": `)
+	store := slackauth.KeychainStore(emptyKeychain(t), config.SaveLocks{}, path)
 
 	// Act
 	err := store.KeepLogin(t.Context(), clientID, pairExpiringIn(0))
@@ -151,69 +160,14 @@ func TestAKeychainLoginTheKeychainRefusesLeavesTheAppNamedBefore(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	files := config.Files{Home: configFile(t, `{"messaging": {"kind": "slack", "client_id": "0000.1111"}}`)}
+	path := configFile(t, `{"messaging": {"kind": "slack", "client_id": "0000.1111"}}`)
 	item := refusingKeychain(t)
 
 	// Act
-	err := slackauth.KeychainStore(item, config.SaveLocks{}, files).KeepLogin(t.Context(), clientID, pairExpiringIn(0))
+	err := slackauth.KeychainStore(item, config.SaveLocks{}, path).KeepLogin(t.Context(), clientID, pairExpiringIn(0))
 
 	// Assert
-	if home := messagingIn(t, files.Home); !errors.Is(err, slackauth.ErrNotKept) || home.ClientID != "0000.1111" {
+	if home := messagingIn(t, path); !errors.Is(err, slackauth.ErrNotKept) || home.ClientID != "0000.1111" {
 		t.Errorf("KeepLogin = %v, the home file names %q; want ErrNotKept and the app named before", err, home.ClientID)
-	}
-}
-
-func TestALoginIsRefusedOnlyWhereTheRepositoryNamesAnotherApp(t *testing.T) {
-	t.Parallel()
-
-	held := `{"messaging": {"refresh_token": "r"}}`
-	cases := map[string]struct {
-		home, repository string
-		refused          bool
-	}{
-		"no repository file":               {home: `{}`},
-		"the repository's file holds them": {home: `{}`, repository: held},
-		"the repository names no app":      {home: `{}`, repository: `{"messaging": {"channel": "#dev"}}`},
-		"the repository names this app": {
-			home: `{}`, repository: `{"messaging": {"client_id": "` + clientID + `"}}`,
-		},
-		"the repository names another app": {
-			home: `{}`, repository: `{"messaging": {"client_id": "9999.0000"}}`, refused: true,
-		},
-	}
-
-	for name, tt := range cases {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-
-			// Arrange
-			files := config.Files{Home: configFile(t, tt.home)}
-			if tt.repository != "" {
-				files.Repo = configFile(t, tt.repository)
-			}
-
-			// Act
-			err := slackauth.RefuseAppOverride(files, clientID)
-
-			// Assert
-			if errors.Is(err, slackauth.ErrAppOverridden) != tt.refused || (!tt.refused && err != nil) {
-				t.Errorf("RefuseAppOverride = %v, want refused %t", err, tt.refused)
-			}
-		})
-	}
-}
-
-func TestALoginOverAnUnreadableRepositoryFileSaysWhy(t *testing.T) {
-	t.Parallel()
-
-	// Arrange
-	files := config.Files{Home: configFile(t, `{}`), Repo: configFile(t, `{"messaging": `)}
-
-	// Act
-	err := slackauth.RefuseAppOverride(files, clientID)
-
-	// Assert
-	if err == nil || errors.Is(err, slackauth.ErrAppOverridden) {
-		t.Errorf("RefuseAppOverride = %v, want the file's own failure", err)
 	}
 }

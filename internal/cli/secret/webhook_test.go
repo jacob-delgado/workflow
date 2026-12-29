@@ -36,6 +36,25 @@ func TestSecretSetWebhookKeepsItForTheHomeFilesName(t *testing.T) {
 	}
 }
 
+func TestSecretSetWebhookDefaultsToTheSectionsName(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	kept := newKeyring()
+	where := clitest.Place{Dir: clitest.GithubRepo(t, "feature"), Home: clitest.Home(t), Keychain: onMacOS(kept)}
+	clitest.WriteFile(t, where.Home, `{"messaging": {"webhook": "team"},`+
+		` "repositories": {"github.com/owner/repo": {"messaging": {"webhook": "owners"}}}}`)
+
+	// Act
+	printed, err := clitest.RunStreamsAt(t, where, typed(webhookURL), "secret", "set", "webhook")
+
+	// Assert
+	if got := kept.keptIn("workflow-webhook owners"); err != nil || got != webhookURL {
+		t.Errorf("secret set webhook = %v, keeping %q (%+v); want the URL kept for the section's webhook", err, got,
+			printed)
+	}
+}
+
 func TestSecretSetWebhookTakesTheNameGiven(t *testing.T) {
 	t.Parallel()
 

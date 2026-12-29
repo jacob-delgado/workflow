@@ -6,6 +6,7 @@ package slackauth_test
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -39,7 +40,7 @@ func TestTheFileStoreKeepsThePairAndEverythingElse(t *testing.T) {
 	// Arrange
 	path := configFile(t, `{"jira": {"base_url": "https://jira.example.com"},`+
 		` "messaging": {"kind": "slack", "client_id": "`+clientID+`", "channel": "#dev"}}`)
-	store := slackauth.FileStore(config.SaveLocks{}, config.Files{Repo: path})
+	store := slackauth.FileStore(config.SaveLocks{}, path)
 	pair := pairExpiringIn(0)
 
 	// Act
@@ -54,7 +55,7 @@ func TestTheFileStoreKeepsThePairAndEverythingElse(t *testing.T) {
 		t.Errorf("Load = %+v, %v; want the pair saved", loaded, err)
 	}
 
-	cfg, _, err := config.LoadLayersAt(config.Files{Home: path})
+	cfg, _, err := config.ReadFile(path)
 	if err != nil || cfg.Jira.BaseURL != "https://jira.example.com" || cfg.Messaging.Channel != "#dev" ||
 		cfg.Messaging.ClientID != clientID {
 		t.Errorf("the file reads %+v, %v; want the rest of it as it was", cfg, err)
@@ -68,7 +69,7 @@ func TestAFileStoreWithNothingSavedSaysToLogIn(t *testing.T) {
 	path := configFile(t, `{"messaging": {"kind": "slack", "client_id": "`+clientID+`"}}`)
 
 	// Act
-	_, err := slackauth.FileStore(config.SaveLocks{}, config.Files{Repo: path}).Load(t.Context())
+	_, err := slackauth.FileStore(config.SaveLocks{}, path).Load(t.Context())
 
 	// Assert
 	if !errors.Is(err, slackauth.ErrNotLoggedIn) {
@@ -80,7 +81,7 @@ func TestTheKeychainStoreKeepsThePair(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	store := slackauth.KeychainStore(emptyKeychain(t), config.SaveLocks{}, config.Files{})
+	store := slackauth.KeychainStore(emptyKeychain(t), config.SaveLocks{}, "")
 	pair := pairExpiringIn(0)
 
 	// Act
@@ -100,7 +101,7 @@ func TestThePairKeptWithNoExpiryReadsBackWithNone(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	store := slackauth.KeychainStore(emptyKeychain(t), config.SaveLocks{}, config.Files{})
+	store := slackauth.KeychainStore(emptyKeychain(t), config.SaveLocks{}, "")
 	pair := startingPair()
 	pair.ExpiresAt = time.Time{}
 
@@ -138,7 +139,7 @@ func TestAKeychainEntryMissingItsSecretsSaysToLogIn(t *testing.T) {
 			}
 
 			// Act
-			_, err = slackauth.KeychainStore(item, config.SaveLocks{}, config.Files{}).Load(t.Context())
+			_, err = slackauth.KeychainStore(item, config.SaveLocks{}, "").Load(t.Context())
 
 			// Assert
 			if !errors.Is(err, slackauth.ErrNotLoggedIn) {
@@ -160,7 +161,7 @@ func TestAKeychainEntryHoldingItsPairAloneLoads(t *testing.T) {
 	}
 
 	// Act
-	loaded, err := slackauth.KeychainStore(item, config.SaveLocks{}, config.Files{}).Load(t.Context())
+	loaded, err := slackauth.KeychainStore(item, config.SaveLocks{}, "").Load(t.Context())
 
 	// Assert
 	want := slackauth.Credentials{RefreshToken: oldRefresh, AccessToken: oldAccess}
@@ -174,7 +175,7 @@ func TestTheKeychainKeepsThePairAndNothingElse(t *testing.T) {
 
 	// Arrange
 	item := emptyKeychain(t)
-	store := slackauth.KeychainStore(item, config.SaveLocks{}, config.Files{})
+	store := slackauth.KeychainStore(item, config.SaveLocks{}, "")
 
 	// Act
 	err := store.Save(t.Context(), startingPair())
@@ -194,7 +195,7 @@ func TestAFileHoldingItsPairAloneLoads(t *testing.T) {
 		oldRefresh+`", "access_token": "`+oldAccess+`"}}`)
 
 	// Act
-	loaded, err := slackauth.FileStore(config.SaveLocks{}, config.Files{Home: path}).Load(t.Context())
+	loaded, err := slackauth.FileStore(config.SaveLocks{}, path).Load(t.Context())
 
 	// Assert
 	want := slackauth.Credentials{RefreshToken: oldRefresh, AccessToken: oldAccess}
@@ -204,9 +205,9 @@ func TestAFileHoldingItsPairAloneLoads(t *testing.T) {
 }
 
 // homeHolding is a home file whose Slack app is named, holding the user
-// token's secrets when held says so, beneath a repository file setting only a
-// Jira project.
-func homeHolding(t *testing.T, held bool) config.Files {
+// token's secrets when held says so, with a repository's section setting
+// only a Jira project.
+func homeHolding(t *testing.T, held bool) string {
 	t.Helper()
 
 	secrets := ""
@@ -214,13 +215,11 @@ func homeHolding(t *testing.T, held bool) config.Files {
 		secrets = `, "refresh_token": "` + oldRefresh + `"`
 	}
 
-	return config.Files{
-		Home: configFile(t, `{"messaging": {"kind": "slack", "client_id": "`+clientID+`", "channel": "#dev"`+secrets+`}}`),
-		Repo: configFile(t, `{"jira": {"project": "OSS"}}`),
-	}
+	return configFile(t, `{"messaging": {"kind": "slack", "client_id": "`+clientID+`", "channel": "#dev"`+secrets+`},`+
+		` "repositories": {"`+string(sectionKey)+`": {"jira": {"project": "OSS"}}}}`)
 }
 
-func TestTheUserTokenStaysInTheHomeFileBeneathARepositoryFile(t *testing.T) {
+func TestARefreshKeepsTheFilesSections(t *testing.T) {
 	t.Parallel()
 
 	for name, held := range map[string]bool{"a refreshed pair": true, "a first login": false} {
@@ -228,46 +227,20 @@ func TestTheUserTokenStaysInTheHomeFileBeneathARepositoryFile(t *testing.T) {
 			t.Parallel()
 
 			// Arrange
-			files := homeHolding(t, held)
+			path := homeHolding(t, held)
 
 			// Act
-			err := slackauth.FileStore(config.SaveLocks{}, files).Save(t.Context(), pairExpiringIn(0))
+			err := slackauth.FileStore(config.SaveLocks{}, path).Save(t.Context(), pairExpiringIn(0))
 
 			// Assert
-			home, homeErr := os.ReadFile(files.Home)
-			repo, repoErr := os.ReadFile(files.Repo)
-
-			if err != nil || homeErr != nil || repoErr != nil {
-				t.Fatalf("Save = %v; reading the files: %v, %v", err, homeErr, repoErr)
-			}
-
-			if !strings.Contains(string(home), oldRefresh) || strings.Contains(string(repo), oldRefresh) {
-				t.Errorf("home holds %s\nrepository holds %s\nwant the token at home alone", home, repo)
+			file := fileAt(t, path)
+			if err != nil || file.Messaging.RefreshToken.Reveal() != oldRefresh ||
+				file.Repositories[sectionKey].Jira.Project != "OSS" {
+				t.Errorf("Save = %v; the top level holds the pair %t, the section's project is %q; "+
+					"want the pair at the top level and the section as it was", err,
+					file.Messaging.RefreshToken.Reveal() == oldRefresh, file.Repositories[sectionKey].Jira.Project)
 			}
 		})
-	}
-}
-
-func TestSecretsTheRepositoryFileHoldsStayThereAndItStaysAnOverlay(t *testing.T) {
-	t.Parallel()
-
-	// Arrange
-	files := config.Files{
-		Home: configFile(t, `{"messaging": {"kind": "slack", "client_id": "`+clientID+`", "channel": "#dev"}}`),
-		Repo: configFile(t, `{"messaging": {"refresh_token": "old-refresh"}}`),
-	}
-
-	// Act
-	err := slackauth.FileStore(config.SaveLocks{}, files).Save(t.Context(), pairExpiringIn(0))
-
-	// Assert
-	repo, readErr := os.ReadFile(files.Repo)
-	if err != nil || readErr != nil {
-		t.Fatalf("Save = %v; reading the repository file: %v", err, readErr)
-	}
-
-	if !strings.Contains(string(repo), oldRefresh) || strings.Contains(string(repo), "timing") {
-		t.Errorf("the repository file holds %s; want the new pair in it and nothing it inherits", repo)
 	}
 }
 
@@ -275,21 +248,17 @@ func TestAHomeFileNamingATokenCommandStillKeepsThePair(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	files := config.Files{
-		Home: configFile(t, `{"jira": {"base_url": "https://jira.example.com", "token_command": "pass show jira"},`+
-			` "messaging": {"kind": "slack", "client_id": "`+clientID+`", "channel": "#dev"}}`),
-		Repo: configFile(t, `{"jira": {"project": "OSS"}}`),
-	}
+	path := configFile(t, `{"jira": {"base_url": "https://jira.example.com", "token_command": "pass show jira"},`+
+		` "messaging": {"kind": "slack", "client_id": "`+clientID+`", "channel": "#dev"}}`)
 
 	// Act
-	err := slackauth.FileStore(config.SaveLocks{}, files).Save(t.Context(), pairExpiringIn(0))
+	err := slackauth.FileStore(config.SaveLocks{}, path).Save(t.Context(), pairExpiringIn(0))
 
 	// Assert
-	cfg, _, loadErr := config.LoadLayersAt(files)
-	if err != nil || loadErr != nil || cfg.Messaging.RefreshToken.Reveal() != oldRefresh ||
-		cfg.Jira.TokenCommand != "pass show jira" {
-		t.Errorf("Save = %v; loaded %+v (%v); want the pair kept beside the home file's token_command",
-			err, cfg.Redacted().Messaging, loadErr)
+	file := fileAt(t, path)
+	if err != nil || file.Messaging.RefreshToken.Reveal() != oldRefresh || file.Jira.TokenCommand != "pass show jira" {
+		t.Errorf("Save = %v; read %+v; want the pair kept beside the home file's token_command",
+			err, file.Redacted().Messaging)
 	}
 }
 
@@ -304,7 +273,7 @@ func TestAFileStoreReportsAFileThatIsNoConfiguration(t *testing.T) {
 	path := configFile(t, notAConfiguration)
 
 	// Act
-	_, err := slackauth.FileStore(config.SaveLocks{}, config.Files{Home: path}).Load(t.Context())
+	_, err := slackauth.FileStore(config.SaveLocks{}, path).Load(t.Context())
 
 	// Assert
 	if err == nil || errors.Is(err, slackauth.ErrNotLoggedIn) || !strings.Contains(err.Error(), path) {
@@ -319,7 +288,7 @@ func TestAFileStoreHoldingAnAccessTokenWithoutItsRefreshTokenSaysToLogIn(t *test
 	path := configFile(t, `{"messaging": {"kind": "slack", "client_id": "`+clientID+`", "access_token": "xoxe.xoxp-1-x"}}`)
 
 	// Act
-	_, err := slackauth.FileStore(config.SaveLocks{}, config.Files{Home: path}).Load(t.Context())
+	_, err := slackauth.FileStore(config.SaveLocks{}, path).Load(t.Context())
 
 	// Assert
 	if !errors.Is(err, slackauth.ErrNotLoggedIn) {
@@ -334,7 +303,7 @@ func TestAFileStoreWritesNothingOverAFileThatIsNoConfiguration(t *testing.T) {
 	path := configFile(t, notAConfiguration)
 
 	// Act
-	err := slackauth.FileStore(config.SaveLocks{}, config.Files{Home: path}).Save(t.Context(), pairExpiringIn(0))
+	err := slackauth.FileStore(config.SaveLocks{}, path).Save(t.Context(), pairExpiringIn(0))
 
 	// Assert
 	if !errors.Is(err, config.ErrInvalid) {
@@ -365,5 +334,20 @@ func TestAPairNotKeptSaysToLogInAgain(t *testing.T) {
 	if !errors.Is(err, slackauth.ErrNotKept) || !strings.Contains(err.Error(), "run `workflow slack login` again") ||
 		strings.Contains(err.Error(), "reinstall") {
 		t.Errorf("Keep = %v, want %v saying to log in again, with no app to reinstall", err, slackauth.ErrNotKept)
+	}
+}
+
+func TestAFileStoreOverAFileNotThereSaysItCouldNotReadIt(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	path := filepath.Join(t.TempDir(), config.FileName)
+
+	// Act
+	_, err := slackauth.FileStore(config.SaveLocks{}, path).Load(t.Context())
+
+	// Assert
+	if !errors.Is(err, fs.ErrNotExist) || !strings.Contains(err.Error(), path) {
+		t.Errorf("Load = %v, want the file %s named as one not there", err, path)
 	}
 }

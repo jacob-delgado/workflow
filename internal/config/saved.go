@@ -15,49 +15,40 @@ import (
 // can be taken back: by a Settings save whose keychain or Slack then refuses,
 // and by a first run whose keychain refuses the token the file reads.
 type Saved struct {
-	files  Files
-	before layer
+	path   string
+	before stored
 	at     Revision
 }
 
-// Revision is the revision of the files the write left.
+// Revision is the revision of the file the write left.
 func (s Saved) Revision() Revision {
 	return s.at
 }
 
-// targetOf is the layer of the file files saves to, of home and repo as read.
-func targetOf(files Files, home, repo layer) layer {
-	if files.Repo != "" {
-		return repo
-	}
-
-	return home
-}
-
-// TakeBack takes the write back, while the files are still at the revision it
-// left: the file it saved to holds what it held before again, written as every
+// TakeBack takes the write back, while the file is still at the revision it
+// left: the file holds what it held before again, written as every
 // save writes, at FileMode and owned by the user running this, or, where there
 // was no file, the one the write made goes from where the write followed its
-// links to. Files changed since are left as they are, refused with
+// links to. A file changed since is left as it is, refused with
 // ErrChangedOnDisk. It holds locks from the revision check through the write,
 // as the save did.
 func (s Saved) TakeBack(locks SaveLocks) error {
-	unlock, err := locks.Hold(s.files)
+	unlock, err := locks.Hold(s.path)
 	if err != nil {
 		return fmt.Errorf("taking the write back: %w", err)
 	}
 	defer unlock()
 
-	now, err := RevisionOfLayers(s.files)
+	now, err := RevisionOf(s.path)
 	if err != nil || now != s.at {
-		return fmt.Errorf("taking the write back: %s: %w", s.files, ErrChangedOnDisk)
+		return fmt.Errorf("taking the write back: %s: %w", s.path, ErrChangedOnDisk)
 	}
 
 	if s.before.exists {
-		return writePrivate(s.files.Target(), s.before.contents)
+		return writePrivate(s.path, s.before.contents)
 	}
 
-	made, err := filepath.EvalSymlinks(s.files.Target())
+	made, err := filepath.EvalSymlinks(s.path)
 
 	return errors.Join(err, os.Remove(made))
 }
@@ -70,9 +61,7 @@ func (s Saved) TakeBack(locks SaveLocks) error {
 // the rename, so a save another workflow makes meanwhile is waited for, as
 // every save is.
 func ReplaceFile(locks SaveLocks, path string, cfg Config) (Saved, error) {
-	files := Files{Home: path}
-
-	unlock, err := locks.Hold(files)
+	unlock, err := locks.Hold(path)
 	if err != nil {
 		return Saved{}, err
 	}
@@ -88,24 +77,24 @@ func ReplaceFile(locks SaveLocks, path string, cfg Config) (Saved, error) {
 		return Saved{}, fmt.Errorf("writing %s: %w", path, err)
 	}
 
-	at, err := RevisionOfLayers(files)
+	at, err := RevisionOf(path)
 
-	return Saved{files: files, before: before, at: at}, err
+	return Saved{path: path, before: before, at: at}, err
 }
 
 // readAsFound is the file at path as it is, through its links, whoever could
 // have written it, since a file replaced is given back as it was; a file not
-// there is a layer that does not exist.
-func readAsFound(path string) (layer, error) {
+// there is a file that does not exist.
+func readAsFound(path string) (stored, error) {
 	//nolint:gosec // the path is the user's own config file, by design
 	contents, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		return layer{path: path}, nil
+		return stored{path: path}, nil
 	}
 
 	if err != nil {
-		return layer{}, fmt.Errorf("reading %s: %w", path, err)
+		return stored{}, fmt.Errorf("reading %s: %w", path, err)
 	}
 
-	return layer{path: path, contents: contents, exists: true}, nil
+	return stored{path: path, contents: contents, exists: true}, nil
 }

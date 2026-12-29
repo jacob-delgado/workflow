@@ -29,7 +29,7 @@ func TestRepositoriesSayWhereTheServerWorks(t *testing.T) {
 	got := webtest.Decode[api.Repositories](t, recorder)
 	want := api.Place{
 		Dir: apiCmd, Shown: "~/src/api/cmd", Root: apiRoot, RootShown: "~/src/api", Within: "cmd",
-		Origin: "github.com/acme/api", Config: []string{"~/src/api/.workflow.json", "~/.workflow.json"},
+		Origin: "github.com/acme/api", Config: "~/.workflow.json", RepositoryKey: string(apiSection),
 	}
 
 	if recorder.Code != http.StatusOK || !samePlace(got.Here, want) || !got.FavoritesKept {
@@ -42,7 +42,21 @@ func TestRepositoriesSayWhereTheServerWorks(t *testing.T) {
 func samePlace(one, other api.Place) bool {
 	return one.Dir == other.Dir && one.Shown == other.Shown && one.Root == other.Root &&
 		one.RootShown == other.RootShown && one.Within == other.Within && one.Origin == other.Origin &&
-		slices.Equal(one.Config, other.Config)
+		one.Config == other.Config && one.RepositoryKey == other.RepositoryKey
+}
+
+func TestRepositoriesNamesTheSectionKey(t *testing.T) {
+	t.Parallel()
+
+	// Act
+	recorder := webtest.Get(t, webtest.Serve(t, repositoryDeps(favoritesKept()), config.Default()), reposPath)
+
+	// Assert
+	here := webtest.Decode[api.Repositories](t, recorder).Here
+	if recorder.Code != http.StatusOK || here.Config != "~/.workflow.json" || here.RepositoryKey != string(apiSection) {
+		t.Errorf("status %d, here's config %q and repository_key %q; want the home file and its section's key",
+			recorder.Code, here.Config, here.RepositoryKey)
+	}
 }
 
 func TestFavoritesSayWhatIsThereNow(t *testing.T) {

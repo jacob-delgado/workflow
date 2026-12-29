@@ -14,9 +14,9 @@ import (
 	"github.com/jacob-delgado/workflow/internal/forge"
 )
 
-// forgeSourcesRepo is a repository's file keeping a forge token and routing
-// the forge through its CLI, and noForgeCLIHome a home file that turns the
-// CLI off.
+// forgeSourcesRepo is the part of a home file keeping a forge token and
+// routing the forge through its CLI, and noForgeCLIHome a part that turns
+// the CLI off, which forgeSourcesRepo's turns on again.
 const (
 	forgeSourcesRepo = `{"forge": {"kind": "github", "host": "github.example.com", "token": "forge-token-5678",
 	  "cli": true}}`
@@ -31,13 +31,13 @@ func TestApplyUnderTheKeychainIgnoresTheForgeTokenAndLeavesItsCLI(t *testing.T) 
 			t.Parallel()
 
 			// Arrange
-			cfg := layered(t, noForgeCLIHome, forgeSourcesRepo)
+			cfg := homeWith(t, noForgeCLIHome, forgeSourcesRepo)
 
 			// Act
 			applied, ignored, err := credentials.Apply(cfg, store)
 
 			// Assert
-			want := credentials.Ignored{{Where: credentials.WhereRepositoryFile, What: config.KeyForgeToken}}
+			want := credentials.Ignored{{Where: credentials.WhereHomeFile, What: config.KeyForgeToken}}
 			if err != nil || !reflect.DeepEqual(ignored, want) {
 				t.Errorf("Apply = %v, ignoring %+v; want %+v", err, ignored, want)
 			}
@@ -112,7 +112,7 @@ func TestAForgeTokenIsKeptWithSecretSetForge(t *testing.T) {
 			t.Parallel()
 
 			// Act
-			said := tt.source.Sentence(config.Files{Home: anasFile}, anasHome)
+			said := tt.source.Sentence(anasFile, anasHome)
 
 			// Assert
 			if !strings.HasSuffix(said, tt.then) {

@@ -25,7 +25,7 @@ func heldByAnother(t *testing.T) setup.Where {
 
 	where := setup.Where{HomeDir: t.TempDir(), Locks: config.SaveLocksIn(t.TempDir())}
 
-	unlock, err := where.Locks.Hold(config.Files{Home: where.Path()})
+	unlock, err := where.Locks.Hold(where.Path())
 	if err != nil {
 		t.Fatalf("holding the save lock: %v", err)
 	}

@@ -29,7 +29,7 @@ type Issues struct {
 	// Forge adds the issues assigned to you on the repository's own forge,
 	// GitHub or GitLab, to the list beside Jira's: for a repository whose
 	// project tracks its work there. It is set per repository, in that
-	// repository's file, over the home file's default. With no Jira, the
+	// repository's section of the home file, over its top level. With no Jira, the
 	// forge's issues are the whole list whatever it says.
 	Forge bool `json:"forge"`
 }

@@ -26,9 +26,10 @@ func TestTheRepositoriesPaneSaysWhereYouWork(t *testing.T) {
 
 	// Assert
 	// The directory, the repository it is in and the path within it, origin,
-	// and the configuration files that apply, each written from your home.
+	// and the home file with the key of the repository's section of it, each
+	// path written from your home.
 	requireScreen(t, view, "9 Repositories", "Working in", "~/src/api/cmd", "~/src/api", "cmd",
-		"github.com/acme/api", "~/src/api/.workflow.json over ~/.workflow.json")
+		"github.com/acme/api", "configuration ~/.workflow.json · github.com/acme/api")
 }
 
 func TestADirectoryOutsideARepositorySaysSo(t *testing.T) {

@@ -55,12 +55,12 @@ func writtenFile(t *testing.T, path string) (string, config.Config) {
 		t.Fatalf("reading what was written: %v", err)
 	}
 
-	cfg, _, err := config.LoadLayersAt(config.Files{Home: path})
+	file, _, err := config.ReadFile(path)
 	if err != nil {
 		t.Fatalf("loading what was written: %v", err)
 	}
 
-	return string(contents), cfg
+	return string(contents), file.Config
 }
 
 func TestCheckConfluenceNamesWhomTheTokenSignsInAs(t *testing.T) {

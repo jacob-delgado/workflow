@@ -9,12 +9,13 @@ import type { ConfigRead } from './configApi.ts'
 
 // Awaited is a switch the stream reported while Settings was open, until the
 // configuration and where the server works, read again after it, answer: the
-// directory left, the revision of the file the form was showing and the files
-// that applied there, and when each read last answered before.
+// directory left, the revision of the file the form was showing and the file
+// and section of it that applied there, and when each read last answered
+// before.
 interface Awaited {
   left: string
   revision: string | undefined
-  files: string[] | undefined
+  applied: Applied | undefined
   answered: number
   placed: number
 }
@@ -32,11 +33,13 @@ interface Followed {
 
 // useReadAfterSwitch follows a switch made in another tab or the terminal's
 // interface while Settings is open, whose configuration is read again in
-// place. A read of the same revision, where the same files apply, keeps the
-// form and its edits: a revision is a digest of the files' bytes, not of their
-// paths, so a copy of the file reads the same, and the files where the server
-// works tell the two apart. A read of another revision, or of other files, or
-// either read refused, ends the form, and says so when it held unsaved edits,
+// place. A read of the same revision, where the same file and section apply,
+// keeps the form and its edits: a revision is a digest of the file's bytes,
+// not of its path, so a copy of the file reads the same, and the file where
+// the server works tells the two apart; and the one home file holds a section
+// for each repository, which the key where the server works names. A read of
+// another revision, of another file or section, or either read refused, ends
+// the form, and says so when it held unsaved edits,
 // which were for the directory left. form keys the form, left is the
 // directory whose edits were dropped, and checking says the reads that settle
 // it are still out, which a save waits for, since it would write the form's
@@ -60,7 +63,7 @@ export function useReadAfterSwitch(query: UseQueryResult<ConfigRead>) {
 }
 
 // Reads are the reads a switch is followed by: the configuration, and where
-// the server works, with the files that apply there.
+// the server works, with the file and section that apply there.
 interface Reads {
   query: UseQueryResult<ConfigRead>
   place: UseQueryResult<Repositories>
@@ -71,25 +74,38 @@ function answeredAt(query: UseQueryResult): number {
   return Math.max(query.dataUpdatedAt, query.errorUpdatedAt)
 }
 
-// filesOf are the configuration files that apply where the server works, as
-// its read last answered them, or undefined when none has: a switch lets go of
-// what was read before it, so a read refused after one leaves none.
-function filesOf(place: UseQueryResult<Repositories>): string[] | undefined {
-  return place.data?.here.config
+// Applied is the configuration file that applies where the server works and
+// the key of its section that applies there, empty where none does.
+interface Applied {
+  config: string
+  section: string
 }
 
-// sameFiles says whether the files that applied before a switch, known, are
-// the files that apply after it.
-function sameFiles(before: string[] | undefined, after: string[] | undefined): boolean {
-  return before !== undefined && JSON.stringify(before) === JSON.stringify(after)
+// appliedOf is the file and section that apply where the server works, as its
+// read last answered them, or undefined when none has: a switch lets go of
+// what was read before it, so a read refused after one leaves none.
+function appliedOf(place: UseQueryResult<Repositories>): Applied | undefined {
+  const here = place.data?.here
+  return here === undefined ? undefined : { config: here.config, section: here.repository_key }
+}
+
+// sameApplied says whether the file and section that applied before a
+// switch, known, are those that apply after it.
+function sameApplied(before: Applied | undefined, after: Applied | undefined): boolean {
+  return (
+    before !== undefined &&
+    after !== undefined &&
+    before.config === after.config &&
+    before.section === after.section
+  )
 }
 
 // switched is where Settings stands once the server works in here: awaiting
 // the reads again of the configuration and of where the server works, unless
 // it worked nowhere before, or works nowhere now. A switch made while another
-// is still awaited keeps the directory, revision and files the form was over,
-// since the reads that answered between the two were of a directory it never
-// showed.
+// is still awaited keeps the directory, revision, file and section the form
+// was over, since the reads that answered between the two were of a directory
+// it never showed.
 function switched(followed: Followed, here: string | undefined, read: Reads): Followed {
   const left = followed.here
   if (left === undefined || here === undefined) {
@@ -100,12 +116,12 @@ function switched(followed: Followed, here: string | undefined, read: Reads): Fo
   const over = followed.awaited ?? {
     left,
     revision: query.data?.revision,
-    files: filesOf(place),
+    applied: appliedOf(place),
   }
   const awaited = {
     left: over.left,
     revision: over.revision,
-    files: over.files,
+    applied: over.applied,
     answered: answeredAt(query),
     placed: answeredAt(place),
   }
@@ -146,7 +162,8 @@ type Verdict = 'awaiting' | 'same' | 'moved'
 // after the switch is the read it sent, which cancels any read still out when
 // it went. A configuration of another revision, or refused, has moved at once,
 // while the form over it still stands; one of the same revision waits for
-// where the server works, whose files tell the same file from a copy.
+// where the server works, whose file and section tell the same file from a
+// copy, and one repository's section from another's.
 function verdictOn(awaited: Awaited, { query, place }: Reads): Verdict {
   if (answeredAt(query) <= awaited.answered) {
     return 'awaiting'
@@ -158,7 +175,7 @@ function verdictOn(awaited: Awaited, { query, place }: Reads): Verdict {
     return 'awaiting'
   }
 
-  return sameFiles(awaited.files, filesOf(place)) ? 'same' : 'moved'
+  return sameApplied(awaited.applied, appliedOf(place)) ? 'same' : 'moved'
 }
 
 // EditsLeft says the form's unsaved edits were for the directory a switch made

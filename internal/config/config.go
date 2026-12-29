@@ -15,7 +15,8 @@ import (
 	"github.com/jacob-delgado/workflow/internal/httpx"
 )
 
-// FileName is the configuration file's name in both search locations.
+// FileName is the configuration file's name in the home directory, the one
+// place workflow reads it.
 const FileName = ".workflow.json"
 
 // Guidance shown wherever a configuration is missing, so the first steps read
@@ -39,7 +40,8 @@ const FileMode os.FileMode = 0o600
 
 // Errors returned by this package. Callers distinguish them with errors.Is.
 var (
-	// ErrNotFound reports that no configuration file exists in either location.
+	// ErrNotFound reports that there is no home file, ~/.workflow.json, the
+	// one configuration file workflow reads.
 	ErrNotFound = errors.New("no " + FileName + " found")
 	// ErrInvalid reports a file that exists but could not be understood.
 	ErrInvalid = errors.New("invalid " + FileName)
@@ -69,7 +71,6 @@ type Jira struct {
 	Token Secret `json:"token"`
 	// TokenCommand is a program that prints the token, such as
 	// "pass show jira/token"; TokenEnv is an environment variable that holds it.
-	// Only the home directory's file may set either.
 	TokenCommand string `json:"token_command"`
 	TokenEnv     string `json:"token_env"`
 	// User is optional. Leave it empty for token (Bearer) authentication; set it
@@ -98,13 +99,6 @@ type Jira struct {
 	// name — "in review" and "in progress" share a category, so the loop cannot
 	// pick it out on its own. Empty makes no offer.
 	ReviewStatus string `json:"review_status"`
-	// AddressFromHome reports that BaseURL is the one the home directory's
-	// file sets, as a read of the files finds it: false where a repository's
-	// file sets another, and for a configuration not read from the files. A
-	// credential workflow did not keep for this address itself, jira-cli's,
-	// is sent only where it holds, so a repository never chooses where one
-	// goes.
-	AddressFromHome bool `json:"-"`
 }
 
 // Messaging describes how workflow posts team updates. Kind picks the service;
@@ -136,8 +130,9 @@ type Messaging struct {
 	WebhookURL Secret `json:"webhook_url"`
 	// Webhook names the incoming webhook a keychain keeps, in its item
 	// workflow-webhook <name>, where there is one; WebhookURL is read there
-	// no longer. It is no secret, a name, so a repository's file may name
-	// another of the webhooks you keep.
+	// no longer. It is no secret, a name, so a repository's section of the
+	// home file may name another of the webhooks you keep, to post to its
+	// own channel.
 	Webhook string `json:"webhook"`
 	// Channel is the channel updates are posted to, e.g. "#dev-workflow". It
 	// applies to a Slack user token only; a webhook carries its own channel.
@@ -153,8 +148,8 @@ type Messaging struct {
 	Announcement string `json:"announcement"`
 	// AutoAnnounce arms the announcement of a pull request the terminal or
 	// --web opens, to post once its CI passes. On by default; false arms
-	// nothing, as a repository with no CI may want, while asking to announce
-	// once CI passes still waits.
+	// nothing, as a repository with no CI may want in its section of the home
+	// file, while asking to announce once CI passes still waits.
 	AutoAnnounce bool `json:"auto_announce"`
 }
 
@@ -208,17 +203,17 @@ type Config struct {
 	Store       Store       `json:"store"`
 	Taskwarrior Taskwarrior `json:"taskwarrior"`
 	Issues      Issues      `json:"issues"`
-	// Path is the file a save of this configuration writes: the repository's
-	// file when there is one, otherwise the home directory's. It is not part of
-	// the file format.
+	// Path is the home file this configuration was read from, and a save
+	// writes, ~/.workflow.json; empty for one read from no file. It is not
+	// part of the file format.
 	Path string `json:"-"`
-	// Files are the files this configuration was read from, the repository's
-	// layered over the home directory's. Not part of the file format either.
-	Files Files `json:"-"`
-	// Held is every source of a credential the files set, by file and key,
-	// never its value: what credentials.Apply refuses, or ignores where a
-	// keychain keeps credentials. A repository's own jira.token_env and
-	// jira.token_command are held and never merged.
+	// Repository is the key of the repository whose section of the home file
+	// lies over its top level here, as the file spells it; empty where none
+	// does. Not part of the file format either.
+	Repository RepoKey `json:"-"`
+	// Held is every source of a credential the file sets, by key, never its
+	// value: what credentials.Apply ignores where a keychain keeps
+	// credentials. A section holds none.
 	Held []HeldCredential `json:"-"`
 }
 

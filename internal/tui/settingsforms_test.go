@@ -204,7 +204,7 @@ func TestKeepingASectionUntouchedLeavesAChoiceItsOptionsSpellOtherwise(t *testin
 
 			// Arrange
 			repo := newWorld()
-			each.stored(&repo.settings)
+			each.stored(&repo.settings.Config)
 
 			// Act
 			view := typing(t, repo.live(t, 120, 40), append(toRow(each.row), keyEnter, saveKey)...).View().Content

@@ -32,7 +32,7 @@ func apiPlace() seams.Place {
 	return seams.Place{
 		Dir: apiCmd, Root: apiRoot,
 		Remote: forge.Repo{Kind: forge.KindGitHub, Host: "github.com", Path: "acme/api"},
-		Config: config.Files{Repo: apiRoot + "/.workflow.json", Home: anaHome + "/.workflow.json"},
+		Config: anaHome + "/.workflow.json", RepositoryKey: apiSection,
 	}
 }
 

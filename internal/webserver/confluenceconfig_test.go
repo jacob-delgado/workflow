@@ -35,12 +35,12 @@ func servedOver(t *testing.T, contents string) (http.Handler, string) {
 	path := filepath.Join(t.TempDir(), config.FileName)
 	webtest.Rewrite(t, path, contents)
 
-	cfg, _, err := config.LoadLayersAt(config.Files{Home: path})
+	cfg, _, err := config.ReadFile(path)
 	if err != nil {
 		t.Fatalf("loading the file: %v", err)
 	}
 
-	return webtest.Serve(t, webserver.Deps{}, cfg), path
+	return webtest.Serve(t, webserver.Deps{}, cfg.Config), path
 }
 
 func TestReadingTheConfigMasksTheConfluenceToken(t *testing.T) {
@@ -72,7 +72,7 @@ func TestTheWebConfigRoundTripKeepsConfluence(t *testing.T) {
 	recorder := webtest.PutConfigOver(t, handler, read.Body.String(), etagOf(read))
 
 	// Assert
-	saved, _, err := config.LoadLayersAt(config.Files{Home: path})
+	saved, _, err := config.ReadFile(path)
 	if recorder.Code != http.StatusOK || err != nil || saved.Confluence.BaseURL != wikiURL ||
 		saved.Confluence.Token != wikiToken {
 		t.Errorf("status %d (%v), saved %q with the token kept %t; want the section saved as it was read",
@@ -93,7 +93,7 @@ func TestANullConfluenceTokenRemovesIt(t *testing.T) {
 	recorder := webtest.PutConfigOver(t, handler, body(t, posted), etagOf(read))
 
 	// Assert
-	saved, _, err := config.LoadLayersAt(config.Files{Home: path})
+	saved, _, err := config.ReadFile(path)
 	if recorder.Code != http.StatusOK || err != nil || saved.Confluence.Token != "" {
 		t.Errorf("status %d (%v), a token kept %t; want the Confluence token removed",
 			recorder.Code, err, saved.Confluence.Token != "")
@@ -108,7 +108,7 @@ func TestTheSnapshotListsAnIgnoredConfluenceTokenWithItsFix(t *testing.T) {
 	path := filepath.Join(home, config.FileName)
 	webtest.Rewrite(t, path, `{"confluence": {"base_url": "`+wikiURL+`"}}`)
 
-	cfg, _, err := config.LoadLayersAt(config.Files{Home: path})
+	cfg, _, err := config.ReadFile(path)
 	if err != nil {
 		t.Fatalf("loading the served file: %v", err)
 	}
@@ -116,8 +116,8 @@ func TestTheSnapshotListsAnIgnoredConfluenceTokenWithItsFix(t *testing.T) {
 	deps := webtest.FilledDeps()
 	deps.Credentials = config.CredentialStoreMacOSKeychain
 	deps.Repositories.Home = home
-	deps.Repositories.Here.Config = config.Files{Home: path}
-	handler := webtest.ServeWith(t, deps, cfg, webserver.Info{})
+	deps.Repositories.Here.Config = path
+	handler := webtest.ServeWith(t, deps, cfg.Config, webserver.Info{})
 	webtest.Rewrite(t, path, fileWithConfluence)
 
 	// Act

@@ -32,12 +32,12 @@ func readToSave(t *testing.T) (http.Handler, string, api.Config, string) {
 	path := filepath.Join(t.TempDir(), config.FileName)
 	webtest.Rewrite(t, path, fileRunningAsYou)
 
-	cfg, _, err := config.LoadLayersAt(config.Files{Home: path})
+	cfg, _, err := config.ReadFile(path)
 	if err != nil {
 		t.Fatalf("loading the file: %v", err)
 	}
 
-	handler := webtest.Serve(t, webserver.Deps{}, cfg)
+	handler := webtest.Serve(t, webserver.Deps{}, cfg.Config)
 	read := webtest.Get(t, handler, "/api/config")
 
 	return handler, path, webtest.Decode[api.Config](t, read), etagOf(read)
@@ -132,7 +132,7 @@ func TestASaveLeavingOutWhatWorkflowRunsAsYouKeepsIt(t *testing.T) {
 		t.Fatalf("status = %d, want 200: %s", recorder.Code, recorder.Body.String())
 	}
 
-	saved, _, err := config.LoadLayersAt(config.Files{Home: path})
+	saved, _, err := config.ReadFile(path)
 	if err != nil {
 		t.Fatalf("reading the saved file: %v", err)
 	}

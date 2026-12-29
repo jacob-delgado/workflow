@@ -17,7 +17,7 @@ func TestForgeCLIIsRead(t *testing.T) {
 	write(t, workDir, `{"forge": {"cli": true}}`)
 
 	// Act
-	cfg, err := config.Load(workDir, t.TempDir())
+	cfg, err := config.Load(workDir, "")
 	if err != nil {
 		t.Fatalf("Load returned %v, want nil", err)
 	}

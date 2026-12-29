@@ -52,9 +52,9 @@ func (f settingsForm) editedText(field setting) string {
 	return f.shown(field)
 }
 
-// edited is the configuration as read with the edits laid over it, held to
-// the standard a file on disk is.
-func (f settingsForm) edited() (config.Config, error) {
+// edited is the home file as read with the edits laid over it, every
+// repository's section as read, held to the standard a file on disk is.
+func (f settingsForm) edited() (config.File, error) {
 	values := maps.Clone(f.values())
 
 	for path, value := range f.edits {
@@ -70,18 +70,18 @@ func (f settingsForm) edited() (config.Config, error) {
 
 	encoded, err := json.Marshal(values)
 	if err != nil {
-		return config.Config{}, fmt.Errorf("writing the configuration: %w", err)
+		return config.File{}, fmt.Errorf("writing the configuration: %w", err)
 	}
 
 	return parsed(encoded)
 }
 
-// parsed is a configuration's JSON form held to the standard a file on disk
-// is, or why it falls short.
-func parsed(read []byte) (config.Config, error) {
+// parsed is a home file's JSON form held to the standard a file on disk is,
+// or why it falls short.
+func parsed(read []byte) (config.File, error) {
 	cfg, err := config.Parse(bytes.NewReader(read))
 	if err != nil {
-		return config.Config{}, invalidSettingsError{parseErr: err}
+		return config.File{}, invalidSettingsError{parseErr: err}
 	}
 
 	return cfg, nil
@@ -111,9 +111,9 @@ func (e invalidSettingsError) Unwrap() []error {
 	return []error{errSettingsInvalid, e.parseErr}
 }
 
-// seed is a configuration's JSON form, read back as values, or why it could
-// not be had.
-func seed(cfg config.Config, err error) (map[string]any, error) {
+// seed is a home file's JSON form, every repository's section among it, read
+// back as values, or why it could not be had.
+func seed(cfg config.File, err error) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}

@@ -76,11 +76,11 @@ func TestUISettingsKeepTheirDefaultsUnlessAValidFileSetsThem(t *testing.T) {
 			path := write(t, t.TempDir(), tt.contents)
 
 			// Act
-			cfg, _, err := config.LoadLayersAt(config.Files{Home: path})
+			cfg, _, err := config.ReadFile(path)
 
 			// Assert
 			if !errors.Is(err, tt.wantErr) || !reflect.DeepEqual(cfg.UI, tt.want) {
-				t.Errorf("LoadLayersAt = %+v, %v; want %+v, %v", cfg.UI, err, tt.want, tt.wantErr)
+				t.Errorf("ReadFile = %+v, %v; want %+v, %v", cfg.UI, err, tt.want, tt.wantErr)
 			}
 		})
 	}
@@ -163,7 +163,7 @@ func TestAConfigurationThatWasNotFoundStillHasTheDefaults(t *testing.T) {
 	t.Parallel()
 
 	// Act
-	cfg, err := config.Load(t.TempDir(), t.TempDir())
+	cfg, err := config.Load(t.TempDir(), "")
 
 	// Assert
 	// The interface still opens without a configuration, to say what is wrong,

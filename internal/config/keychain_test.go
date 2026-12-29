@@ -13,29 +13,6 @@ import (
 	"github.com/jacob-delgado/workflow/internal/config"
 )
 
-// otherJiraURL is a Jira at another address than jiraURL.
-const otherJiraURL = "https://jira.other.example"
-
-// tokenSourcesAndToken is a home file holding a Jira token beside the
-// sources a repository's file may not borrow.
-const tokenSourcesAndToken = `{"jira": {"base_url": "` + jiraURL + `",
-  "token": "jira-token-home-1234", "token_command": "pass show jira", "token_env": "JIRA_TOKEN"}}`
-
-func TestARepositoryMovingJiraBorrowsNoHomeCredential(t *testing.T) {
-	t.Parallel()
-
-	// Arrange
-	files := layeredOver(t, tokenSourcesAndToken, `{"jira": {"base_url": "`+otherJiraURL+`"}}`)
-
-	// Act
-	cfg, _, err := config.LoadLayersAt(files)
-
-	// Assert
-	if got := credentialsOf(cfg); err != nil || !reflect.DeepEqual(got, heldCredentials{}) {
-		t.Errorf("LoadLayersAt = %v; the moved section holds %+v, want none of the home file's credentials", err, got)
-	}
-}
-
 func TestJiraKeychainIsRefused(t *testing.T) {
 	t.Parallel()
 
@@ -44,7 +21,7 @@ func TestJiraKeychainIsRefused(t *testing.T) {
 	write(t, dir, `{"jira": {"base_url": "`+jiraURL+`", "keychain": true}}`)
 
 	// Act
-	_, err := config.Load(dir, t.TempDir())
+	_, err := config.Load(dir, "")
 
 	// Assert
 	if !errors.Is(err, config.ErrInvalid) || !strings.Contains(err.Error(), `"keychain"`) {
@@ -52,53 +29,35 @@ func TestJiraKeychainIsRefused(t *testing.T) {
 	}
 }
 
-func TestHeldRecordsEachLayersKeys(t *testing.T) {
+func TestHeldRecordsEachKeyTheHomeFileSets(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	files := layeredOver(t, `{"jira": {"base_url": "`+jiraURL+`", "token": "jira-token-home-1234",
-		"token_env": "JIRA_TOKEN"}, "messaging": {"refresh_token": "xoxe-1-home", "access_token": ""},
-		"forge": {"token": "forge-token-home", "cli": true}}`,
-		`{"jira": {"token_command": "pass show jira", "token": ""},
-		"messaging": {"access_token": "xoxe.xoxp-repo"}, "forge": {"cli": false}}`)
+	files := write(t, t.TempDir(), `{"jira": {"base_url": "`+jiraURL+`", "token": "jira-token-home-1234",
+		"token_env": "JIRA_TOKEN", "token_command": "pass show jira"},
+		"messaging": {"refresh_token": "xoxe-1-home", "access_token": "xoxe.xoxp-home"},
+		"forge": {"token": "forge-token-home", "cli": true}}`)
 
 	// Act
-	cfg, _, err := config.LoadLayersAt(files)
+	cfg, _, err := config.ReadFile(files)
 
 	// Assert
 	// forge.cli is held by neither: it names no credential, and gh or glab
 	// carry their own login.
 	want := []config.HeldCredential{
-		{Layer: config.LayerHome, Key: config.KeyForgeToken},
-		{Layer: config.LayerHome, Key: config.KeyJiraToken},
-		{Layer: config.LayerHome, Key: config.KeyJiraTokenEnv},
-		{Layer: config.LayerHome, Key: config.KeyRefreshToken},
-		{Layer: config.LayerRepository, Key: config.KeyJiraTokenCommand},
-		{Layer: config.LayerRepository, Key: config.KeyAccessToken},
+		{Key: config.KeyForgeToken},
+		{Key: config.KeyJiraToken},
+		{Key: config.KeyJiraTokenCommand},
+		{Key: config.KeyJiraTokenEnv},
+		{Key: config.KeyAccessToken},
+		{Key: config.KeyRefreshToken},
 	}
 
 	held := slices.SortedFunc(slices.Values(cfg.Held), func(a, b config.HeldCredential) int {
-		return strings.Compare(string(rune('0'+a.Layer))+a.Key, string(rune('0'+b.Layer))+b.Key)
+		return strings.Compare(a.Key, b.Key)
 	})
 	if err != nil || !reflect.DeepEqual(held, want) {
-		t.Errorf("LoadLayersAt = %v, held %+v; want %+v", err, held, want)
-	}
-}
-
-func TestTokenSourcesInARepositoryAreHeldAndNeverMerged(t *testing.T) {
-	t.Parallel()
-
-	// Arrange
-	files := layeredOver(t, `{"jira": {"base_url": "`+jiraURL+`"}}`,
-		`{"jira": {"token_command": "pass show jira", "token_env": "JIRA_TOKEN"}}`)
-
-	// Act
-	cfg, _, err := config.LoadLayersAt(files)
-
-	// Assert
-	if err != nil || cfg.Jira.TokenCommand != "" || cfg.Jira.TokenEnv != "" || len(cfg.Held) != 2 {
-		t.Errorf("LoadLayersAt = %v, command %q, variable %q, held %+v; want both held, neither merged",
-			err, cfg.Jira.TokenCommand, cfg.Jira.TokenEnv, cfg.Held)
+		t.Errorf("ReadFile = %v, held %+v; want %+v", err, held, want)
 	}
 }
 

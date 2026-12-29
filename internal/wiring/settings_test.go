@@ -152,12 +152,12 @@ func settingsFile(t *testing.T) (string, tui.Deps) {
 		t.Fatalf("writing the configuration: %v", err)
 	}
 
-	cfg, _, err := config.LoadLayersAt(config.Files{Home: path})
+	cfg, _, err := config.ReadFile(path)
 	if err != nil {
 		t.Fatalf("reading the configuration: %v", err)
 	}
 
-	return path, wired(t, cfg, onOrigin(t.TempDir(), ""), nil)
+	return path, wired(t, cfg.Config, onOrigin(t.TempDir(), ""), nil)
 }
 
 func TestSettingsReadNeverHandsTheInterfaceACredential(t *testing.T) {
@@ -184,7 +184,7 @@ func TestSettingsSaveKeepsTheTokenItWasShownMasked(t *testing.T) {
 	saved, _, err := deps.Settings.Save(t.Context(), read, nil, over)
 
 	// Assert
-	onDisk, _, readErr := config.LoadLayersAt(config.Files{Home: path})
+	onDisk, _, readErr := config.ReadFile(path)
 	if err != nil || readErr != nil || onDisk.Jira.Project != "OSS" || onDisk.Jira.Token.Reveal() != settingsToken {
 		t.Errorf("saved project %q, token kept %t (%v, %v); want the edit saved and the token kept",
 			onDisk.Jira.Project, onDisk.Jira.Token.Reveal() == settingsToken, err, readErr)

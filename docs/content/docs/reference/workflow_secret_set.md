@@ -29,9 +29,9 @@ The kinds, and the address each is kept for:
   confluence [<base_url>]
                       the Confluence token; the home .workflow.json's
                       confluence.base_url
-A default a repository's file overrides is refused: the address is then
-given as the argument, so a repository never chooses where a credential is
-kept.
+A default is read from the home .workflow.json alone, the section for
+the repository the command runs in laid over its top level, so a repository
+never chooses where a credential is kept.
 
 ```
 workflow secret set <kind> [<address>] [flags]

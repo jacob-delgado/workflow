@@ -5,11 +5,11 @@ package config
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"path/filepath"
 	"reflect"
 	"strconv"
@@ -18,118 +18,72 @@ import (
 	"github.com/jacob-delgado/workflow/internal/sanitize"
 )
 
-// nearest is the configuration file that applies in dir: the nearest one
-// walking up from dir to the root of the repository dir is in — the directory
-// holding .git — so a session in a subdirectory finds the repository's own
-// file rather than skipping it for the one at home. Outside a repository it is
-// dir's own file alone: a parent directory that is no repository's, a shared
-// /tmp among them, is somewhere anyone may have put one.
-func nearest(dir string) (string, bool) {
-	root, inRepository := enclosingRepository(dir)
-	if !inRepository {
-		return fileIn(dir)
-	}
+// Load reads the configuration in effect in the repository key names: the
+// home directory's file, ~/.workflow.json, the one file workflow reads, with
+// that repository's section laid over its top level, where it has one. No
+// other .workflow.json is ever read. With no home file, it is the defaults
+// and ErrNotFound, naming the file.
+func Load(homeDir string, key RepoKey) (Config, error) {
+	path := HomePath(homeDir)
 
-	for current := dir; ; current = filepath.Dir(current) {
-		if candidate, ok := fileIn(current); ok {
-			return candidate, true
-		}
-
-		if current == root {
-			return "", false
-		}
-	}
-}
-
-// RepoRoot returns the root of the repository dir sits in — the nearest
-// ancestor holding a .git — so a file written there is found from any
-// subdirectory below it. It returns dir unchanged when no repository encloses
-// it, which is where a lone file still belongs.
-func RepoRoot(dir string) string {
-	root, inRepository := enclosingRepository(dir)
-	if !inRepository {
-		return dir
-	}
-
-	return root
-}
-
-// enclosingRepository is the nearest of dir and its ancestors holding a .git,
-// and whether there is one.
-func enclosingRepository(dir string) (string, bool) {
-	for current := dir; current != ""; {
-		if atRepoRoot(current) {
-			return current, true
-		}
-
-		parent := filepath.Dir(current)
-		if parent == current {
-			break
-		}
-
-		current = parent
-	}
-
-	return "", false
-}
-
-// fileIn is the configuration file in dir, when there is one.
-func fileIn(dir string) (string, bool) {
-	if dir == "" {
-		return "", false
-	}
-
-	candidate := filepath.Join(dir, FileName)
-
-	info, err := os.Stat(candidate)
-
-	return candidate, err == nil && !info.IsDir()
-}
-
-// atRepoRoot reports whether dir holds a .git — a directory in a normal clone, a
-// file in a worktree or submodule — which is where the walk upward stops.
-func atRepoRoot(dir string) bool {
-	_, err := os.Stat(filepath.Join(dir, ".git"))
-
-	return err == nil
-}
-
-// Load reads the configuration that applies: the files Locate finds, the
-// repository's layered over the home directory's.
-func Load(workDir, homeDir string) (Config, error) {
-	files, err := Locate(workDir, homeDir)
+	file, revision, err := ReadFile(path)
 	if err != nil {
 		return Default(), err
 	}
 
-	cfg, _, err := LoadLayersAt(files)
+	if !revision.Exists() {
+		return Default(), fmt.Errorf("%w: %s", ErrNotFound, cmp.Or(path, "no home directory is known"))
+	}
 
-	return cfg, err
+	return file.For(key), nil
 }
 
-// Parse decodes and validates a configuration from r, over the defaults. Unknown
-// keys are an error, and the same validators a file read runs apply — so a
-// configuration written over the web API is held to exactly the standard a file
-// on disk is. It does not set Path; that belongs to the file it came from.
-func Parse(r io.Reader) (Config, error) {
+// HomePath is the home file in homeDir, the one configuration file workflow
+// reads; empty where no home directory is known.
+func HomePath(homeDir string) string {
+	if homeDir == "" {
+		return ""
+	}
+
+	return filepath.Join(homeDir, FileName)
+}
+
+// Parse decodes and validates a home file from r, over the defaults: its top
+// level, and each repository's section as it would apply over it. Unknown
+// keys are an error, a section's setting only the top level may make
+// ErrTopLevelOnly, and the same validators a file read runs apply, so a
+// configuration written over the web API is held to exactly the standard a
+// file on disk is. It does not set Path; that belongs to the file it came
+// from.
+func Parse(r io.Reader) (File, error) {
 	contents, err := io.ReadAll(r)
 	if err != nil {
-		return Default(), fmt.Errorf("%w: %w", ErrInvalid, err)
+		return File{Config: Default()}, fmt.Errorf("%w: %w", ErrInvalid, err)
 	}
 
-	cfg, err := decode(contents)
+	file, err := decode(contents)
 	if err != nil {
-		return Default(), err
+		return File{Config: Default()}, err
 	}
 
-	err = errors.Join(cfg.validateVersion(), cfg.validateJira(), cfg.validateConfluence(), cfg.validateForge(),
-		cfg.validateTiming(), cfg.validateBranch(), cfg.validateViews(), cfg.validateHeaders(), cfg.validateCommit(),
-		cfg.validatePullRequest(), cfg.validateMessaging(), cfg.validateUI(), cfg.validateTaskwarrior())
+	err = file.validate()
+	if err == nil {
+		err = file.validateRepositories()
+	}
+
 	if err != nil {
-		return Default(), fmt.Errorf("%w: %w", ErrInvalid, err)
+		return File{Config: Default()}, fmt.Errorf("%w: %w", ErrInvalid, err)
 	}
 
-	return cfg, nil
+	return file, nil
+}
+
+// validate refuses what any validator refuses of the configuration, each
+// setting named.
+func (c Config) validate() error {
+	return errors.Join(c.validateVersion(), c.validateJira(), c.validateConfluence(), c.validateForge(),
+		c.validateTiming(), c.validateBranch(), c.validateViews(), c.validateHeaders(), c.validateCommit(),
+		c.validatePullRequest(), c.validateMessaging(), c.validateUI(), c.validateTaskwarrior())
 }
 
 // FieldError is a validation's refusal of one setting, which it names by its
@@ -178,10 +132,11 @@ func refusing(key string, err error) FieldError {
 	return FieldError{Key: key, Err: err}
 }
 
-// decode reads contents over the defaults, refusing a key the configuration
-// does not have, one it could read two ways, repeated or in another letter
-// case, and text holding a control character.
-func decode(contents []byte) (Config, error) {
+// decode reads contents over the defaults, refusing a key the file does not
+// have, a section's key only the top level may set, one it could read two
+// ways, repeated or in another letter case, and text holding a control
+// character.
+func decode(contents []byte) (File, error) {
 	decoder := json.NewDecoder(bytes.NewReader(contents))
 	// A key workflow has dropped, as messaging.client_secret, is refused in
 	// these words too, with none of its own: before 1.0 no older file is
@@ -189,20 +144,20 @@ func decode(contents []byte) (Config, error) {
 	// dropped it say to delete it.
 	decoder.DisallowUnknownFields()
 
-	cfg := Default()
+	file := File{Config: Default()}
 
 	// A malformed document is left to the decoder, which refuses it too, in
 	// the words a reader of encoding/json knows, such as "unexpected EOF".
 	err := checkDocument(contents)
 	if err == nil || errors.Is(err, errMalformed) {
-		err = decoder.Decode(&cfg)
+		err = decoder.Decode(&file)
 	}
 
 	if err == nil {
-		return cfg, nil
+		return file, nil
 	}
 
-	return Default(), fmt.Errorf("%w: %w", ErrInvalid, err)
+	return File{Config: Default()}, fmt.Errorf("%w: %w", ErrInvalid, err)
 }
 
 // ErrRepeatedKey is an object in a configuration naming one key twice, in the
@@ -223,35 +178,55 @@ var ErrControlCharacter = errors.New("it holds a control character, which no set
 var errMalformed = errors.New("the document is malformed")
 
 // checkDocument refuses contents when an object in it names a key twice, in
-// the same or another letter case, or spells a key of the configuration in
-// another case than its own. encoding/json reads every one of those into the
-// same field, the last it meets winning, while the plain JSON values a merge
-// works on keep each apart and write them back in another order: a check of
-// one reading and a merge of the other would disagree about what a file sets.
+// the same or another letter case, or spells a key of the file in another
+// case than its own. encoding/json reads every one of those into the same
+// field, the last it meets winning, while the plain JSON values a merge works
+// on keep each apart and write them back in another order: a check of one
+// reading and a merge of the other would disagree about what a file sets. A
+// repository's section naming a key only the top level may set is refused
+// with ErrTopLevelOnly, naming the setting under the section, before the
+// decoder would call it unknown.
 //
 // It also refuses a key or a value holding a control character a terminal
-// would obey, naming the setting: a repository's file may have come from
-// anyone, and every surface prints what it sets, so its text is held to what
-// sanitize lets through rather than changed into what the file did not say.
-// A malformed document is errMalformed.
+// would obey, naming the setting: every surface prints what the file sets,
+// so its text is held to what sanitize lets through rather than changed into
+// what the file did not say. A malformed document is errMalformed.
 func checkDocument(contents []byte) error {
-	return checkValue(json.NewDecoder(bytes.NewReader(contents)), reflect.TypeFor[Config](), "")
+	return checkValue(json.NewDecoder(bytes.NewReader(contents)), shapes{read: reflect.TypeFor[File]()}, "")
 }
 
-// checkValue checks the value the decoder is at, which the configuration
-// reads as shape, at path; a nil shape is one the configuration does not
-// have, whose keys are checked only for repeats.
-func checkValue(decoder *json.Decoder, shape reflect.Type, path string) error {
+// shapes are how the file reads the value at a path: read, the shape it is
+// decoded into, nil for one the file does not have; within a repository's
+// section, topLevel, the shape the same path has at the top level, which
+// names a key only the top level may set; and topLevelOnly, a value in a
+// section only the top level may set, refused naming the first setting in
+// it.
+type shapes struct {
+	read, topLevel reflect.Type
+	topLevelOnly   bool
+}
+
+// sectionShapes are how a repository's section is read: as the settings a
+// section may make, mirrored by the top level's.
+func sectionShapes() shapes {
+	return shapes{read: reflect.TypeFor[RepositorySettings](), topLevel: reflect.TypeFor[Config]()}
+}
+
+// checkValue checks the value the decoder is at, which the file reads as
+// shaped, at path.
+func checkValue(decoder *json.Decoder, shaped shapes, path string) error {
 	token, err := decoder.Token()
 	if err != nil {
 		return readFailure(path, err)
 	}
 
-	switch token {
-	case json.Delim('{'):
-		return checkObject(decoder, shape, path)
-	case json.Delim('['):
-		return checkArray(decoder, elementOf(shape, reflect.Slice), path)
+	switch {
+	case shaped.topLevelOnly && token != json.Delim('{'):
+		return refuseTopLevelOnly(path)
+	case token == json.Delim('{'):
+		return checkObject(decoder, shaped, path)
+	case token == json.Delim('['):
+		return checkArray(decoder, shapes{read: elementOf(shaped.read, reflect.Slice)}, path)
 	default:
 		return checkText(token, path)
 	}
@@ -273,8 +248,12 @@ func checkText(token json.Token, path string) error {
 
 // checkObject checks the keys of the object the decoder is in, and each value
 // under them, through its closing brace.
-func checkObject(decoder *json.Decoder, shape reflect.Type, path string) error {
+func checkObject(decoder *json.Decoder, shaped shapes, path string) error {
 	seen := map[string]string{}
+
+	if shaped.topLevelOnly && !decoder.More() {
+		return refuseTopLevelOnly(path)
+	}
 
 	for decoder.More() {
 		token, err := decoder.Token()
@@ -289,7 +268,7 @@ func checkObject(decoder *json.Decoder, shape reflect.Type, path string) error {
 			return err
 		}
 
-		field, err := checkKey(seen, key, shape, path)
+		field, err := checkKey(seen, key, shaped, path)
 		if err != nil {
 			return err
 		}
@@ -305,7 +284,7 @@ func checkObject(decoder *json.Decoder, shape reflect.Type, path string) error {
 
 // checkArray checks each element of the array the decoder is in, through its
 // closing bracket.
-func checkArray(decoder *json.Decoder, element reflect.Type, path string) error {
+func checkArray(decoder *json.Decoder, element shapes, path string) error {
 	for index := 0; decoder.More(); index++ {
 		err := checkValue(decoder, element, path+"["+strconv.Itoa(index)+"]")
 		if err != nil {
@@ -333,27 +312,66 @@ func readFailure(path string, err error) error {
 	return fmt.Errorf("%w at %s: %w", errMalformed, describedPath(path), err)
 }
 
-// checkKey refuses key, met in the object at path that the configuration
-// reads as shape, when seen already holds it, or shape spells it in another
-// case, and returns the shape of its value. A map's keys are names, which
-// are repeats only when spelled alike: the validations refuse two that differ
-// in case where they are matched as one, naming the setting.
-func checkKey(seen map[string]string, key string, shape reflect.Type, path string) (reflect.Type, error) {
-	if shape != nil && shape.Kind() == reflect.Map {
-		return shape.Elem(), refuseRepeat(seen, key, key, path)
+// checkKey refuses key, met in the object at path that the file reads as
+// shaped, when seen already holds it, shaped spells it in another case, or,
+// in a repository's section, only the top level may set it; and returns the
+// shapes of its value. A map's keys are names, which are repeats only when
+// spelled alike: the validations refuse two that differ in case where they
+// are matched as one, naming the setting. The repositories map's values are
+// sections.
+func checkKey(seen map[string]string, key string, shaped shapes, path string) (shapes, error) {
+	if shaped.topLevelOnly {
+		return shapes{}, refuseTopLevelOnly(joinPath(path, key))
+	}
+
+	if shaped.read != nil && shaped.read.Kind() == reflect.Map {
+		return mapValueShapes(shaped.read), refuseRepeat(seen, key, key, path)
 	}
 
 	err := refuseRepeat(seen, strings.ToLower(key), key, path)
-	if err != nil || shape == nil || shape.Kind() != reflect.Struct {
-		return nil, err
+	if err != nil || shaped.read == nil || shaped.read.Kind() != reflect.Struct {
+		return shapes{}, err
 	}
 
-	field, spelled, found := fieldNamed(shape, key)
+	field, spelled, found := fieldNamed(shaped.read, key)
 	if found && spelled != key {
-		return nil, fmt.Errorf("%w: %s is spelled %q", ErrKeySpelling, joinPath(path, key), spelled)
+		return shapes{}, fmt.Errorf("%w: %s is spelled %q", ErrKeySpelling, joinPath(path, key), spelled)
 	}
 
-	return field, nil
+	topLevel := topLevelField(shaped.topLevel, key)
+
+	return shapes{read: field, topLevel: topLevel, topLevelOnly: !found && topLevel != nil}, nil
+}
+
+// mapValueShapes are the shapes of a value in the map shape: a repository's
+// section in the repositories map, and otherwise its element alone.
+func mapValueShapes(shape reflect.Type) shapes {
+	if shape.Key() == reflect.TypeFor[RepoKey]() {
+		return sectionShapes()
+	}
+
+	return shapes{read: shape.Elem()}
+}
+
+// topLevelField is the shape of the field key names in the top level's
+// shape, or nil where there is none to mirror. A top level's shape is only
+// ever a struct: it is met beside a section's struct, and each of a
+// section's objects mirrors one of the top level's.
+func topLevelField(topLevel reflect.Type, key string) reflect.Type {
+	if topLevel == nil {
+		return nil
+	}
+
+	field, _, _ := fieldNamed(topLevel, key)
+
+	return field
+}
+
+// refuseTopLevelOnly refuses the setting at path, in a repository's section,
+// which only the top level may make, naming it. A key neither a section nor
+// the top level has is left to the decoder, which calls it unknown.
+func refuseTopLevelOnly(path string) error {
+	return refusing(path, fmt.Errorf("%s: %w", path, ErrTopLevelOnly))
 }
 
 // refuseRepeat refuses key, met in the object at path, when seen already
@@ -379,13 +397,15 @@ func elementOf(shape reflect.Type, kind reflect.Kind) reflect.Type {
 }
 
 // fieldNamed is the shape of the field of the struct shape that encoding/json
-// reads key into, and the key as the field spells it, whatever key's case.
-// Every field of the configuration is exported, as vet's structtag holds a
-// field with a json tag to, so none is passed over for being unexported.
+// reads key into, and the key as the field spells it, whatever key's case. A
+// field an embedded struct promotes is read as the struct's own, as
+// encoding/json reads File's top level. Every field of the configuration is
+// exported, as vet's structtag holds a field with a json tag to, so none is
+// passed over for being unexported.
 func fieldNamed(shape reflect.Type, key string) (reflect.Type, string, bool) {
-	for field := range shape.Fields() {
+	for _, field := range reflect.VisibleFields(shape) {
 		name := jsonName(field)
-		if name != "-" && strings.EqualFold(name, key) {
+		if !field.Anonymous && name != "-" && strings.EqualFold(name, key) {
 			return field.Type, name, true
 		}
 	}

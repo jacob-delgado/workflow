@@ -233,16 +233,16 @@ func TestDoctorSaysWhereCredentialsAreKept(t *testing.T) {
 	}
 }
 
-// ignoringPlace is a Mac whose home file holds a Jira token and a webhook,
-// and a repository under it, in a directory whose name carries a terminal's
-// escape, whose file holds another token and a variable to read one from:
-// each token a value no output may show, and the name an escape the Ignored
-// row may not.
+// ignoringPlace is a Mac whose home file holds a Jira token, a variable to
+// read one from and a webhook, each a value no output may show, worked in
+// from a repository under it, in a directory whose name carries a terminal's
+// escape, whose own file holds another token, never read.
 func ignoringPlace(t *testing.T) clitest.Place {
 	t.Helper()
 
 	home := clitest.Home(t)
-	clitest.WriteFile(t, home, `{"jira": {"base_url": "https://jira.example.com", "token": "`+jiraSecret+`"}, `+
+	clitest.WriteFile(t, home, `{"jira": {"base_url": "https://jira.example.com", "token": "`+jiraSecret+`", `+
+		`"token_env": "JIRA_TOKEN"}, `+
 		`"messaging": {"webhook": "team", "webhook_url": "https://hooks.slack.example/services/`+jiraSecret+`"}}`)
 
 	repo := filepath.Join(home, "repo\x1b]52;c;eA==\a")
@@ -252,17 +252,13 @@ func ignoringPlace(t *testing.T) clitest.Place {
 		t.Fatalf("making the repository: %v", err)
 	}
 
-	clitest.WriteFile(t, repo, `{"jira": {"token": "repository-`+jiraSecret+`", "token_env": "JIRA_TOKEN"}}`)
+	clitest.WriteFile(t, repo, `{"jira": {"token": "repository-`+jiraSecret+`"}}`)
 
 	return clitest.Place{Dir: repo, Home: home, Keychain: macOS(t)}
 }
 
 // valueIndent is where a row's value starts, past its label.
 const valueIndent = "               "
-
-// repositoryFileShown is the repository's file in ignoringPlace, written
-// from home.
-const repositoryFileShown = "~/repo/.workflow.json"
 
 // ignoredLines are the lines of doctor's Ignored row: its first and those
 // indented under it, each a source or, indented further, what to do with the
@@ -314,12 +310,10 @@ func TestDoctorListsEachIgnoredSourceAndNoValue(t *testing.T) {
 	printed, _ := clitest.RunStreamsAt(t, where, clitest.UnusedPrompt(t), doctorCommand)
 
 	// Assert
-	shown := repositoryFileShown
 	want := []string{
 		"jira.token in ~/.workflow.json",
+		"jira.token_env in ~/.workflow.json",
 		"messaging.webhook_url in ~/.workflow.json",
-		"jira.token in " + shown,
-		"jira.token_env in " + shown,
 	}
 
 	if got := ignoredRows(printed.Stdout); !slices.Equal(got, want) {
@@ -342,13 +336,11 @@ func TestDoctorSaysWhatToDoUnderEachIgnoredSource(t *testing.T) {
 
 	// Assert
 	fix := "  Keep it with `workflow secret set jira`, then remove it from there."
-	shown := repositoryFileShown
 	want := []string{
 		"jira.token in ~/.workflow.json", fix,
+		"jira.token_env in ~/.workflow.json", fix,
 		"messaging.webhook_url in ~/.workflow.json",
 		"  Keep it with `workflow secret set webhook`, then remove it from there.",
-		"jira.token in " + shown, fix,
-		"jira.token_env in " + shown, fix,
 	}
 
 	if got := ignoredLines(printed.Stdout); !slices.Equal(got, want) {
@@ -413,14 +405,12 @@ func TestDoctorJSONCarriesTheIgnoredSources(t *testing.T) {
 	got, output := credentialsAsJSON(t, where)
 
 	// Assert
-	shown := repositoryFileShown
 	fix := ": Keep it with `workflow secret set jira`, then remove it from there."
 	wanted := []string{
 		"home_file ~/.workflow.json jira.token" + fix,
+		"home_file ~/.workflow.json jira.token_env" + fix,
 		"home_file ~/.workflow.json messaging.webhook_url: Keep it with `workflow secret set webhook`, then remove it " +
 			"from there.",
-		"repository_file " + shown + " jira.token" + fix,
-		"repository_file " + shown + " jira.token_env" + fix,
 	}
 
 	listed := make([]string, 0, len(got.Ignored))

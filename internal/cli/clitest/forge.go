@@ -58,7 +58,7 @@ type GhResponses struct {
 }
 
 // The modes the fakes write their files with: a body read, and a program run;
-// and the mode of a directory a repository's file is written into.
+// and the mode of a directory a file in a repository is written into.
 const (
 	dataMode    = 0o644
 	programMode = 0o755
@@ -414,7 +414,7 @@ func WriteExecutable(t *testing.T, path, contents string, mode os.FileMode) {
 }
 
 // writeData writes a file that is read and never run, a fake's body or a
-// repository's file, failing the test if it cannot. Unlike WriteExecutable it
+// file in a repository, failing the test if it cannot. Unlike WriteExecutable it
 // takes no lock: only exec'ing a file a child still holds open for writing
 // fails, and nothing execs these.
 func writeData(t *testing.T, path, contents string) {

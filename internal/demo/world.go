@@ -34,7 +34,12 @@ const (
 	jiraBase = "https://jira.example.com"
 	// githubHost is where every repository of the story lives.
 	githubHost = "github.com"
-	channel    = "#dev-workflow"
+	// homeFile is the one configuration file the demo's paths name.
+	homeFile = home + "/" + config.FileName
+	// apiKey is the api repository's section of it: its remote's host and
+	// path.
+	apiKey  config.RepoKey = githubHost + "/" + forgeRepository
+	channel                = "#dev-workflow"
 	// releases is the other channel the demo's Slack has.
 	releases = "#releases"
 	author   = "ana.lopez"
@@ -147,7 +152,8 @@ func New(elapsed func() time.Duration, options ...Option) *World {
 	return world
 }
 
-// Config is the configuration the demo runs under: Jira, Slack and GitHub set
+// Config is the configuration the demo runs under, read from the home file
+// with the api repository's section laid over it: Jira, Slack and GitHub set
 // up, credentials made up, motion on for the recording, and an announcement
 // armed on opening unless AutoAnnounceOff says not.
 func (w *World) Config() config.Config {
@@ -157,8 +163,7 @@ func (w *World) Config() config.Config {
 	cfg.Messaging.Channels = []string{channel, releases}
 	cfg.Messaging.AutoAnnounce = !w.autoAnnounceOff
 	cfg.Forge.Kind, cfg.Forge.Host = "github", githubHost
-	cfg.Path = apiRoot + "/.workflow.json"
-	cfg.Files = config.Files{Repo: cfg.Path, Home: home + "/.workflow.json"}
+	cfg.Path, cfg.Repository = homeFile, apiKey
 
 	return cfg
 }

@@ -43,7 +43,7 @@ func TestSaveEditSpendsNoSlackRefreshTokenWhenTheKeychainRefusesTheJiraToken(t *
 
 	// Act
 	_, _, err := config.SaveEdit(config.Edit{
-		Files: files, Read: read, Over: revision, Edited: edited,
+		Path: files, Read: read, Over: revision, Edited: edited,
 		PlaceSlackCredentials: func(config.Config) error {
 			placed = true
 
@@ -70,11 +70,11 @@ func TestSaveEditSpendsTheSlackRefreshTokenOnlyForASaveMade(t *testing.T) {
 
 	// Act
 	_, _, err := config.SaveEdit(config.Edit{
-		Files: files, Read: read, Over: revision, Edited: edited,
+		Path: files, Read: read, Over: revision, Edited: edited,
 		PlaceSlackCredentials: func(config.Config) error {
 			placed = true
 
-			changeOnDisk(t, files.Home)
+			changeOnDisk(t, files)
 
 			return nil
 		},
@@ -98,9 +98,9 @@ func TestSaveEditKeepsTheJiraTokenOnlyForASaveMade(t *testing.T) {
 
 	// Act
 	_, _, err := config.SaveEdit(config.Edit{
-		Files: files, Read: read, Over: revision, Edited: edited,
+		Path: files, Read: read, Over: revision, Edited: edited,
 		KeepSecrets: func(typed []config.TypedSecret) error {
-			changeOnDisk(t, files.Home)
+			changeOnDisk(t, files)
 
 			return kept.keep(typed)
 		},
@@ -123,12 +123,12 @@ func TestSaveEditTakesTheWriteBackWhenSlackRefusesTheTypedSecrets(t *testing.T) 
 
 	// Act
 	_, _, err := config.SaveEdit(config.Edit{
-		Files: files, Read: read, Over: revision, Edited: edited,
+		Path: files, Read: read, Over: revision, Edited: edited,
 		PlaceSlackCredentials: func(config.Config) error { return errSlackRefused },
 	})
 
 	// Assert
-	after, afterErr := config.RevisionOfLayers(files)
+	after, afterErr := config.RevisionOf(files)
 	if !errors.Is(err, errSlackRefused) || afterErr != nil || after != revision {
 		t.Errorf("SaveEdit = %v; the file is at its revision before the save: %t (%v); want Slack's refusal and "+
 			"the file as it was", err, after == revision, afterErr)
@@ -145,12 +145,12 @@ func TestSaveEditTakesTheWriteBackWhenTheKeychainRefusesTheJiraToken(t *testing.
 
 	// Act
 	_, _, err := config.SaveEdit(config.Edit{
-		Files: files, Read: read, Over: revision, Edited: edited,
+		Path: files, Read: read, Over: revision, Edited: edited,
 		KeepSecrets: func([]config.TypedSecret) error { return errKeychainLocked },
 	})
 
 	// Assert
-	after, afterErr := config.RevisionOfLayers(files)
+	after, afterErr := config.RevisionOf(files)
 	if !errors.Is(err, config.ErrTokenNotKept) || afterErr != nil || after != revision {
 		t.Errorf("SaveEdit = %v; the file is at its revision before the save: %t (%v); want the keychain's "+
 			"refusal and the file as it was", err, after == revision, afterErr)
@@ -161,18 +161,18 @@ func TestSaveEditTakesBackAWriteOfAFileThatWasNotThere(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	files := config.Files{Home: filepath.Join(t.TempDir(), config.FileName)}
-	edited := config.Default()
+	files := filepath.Join(t.TempDir(), config.FileName)
+	edited := config.File{Config: config.Default()}
 	edited.Messaging = config.Messaging{Kind: config.KindSlack, ClientID: "1.2", RefreshToken: typedRefresh}
 
 	// Act
 	_, _, err := config.SaveEdit(config.Edit{
-		Files: files, Read: config.Default(), Edited: edited,
+		Path: files, Read: config.File{Config: config.Default()}, Edited: edited,
 		PlaceSlackCredentials: func(config.Config) error { return errSlackRefused },
 	})
 
 	// Assert
-	_, statErr := os.Stat(files.Home)
+	_, statErr := os.Stat(files)
 	if !errors.Is(err, errSlackRefused) || !errors.Is(statErr, fs.ErrNotExist) {
 		t.Errorf("SaveEdit = %v, the file %v; want Slack's refusal and no file", err, statErr)
 	}
@@ -188,9 +188,9 @@ func TestSaveEditLeavesAFileChangedSinceItsWriteToWhoeverChangedIt(t *testing.T)
 
 	// Act
 	_, _, err := config.SaveEdit(config.Edit{
-		Files: files, Read: read, Over: revision, Edited: edited,
+		Path: files, Read: read, Over: revision, Edited: edited,
 		KeepSecrets: func([]config.TypedSecret) error {
-			changeOnDisk(t, files.Home)
+			changeOnDisk(t, files)
 
 			return errKeychainLocked
 		},
@@ -214,11 +214,11 @@ func TestSaveEditLeavesAFileItCannotReadSinceItsWrite(t *testing.T) {
 
 	// Act
 	_, _, err := config.SaveEdit(config.Edit{
-		Files: files, Read: read, Over: revision, Edited: edited,
+		Path: files, Read: read, Over: revision, Edited: edited,
 		KeepSecrets: func([]config.TypedSecret) error {
-			err := os.Remove(files.Home)
+			err := os.Remove(files)
 			if err == nil {
-				err = os.Mkdir(files.Home, 0o700)
+				err = os.Mkdir(files, 0o700)
 			}
 
 			return errors.Join(errKeychainLocked, err)
@@ -226,34 +226,8 @@ func TestSaveEditLeavesAFileItCannotReadSinceItsWrite(t *testing.T) {
 	})
 
 	// Assert
-	info, statErr := os.Stat(files.Home)
+	info, statErr := os.Stat(files)
 	if !errors.Is(err, config.ErrChangedOnDisk) || statErr != nil || !info.IsDir() {
 		t.Errorf("SaveEdit = %v, %v; want the write not taken back over what replaced the file", err, statErr)
-	}
-}
-
-func TestSaveEditSaysWhyFilesItCannotReadAreRefused(t *testing.T) {
-	t.Parallel()
-
-	// Arrange
-	// The repository's file became a link after the read.
-	files, read, revision := readHome(t)
-	dir := t.TempDir()
-	files.Repo = filepath.Join(dir, config.FileName)
-
-	err := os.Symlink(files.Home, files.Repo)
-	if err != nil {
-		t.Fatalf("linking the repository's file: %v", err)
-	}
-
-	edited := read.Redacted()
-	edited.Jira.Project = "ELSE"
-
-	// Act
-	_, _, err = config.SaveEdit(config.Edit{Files: files, Read: read, Over: revision, Edited: edited})
-
-	// Assert
-	if !errors.Is(err, config.ErrLinkedFile) || errors.Is(err, config.ErrChangedOnDisk) {
-		t.Errorf("SaveEdit = %v, want the linked file named as the reason, not a change on disk", err)
 	}
 }

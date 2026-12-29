@@ -109,31 +109,16 @@ func TestAConfigurationFileOthersCanWriteIsRefused(t *testing.T) {
 			t.Parallel()
 
 			// Arrange
-			files := config.Files{Home: withMode(t, mode)}
+			files := withMode(t, mode)
 
 			// Act
-			_, _, err := config.LoadLayersAt(files)
+			_, _, err := config.ReadFile(files)
 
 			// Assert
 			if !errors.Is(err, config.ErrUntrustedFile) {
-				t.Errorf("LoadLayersAt of a %#o file = %v; want ErrUntrustedFile", mode, err)
+				t.Errorf("ReadFile of a %#o file = %v; want ErrUntrustedFile", mode, err)
 			}
 		})
-	}
-}
-
-func TestARepositoryFileOthersCanWriteIsRefused(t *testing.T) {
-	t.Parallel()
-
-	// Arrange
-	files := config.Files{Home: withMode(t, 0o600), Repo: withMode(t, 0o646)}
-
-	// Act
-	_, _, err := config.LoadLayersAt(files)
-
-	// Assert
-	if !errors.Is(err, config.ErrUntrustedFile) {
-		t.Errorf("LoadLayersAt = %v; want the repository's file refused with ErrUntrustedFile", err)
 	}
 }
 
@@ -141,14 +126,14 @@ func TestAConfigurationFileAnotherUserOwnsIsRefused(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	files := config.Files{Home: ownedByAnotherUser(t)}
+	files := ownedByAnotherUser(t)
 
 	// Act
-	_, _, err := config.LoadLayersAt(files)
+	_, _, err := config.ReadFile(files)
 
 	// Assert
 	if !errors.Is(err, config.ErrUntrustedFile) {
-		t.Errorf("LoadLayersAt = %v; want a file another user owns refused with ErrUntrustedFile", err)
+		t.Errorf("ReadFile = %v; want a file another user owns refused with ErrUntrustedFile", err)
 	}
 }
 
@@ -156,14 +141,14 @@ func TestAConfigurationFileAnotherGroupCanWriteIsRefused(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	files := config.Files{Home: inAnotherGroup(t)}
+	files := inAnotherGroup(t)
 
 	// Act
-	_, _, err := config.LoadLayersAt(files)
+	_, _, err := config.ReadFile(files)
 
 	// Assert
 	if !errors.Is(err, config.ErrUntrustedFile) {
-		t.Errorf("LoadLayersAt = %v; want a file another group may write refused with ErrUntrustedFile", err)
+		t.Errorf("ReadFile = %v; want a file another group may write refused with ErrUntrustedFile", err)
 	}
 }
 
@@ -175,14 +160,14 @@ func TestAConfigurationFileOnlyItsOwnerCanWriteIsTaken(t *testing.T) {
 			t.Parallel()
 
 			// Arrange
-			files := config.Files{Home: withMode(t, mode)}
+			files := withMode(t, mode)
 
 			// Act
-			cfg, _, err := config.LoadLayersAt(files)
+			cfg, _, err := config.ReadFile(files)
 
 			// Assert
 			if err != nil || cfg.Jira.Project != ossProject {
-				t.Errorf("LoadLayersAt of a %#o file = %+v, %v; want it taken, its project read", mode, cfg.Jira, err)
+				t.Errorf("ReadFile of a %#o file = %+v, %v; want it taken, its project read", mode, cfg.Jira, err)
 			}
 		})
 	}
@@ -201,11 +186,11 @@ func TestALinkedHomeFileIsJudgedByTheFileItNames(t *testing.T) {
 	}
 
 	// Act
-	_, _, err = config.LoadLayersAt(config.Files{Home: link})
+	_, _, err = config.ReadFile(link)
 
 	// Assert
 	if !errors.Is(err, config.ErrUntrustedFile) {
-		t.Errorf("LoadLayersAt through a link = %v; want the file it names refused with ErrUntrustedFile", err)
+		t.Errorf("ReadFile through a link = %v; want the file it names refused with ErrUntrustedFile", err)
 	}
 }
 
@@ -224,11 +209,11 @@ func TestAConfigurationFileItsOwnersOwnGroupCanWriteIsTaken(t *testing.T) {
 	}
 
 	// Act
-	cfg, _, err := config.LoadLayersAt(config.Files{Home: path})
+	cfg, _, err := config.ReadFile(path)
 
 	// Assert
 	if err != nil || cfg.Jira.Project != ossProject {
-		t.Errorf("LoadLayersAt = %+v, %v; want a file only its owner's own group may write taken, its project read",
+		t.Errorf("ReadFile = %+v, %v; want a file only its owner's own group may write taken, its project read",
 			cfg.Jira, err)
 	}
 }

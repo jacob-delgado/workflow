@@ -7,7 +7,6 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/jacob-delgado/workflow/internal/config"
 	"github.com/jacob-delgado/workflow/internal/forge"
 	"github.com/jacob-delgado/workflow/internal/gitrepo"
 	"github.com/jacob-delgado/workflow/internal/seams"
@@ -37,7 +36,7 @@ func apiPlace() seams.Place {
 	return seams.Place{
 		Dir: apiRoot, Root: apiRoot,
 		Remote: forge.Repo{Kind: forge.KindGitHub, Host: githubHost, Path: forgeRepository},
-		Config: config.Files{Repo: apiRoot + "/.workflow.json", Home: home + "/.workflow.json"},
+		Config: homeFile, RepositoryKey: apiKey,
 	}
 }
 

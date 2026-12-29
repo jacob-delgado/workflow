@@ -72,7 +72,7 @@ func TestSlackLoginOnLinuxWithoutASecretServiceKeepsTheFile(t *testing.T) {
 	// Assert
 	awaitBrowsed(t, person)
 
-	cfg, loadErr := config.Load(t.TempDir(), where.Home)
+	cfg, loadErr := config.Load(where.Home, "")
 	if err != nil || loadErr != nil || cfg.Messaging.RefreshToken.Reveal() != renewedRefresh ||
 		service.stored(keychain.Slack) {
 		t.Errorf("slack login = %v (%+v), loading %v; want the pair kept in %s, and nothing in the Secret Service",

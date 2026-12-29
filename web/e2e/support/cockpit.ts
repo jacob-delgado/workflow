@@ -174,7 +174,7 @@ export function workedIssue(page: Page): Locator {
 // keeping the token.
 const noFile = problem(
   'not_found',
-  'no .workflow.json applies where the server works; set one up in Settings',
+  'no ~/.workflow.json yet; set one up in Settings, or run workflow config init',
 )
 
 // openFirstRun opens Settings in a theme in a window of a size, on a server

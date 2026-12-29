@@ -31,11 +31,6 @@ var ErrNoKeychain = errors.New("no keychain here")
 // file sets none, and none was given.
 var ErrNoAddress = errors.New("no address to keep the credential for")
 
-// ErrRepositoryAddress reports an address a repository's file sets, which
-// never chooses where a credential is kept: it is given as an argument
-// instead.
-var ErrRepositoryAddress = errors.New("the address in effect comes from a repository's file")
-
 // errUnknownKind is a kind of credential workflow keeps none of.
 var errUnknownKind = errors.New("unknown kind of credential")
 
@@ -80,9 +75,9 @@ const kindsHelp = "The kinds, and the address each is kept for:\n" +
 	"  confluence [<base_url>]\n" +
 	"                      the Confluence token; the home " + config.FileName + "'s\n" +
 	"                      confluence.base_url\n" +
-	"A default a repository's file overrides is refused: the address is then\n" +
-	"given as the argument, so a repository never chooses where a credential is\n" +
-	"kept."
+	"A default is read from the home " + config.FileName + " alone, the section for\n" +
+	"the repository the command runs in laid over its top level, so a repository\n" +
+	"never chooses where a credential is kept."
 
 // newSetCmd is `workflow secret set`.
 func newSetCmd(prompt cmdkit.Prompt) *cobra.Command {
@@ -293,9 +288,7 @@ const givenAsArgument = "given as an argument"
 
 // givenAddress is the address args give, as kind names it, or "" where they
 // give none and kind has a default; one that is no address of kind, or none
-// where kind has no default, is a usage error. A default a repository's file
-// sets in its place is refused where it is located, so that file never
-// chooses the item a credential goes to.
+// where kind has no default, is a usage error.
 func givenAddress(kind kind, args []string) (string, error) {
 	if len(args) < mostArguments {
 		return "", kind.missing()

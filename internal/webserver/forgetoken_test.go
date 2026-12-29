@@ -39,7 +39,7 @@ func TestATypedForgeTokenIsKeptForTheRemotesHost(t *testing.T) {
 		t.Fatalf("writing the home file: %v", err)
 	}
 
-	cfg, _, err := config.LoadLayersAt(config.Files{Home: homeFile})
+	cfg, _, err := config.ReadFile(homeFile)
 	if err != nil {
 		t.Fatalf("reading the home file: %v", err)
 	}
@@ -54,12 +54,12 @@ func TestATypedForgeTokenIsKeptForTheRemotesHost(t *testing.T) {
 		},
 		Credentials: config.CredentialStoreMacOSKeychain, RemoteHost: remoteHost,
 	}
-	handler := webtest.ServeWith(t, deps, cfg, webserver.Info{Version: webtest.TestVersion})
+	handler := webtest.ServeWith(t, deps, cfg.Config, webserver.Info{Version: webtest.TestVersion})
 	edited := cfg.Redacted()
 	edited.Forge.Token = typedForgeToken
 
 	// Act
-	saved := webtest.PutConfig(t, handler, webtest.Marshal(t, edited))
+	saved := webtest.PutConfig(t, handler, webtest.Marshal(t, edited.Config))
 
 	// Assert
 	want := []config.TypedSecret{{Key: config.KeyForgeToken, Address: remoteHost, Secret: typedForgeToken}}

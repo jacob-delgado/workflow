@@ -36,7 +36,7 @@ func TestReplaceFileWritesNothingWhileAnotherWorkflowHoldsTheLock(t *testing.T) 
 	synctest.Test(t, func(t *testing.T) {
 		// Arrange
 		path := write(t, t.TempDir(), replacedContents)
-		locks, _ := heldElsewhere(t, config.Files{Home: path})
+		locks, _ := heldElsewhere(t, path)
 
 		// Act
 		_, err := config.ReplaceFile(locks, path, savedConfig())

@@ -31,6 +31,9 @@ type securityAt struct {
 	kept    map[string]string
 	ran     []proc.Command
 	refusal error
+	// afterKeep, where set, is called with each item's service once it is
+	// kept.
+	afterKeep func(service string)
 }
 
 // newSecurity is a fake security that keeps nothing yet.
@@ -67,6 +70,10 @@ func (s *securityAt) run(_ context.Context, program proc.Command, input []byte) 
 	if program.Args[0] == "-i" {
 		words := securityLine(string(input))
 		s.kept[wordAfter(words, "-s")] = wordAfter(words, "-w")
+
+		if s.afterKeep != nil {
+			s.afterKeep(wordAfter(words, "-s"))
+		}
 
 		return nil, nil
 	}

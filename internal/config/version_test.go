@@ -19,7 +19,7 @@ func TestLoadAcceptsTheCurrentVersion(t *testing.T) {
 	write(t, workDir, `{"version": "`+config.CurrentVersion+`"}`)
 
 	// Act
-	cfg, err := config.Load(workDir, t.TempDir())
+	cfg, err := config.Load(workDir, "")
 	// Assert
 	if err != nil {
 		t.Fatalf("Load with the current version returned %v, want nil", err)
@@ -38,7 +38,7 @@ func TestLoadRejectsAnUnknownVersion(t *testing.T) {
 	write(t, workDir, `{"version": "99"}`)
 
 	// Act
-	_, err := config.Load(workDir, t.TempDir())
+	_, err := config.Load(workDir, "")
 
 	// Assert
 	if !errors.Is(err, config.ErrUnknownVersion) || !errors.Is(err, config.ErrInvalid) {

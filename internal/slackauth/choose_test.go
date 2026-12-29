@@ -199,7 +199,7 @@ func TestALoginUnderTheKeychainIsRefusedOverAFileThatDoesNotParse(t *testing.T) 
 		t.Fatalf("writing the file: %v", err)
 	}
 
-	cfg := config.Config{Messaging: config.Messaging{ClientID: clientID}, Path: home, Files: config.Files{Home: home}}
+	cfg := config.Config{Messaging: config.Messaging{ClientID: clientID}, Path: home}
 	finding := found(t, macOSRunning((&keychainByService{kept: map[string]string{}}).run))
 
 	// Act

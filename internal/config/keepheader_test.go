@@ -36,9 +36,9 @@ func TestSettingsKeepsATypedHeaderValueInTheKeychainForItsAddressAndName(t *test
 			t.Parallel()
 
 			// Arrange
-			files := config.Files{Home: write(t, t.TempDir(), tt.home)}
+			files := write(t, t.TempDir(), tt.home)
 
-			read, revision, err := config.LoadLayersAt(files)
+			read, revision, err := config.ReadFile(files)
 			if err != nil {
 				t.Fatalf("reading: %v", err)
 			}
@@ -50,7 +50,7 @@ func TestSettingsKeepsATypedHeaderValueInTheKeychainForItsAddressAndName(t *test
 
 			// Act
 			_, _, err = config.SaveEdit(config.Edit{
-				Files: files, Read: read, Over: revision, Edited: edited,
+				Path: files, Read: read, Over: revision, Edited: edited,
 				KeepSecrets: func(typed []config.TypedSecret) error {
 					handed = typed
 
@@ -66,7 +66,7 @@ func TestSettingsKeepsATypedHeaderValueInTheKeychainForItsAddressAndName(t *test
 					"file", err, handed, saved.Jira.Headers["X-Gateway"].Reveal() == typedHeaderValue, tt.wantErr, tt.want)
 			}
 
-			if tt.wantErr == nil && (saved.Jira.Headers["X-Other"].Reveal() != "kept" || !hasHeader(saved, "X-Gateway")) {
+			if tt.wantErr == nil && (saved.Jira.Headers["X-Other"].Reveal() != "kept" || !hasHeader(saved.Config, "X-Gateway")) {
 				t.Errorf("the file holds %+v; want the typed header named, the other kept", saved.Redacted().Jira.Headers)
 			}
 		})
@@ -84,15 +84,15 @@ func TestHeldRecordsEachHeaderValueByItsName(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	files := config.Files{Home: write(t, t.TempDir(),
-		`{"jira": {"base_url": "`+jiraURL+`", "headers": {"X-Gateway": "value", "X-Empty": ""}}}`)}
+	files := write(t, t.TempDir(),
+		`{"jira": {"base_url": "`+jiraURL+`", "headers": {"X-Gateway": "value", "X-Empty": ""}}}`)
 
 	// Act
-	cfg, _, err := config.LoadLayersAt(files)
+	cfg, _, err := config.ReadFile(files)
 
 	// Assert
-	want := []config.HeldCredential{{Layer: config.LayerHome, Key: "jira.headers.X-Gateway"}}
+	want := []config.HeldCredential{{Key: "jira.headers.X-Gateway"}}
 	if err != nil || !reflect.DeepEqual(cfg.Held, want) {
-		t.Errorf("LoadLayersAt = %v, held %+v; want %+v", err, cfg.Held, want)
+		t.Errorf("ReadFile = %v, held %+v; want %+v", err, cfg.Held, want)
 	}
 }

@@ -20,7 +20,7 @@ func TestConfiguredViewsAreRead(t *testing.T) {
 		`{"name": "Sprint", "jql": "sprint in openSprints()"}]}}`)
 
 	// Act
-	cfg, err := config.Load(workDir, t.TempDir())
+	cfg, err := config.Load(workDir, "")
 	if err != nil {
 		t.Fatalf("Load returned %v, want nil", err)
 	}
@@ -49,7 +49,7 @@ func TestAViewMissingItsNameOrQueryIsRefused(t *testing.T) {
 			write(t, workDir, contents)
 
 			// Act
-			_, err := config.Load(workDir, t.TempDir())
+			_, err := config.Load(workDir, "")
 
 			// Assert
 			if !errors.Is(err, config.ErrInvalid) || !errors.Is(err, config.ErrInvalidView) {

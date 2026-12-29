@@ -52,9 +52,11 @@ func (r *reopening) deps(deps webserver.Deps) webserver.Deps {
 		r.reached = append(r.reached, dir)
 		r.mu.Unlock()
 
-		cfg, _, err := config.LoadLayersAt(config.Files{Home: r.path})
+		cfg, _, err := config.ReadFile(r.path)
 
-		return webserver.World{Deps: deps, Config: cfg, Info: webserver.Info{Version: wiredWith(cfg.Jira.Project)}}, err
+		info := webserver.Info{Version: wiredWith(cfg.Jira.Project)}
+
+		return webserver.World{Deps: deps, Config: cfg.Config, Info: info}, err
 	}
 
 	return deps
@@ -76,12 +78,12 @@ func servedVersion(t *testing.T, handler http.Handler) string {
 func (r *reopening) config(t *testing.T) config.Config {
 	t.Helper()
 
-	cfg, _, err := config.LoadLayersAt(config.Files{Home: r.path})
+	cfg, _, err := config.ReadFile(r.path)
 	if err != nil {
 		t.Fatalf("reading %s: %v", r.path, err)
 	}
 
-	return cfg
+	return cfg.Config
 }
 
 // wired is every directory wired since the server started.

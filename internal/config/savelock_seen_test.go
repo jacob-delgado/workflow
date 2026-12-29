@@ -7,7 +7,6 @@ import (
 	"bytes"
 	"errors"
 	"os"
-	"path/filepath"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -22,7 +21,7 @@ const heldFile = `{"jira": {"project": "HELD"}}`
 // writesWhileHeld holds files' locks as another workflow saving would: it
 // writes heldFile to path a second after the call, then lets the locks go. The
 // func it returns waits for that and reports the write's failure.
-func writesWhileHeld(t *testing.T, locks config.SaveLocks, files config.Files, path string) func() error {
+func writesWhileHeld(t *testing.T, locks config.SaveLocks, files string, path string) func() error {
 	t.Helper()
 
 	unlock, err := locks.Hold(files)
@@ -60,49 +59,19 @@ func TestASaveSeesTheWriteOfTheWorkflowItWaitedFor(t *testing.T) {
 
 	synctest.Test(t, func(t *testing.T) {
 		// Arrange
-		files, cfg, over := readLayered(t, projectLayer)
+		files, cfg, over := readHomeHolding(t, projectFile)
 		locks := config.SaveLocksIn(t.TempDir())
-		holderWrote := writesWhileHeld(t, locks, files, files.Repo)
+		holderWrote := writesWhileHeld(t, locks, files, files)
 		cfg.Messaging.Channel = devChannel
 
 		// Act
-		_, err := config.SaveLayers(locks, files, cfg, over)
+		_, err := config.Save(locks, files, cfg, over)
 
 		// Assert
 		writeErr := holderWrote()
-		if !errors.Is(err, config.ErrChangedOnDisk) || writeErr != nil || !holdsHeldFile(t, files.Repo) {
-			t.Errorf("SaveLayers = %v (the holder's write: %v); want %v, and the holder's write kept: a save "+
+		if !errors.Is(err, config.ErrChangedOnDisk) || writeErr != nil || !holdsHeldFile(t, files) {
+			t.Errorf("Save = %v (the holder's write: %v); want %v, and the holder's write kept: a save "+
 				"checks the revision only once it holds the lock", err, writeErr, config.ErrChangedOnDisk)
-		}
-	})
-}
-
-func TestCreatingALayerSeesTheWriteOfTheWorkflowItWaitedFor(t *testing.T) {
-	t.Parallel()
-
-	synctest.Test(t, func(t *testing.T) {
-		// Arrange
-		files := config.Files{Home: write(t, t.TempDir(), homeFile), Repo: filepath.Join(t.TempDir(), config.FileName)}
-
-		cfg, over, err := config.LoadLayersAt(files)
-		if err != nil {
-			t.Fatalf("LoadLayersAt: %v", err)
-		}
-
-		locks := config.SaveLocksIn(t.TempDir())
-		holderWrote := writesWhileHeld(t, locks, files, files.Home)
-
-		// Act
-		err = config.CreateLayers(locks, files, cfg, over)
-
-		// Assert
-		writeErr := holderWrote()
-		_, statErr := os.Lstat(files.Repo)
-
-		if !errors.Is(err, config.ErrChangedOnDisk) || writeErr != nil || !errors.Is(statErr, os.ErrNotExist) {
-			t.Errorf("CreateLayers = %v (the holder's write: %v), the repository file: %v; want %v and no file "+
-				"made over a home file changed meanwhile: creating checks the revision only once it holds the lock",
-				err, writeErr, statErr, config.ErrChangedOnDisk)
 		}
 	})
 }
@@ -120,21 +89,21 @@ func TestAWriteTakenBackSeesTheWriteOfTheWorkflowItWaitedFor(t *testing.T) {
 		var holderWrote func() error
 
 		refusedWhileAnotherSaves := func(config.Config) error {
-			holderWrote = writesWhileHeld(t, locks, files, files.Home)
+			holderWrote = writesWhileHeld(t, locks, files, files)
 
 			return errSlackRefused
 		}
 
 		// Act
 		_, _, err := config.SaveEdit(config.Edit{
-			Files: files, Locks: locks, Read: read, Over: revision, Edited: edited,
+			Path: files, Locks: locks, Read: read, Over: revision, Edited: edited,
 			PlaceSlackCredentials: refusedWhileAnotherSaves,
 		})
 
 		// Assert
 		writeErr := holderWrote()
 		if !errors.Is(err, errSlackRefused) || !errors.Is(err, config.ErrChangedOnDisk) || writeErr != nil ||
-			!holdsHeldFile(t, files.Home) {
+			!holdsHeldFile(t, files) {
 			t.Errorf("SaveEdit = %v (the holder's write: %v); want Slack's refusal and %v, and the holder's write "+
 				"kept: taking a write back checks the revision only once it holds the lock", err, writeErr,
 				config.ErrChangedOnDisk)

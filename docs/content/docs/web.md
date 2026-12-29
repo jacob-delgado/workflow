@@ -746,8 +746,8 @@ calendar shows. A period runs up to a year and a day.
 Where the server works, relative to what it changes: the repository it is in,
 then the path within it, muted, as `~/src/api/cmd`; origin's host and path,
 and **Base**, the repository pull requests merge into, beside it in a fork's
-clone; and the configuration files that apply there, the repository's over your
-home's. The header carries the same place, briefly, as `api/cmd`, and opens
+clone; and the configuration that applies there, your home file and the key of
+its section for that repository. The header carries the same place, briefly, as `api/cmd`, and opens
 this section.
 
 **Worktrees** are the repository's working trees, as git lists them, each
@@ -883,10 +883,7 @@ is none, the file keeps what you type (see
 expiry have no field: workflow writes them. Where there is a keychain, a Jira
 token you type goes to the keychain item for your home file's Jira address,
 and a Confluence token to the item for its Confluence address, never into a
-file. A credential typed for an address a repository's file
-sets, or that the save would set there, is refused, saving nothing, since a
-repository's file never chooses where a credential is sent: keep it with
-`workflow secret set`, naming the address yourself. A token the keychain will
+file. A token the keychain will
 not keep saves nothing, and one typed with no Base URL to keep it under is
 refused, saving nothing. What
 the form has no field for is kept unchanged when you save: `version`,
@@ -915,16 +912,16 @@ that names no state directory, is still written over. When the file on disk is
 not valid, Settings says so in place of the form, and `workflow doctor` says
 what is wrong with it. A switch made while Settings is open, from another tab
 or the terminal, reads the configuration again in place: when it reads the
-same, byte for byte, and the same files apply where the server works now, as
-**Repositories** lists them, your unsaved edits stay in the form. Otherwise,
-a copy of the file in another worktree or clone included, the form shows the
-file where the server works now, and says your unsaved edits were for the
-directory left. Until both reads have answered, **Save changes** is held, so
+same, byte for byte, and the same file and section of it apply where the
+server works now, as **Repositories** lists them, your unsaved edits stay in
+the form. Otherwise, another repository's section of the same file included,
+the form shows the configuration where the server works now, and says your
+unsaved edits were for the directory left. Until both reads have answered, **Save changes** is held, so
 a save never writes your edits over a file they were not made for.
 
 #### Setting up
 
-With no `.workflow.json` where the server works, Settings asks what
+With no `~/.workflow.json` yet, Settings asks what
 `workflow config init` asks instead of showing a form of defaults, for
 `~/.workflow.json`, the one file workflow reads. First, Jira's address and
 your personal
@@ -1051,7 +1048,7 @@ describes each answer's fields, and every other request the API serves.
 | `GET /api/review` | The branch's pull request and its CI |
 | `GET /api/messaging` | The messaging service, and where and as whom an announcement would post |
 | `GET /api/activity` | What you did from one day to another, or on the previous working day, nested by year, month, day and hour, with the Markdown to copy |
-| `GET /api/repositories` | Where the server works — the directory, its repository and the path within, origin and the configuration files — and your favorite directories, each with what is there now |
+| `GET /api/repositories` | Where the server works — the directory, its repository and the path within, origin, the home file and the key of its section there — and your favorite directories, each with what is there now |
 | `PUT /api/repositories/here` | Switch the directory the server works in; refused while a write is in flight |
 | `PUT` / `DELETE /api/repositories/favorites` | Keep a directory as a favorite, or forget it |
 | `GET /api/directories` | The directories in one, or those whose names start with a prefix, to browse for one to switch to; a listing cut short at its limit gives that limit as `truncated_to` |

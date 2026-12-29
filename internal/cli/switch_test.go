@@ -95,27 +95,6 @@ func TestASwitchThatCannotBeMadeStaysWhereItWasAndSaysWhy(t *testing.T) {
 		"a directory not there": func(_ *testing.T, other string) string {
 			return filepath.Join(other, "gone")
 		},
-		"keys the interface cannot use there": func(t *testing.T, other string) string {
-			t.Helper()
-
-			err := os.WriteFile(filepath.Join(other, ".workflow.json"),
-				[]byte(`{"ui": {"keys": {"no-such-action": "x"}}}`), 0o600)
-			if err != nil {
-				t.Fatal(err)
-			}
-
-			return other
-		},
-		"a configuration that does not load there": func(t *testing.T, other string) string {
-			t.Helper()
-
-			err := os.WriteFile(filepath.Join(other, ".workflow.json"), []byte(`{"jira": `), 0o600)
-			if err != nil {
-				t.Fatal(err)
-			}
-
-			return other
-		},
 	}
 
 	for name, target := range cases {
@@ -215,21 +194,59 @@ func TestTheWebServerReachesAnotherDirectoryWiredAsTheFirst(t *testing.T) {
 	}
 }
 
-func TestTheWebServerCannotReachADirectoryWhoseKeysWouldBeRefused(t *testing.T) {
+func TestASwitchAfterTheHomeFileStoppedLoadingStaysWhereItWasAndSaysWhy(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
 	start, other := twoDirectories(t)
-
-	err := os.WriteFile(filepath.Join(other, ".workflow.json"), []byte(`{"ui": {"keys": {"no-such-action": "x"}}}`), 0o600)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	ran := runRootSwitching(t, clitest.Place{Dir: start, Home: clitest.Home(t)}, nil, "--web")
+	home := clitest.Home(t)
+	breakHome := func() { clitest.WriteFile(t, home, `{"jira": `) }
 
 	// Act
-	_, err = ran.deps.Reach(t.Context(), other)
+	ran := runRootSwitchingAfter(t, clitest.Place{Dir: start, Home: home}, []tui.Next{tui.SwitchTo(other)}, breakHome)
+
+	// Assert
+	if ran.err != nil || ran.interfaces != 2 || !strings.Contains(shown(ran.model), "could not switch to") {
+		t.Fatalf("workflow = %v, opened %d interfaces, the last showing\n%s\nwant the first reopened, saying why",
+			ran.err, ran.interfaces, shown(ran.model))
+	}
+
+	if here := ran.workingDir(); here != start {
+		t.Errorf("working directory = %q, want it left in %s", here, start)
+	}
+}
+
+func TestTheWebServerCannotReachADirectoryOnceTheHomeFileStopsLoading(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	start, other := twoDirectories(t)
+	home := clitest.Home(t)
+	ran := runRootSwitching(t, clitest.Place{Dir: start, Home: home}, nil, "--web")
+	clitest.WriteFile(t, home, `{"jira": `)
+
+	// Act
+	_, err := ran.deps.Reach(t.Context(), other)
+
+	// Assert
+	if here := ran.workingDir(); !errors.Is(err, webserver.ErrConfigurationUnreadable) || here != start {
+		t.Errorf("Reach = %v, now in %q; want ErrConfigurationUnreadable, still in %s", err, here, start)
+	}
+}
+
+func TestTheWebServerCannotReachADirectoryWhereTheHomeFilesKeysWouldBeRefused(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	// The home file is read again for the directory reached, so a hand edit
+	// made since the server started is what decides it.
+	start, other := twoDirectories(t)
+	home := clitest.Home(t)
+	ran := runRootSwitching(t, clitest.Place{Dir: start, Home: home}, nil, "--web")
+	clitest.WriteFile(t, home, `{"ui": {"keys": {"no-such-action": "x"}}}`)
+
+	// Act
+	_, err := ran.deps.Reach(t.Context(), other)
 
 	// Assert
 	if !errors.Is(err, webserver.ErrConfigurationRefused) {
@@ -237,7 +254,7 @@ func TestTheWebServerCannotReachADirectoryWhoseKeysWouldBeRefused(t *testing.T) 
 	}
 }
 
-func TestTheWebServerCannotReachADirectoryWhoseConfigurationCannotBeRead(t *testing.T) {
+func TestTheWebServerCannotReachADirectoryWhenTheHomeFileCannotBeRead(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
@@ -245,16 +262,16 @@ func TestTheWebServerCannotReachADirectoryWhoseConfigurationCannotBeRead(t *test
 		t.Skip("root opens a file whatever its mode, so the sealed one would be read")
 	}
 
-	// A configuration file there that cannot be read would fail the switch
-	// after the process had moved; it is refused before.
+	// A home file that cannot be read would fail the switch after the process
+	// had moved; it is refused before.
 	start, other := twoDirectories(t)
+	home := clitest.Home(t)
+	ran := runRootSwitching(t, clitest.Place{Dir: start, Home: home}, nil, "--web")
 
-	err := os.WriteFile(filepath.Join(other, ".workflow.json"), []byte("{}\n"), 0o000)
+	err := os.WriteFile(filepath.Join(home, ".workflow.json"), []byte("{}\n"), 0o000)
 	if err != nil {
 		t.Fatal(err)
 	}
-
-	ran := runRootSwitching(t, clitest.Place{Dir: start, Home: clitest.Home(t)}, nil, "--web")
 
 	// Act
 	_, err = ran.deps.Reach(t.Context(), other)

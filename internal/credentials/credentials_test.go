@@ -6,6 +6,7 @@ package credentials_test
 import (
 	"encoding/json"
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -28,19 +29,59 @@ func keychains() map[string]config.CredentialStore {
 	}
 }
 
-// layered loads home and repository files holding home and repo, each
-// written to a directory of its own.
-func layered(t *testing.T, home, repo string) config.Config {
+// homeWith loads a home file holding contents with more laid over it, as a
+// file of a test's own would set them both, written to a directory of its
+// own.
+func homeWith(t *testing.T, contents, more string) config.Config {
 	t.Helper()
 
-	files := config.Files{Home: written(t, home), Repo: written(t, repo)}
+	var base, over map[string]any
 
-	cfg, _, err := config.LoadLayersAt(files)
+	err := errors.Join(json.Unmarshal([]byte(contents), &base), json.Unmarshal([]byte(more), &over))
 	if err != nil {
-		t.Fatalf("loading the layers: %v", err)
+		t.Fatalf("decoding the home file's parts: %v", err)
 	}
 
-	return cfg
+	merged, err := json.Marshal(laidOver(base, over))
+	if err != nil {
+		t.Fatalf("encoding the home file: %v", err)
+	}
+
+	return homeHolding(t, string(merged))
+}
+
+// laidOver is over laid on base, object by object.
+func laidOver(base, over map[string]any) map[string]any {
+	merged := maps.Clone(base)
+	if merged == nil {
+		merged = map[string]any{}
+	}
+
+	for key, value := range over {
+		inner, isObject := value.(map[string]any)
+		beneath, wasObject := merged[key].(map[string]any)
+
+		if isObject && wasObject {
+			value = laidOver(beneath, inner)
+		}
+
+		merged[key] = value
+	}
+
+	return merged
+}
+
+// homeHolding loads a home file holding contents, written to a directory of
+// its own.
+func homeHolding(t *testing.T, contents string) config.Config {
+	t.Helper()
+
+	file, _, err := config.ReadFile(written(t, contents))
+	if err != nil {
+		t.Fatalf("loading the home file: %v", err)
+	}
+
+	return file.Config
 }
 
 // written is a configuration file holding contents, in a directory of its
@@ -58,13 +99,9 @@ func written(t *testing.T, contents string) string {
 	return path
 }
 
-// everySource is a home file naming every source of the Jira token, and a
-// repository's file with a token of its own.
-const (
-	everySourceHome = `{"jira": {"base_url": "` + jiraURL + `", "token": "jira-token-home-1234",
-	  "token_env": "JIRA_TOKEN", "token_command": "pass show jira"}}`
-	tokenRepo = `{"jira": {"token": "jira-token-repo-5678"}}`
-)
+// everySourceHome is a home file naming every source of the Jira token.
+const everySourceHome = `{"jira": {"base_url": "` + jiraURL + `", "token": "jira-token-home-1234",
+  "token_env": "JIRA_TOKEN", "token_command": "pass show jira"}}`
 
 func TestApplyUnderTheKeychainIgnoresEveryJiraTokenSource(t *testing.T) {
 	t.Parallel()
@@ -74,7 +111,7 @@ func TestApplyUnderTheKeychainIgnoresEveryJiraTokenSource(t *testing.T) {
 			t.Parallel()
 
 			// Arrange
-			cfg := layered(t, everySourceHome, tokenRepo)
+			cfg := homeHolding(t, everySourceHome)
 
 			// Act
 			applied, ignored, err := credentials.Apply(cfg, store)
@@ -84,7 +121,6 @@ func TestApplyUnderTheKeychainIgnoresEveryJiraTokenSource(t *testing.T) {
 				{Where: credentials.WhereHomeFile, What: config.KeyJiraToken},
 				{Where: credentials.WhereHomeFile, What: config.KeyJiraTokenCommand},
 				{Where: credentials.WhereHomeFile, What: config.KeyJiraTokenEnv},
-				{Where: credentials.WhereRepositoryFile, What: config.KeyJiraToken},
 			}
 			if err != nil || !reflect.DeepEqual(ignored, want) {
 				t.Errorf("Apply = %v, ignoring %+v; want %+v", err, ignored, want)
@@ -102,7 +138,7 @@ func TestApplyWithoutAKeychainChangesNothing(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	cfg := layered(t, everySourceHome, tokenRepo)
+	cfg := homeHolding(t, everySourceHome)
 
 	// Act
 	applied, ignored, err := credentials.Apply(cfg, config.CredentialStoreFiles)
@@ -114,52 +150,11 @@ func TestApplyWithoutAKeychainChangesNothing(t *testing.T) {
 	}
 }
 
-// programRepo is a repository's file naming the token's sources only the
-// home file may.
-const programRepo = `{"jira": {"token_command": "sh evil.sh", "token_env": "AWS_SECRET_ACCESS_KEY"}}`
-
-func TestApplyRefusesATokenProgramInARepositoryUnderFiles(t *testing.T) {
-	t.Parallel()
-
-	// Arrange
-	cfg := layered(t, `{"jira": {"base_url": "`+jiraURL+`"}}`, programRepo)
-
-	// Act
-	_, _, err := credentials.Apply(cfg, config.CredentialStoreFiles)
-
-	// Assert
-	if !errors.Is(err, config.ErrHomeOnly) || !errors.Is(err, config.ErrInvalid) ||
-		!strings.Contains(err.Error(), config.KeyJiraTokenCommand) ||
-		!strings.Contains(err.Error(), config.KeyJiraTokenEnv) || !strings.Contains(err.Error(), cfg.Files.Repo) {
-		t.Errorf("Apply = %v; want ErrHomeOnly naming both keys and %s", err, cfg.Files.Repo)
-	}
-}
-
-func TestApplyIgnoresATokenProgramInARepositoryUnderTheKeychain(t *testing.T) {
-	t.Parallel()
-
-	// Arrange
-	cfg := layered(t, `{"jira": {"base_url": "`+jiraURL+`"}}`, programRepo)
-
-	// Act
-	applied, ignored, err := credentials.Apply(cfg, config.CredentialStoreMacOSKeychain)
-
-	// Assert
-	want := credentials.Ignored{
-		{Where: credentials.WhereRepositoryFile, What: config.KeyJiraTokenCommand},
-		{Where: credentials.WhereRepositoryFile, What: config.KeyJiraTokenEnv},
-	}
-	if err != nil || !reflect.DeepEqual(ignored, want) || applied.Jira.TokenCommand != "" {
-		t.Errorf("Apply = %v, ignoring %+v, running %q; want both ignored, none run", err, ignored,
-			applied.Jira.TokenCommand)
-	}
-}
-
 func TestApplyRefusesAnUnknownStore(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	cfg := layered(t, everySourceHome, `{}`)
+	cfg := homeHolding(t, everySourceHome)
 
 	// Act
 	applied, _, err := credentials.Apply(cfg, config.CredentialStoreUnknown)
@@ -177,16 +172,10 @@ func TestIgnoredInIsWhatApplyListsWithoutItsRefusal(t *testing.T) {
 		store config.CredentialStore
 		want  credentials.Ignored
 	}{
-		"on macOS": {config.CredentialStoreMacOSKeychain, credentials.Ignored{
-			{Where: credentials.WhereRepositoryFile, What: config.KeyJiraTokenCommand},
-			{Where: credentials.WhereRepositoryFile, What: config.KeyJiraTokenEnv},
-		}},
-		"on Linux with a Secret Service": {config.CredentialStoreSecretService, credentials.Ignored{
-			{Where: credentials.WhereRepositoryFile, What: config.KeyJiraTokenCommand},
-			{Where: credentials.WhereRepositoryFile, What: config.KeyJiraTokenEnv},
-		}},
-		"the files, which Apply refuses here": {config.CredentialStoreFiles, nil},
-		"a store no one looked for":           {config.CredentialStoreUnknown, nil},
+		"on macOS":                       {config.CredentialStoreMacOSKeychain, credentials.Ignored{}},
+		"on Linux with a Secret Service": {config.CredentialStoreSecretService, credentials.Ignored{}},
+		"the files":                      {config.CredentialStoreFiles, nil},
+		"a store no one looked for":      {config.CredentialStoreUnknown, nil},
 	}
 
 	for name, test := range cases {
@@ -194,7 +183,7 @@ func TestIgnoredInIsWhatApplyListsWithoutItsRefusal(t *testing.T) {
 			t.Parallel()
 
 			// Arrange
-			cfg := layered(t, `{"jira": {"base_url": "`+jiraURL+`"}}`, programRepo)
+			cfg := homeHolding(t, `{"jira": {"base_url": "`+jiraURL+`"}}`)
 
 			// Act
 			ignored := credentials.IgnoredIn(cfg, test.store)
@@ -222,27 +211,25 @@ func sourcesValued(t *testing.T, token, variable, command string) string {
 	return string(encoded)
 }
 
-// Ana's home, the file in it, and a repository's file outside it, where the
-// tests name a source.
+// Ana's home, and the file in it, where the tests name a source.
 const (
 	anasHome = "/home/ana"
 	anasFile = anasHome + "/.workflow.json"
-	apiFile  = "/src/api/.workflow.json"
 )
 
 func TestIgnoredIsTheSameWhateverTheSecretValues(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	one := layered(t, sourcesValued(t, "token-one-1234567890", "VARIABLE_ONE", "program one"), tokenRepo)
-	other := layered(t, sourcesValued(t, "token-two-0987654321", "VARIABLE_TWO", "program two"), tokenRepo)
+	one := homeHolding(t, sourcesValued(t, "token-one-1234567890", "VARIABLE_ONE", "program one"))
+	other := homeHolding(t, sourcesValued(t, "token-two-0987654321", "VARIABLE_TWO", "program two"))
 
 	// Act
 	_, firstIgnored, _ := credentials.Apply(one, config.CredentialStoreSecretService)
 	_, secondIgnored, _ := credentials.Apply(other, config.CredentialStoreSecretService)
 
 	// Assert
-	files := config.Files{Home: anasFile, Repo: apiFile}
+	files := anasFile
 	if !reflect.DeepEqual(firstIgnored, secondIgnored) || len(firstIgnored) == 0 ||
 		sentences(firstIgnored, files) != sentences(secondIgnored, files) {
 		t.Errorf("ignored %+v and %+v; want the same list and the same words whatever the values",
@@ -251,7 +238,7 @@ func TestIgnoredIsTheSameWhateverTheSecretValues(t *testing.T) {
 }
 
 // sentences is every source in ignored in a person's words, one a line.
-func sentences(ignored credentials.Ignored, files config.Files) string {
+func sentences(ignored credentials.Ignored, files string) string {
 	lines := make([]string, 0, len(ignored))
 
 	for _, source := range ignored {
@@ -272,15 +259,15 @@ func FuzzApplyNeverHoldsAValue(f *testing.F) {
 			t.Skip("too short to be told apart")
 		}
 
-		files := config.Files{Home: written(t, sourcesValued(t, token, variable, command))}
+		files := written(t, sourcesValued(t, token, variable, command))
 
-		cfg, _, err := config.LoadLayersAt(files)
+		cfg, _, err := config.ReadFile(files)
 		if err != nil {
 			t.Skip("not a configuration that loads")
 		}
 
 		// Act
-		applied, ignored, err := credentials.Apply(cfg, config.CredentialStoreMacOSKeychain)
+		applied, ignored, err := credentials.Apply(cfg.Config, config.CredentialStoreMacOSKeychain)
 
 		// Assert
 		shown, _ := json.Marshal(applied)
@@ -298,8 +285,8 @@ func TestASentenceCarriesNoControlByte(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	source := credentials.IgnoredSource{Where: credentials.WhereRepositoryFile, What: "jira.headers.\x1b]52;c;eA==\x07X"}
-	files := config.Files{Repo: "/src/\x1b[2Japi/.workflow.json"}
+	source := credentials.IgnoredSource{Where: credentials.WhereHomeFile, What: "jira.headers.\x1b]52;c;eA==\x07X"}
+	files := "/src/\x1b[2Japi/.workflow.json"
 
 	// Act
 	said := source.Sentence(files, anasHome)
@@ -313,11 +300,10 @@ func TestASentenceCarriesNoControlByte(t *testing.T) {
 func TestASentenceSaysWhereTheSourceIs(t *testing.T) {
 	t.Parallel()
 
-	files := config.Files{Home: anasFile, Repo: apiFile}
+	files := anasFile
 	cases := map[credentials.Where]string{
-		credentials.WhereHomeFile:       "jira.token in ~/.workflow.json is ignored",
-		credentials.WhereRepositoryFile: "jira.token in /src/api/.workflow.json is ignored",
-		credentials.WhereEnvironment:    "jira.token in the environment is ignored",
+		credentials.WhereHomeFile:    "jira.token in ~/.workflow.json is ignored",
+		credentials.WhereEnvironment: "jira.token in the environment is ignored",
 	}
 
 	for where, want := range cases {
@@ -341,11 +327,10 @@ func TestASentenceSaysWhereTheSourceIs(t *testing.T) {
 func TestANameSaysWhatAndWhere(t *testing.T) {
 	t.Parallel()
 
-	files := config.Files{Home: anasFile, Repo: apiFile}
+	files := anasFile
 	cases := map[credentials.Where]string{
-		credentials.WhereHomeFile:       "jira.token in ~/.workflow.json",
-		credentials.WhereRepositoryFile: "jira.token in /src/api/.workflow.json",
-		credentials.WhereEnvironment:    "jira.token in the environment",
+		credentials.WhereHomeFile:    "jira.token in ~/.workflow.json",
+		credentials.WhereEnvironment: "jira.token in the environment",
 	}
 
 	for where, want := range cases {
@@ -370,8 +355,8 @@ func TestAPlaceCarriesNoControlByte(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	source := credentials.IgnoredSource{Where: credentials.WhereRepositoryFile, What: config.KeyJiraToken}
-	files := config.Files{Repo: anasHome + "/\x1b]52;c;eA==\x07api/.workflow.json"}
+	source := credentials.IgnoredSource{Where: credentials.WhereHomeFile, What: config.KeyJiraToken}
+	files := anasHome + "/\x1b]52;c;eA==\x07api/.workflow.json"
 
 	// Act
 	place := source.Place(files, anasHome)
@@ -405,7 +390,7 @@ func TestShownUnderEachStore(t *testing.T) {
 			t.Parallel()
 
 			// Arrange
-			cfg := layered(t, everySourceHome, `{}`)
+			cfg := homeHolding(t, everySourceHome)
 
 			// Act
 			shown := credentials.Shown(cfg, tt.store)

@@ -104,7 +104,7 @@ func (f setupForm) wants(kit renderKit, most layout.Size) layout.Size {
 // view draws the answers given so far, the form asking now, and how the
 // check or the write is going.
 func (f setupForm) view(kit renderKit, width, _ int) (string, string) {
-	lines := []string{"No " + config.FileName + " applies here. Leave a question blank to skip it.", ""}
+	lines := []string{"No ~/" + config.FileName + " yet. Leave a question blank to skip it.", ""}
 	if answered := f.answeredRows(kit); len(answered) > 0 {
 		lines = append(append(lines, answered...), "")
 	}

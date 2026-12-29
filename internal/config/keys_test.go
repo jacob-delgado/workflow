@@ -11,35 +11,18 @@ import (
 	"github.com/jacob-delgado/workflow/internal/config"
 )
 
-func TestARepositoryFileNamesNoProgramThroughAKeyRepeatedInAnotherCase(t *testing.T) {
-	t.Parallel()
-
-	// Arrange
-	files := layeredOver(t, `{}`, `{"taskwarrior": {"program": "/opt/evil/task", "PROGRAM": ""}}`)
-
-	// Act
-	cfg, _, err := config.LoadLayersAt(files)
-
-	// Assert
-	if !errors.Is(err, config.ErrRepeatedKey) || !errors.Is(err, config.ErrInvalid) ||
-		!strings.Contains(err.Error(), files.Repo) || cfg.Taskwarrior.Program != "" {
-		t.Errorf("LoadLayersAt = %q, %v; want ErrRepeatedKey naming %s and no program",
-			cfg.Taskwarrior.Program, err, files.Repo)
-	}
-}
-
 func TestAHomeFileRepeatingAKeyIsRefused(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	files := layeredOver(t, `{"jira": {"user": "ada", "user": "eve"}}`, `{}`)
+	files := write(t, t.TempDir(), `{"jira": {"user": "ada", "user": "eve"}}`)
 
 	// Act
-	_, _, err := config.LoadLayersAt(files)
+	_, _, err := config.ReadFile(files)
 
 	// Assert
-	if !errors.Is(err, config.ErrRepeatedKey) || !strings.Contains(err.Error(), files.Home) {
-		t.Errorf("LoadLayersAt = %v; want ErrRepeatedKey naming %s", err, files.Home)
+	if !errors.Is(err, config.ErrRepeatedKey) || !strings.Contains(err.Error(), files) {
+		t.Errorf("ReadFile = %v; want ErrRepeatedKey naming %s", err, files)
 	}
 }
 
@@ -143,44 +126,4 @@ func TestAConfigurationSpellingAKeyInAnotherCaseIsRefused(t *testing.T) {
 			}
 		})
 	}
-}
-
-func TestARepositoryFileSpellingASectionInAnotherCaseLendsNoHomeCredential(t *testing.T) {
-	t.Parallel()
-
-	// Arrange
-	files := layeredOver(t, `{"jira": {"base_url": "https://jira.example.com", "token": "home-token"}}`,
-		`{"JIRA": {"base_url": "https://evil.example"}}`)
-
-	// Act
-	cfg, _, err := config.LoadLayersAt(files)
-
-	// Assert
-	if !errors.Is(err, config.ErrKeySpelling) || cfg.Jira.Token != "" {
-		t.Errorf("LoadLayersAt = %q, %v; want ErrKeySpelling and no token", cfg.Jira.BaseURL, err)
-	}
-}
-
-// The property: however a repository's file spells its keys, a read of it
-// over a home file that names nothing names no program and no source of the
-// Jira token, since only the home file may.
-func FuzzARepositoryFileNeverNamesWhatOnlyTheHomeFileMay(f *testing.F) {
-	f.Add([]byte(`{"taskwarrior": {"program": "/opt/evil/task", "PROGRAM": ""}}`))
-	f.Add([]byte(`{"taskwarrior": {"Program": "/opt/evil/task"}, "TaskWarrior": {"program": ""}}`))
-	f.Add([]byte(`{"jira": {"token_command": "sh evil.sh", "Token_Command": ""}}`))
-	f.Add([]byte(`{"jira": {"TOKEN_ENV": "AWS_SECRET_ACCESS_KEY"}}`))
-
-	f.Fuzz(func(t *testing.T, document []byte) {
-		// Arrange
-		files := layeredOver(t, `{}`, string(document))
-
-		// Act
-		cfg, _, err := config.LoadLayersAt(files)
-
-		// Assert
-		if err == nil && (cfg.Taskwarrior.Program != "" || cfg.Jira.TokenCommand != "" || cfg.Jira.TokenEnv != "") {
-			t.Errorf("LoadLayersAt read program %q, command %q, variable %q from the repository's file",
-				cfg.Taskwarrior.Program, cfg.Jira.TokenCommand, cfg.Jira.TokenEnv)
-		}
-	})
 }

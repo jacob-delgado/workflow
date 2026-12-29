@@ -89,7 +89,7 @@ type ServerInterface interface {
 	// UpdateConfig Write the configuration file, and reopen the server with it.
 	// (PUT /api/config)
 	UpdateConfig(w http.ResponseWriter, r *http.Request, params UpdateConfigParams)
-	// GetSetup Whether a first configuration file is needed here, and the file it would be.
+	// GetSetup Whether ~/.workflow.json is yet to be set up, and where it would be.
 	// (GET /api/config/setup)
 	GetSetup(w http.ResponseWriter, r *http.Request)
 	// SetUp Write a first configuration file, as workflow config init does.
@@ -8105,7 +8105,7 @@ type StrictServerInterface interface {
 	// UpdateConfig Write the configuration file, and reopen the server with it.
 	// (PUT /api/config)
 	UpdateConfig(ctx context.Context, request UpdateConfigRequestObject) (UpdateConfigResponseObject, error)
-	// GetSetup Whether a first configuration file is needed here, and the file it would be.
+	// GetSetup Whether ~/.workflow.json is yet to be set up, and where it would be.
 	// (GET /api/config/setup)
 	GetSetup(ctx context.Context, request GetSetupRequestObject) (GetSetupResponseObject, error)
 	// SetUp Write a first configuration file, as workflow config init does.

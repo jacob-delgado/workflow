@@ -188,6 +188,15 @@ func readableIn(cfg config.Config) Onlookers {
 	return readable
 }
 
+// tokenSources are the keys naming where a token is read from, not a
+// token: a program to run and a variable to read, for Jira and Confluence.
+func tokenSources() []string {
+	return []string{
+		config.KeyJiraTokenEnv, config.KeyJiraTokenCommand, config.KeyConfluenceTokenEnv,
+		config.KeyConfluenceTokenCommand,
+	}
+}
+
 // readableVariables is every variable getenv sets that the files have a
 // credential read from: each forge token variable, and the ones
 // jira.token_env and confluence.token_env name.
@@ -205,33 +214,33 @@ func readableVariables(cfg config.Config, getenv func(string) string) Onlookers 
 
 // Sentence is the onlooker in a person's words: what it is and what it
 // sees, as Seen says, and what to do about it, as Fix says.
-func (o Onlooker) Sentence(files config.Files, home string) string {
-	return o.Seen(files, home) + " " + o.Fix()
+func (o Onlooker) Sentence(path, home string) string {
+	return o.Seen(path, home) + " " + o.Fix()
 }
 
 // Seen is the onlooker as Named names it and what it sees, a sentence of its
 // own: a readable credential's name is its subject, and any other's stands
 // beside it, set off by commas.
-func (o Onlooker) Seen(files config.Files, home string) string {
+func (o Onlooker) Seen(path, home string) string {
 	joint := ", "
 	if o.Watch == WatchReadable {
 		joint = " "
 	}
 
-	return o.Named(files, home) + joint + o.sees()
+	return o.Named(path, home) + joint + o.sees()
 }
 
 // Named is the onlooker in a few words, free of control characters: the
 // variable that sets it and what it is at, or a readable credential's key
 // in its Place.
-func (o Onlooker) Named(files config.Files, home string) string {
+func (o Onlooker) Named(path, home string) string {
 	what := sanitize.Line(o.What)
 
 	return map[Watch]func() string{
 		WatchProxy:        func() string { return what + ", the proxy " + o.At },
 		WatchCertificates: func() string { return what + ", the certificates at " + o.At },
 		WatchSlackAddress: func() string { return what + ", the Slack address " + o.At },
-		WatchReadable:     func() string { return what + " in " + o.Where.Place(files, home) },
+		WatchReadable:     func() string { return what + " in " + o.Where.Place(path, home) },
 	}[o.Watch]()
 }
 

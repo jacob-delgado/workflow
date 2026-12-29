@@ -211,10 +211,10 @@ func storeShown(store config.CredentialStore) *api.CredentialStore {
 // ignoredCredentialDTO is source as the API gives it: where it is, its file
 // written from home where it is one, its key or variable, and what to do
 // about it.
-func ignoredCredentialDTO(source credentials.IgnoredSource, files config.Files, home string) api.IgnoredCredential {
+func ignoredCredentialDTO(source credentials.IgnoredSource, path, home string) api.IgnoredCredential {
 	return api.IgnoredCredential{
 		Where: api.IgnoredCredentialWhere(source.Where.Spelled()),
-		File:  report.Optional(source.Where.File(files, home)),
+		File:  report.Optional(source.Where.File(path, home)),
 		What:  source.What,
 		Fix:   source.Fix(),
 	}
@@ -223,14 +223,14 @@ func ignoredCredentialDTO(source credentials.IgnoredSource, files config.Files, 
 // onlookerDTO is onlooker as the API gives it: how it watches, where it is
 // set, its file written from home where it is one, what sets it, what it is
 // at where it is at something, what it sees and what to do about it.
-func onlookerDTO(onlooker credentials.Onlooker, files config.Files, home string) api.Onlooker {
+func onlookerDTO(onlooker credentials.Onlooker, path, home string) api.Onlooker {
 	return api.Onlooker{
 		Watch: api.OnlookerWatch(onlooker.Watch.Spelled()),
 		Where: api.OnlookerWhere(onlooker.Where.Spelled()),
-		File:  report.Optional(onlooker.Where.File(files, home)),
+		File:  report.Optional(onlooker.Where.File(path, home)),
 		What:  onlooker.What,
 		At:    report.Optional(onlooker.At),
-		Seen:  onlooker.Seen(files, home),
+		Seen:  onlooker.Seen(path, home),
 		Fix:   onlooker.Fix(),
 	}
 }

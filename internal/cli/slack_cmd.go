@@ -198,17 +198,11 @@ func askForClientID(prompt cmdkit.Prompt, named string) (string, error) {
 
 // logIn logs in to the app clientID names through the browser and keeps the
 // token Slack gives where the configuration keeps a user token, with the app
-// named beside it; then it says whose token it is. A repository's own file
-// naming another app, and a place the token would not be kept, are refused
-// before the browser opens. Each request to Slack is outlined in conn's
+// named beside it; then it says whose token it is. A place the token would
+// not be kept is refused before the browser opens. Each request to Slack is outlined in conn's
 // request log.
 func logIn(ctx context.Context, notes console.Notes, conn cmdkit.Connection, clientID string) error {
-	err := slackauth.RefuseAppOverride(conn.Config.Layers(), clientID)
-	if err != nil {
-		return err
-	}
-
-	err = conn.Process.SlackStore(ctx, conn.Config).ProveLogin(ctx)
+	err := conn.Process.SlackStore(ctx, conn.Config).ProveLogin(ctx)
 	if err != nil {
 		return err
 	}
@@ -225,12 +219,12 @@ func logIn(ctx context.Context, notes console.Notes, conn cmdkit.Connection, cli
 		return err
 	}
 
-	kept, _, err := config.LoadLayersAt(conn.Config.Layers())
+	kept, _, err := config.ReadFile(conn.Config.Path)
 	if err != nil {
 		return err
 	}
 
-	return sayWhoseToken(ctx, notes, conn.Process, kept, transport)
+	return sayWhoseToken(ctx, notes, conn.Process, kept.For(conn.Config.Repository), transport)
 }
 
 // approval is what a person's authorizing the app in the browser gives a

@@ -17,7 +17,7 @@ func TestTheStoreIsOnByDefault(t *testing.T) {
 	write(t, workDir, `{}`)
 
 	// Act
-	cfg, err := config.Load(workDir, t.TempDir())
+	cfg, err := config.Load(workDir, "")
 	if err != nil {
 		t.Fatalf("Load returned %v, want nil", err)
 	}
@@ -36,7 +36,7 @@ func TestTheStoreCanBeDisabled(t *testing.T) {
 	write(t, home, `{"store": {"disabled": true}}`)
 
 	// Act
-	cfg, err := config.Load(t.TempDir(), home)
+	cfg, err := config.Load(home, "")
 	if err != nil {
 		t.Fatalf("Load returned %v, want nil", err)
 	}

@@ -18,9 +18,9 @@ import { anEdit } from '@/test/settings.ts'
 
 // Settings open while the server switches directory from another tab or the
 // terminal, as a user meets it: the form's unsaved edits stay when the
-// configuration read back has the same revision and the same files apply where
-// the server works now, and otherwise the page says they were for the
-// directory left.
+// configuration read back has the same revision and the same file and section
+// of it apply where the server works now, and otherwise the page says they
+// were for the directory left.
 
 // Read is a configuration as the server answers it, with its revision.
 interface Read {
@@ -42,18 +42,19 @@ const noFile = 'no file'
 // unread is where the server works when the read of it is refused.
 const unread = 'unread'
 
-// Files are the configuration files that apply where the server works, as
-// the read of where it works lists them, or unread.
-type Files = string[] | typeof unread
+// Files are the configuration file that applies where the server works and
+// the key of its section that applies there, as the read of where it works
+// names them, or unread.
+type Files = { config: string; section: string } | typeof unread
 
-// homeOnly is the home file alone, which applies wherever the server works.
-const homeOnly = ['~/.workflow.json']
+// homeOnly is the home file with no section, as outside a repository.
+const homeOnly = { config: '~/.workflow.json', section: '' }
 
-// apiFiles are the files that apply in api, where Settings opens.
-const apiFiles = ['~/src/api/.workflow.json', '~/.workflow.json']
+// apiFiles are the home file and api's section of it, where Settings opens.
+const apiFiles = { config: '~/.workflow.json', section: 'github.com/acme/api' }
 
-// webFiles are the files that apply in web, a copy of api's among them.
-const webFiles = ['~/src/web/.workflow.json', '~/.workflow.json']
+// webFiles are the home file and web's section of it.
+const webFiles = { config: '~/.workflow.json', section: 'github.com/acme/web' }
 
 // Where is a directory as the server reads it: its configuration, and the
 // files that apply there.
@@ -86,7 +87,10 @@ function placed(files: Files): Response {
 
   const repositories = mockRepositories()
 
-  return Response.json({ ...repositories, here: { ...repositories.here, config: files } })
+  return Response.json({
+    ...repositories,
+    here: { ...repositories.here, config: files.config, repository_key: files.section },
+  })
 }
 
 // later answers a read some milliseconds later, as a read over the network
@@ -249,7 +253,7 @@ test('a switch elsewhere keeps the unsaved edits when the file read back is the 
   expect(screen.queryByText(/were for/)).toBeNull()
 })
 
-test('a switch elsewhere to a copy of the file says the unsaved edits were for the directory left', async () => {
+test("a switch elsewhere to another repository's section of the file says the unsaved edits were for the directory left", async () => {
   // Arrange
   const opened = await openSettings({ read: left, files: webFiles })
   await anEdit()
@@ -331,7 +335,7 @@ test('a switch elsewhere to another file shows that file in a form with nothing 
 
 test('a switch elsewhere to where no file applies says the unsaved edits were for the directory left', async () => {
   // Arrange
-  const opened = await openSettings({ read: noFile, files: [] })
+  const opened = await openSettings({ read: noFile, files: { config: '', section: '' } })
   await anEdit()
 
   // Act
@@ -404,7 +408,7 @@ test('Save is no longer held once the reads after a switch elsewhere keep the un
   expect(saveHeld(), 'Save stayed held after the reads kept the edits').toBe(false)
 })
 
-test('a switch elsewhere and on to a copy before the first is read says the unsaved edits were for the directory left first', async () => {
+test("a switch elsewhere and on to another directory under web's section before the first is read says the unsaved edits were for the directory left first", async () => {
   // Arrange
   const opened = await openSettingsAcross({
     '/home/ana/src/web': webFiles,

@@ -17,14 +17,14 @@ import (
 )
 
 // savingElsewhere is the save locks kept in a state directory of the test's
-// own, with files' locks held as another workflow saving them would hold them
-// until the test ends.
-func savingElsewhere(t *testing.T, files config.Files) config.SaveLocks {
+// own, with the lock of the file at path held as another workflow saving it
+// would hold it until the test ends.
+func savingElsewhere(t *testing.T, path string) config.SaveLocks {
 	t.Helper()
 
 	locks := config.SaveLocksIn(t.TempDir())
 
-	unlock, err := locks.Hold(files)
+	unlock, err := locks.Hold(path)
 	if err != nil {
 		t.Fatalf("holding the save locks: %v", err)
 	}
@@ -39,21 +39,21 @@ func TestAFileStoreWritesNoPairWhileAnotherWorkflowSavesTheFile(t *testing.T) {
 
 	synctest.Test(t, func(t *testing.T) {
 		// Arrange
-		files := homeHolding(t, false)
-		locks := savingElsewhere(t, files)
+		path := homeHolding(t, false)
+		locks := savingElsewhere(t, path)
 
-		before, err := config.RevisionOfLayers(files)
+		before, err := config.RevisionOf(path)
 		if err != nil {
 			t.Fatalf("reading the revision: %v", err)
 		}
 
 		// Act
-		err = slackauth.FileStore(locks, files).Save(t.Context(), pairExpiringIn(0))
+		err = slackauth.FileStore(locks, path).Save(t.Context(), pairExpiringIn(0))
 
 		// Assert
-		after, revErr := config.RevisionOfLayers(files)
+		after, revErr := config.RevisionOf(path)
 		if !errors.Is(err, config.ErrSaveLocked) || revErr != nil || after != before {
-			t.Errorf("Save = %v; the files are as they were: %t (%v); want %v and no pair written", err,
+			t.Errorf("Save = %v; the file is as it was: %t (%v); want %v and no pair written", err,
 				after == before, revErr, config.ErrSaveLocked)
 		}
 	})
@@ -64,8 +64,8 @@ func TestAKeychainLoginNamesNoAppWhileAnotherWorkflowSavesTheHomeFile(t *testing
 
 	synctest.Test(t, func(t *testing.T) {
 		// Arrange
-		files := homeAndRepository(t)
-		store := slackauth.KeychainStore(emptyKeychain(t), savingElsewhere(t, files), files)
+		path := homeWithSection(t)
+		store := slackauth.KeychainStore(emptyKeychain(t), savingElsewhere(t, path), path)
 
 		// Act
 		err := store.KeepLogin(t.Context(), clientID, pairExpiringIn(0))
@@ -73,9 +73,9 @@ func TestAKeychainLoginNamesNoAppWhileAnotherWorkflowSavesTheHomeFile(t *testing
 		// Assert
 		_, loadErr := store.Load(t.Context())
 		if !errors.Is(err, config.ErrSaveLocked) || !errors.Is(loadErr, slackauth.ErrNotLoggedIn) ||
-			messagingIn(t, files.Home).ClientID != "" {
+			messagingIn(t, path).ClientID != "" {
 			t.Errorf("KeepLogin = %v, the keychain: %v, the home file names %q; want %v, nothing kept and no app "+
-				"named", err, loadErr, messagingIn(t, files.Home).ClientID, config.ErrSaveLocked)
+				"named", err, loadErr, messagingIn(t, path).ClientID, config.ErrSaveLocked)
 		}
 	})
 }

@@ -246,7 +246,7 @@ func TestAConfluenceTokenTypedWithNoAddressIsRefused(t *testing.T) {
 
 	// Act
 	_, _, err := config.SaveEdit(config.Edit{
-		Files: files, Read: read, Over: revision, Edited: edited, KeepSecrets: kept.keep,
+		Path: files, Read: read, Over: revision, Edited: edited, KeepSecrets: kept.keep,
 	})
 
 	// Assert
@@ -272,7 +272,7 @@ func TestAConfluenceTokenTypedUnderAKeychainIsHandedToItsItem(t *testing.T) {
 	}
 
 	// Act
-	_, _, err := config.SaveEdit(config.Edit{Files: files, Read: read, Over: revision, Edited: edited, KeepSecrets: keep})
+	_, _, err := config.SaveEdit(config.Edit{Path: files, Read: read, Over: revision, Edited: edited, KeepSecrets: keep})
 
 	// Assert
 	saved := reread(t, files)

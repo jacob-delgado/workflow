@@ -10,7 +10,7 @@ import (
 )
 
 // savedSettingsPath is where settingsFile is kept, from ana's home.
-const savedSettingsPath = "~/src/api/.workflow.json"
+const savedSettingsPath = "~/.workflow.json"
 
 // draftingCommit is the session with a commit message being written, which
 // reopening would lose.

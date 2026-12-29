@@ -11,7 +11,6 @@ package credentials
 import (
 	"cmp"
 	"errors"
-	"fmt"
 	"slices"
 	"strings"
 
@@ -44,12 +43,9 @@ type Ignored []IgnoredSource
 // Slack user token's secrets, the forge token, a webhook's URL and each
 // jira.headers value; the keychain alone gives each.
 // forge.cli is no source of a credential, gh or glab carrying the forge's
-// requests with their own login, and is left as the files set it. Where it
-// is the files, cfg is as it was, and a repository's file naming
-// jira.token_env or jira.token_command, or Confluence's, or over a home
-// file a webhook's URL
-// or a Slack user token's secrets, which only the home file may, is
-// refused, naming each.
+// requests with their own login, and is left as the file sets it. Where it
+// is the files, cfg is as it was: the home file is the user's own, and a
+// repository's section of it can name no credential.
 // A store not looked for is refused with ErrUnknownStore. A map keyed by
 // every store, not a switch, so exhaustive names a store added later until
 // it is placed here, as armed's afterPost is.
@@ -57,7 +53,7 @@ func Apply(cfg config.Config, store config.CredentialStore) (config.Config, Igno
 	refusal := map[config.CredentialStore]func(config.Config) error{
 		config.CredentialStoreMacOSKeychain: func(config.Config) error { return nil },
 		config.CredentialStoreSecretService: func(config.Config) error { return nil },
-		config.CredentialStoreFiles:         refuseHomeOnly,
+		config.CredentialStoreFiles:         func(config.Config) error { return nil },
 		config.CredentialStoreUnknown:       func(config.Config) error { return ErrUnknownStore },
 	}[store](cfg)
 
@@ -125,7 +121,7 @@ func valuesless(headers map[string]config.Secret) map[string]config.Secret {
 func listed(cfg config.Config) Ignored {
 	ignored := make(Ignored, 0, len(cfg.Held))
 	for _, held := range cfg.Held {
-		ignored = append(ignored, IgnoredSource{Where: fileOf(held.Layer), What: held.Key})
+		ignored = append(ignored, IgnoredSource{Where: WhereHomeFile, What: held.Key})
 	}
 
 	slices.SortFunc(ignored, func(a, b IgnoredSource) int {
@@ -135,76 +131,22 @@ func listed(cfg config.Config) Ignored {
 	return slices.Compact(ignored)
 }
 
-// tokenSources are the keys naming where a token is read from, not a
-// token: a program to run and a variable to read, for Jira and Confluence.
-func tokenSources() []string {
-	return []string{
-		config.KeyJiraTokenEnv, config.KeyJiraTokenCommand, config.KeyConfluenceTokenEnv,
-		config.KeyConfluenceTokenCommand,
-	}
-}
-
-// postingCredentials are what a post is sent with: a webhook's URL, which is
-// its own address and is never shown, and a Slack user token's secrets,
-// which post as whoever they belong to. A repository's file naming one over
-// a home file would send what the home file's Jira says of an issue, its
-// key, summary and address, somewhere the repository's author chose, with
-// nothing on screen to say where. With no home file, every setting is the
-// repository's own, and there is nothing of the home file's to send.
-func postingCredentials() []string {
-	return []string{config.KeyWebhookURL, config.KeyRefreshToken, config.KeyAccessToken}
-}
-
-// fileOf is the file a layer is.
-func fileOf(layer config.Layer) Where {
-	return map[config.Layer]Where{
-		config.LayerHome:       WhereHomeFile,
-		config.LayerRepository: WhereRepositoryFile,
-	}[layer]
-}
-
-// refuseHomeOnly refuses cfg where a repository's file names what only the
-// home file may, naming each, as a read of the files refuses a program: an
-// exit 3, a configuration to fix. That is a source of the Jira or the
-// Confluence token and, beside a home file, what a post is sent with
-// (postingCredentials).
-func refuseHomeOnly(cfg config.Config) error {
-	var refused []error
-
-	homeOnly := tokenSources()
-	if cfg.Files.Home != "" {
-		homeOnly = append(homeOnly, postingCredentials()...)
-	}
-
-	for _, held := range cfg.Held {
-		if held.Layer == config.LayerRepository && slices.Contains(homeOnly, held.Key) {
-			refused = append(refused, fmt.Errorf("%s: %w", held.Key, config.ErrHomeOnly))
-		}
-	}
-
-	if len(refused) == 0 {
-		return nil
-	}
-
-	return fmt.Errorf("%s: %w: %w", cfg.Files.Repo, config.ErrInvalid, errors.Join(refused...))
-}
-
 // Sentence is the source in a person's words: what it is, where, why it is
 // ignored and what to do about it, as Named names it and Fix says.
-func (s IgnoredSource) Sentence(files config.Files, home string) string {
-	return s.Named(files, home) + " is ignored: " + s.reason() + " " + s.Fix()
+func (s IgnoredSource) Sentence(path, home string) string {
+	return s.Named(path, home) + " is ignored: " + s.reason() + " " + s.Fix()
 }
 
 // Named is the source in a few words: what it is, in its Place, free of
 // control characters, so a key a file chose reaches no terminal as a
 // sequence.
-func (s IgnoredSource) Named(files config.Files, home string) string {
-	return sanitize.Line(s.What) + " in " + s.Place(files, home)
+func (s IgnoredSource) Named(path, home string) string {
+	return sanitize.Line(s.What) + " in " + s.Place(path, home)
 }
 
 // Place is where the source is, for a person, as its Where's Place says.
-func (s IgnoredSource) Place(files config.Files, home string) string {
-	return s.Where.Place(files, home)
+func (s IgnoredSource) Place(path, home string) string {
+	return s.Where.Place(path, home)
 }
 
 // Fix is what to do about the source, a sentence of its own, which every
@@ -218,9 +160,8 @@ func (s IgnoredSource) Fix() string {
 	}
 
 	then := map[Where]string{
-		WhereHomeFile:       "remove it from there.",
-		WhereRepositoryFile: "remove it from there.",
-		WhereEnvironment:    "unset it.",
+		WhereHomeFile:    "remove it from there.",
+		WhereEnvironment: "unset it.",
 	}[s.Where]
 	if strings.HasPrefix(s.What, config.KeyJiraHeaders+".") {
 		then = "empty its value there, keeping its name."

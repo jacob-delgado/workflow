@@ -248,24 +248,23 @@ type Messaging struct {
 	Grant func(ctx context.Context) (messaging.Grant, error)
 }
 
-// Settings is what a surface asks of the configuration files and the local
-// data, to read and change them where it runs. The web server keeps its own
-// read of the configuration, for its ETag, and saves through the same
-// config.SaveEdit.
+// Settings is what a surface asks of the home file and the local data, to
+// read and change them where it runs. The web server keeps its own read of
+// the home file, for its ETag, and saves through the same config.SaveEdit.
 type Settings struct {
-	// Read reads the configuration files as they are now, every credential
-	// masked, and the revision it found them at.
-	Read func() (config.Config, config.Revision, error)
-	// Save writes an edited configuration over the read made at a revision —
-	// a credential left masked or empty standing for the stored one, and each
+	// Read reads the home file as it is now, every credential masked, every
+	// repository's section as written, and the revision it found it at.
+	Read func() (config.File, config.Revision, error)
+	// Save writes an edited home file over the read made at a revision — a
+	// credential left masked or empty standing for the stored one, and each
 	// removed written empty — through config.SaveEdit, as the web's Settings
-	// saves. Files changed since that read are refused with
+	// saves. A file changed since that read is refused with
 	// config.ErrChangedOnDisk. It answers what it wrote, masked, and the
 	// revision it left; the session goes on with the configuration it started
 	// with.
 	Save func(
-		ctx context.Context, edited config.Config, removed []config.Credential, over config.Revision,
-	) (config.Config, config.Revision, error)
+		ctx context.Context, edited config.File, removed []config.Credential, over config.Revision,
+	) (config.File, config.Revision, error)
 	// LocalData is the store's directory and each database file in it, as
 	// workflow db-clean lists them.
 	LocalData func(ctx context.Context) (string, []store.DataFile, error)
@@ -273,8 +272,8 @@ type Settings struct {
 	RemoveLocalData func(scope store.CleanScope) error
 	// Setup sets up a first configuration file where none applies.
 	Setup Setup
-	// Ignored is every source of a credential the configuration files name
-	// that a keychain leaves unread here, as they were read when the
+	// Ignored is every source of a credential the home file names that a
+	// keychain leaves unread here, as they were read when the
 	// directory was wired, by key and file, never value; none where there
 	// is no keychain. A switch, a setup or a save reads them again.
 	Ignored credentials.Ignored
@@ -309,8 +308,8 @@ type Setup struct {
 }
 
 // Place is a directory a surface can work in, as it is now: the directory,
-// the root of the repository it is in, origin's host and path, and the
-// configuration files that apply there.
+// the root of the repository it is in, origin's host and path, the home file
+// and the repository's section of it that applies there.
 type Place struct {
 	Dir string
 	// Root is the repository's root, or "" outside a repository.
@@ -320,8 +319,15 @@ type Place struct {
 	Remote forge.Repo
 	// Base is the base remote's host and path when the base remote is not
 	// origin, as in a fork's clone, and zero otherwise.
-	Base   forge.Repo
-	Config config.Files
+	Base forge.Repo
+	// Config is the home file, ~/.workflow.json, the one configuration file
+	// workflow reads, or "" where none is there.
+	Config string
+	// RepositoryKey is the key of the home file's section for the repository,
+	// its base remote's host and path, whether or not the file has one; ""
+	// outside a repository, or with a base remote that names no repository
+	// on a forge.
+	RepositoryKey config.RepoKey
 }
 
 // Repositories is what a surface asks of the directories it can work in.

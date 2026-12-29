@@ -278,13 +278,16 @@ func (w *worlds) outliving(ctx context.Context) (context.Context, context.Cancel
 // install builds the server for world and serves it from now on, retiring the
 // one before it so its event streams end and the page reconnects.
 func (w *worlds) install(world World) (*server, error) {
-	inEffect, seen, err := startingPoint(world.Config)
+	file, seen, err := startingPoint(world.Config)
 	if err != nil {
 		return nil, fmt.Errorf("reading the configuration file: %w", err)
 	}
 
+	key := world.Deps.Repositories.Here.RepositoryKey
+
 	srv := &server{
-		deps: world.Deps, info: world.Info, files: world.Config.Layers(), cfg: inEffect, seen: seen,
+		deps: world.Deps, info: world.Info, path: world.Config.Path, key: key, file: file,
+		cfg: file.For(key), seen: seen,
 		forgeKind: world.Info.ForgeKind, opened: newOpenedPulls(), worlds: w, retired: make(chan struct{}),
 		forgeAnswer: newForgeCache(), issuesHeld: newIssuesCache(), held: heldSlot{current: &heldRound{}},
 		ignored: world.Deps.Settings.Ignored, onlookers: world.Deps.Settings.Onlookers,

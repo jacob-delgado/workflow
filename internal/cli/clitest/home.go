@@ -39,8 +39,8 @@ func Home(t *testing.T) string {
 	return home
 }
 
-// homeConfig is the configuration in the home directory the layering tests
-// start a repository's file over.
+// homeConfig is the configuration HomeAndRepository writes in the home
+// directory.
 const homeConfig = `{"jira": {"base_url": "https://jira.example.com", "token": "jira-token-home-1234"},` +
 	` "messaging": {"webhook_url": "https://hooks.slack.example/home"}}`
 

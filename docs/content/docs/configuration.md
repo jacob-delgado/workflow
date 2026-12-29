@@ -48,106 +48,73 @@ web's Settings ask the same questions in a form
 ([Using workflow]({{< relref "/docs/usage#setting-up" >}}),
 [Web]({{< relref "/docs/web#setting-up" >}})).
 
-## Where it looks, and what wins
+## One file, and a section per repository
 
-workflow looks for `.workflow.json` in the current directory first, then in each
-directory above it up to the repository root — the directory holding `.git` —
-and then in your home directory, so a subdirectory of a repository reads the
-repository's own file. Outside a repository it reads the current directory's
-own file and no other: a directory above it belongs to no repository you are
-working in, and may be one anyone can write to, such as a shared `/tmp`. Your
-home directory's file is the home file wherever it is found from, your home
-directory itself included.
+workflow reads one configuration file, `~/.workflow.json` in your home
+directory, wherever it runs. A `.workflow.json` anywhere else — in a
+repository, in the directory you run it from, in a directory above — is never
+read, and changes nothing: a working tree is something you may have cloned
+from anyone, and a coding agent working there can edit it. `workflow doctor`
+names one it finds there as not read, so a file left from an older workflow is
+noticed; move what it set into your home file's `repositories` section.
 
-**A file found in or above the current directory is layered over the one in
-your home directory.** Your home file holds what every repository shares — the
-Jira address and token, the messaging service — and a repository's file holds
-only what that repository changes. A repository's file of just
+What differs between repositories goes in a **section** of the home file,
+under `repositories`, keyed by the repository's base remote (upstream in a
+fork's clone, else origin) as its host and path:
 
 ```json
-{ "jira": { "project": "OSS" } }
+{
+  "jira": { "base_url": "https://jira.example.com", "project": "OPS" },
+  "messaging": { "channel": "#dev" },
+  "repositories": {
+    "github.com/acme/api": { "jira": { "project": "API" }, "messaging": { "channel": "#api" } },
+    "gitlab.example.com/group/sub/web": { "issues": { "forge": true } }
+  }
+}
 ```
 
-keeps everything else from home. Setting by setting, the repository's file
-wins: an object in both is merged key by key, and anything else it sets — a
-list such as `jira.views`, a string, an explicit `false` — replaces the home
-file's. Each file's keys are checked on their own, so a misspelled one names
-its file, and the two are then checked together, since two valid files can
-still disagree (a webhook at home and a Slack user token in the repository,
-say).
+The key is the remote's host, in lowercase and without a port, and its path
+without `.git`, so an ssh clone and an https clone of one repository, and a
+fork's clone and a direct one, share a section. The path is matched whatever
+its case. A key that is no host and path — a scheme, a login, a port, a
+trailing slash, one segment — is refused when the file loads, as are two keys
+that differ only in case.
 
-**A credential is inherited only by the address it was written for.** A
-repository's file is part of a working tree you may have cloned from anyone, so
-one that points a section somewhere else does not take your home file's
-credentials with it:
+In a repository whose key has a section, the section is laid over the top
+level: an object merges key by key, and anything else it sets — a list such
+as `jira.views`, a string, an explicit `false` — replaces the top level's;
+what it leaves out is the top level's. Outside a repository, or in one whose
+base remote is a path on this machine, no section applies. A section may set
+only what differs between repositories and is no credential, no address a
+credential is sent to and no program:
 
-| Section | Address | Credentials not inherited once the address changes |
-| --- | --- | --- |
-| `jira` | `base_url` | `token`, `token_command`, `token_env`, `headers` |
-| `confluence` | `base_url` | `token`, `token_command`, `token_env` |
-| `forge` | `host` | `token` |
-| `messaging` | `kind` | `webhook_url` and the Slack user token (`client_id`, `refresh_token`, `access_token`, `expires_at`) |
+| Setting | What it changes in that repository |
+| --- | --- |
+| `jira.project`, `jira.views`, `jira.review_status` | The project its issues are in, the lists that name it, and where a review moves an issue |
+| `messaging.channel`, `messaging.channels` | The channel its team reads, and the alternates beside it |
+| `messaging.webhook` | Which of the webhooks you keep it posts through, by name |
+| `messaging.auto_announce` | Whether a pull request opened is announced once CI passes; `false` turns off a top level's `true` |
+| `issues.forge` | Whether its forge's issues are listed beside Jira's; `false` turns off a top level's `true` |
+| `branch`, `commit`, `pull_request.title_source` | Its branch names, commit conventions and pull request titles |
 
-A repository's file that leaves the address alone, or repeats the home file's,
-still inherits them, and one that moves it may set a token of its own. A
-Slack user token is only ever sent to Slack, so a repository naming another
-`channel` keeps it; a webhook URL is its own address. Where there is a
-keychain, the Jira token is the [keychain item](#the-operating-systems-keychain)
-kept for the address in effect, so a repository that points Jira somewhere
-else reads the token kept for that address, never the one kept for your home
-file's.
+Anything else in a section — every credential, every token source, every
+address, `taskwarrior.program`, `store.disabled`, the interface's settings —
+is refused when the file loads, naming the setting in full, as
+`repositories.github.com/acme/api.jira.base_url`; set it at the top level.
+Each section is checked as it would apply, so one that cannot stand over the
+top level — a webhook over a Slack user token, say — is refused naming the
+section.
 
-**Only your home file says where a post goes** where there is no keychain.
-A repository's file read over your home file that sets `messaging.webhook_url`
-or a Slack user token's secrets (`refresh_token`, `access_token`) is
-refused when it loads, naming the file and each setting:
-a post carries what your Jira says of an issue, and a webhook's URL is never
-shown, so a repository could otherwise send it anywhere unseen. Set them in
-`~/.workflow.json`. With no home file, the repository's file is the whole
-configuration and may set them.
+`workflow doctor` names the file and the section in effect where it runs, and
+`workflow config show` prints the configuration with the section laid over
+the top level, naming both on stderr.
 
-**Only your home file may run a program or read the environment.** Five
-settings do: `jira.token_command` and `confluence.token_command` run a
-program, `jira.token_env` and `confluence.token_env` read an environment
-variable and send what it holds to Jira or Confluence, and `taskwarrior.program`
-names the program run as [Taskwarrior](https://taskwarrior.org). A file found in
-or above the current directory — a repository's, or the current directory's
-outside one — that sets any of them to anything but empty is refused when it
-loads, with an error naming the file and the setting, and a save that would
-write one there is refused the same way. Set them in `~/.workflow.json`, which
-the repository's file layers over. Where there is a keychain, a repository's
-`token_command` or `token_env`, Jira's or Confluence's, is not refused but
-[ignored](#where-credentials-live), as every source of either token in a file
-is there, with a warning.
-
-**Only your home file may switch the store off.** The store keeps the record
-of every write the command line, `--web` and `workflow mcp` make, and a file
-in a working tree is one a coding agent working there can edit, so a file
-found in or above the current directory that sets `store.disabled` other than
-your home file sets it — `true`, or `false` over your home file's `true` — is
-refused when it loads, naming the file and the setting, and a save that would
-write it there is refused the same way. A file that repeats your home file's
-value, as one `workflow config init` writes whole does, is read as it is.
-
-A save writes the repository's file when there is one: Settings, the web's or
-the terminal's, writes only what differs from your home file, so a token
-inherited from home is never copied into a file in a working tree, and a later
-change at home still reaches the repository. Nor is a credential you type there
-— a token, a header's value, a webhook URL, a Slack secret not kept in the
-keychain — or a setting only your home file may make: the save is refused,
-writing nothing, and you set it in your home file instead. A Jira token you type
-is the exception where there is a keychain (macOS, or Linux with a Secret
-Service): it goes to the keychain item for the Jira address, never into a file.
-That address is your home file's: a credential typed for an address a
-repository's file sets, or that the save would set there — a Jira token or
-header value for another `jira.base_url`, a webhook URL for another
-`messaging.webhook`, a forge token for another `forge.host` where no remote
-names the host — is refused, saving nothing, since a repository's file never
-chooses where a credential is sent. Keep one for that address with `workflow
-secret set jira <base_url>` and its kin, naming it yourself. A token typed
-with no address to keep it under, `jira.base_url` for Jira's and
-`confluence.base_url` for Confluence's, is refused there, saving nothing. A credential already in the repository's file is kept,
-and can be removed.
+A save writes the home file: Settings, the web's or the terminal's, writes the
+top level as you edit it, and keeps every section as the file holds it. A Jira
+token you type where there is a keychain (macOS, or Linux with a Secret
+Service) goes to the keychain item for the Jira address, never into the file;
+a token typed with no address to keep it under, `jira.base_url` for Jira's and
+`confluence.base_url` for Confluence's, is refused, saving nothing.
 
 The terminal's Settings reopens workflow to apply a save. While a write is in
 flight, or when reopening would lose something, such as a commit message being
@@ -163,23 +130,12 @@ flight, such as a git run, is written all the same, and Settings says it
 applies once `workflow --web` next reopens: at the next save, a switch or a
 restart.
 
-**Which files apply is decided as workflow starts or switches directory**, and
-also as Settings reopens it after a save. A repository's
-`.workflow.json` made while the terminal or `workflow --web` is running — by
-hand, or by `workflow config init` in another terminal — is not read until
-then: Settings goes on reading and saving the files it found, so a save still
-writes your home file, and the new file's settings take no effect. That save
-goes to your home file all the same, but the reopen after it takes the new file
-up, so from then on what the repository's file sets wins over what was just
-saved. Restart workflow, or switch to another directory and back, to take it up
-without a save. The one exception is a directory where no file applied at
-all: there the web's Settings takes up a file made since as it reads the
-configuration again, and serves it from then on
-([Web: setting up]({{< relref "/docs/web#setting-up" >}})).
-
-`workflow doctor` names every file in effect, and `workflow config show` names
-them on stderr, so there is never a question about which were read. When a file
-is refused, see [Questions and troubleshooting: When the configuration file is
+**The section that applies is decided as workflow starts or switches
+directory**, and also as Settings reopens it after a save. With no home file at
+all, the web's Settings takes up one made since as it reads the configuration
+again, and serves it from then on
+([Web: setting up]({{< relref "/docs/web#setting-up" >}})). When the file is
+refused, see [Questions and troubleshooting: When the configuration file is
 refused]({{< relref "/docs/faq#when-the-configuration-file-is-refused" >}}).
 
 ## Fields
@@ -189,7 +145,7 @@ refused]({{< relref "/docs/faq#when-the-configuration-file-is-refused" >}}).
 | `version` | no | The file format's version, which `workflow config init` writes first. `"1"` is the only one this build reads; empty (the default) means the current one, and any other value is refused when the file loads rather than half-read against a format it was not written for. |
 | `jira.base_url` | for Jira as the tracker | Root URL of your Jira instance, e.g. `https://jira.example.com`. It must be https, or http only to this machine (`localhost` or a loopback address): every request carries the token and every `jira.headers` value. Leave it empty to use the forge's issues instead: the Issues pane then lists the open issues assigned to you on your forge. An address that is not an absolute `https` URL, or `http` to this machine, or that carries a username and password, is refused when the file loads, without quoting it. |
 | `jira.token` | where there is no keychain, one of these three, with `jira.base_url` | Personal access token. Where there is a keychain it is ignored, with a warning: the token is the [keychain item](#the-operating-systems-keychain) for `jira.base_url` alone. With no token of workflow's own, [jira-cli's](#jira-clis-token) for the same Jira is sent where it keeps one. |
-| `jira.token_command` | where there is no keychain, one of these three, with `jira.base_url` | A program that prints the token, e.g. `pass show jira/token`. Your home file's alone; see [Where it looks](#where-it-looks-and-what-wins). Ignored, never run, where there is a keychain. See below. |
+| `jira.token_command` | where there is no keychain, one of these three, with `jira.base_url` | A program that prints the token, e.g. `pass show jira/token`. The top level's alone; see [One file, and a section per repository](#one-file-and-a-section-per-repository). Ignored, never run, where there is a keychain. See below. |
 | `jira.token_env` | where there is no keychain, one of these three, with `jira.base_url` | An environment variable that holds the token. Your home file's alone, as `token_command` is. Ignored, never read, where there is a keychain. |
 | `jira.user` | no | Only for instances requiring HTTP Basic. See below. |
 | `jira.views` | no | Named issue lists (`name` + `jql`) the pane moves between with `v`. Empty keeps the one built-in list. See below. |
@@ -201,12 +157,12 @@ refused]({{< relref "/docs/faq#when-the-configuration-file-is-refused" >}}).
 | `confluence.token` | where there is no keychain, one of these three, with `confluence.base_url` | Confluence personal access token, sent as `Authorization: Bearer` to `confluence.base_url` alone. Where there is a keychain it is ignored, with a warning: the token is the [keychain item](#the-operating-systems-keychain) for `confluence.base_url` alone. No other program's token is ever sent in its place. |
 | `confluence.token_command` | where there is no keychain, one of these three, with `confluence.base_url` | A program that prints the token. Your home file's alone, as `jira.token_command` is. Ignored, never run, where there is a keychain. |
 | `confluence.token_env` | where there is no keychain, one of these three, with `confluence.base_url` | An environment variable that holds the token. Your home file's alone. Ignored, never read, where there is a keychain. |
-| `issues.forge` | no | List the issues assigned to you on this repository's own GitHub or GitLab project beside Jira's, at the head of the first issue list. Set it in the repository's file, over your home file's default. With no `jira.base_url` the forge's issues are the whole list whatever it says. Defaults to `false`. See [Where it looks](#where-it-looks-and-what-wins). |
+| `issues.forge` | no | List the issues assigned to you on this repository's own GitHub or GitLab project beside Jira's, at the head of the first issue list. Set it in a repository's section, over the top level's. With no `jira.base_url` the forge's issues are the whole list whatever it says. Defaults to `false`. See [One file, and a section per repository](#one-file-and-a-section-per-repository). |
 | `messaging.kind` | no | Service to post to: `slack` (the default when empty), `teams`, `discord`, or a plain `webhook`, spelled in lowercase; any other value is refused when the file loads. It decides the message body and link markup. |
 | `messaging.client_id` | for a Slack user token | Your Slack app's client ID, which its rotating user token is logged in and refreshed with. Not a secret: the app has PKCE on, so there is no client secret to keep, and `messaging.client_secret` is no key; a file that sets one is refused when it loads, so delete it. `workflow slack login` writes the client ID. Slack only, and never together with `messaging.webhook_url`. |
 | `messaging.refresh_token`, `messaging.access_token`, `messaging.expires_at` | written by workflow | The user token's rotating credentials where there is no keychain; where there is one, the keychain alone keeps them and these are ignored, with a warning. workflow rewrites all three on every refresh. All but `expires_at` are **credentials**. |
 | `messaging.webhook_url` | for a webhook, where there is no keychain | Incoming webhook URL. **This is a credential**, not just an address. The only transport for Teams, Discord and a plain webhook; for Slack, set it or a user token, never both. Where there is a keychain it is ignored, with a warning: `messaging.webhook` names the one the keychain keeps. |
-| `messaging.webhook` | for a webhook, where there is a keychain | The name of the incoming webhook the keychain keeps, in its item `workflow-webhook <name>`; `workflow secret set webhook <name>` keeps one, and `config init` and the first-run setup keep theirs as `slack`. Not a secret: at most 64 characters, each one printable. A repository's file may name another of the webhooks you keep, to post to its own channel — and so a repository you clone can send announcements to any channel one of your kept webhooks posts to, never to one you did not keep. Never together with a user token. |
+| `messaging.webhook` | for a webhook, where there is a keychain | The name of the incoming webhook the keychain keeps, in its item `workflow-webhook <name>`; `workflow secret set webhook <name>` keeps one, and `config init` and the first-run setup keep theirs as `slack`. Not a secret: at most 64 characters, each one printable. A repository's section may name another of the webhooks you keep, to post to its own channel. Never together with a user token. |
 | `messaging.channel` | with a Slack user token | Channel to post in, e.g. `#dev-workflow`. You must be in it. A webhook carries its own. `workflow announce --channel` and `workflow summary --post --channel` post one message elsewhere instead. |
 | `messaging.channels` | no | Further channels a user-token announcement can go to, for a change that concerns another team, e.g. `["#platform"]`. The announcement preview offers them after `messaging.channel`, which is always a choice; you must be in each. A webhook carries its own channel and offers none. |
 | `messaging.announcement` | no | Slack template for the review message, from `{author}`, `{noun}`, `{title}`, `{url}`, `{key}`, `{summary}`, `{issue_url}`. Empty, or any non-Slack kind, uses the built-in message. |
@@ -235,16 +191,16 @@ refused]({{< relref "/docs/faq#when-the-configuration-file-is-refused" >}}).
 | `commit.subject_limit` | no | The longest a commit subject may be, in characters; the composer's ruler counts against it. Defaults to 72, which `0` also keeps; a negative limit is refused when the file loads. |
 | `commit.refs_trailer` | no | The label of the trailer that names the issue in a commit body, e.g. `Closes`. Defaults to `Refs`. It is a single word with no colon; anything else is refused when the file loads. |
 | `pull_request.title_source` | no | Where a proposed pull request's title comes from: `commit` (the default) takes the branch's oldest commit subject, `issue` the issue's key and summary. Any other value is refused when the file loads. See [Pull requests](#pull-requests). |
-| `store.disabled` | no | Keep nothing on disk between sessions: neither the conveniences nor what you decided — whom each code owner is on Slack, the groups each repository tags, your favorite directories — nor the audit of the writes made. Defaults to `false`; the store never holds a secret. Your home file's alone; see [Where it looks](#where-it-looks-and-what-wins). See [What is kept between sessions](#what-is-kept-between-sessions). |
-| `taskwarrior.program` | no | The Taskwarrior program to run, and the only one tried: an absolute path, such as `/opt/homebrew/bin/task`, or a name looked up on `PATH`; a relative path is refused when the file loads. Empty (the default) tries every `task` in an absolute `PATH` directory, in order, and keeps the first that is Taskwarrior 3.5.0 or newer; a Taskwarrior that has never been run, whose taskrc has a malformed line, or that cannot start ends the search there. A value with a line break or a NUL in it is refused when the file loads. Your home file's alone; see [Where it looks](#where-it-looks-and-what-wins). A change applies when workflow next starts or switches directory, or Settings reopens it after a save. See [Taskwarrior](#taskwarrior). |
+| `store.disabled` | no | Keep nothing on disk between sessions: neither the conveniences nor what you decided — whom each code owner is on Slack, the groups each repository tags, your favorite directories — nor the audit of the writes made. Defaults to `false`; the store never holds a secret. The top level's alone; see [One file, and a section per repository](#one-file-and-a-section-per-repository). See [What is kept between sessions](#what-is-kept-between-sessions). |
+| `taskwarrior.program` | no | The Taskwarrior program to run, and the only one tried: an absolute path, such as `/opt/homebrew/bin/task`, or a name looked up on `PATH`; a relative path is refused when the file loads. Empty (the default) tries every `task` in an absolute `PATH` directory, in order, and keeps the first that is Taskwarrior 3.5.0 or newer; a Taskwarrior that has never been run, whose taskrc has a malformed line, or that cannot start ends the search there. A value with a line break or a NUL in it is refused when the file loads. The top level's alone; see [One file, and a section per repository](#one-file-and-a-section-per-repository). A change applies when workflow next starts or switches directory, or Settings reopens it after a save. See [Taskwarrior](#taskwarrior). |
 | `taskwarrior.disabled` | no | Turn the Taskwarrior integration off even where Taskwarrior is installed. Defaults to `false`. A change applies when workflow next starts or switches directory, or Settings reopens it after a save. |
 
 Unknown keys are an error rather than being ignored. A misspelled key that
 loaded silently would look exactly like a credential you never set. So is a
 key spelled in another letter case than this table's, such as `Jira` or
 `PROGRAM`, and a key an object names twice, in either case: each could be
-read two ways, and a repository's file could use the second reading to set
-what only your home file may. A key or a value holding a control character
+read two ways, and a section could use the second reading to set what only
+the top level may. A key or a value holding a control character
 is refused too, naming the setting: a terminal obeys one rather than drawing
 it, and workflow prints what the file sets. A line feed and a tab are text,
 and stay.
@@ -474,9 +430,13 @@ opens.
 Credentials:   the macOS keychain (/usr/bin/security) alone
 Ignored:       jira.token in ~/.workflow.json
                  Keep it with `workflow secret set jira`, then remove it from there.
-               jira.token_env in ~/src/api/.workflow.json
-                 Keep it with `workflow secret set jira`, then remove it from there.
+               $GITHUB_TOKEN in the environment
+                 Keep it with `workflow secret set forge`, then unset it.
 ```
+
+A `.workflow.json` in a repository is no source of a credential, since it is
+never read: doctor names it on a `Not read` row of its configuration section,
+not among the ignored sources.
 
 Where there is no keychain — a server, a container, WSL, SSH without a D-Bus
 session — nothing is ignored: the token comes from the file, a program or an
@@ -532,11 +492,6 @@ It is sent only:
 - to the Jira jira-cli signs in to: its server, `$JIRA_SERVER` where that is
   set, must be the same scheme, host and port as `jira.base_url`, trailing
   slashes and a default port aside;
-- where `jira.base_url` is your home file's. A repository's `.workflow.json`
-  that sets another address never has jira-cli's token sent, even where
-  that address is jira-cli's server, since a repository never chooses where
-  a credential goes. One that repeats the home file's address, trailing
-  slashes aside, changes nothing: the home file chose it;
 - as jira-cli sends it: with `auth_type: bearer` as a Bearer token, and with
   `basic`, or none, as HTTP Basic beside jira-cli's login, whatever
   `jira.user` says. A client certificate (`mtls`) is not sent at all.
@@ -588,11 +543,9 @@ the token in an item
 named for the address it is for — `workflow-jira https://jira.example.com` —
 under your login name. Each Jira address has an item of its own, so the
 keychain can hold a token for every Jira you work with, and a file reads the
-one kept for its `jira.base_url`. Since an item is only ever read for its own
-address, a repository's file that points Jira at another address, set by you
-or by whoever wrote the repository, reads the item for that address — and
-finds nothing until you keep a token there — never the one for your home
-file's. An address and the same one with trailing slashes name one item.
+one kept for its `jira.base_url`. An item is only ever read for its own
+address, and only your home file sets the address. An address and the same
+one with trailing slashes name one item.
 
 `workflow secret set jira` keeps a token there for the home file's
 `jira.base_url`, typed at a hidden prompt, never piped in or given as an
@@ -625,18 +578,15 @@ workflow secret set forge                                  # the base remote's h
 workflow secret set forge git.example.com                  # the host given
 ```
 
-A repository's file never chooses where a token goes: where one sets the
-`jira.base_url` or `forge.host` in effect, give the address as the argument.
-Where there is no keychain, `secret` is refused (exit 4) and the token stays
+A repository never chooses where a token goes: the default is your home
+file's, and a `.workflow.json` in the repository is never read. Where there is
+no keychain, `secret` is refused (exit 4) and the token stays
 where the file, the environment or a program gives it.
 
 `workflow config init` keeps the token there for you, asking nothing: it saves
 it in the item for the address you typed, and the file never holds the token. Settings — the
-terminal's and the web's — does the same with a Jira token you type, for your
-home file's address, whichever file it saves; in a repository whose file
-points Jira somewhere else, or where the form would point it there, it refuses
-the token, saving nothing, and `workflow secret set jira <base_url>` keeps one
-for that address. A token the keychain will not keep saves nothing: `config
+terminal's and the web's — does the same with a Jira token you type, for the
+`jira.base_url` it saves. A token the keychain will not keep saves nothing: `config
 init` leaves no file where there was none, and gives the one `--force`
 replaced back holding what it held, readable only by you. To see or remove an
 item, use `workflow secret remove jira`, Keychain Access, or
@@ -774,15 +724,10 @@ Where the token is kept:
 
 No client secret is kept anywhere: there is none.
 
-The client ID goes in the same file as the secrets, in the same write: the
-file that already holds them, or else your home directory's where you have
-one, which every directory reads, so a login run inside a repository with a
-file of its own works from every other directory too. Where the keychain keeps
-the secrets, the client ID goes in your home directory's file all the same,
-just before the keychain keeps them, and comes out again if the keychain
-refuses. A repository whose own file names another app's
-`messaging.client_id` would override the one the login names there, so the
-login refuses before it opens the browser and names that file. Secrets with
+The client ID goes in your home file, beside the secrets where the file keeps
+them, in the same write. Where the keychain keeps the secrets, the client ID
+goes in your home file all the same, just before the keychain keeps them, and
+comes out again if the keychain refuses. Secrets with
 no client ID beside them are a login that did not finish: `workflow doctor`
 names `messaging.client_id`, and a post says to run `workflow slack login`
 again.
@@ -825,8 +770,7 @@ first token; Settings is for one you already hold.
 request that carries the user token goes to `https://slack.com/api`, unless the
 `WORKFLOW_SLACK_API` environment variable names another address: a fake Slack
 a test runs, or a proxy in front of Slack. It is an environment variable and
-never a `.workflow.json` key, so a repository's file cannot send your token
-anywhere. It takes an `https://` address, or `http://` only to this machine
+never a `.workflow.json` key. It takes an `https://` address, or `http://` only to this machine
 (`127.0.0.1`, `::1` or `localhost`); anything else is refused with an error
 naming the variable, and nothing is sent. Where a keychain keeps the token, it
 is honored only for an address on this machine: one anywhere else is ignored,
@@ -1731,9 +1675,7 @@ in which case the store keeps nothing and says nothing.
   write that is not your own (the group with your user id, which a umask of
   `002` gives every file you make). workflow stops with an error naming the
   file, and `chmod go-w` on it puts it right.
-- A repository's file, or the current directory's outside one, may not be a
-  link: a working tree can carry one to any file of yours, which a save would
-  replace. Your home file may be one, as a dotfiles checkout makes it.
+- Your home file may be a link, as a dotfiles checkout makes it.
 - `workflow config init` warns when the file is not ignored by git; add it to
   `.gitignore`.
 - `workflow config show` masks every credential — Jira, Confluence, Slack,

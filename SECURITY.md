@@ -95,33 +95,33 @@ In scope:
   none of them, and sends the browser on to Slack's authorize page from this
   machine. A way for another page or program to have the login keep a token
   it did not ask Slack for is a security bug.
-- The configuration's trust boundary. A `.workflow.json` in a repository, or in
-  the current directory outside one, may have come from anyone, so it may not
-  set what runs a program or reads the environment (`jira.token_command`,
-  `jira.token_env`, `confluence.token_command`, `confluence.token_env`,
-  `taskwarrior.program`), nor switch the store, and with it the audit, off, or
-  on over the home file's off (`store.disabled`), nor, over a home file where
-  no keychain keeps credentials, what a post is sent with (a webhook's URL or
-  a Slack user token's secrets), and inherits no home credential for an
-  address it moves; only `~/.workflow.json` may. Each file is read one
-  way alone: a key an object names twice, or spells in another letter case
-  than the configuration's, is refused, and so is text holding a control
-  character a terminal would obey. Where there is a keychain, every
-  credential is its keychain item alone: the Jira token the item for its
-  address, each `jira.headers` value the item for its address and name, the
+- The configuration's trust boundary. workflow reads `~/.workflow.json`
+  alone: a `.workflow.json` in a repository, or in any other directory, may
+  have come from anyone, and is never read, so a cloned repository changes no
+  setting at all. What differs between repositories is a section of the home
+  file, keyed by the base remote's host and path, which may set only a
+  project, its views and review status, a channel, a webhook's name, the
+  announcement and forge-issues switches, and the branch, commit and pull
+  request conventions: never a credential, a token source, an address, a
+  program or the store's switch. Which section applies follows the
+  repository's base remote, which anyone who can edit its `.git/config` can
+  point at another of your repositories, so `workflow mcp --project` pins
+  the projects an agent may write to outright. The file is read one way alone: a key an
+  object names twice, or spells in another letter case than the
+  configuration's, is refused, and so is text holding a control character a
+  terminal would obey. Where there is a keychain, every credential is its
+  keychain item alone: the Jira token the item for its address, each
+  `jira.headers` value the item for its address and name, the
   Confluence token the item for `confluence.base_url`,
   Slack's secrets the item `workflow-slack`, sent to Slack or to this machine
   alone, the forge token the item for its host, and a webhook's URL the item
   `messaging.webhook` names; no file, variable or program, `gh` and `glab`
-  among them, is read for one. A repository's file never chooses the address
-  a credential typed is kept for: `workflow secret set` and Settings refuse
-  one typed, in a repository, for an address other than the home file's.
-  With no Jira token of workflow's own, jira-cli's is sent in its place, and
-  only to the Jira jira-cli signs in to, its server, `$JIRA_SERVER` where
-  that is set, the same scheme, host and port as the home file's
-  `jira.base_url`, never to another address a repository's file sets: its
-  keyring item alone where there is a keychain, else `$JIRA_API_TOKEN` or
-  the `.netrc` machine for that server and its login. No configuration file
+  among them, is read for one. With no Jira token of workflow's own,
+  jira-cli's is sent in its place, and only to the Jira jira-cli signs in to,
+  its server, `$JIRA_SERVER` where that is set, the same scheme, host and
+  port as the home file's `jira.base_url`: its keyring item alone where
+  there is a keychain, else `$JIRA_API_TOKEN` or the `.netrc` machine for
+  that server and its login. No configuration file
   is read that another user owns or that others may write, jira-cli's and a
   `.netrc` among them, nor jira-cli's through a link. A way around any of
   these is a security bug.
@@ -284,9 +284,10 @@ the API, but by what the repository it can write runs, is a security bug.
 
 workflow records each write the command line, `--web` and `workflow mcp` make
 in `audit.db`, which `workflow audit` lists, a write an agent session was
-refused among them; the terminal interface's are yours, and not recorded. A repository's `.workflow.json` cannot switch the
-store, and with it the audit, off: only `~/.workflow.json` may set
-`store.disabled`. A program that runs as you can edit that file, and edit or
+refused among them; the terminal interface's are yours, and not recorded. A
+repository's `.workflow.json` is never read, and a repository's section of
+the home file cannot switch the store, and with it the audit, off: only the
+home file's top level may set `store.disabled`. A program that runs as you can edit that file, and edit or
 remove `audit.db`, as you can, so the audit is a record of what was asked, not
 a proof of what was not.
 

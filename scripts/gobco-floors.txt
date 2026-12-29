@@ -55,11 +55,11 @@ internal/cli/wiki 98
 internal/cli/mcp 98
 
 # internal/cli/secret keeps a credential typed or piped to it in the keychain,
-# and refuses an address a repository's file chose for it.
+# for an address it reads from the home file alone, never a repository.
 internal/cli/secret 98
 
-# internal/config reads, validates and saves .workflow.json, the file that
-# names every credential and which file may lend them, and refuses one
+# internal/config reads, validates and saves ~/.workflow.json, the one file,
+# which names every credential and a section per repository, and refuses one
 # someone else could have written.
 internal/config 94
 

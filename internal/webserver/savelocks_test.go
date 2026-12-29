@@ -22,7 +22,7 @@ func TestASettingsSaveIsRefusedWhileAnotherWorkflowHoldsTheSaveLock(t *testing.T
 		cfg := storedConfig(t)
 		locks := config.SaveLocksIn(t.TempDir())
 
-		unlock, err := locks.Hold(cfg.Layers())
+		unlock, err := locks.Hold(cfg.Path)
 		if err != nil {
 			t.Fatalf("holding the save lock: %v", err)
 		}
@@ -36,7 +36,7 @@ func TestASettingsSaveIsRefusedWhileAnotherWorkflowHoldsTheSaveLock(t *testing.T
 		recorder := webtest.PutConfig(t, webtest.Serve(t, webserver.Deps{SaveLocks: locks}, cfg), webtest.Marshal(t, next))
 
 		// Assert
-		onDisk, _, readErr := config.LoadLayersAt(cfg.Layers())
+		onDisk, _, readErr := config.ReadFile(cfg.Path)
 		if recorder.Code != http.StatusInternalServerError || readErr != nil || onDisk.Jira.Project == "OSS" {
 			t.Errorf("status %d (%s); the file names %q (%v); want %d, the save refused while another workflow "+
 				"held the lock for longer than a save waits, and the file as it was", recorder.Code,
@@ -53,7 +53,7 @@ func TestASettingsSaveTheSaveLockRefusedSaysAnotherWorkflowIsSaving(t *testing.T
 		cfg := storedConfig(t)
 		locks := config.SaveLocksIn(t.TempDir())
 
-		unlock, err := locks.Hold(cfg.Layers())
+		unlock, err := locks.Hold(cfg.Path)
 		if err != nil {
 			t.Fatalf("holding the save lock: %v", err)
 		}

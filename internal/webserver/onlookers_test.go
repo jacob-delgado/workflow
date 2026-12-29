@@ -31,7 +31,7 @@ func watchedDeps() webserver.Deps {
 	deps := webtest.FilledDeps()
 	deps.Credentials = config.CredentialStoreFiles
 	deps.Repositories.Home = anaHome
-	deps.Repositories.Here.Config = config.Files{Home: anaHome + "/" + config.FileName}
+	deps.Repositories.Here.Config = anaHome + "/" + config.FileName
 	deps.Settings.Onlookers = credentials.Onlookers{
 		theProxy(), {Watch: credentials.WatchReadable, Where: credentials.WhereHomeFile, What: config.KeyJiraToken},
 	}
@@ -92,7 +92,7 @@ func TestEachOnlookerSaysWhatItSeesAndWhatToDo(t *testing.T) {
 
 	// Assert
 	got := webtest.FirstSnapshot(t, recorder.Body.String()).Credentials
-	files := config.Files{Home: anaHome + "/" + config.FileName}
+	path := anaHome + "/" + config.FileName
 	wired := watchedDeps().Settings.Onlookers
 
 	if len(got.Onlookers) != len(wired) {
@@ -101,7 +101,7 @@ func TestEachOnlookerSaysWhatItSeesAndWhatToDo(t *testing.T) {
 
 	for index, onlooker := range wired {
 		said := got.Onlookers[index]
-		if seen := onlooker.Seen(files, anaHome); said.Seen != seen || said.Fix != onlooker.Fix() {
+		if seen := onlooker.Seen(path, anaHome); said.Seen != seen || said.Fix != onlooker.Fix() {
 			t.Errorf("onlooker %d says %q, %q; want %q, %q", index, said.Seen, said.Fix, seen, onlooker.Fix())
 		}
 	}
@@ -133,7 +133,7 @@ func servedAfterEdit(t *testing.T, before, after string, variables map[string]st
 	path := filepath.Join(home, config.FileName)
 	webtest.Rewrite(t, path, before)
 
-	cfg, _, err := config.LoadLayersAt(config.Files{Home: path})
+	cfg, _, err := config.ReadFile(path)
 	if err != nil {
 		t.Fatalf("loading the served file: %v", err)
 	}
@@ -141,13 +141,13 @@ func servedAfterEdit(t *testing.T, before, after string, variables map[string]st
 	deps := webtest.FilledDeps()
 	deps.Credentials = config.CredentialStoreFiles
 	deps.Repositories.Home = home
-	deps.Repositories.Here.Config = config.Files{Home: path}
+	deps.Repositories.Here.Config = path
 	deps.Settings.Lookout = credentials.Lookout{
 		Store: config.CredentialStoreFiles, GOOS: "linux",
 		Getenv: func(name string) string { return variables[name] },
 	}
-	deps.Settings.Onlookers = deps.Settings.Lookout.Onlookers(cfg)
-	handler := webtest.ServeWith(t, deps, cfg, webserver.Info{})
+	deps.Settings.Onlookers = deps.Settings.Lookout.Onlookers(cfg.Config)
+	handler := webtest.ServeWith(t, deps, cfg.Config, webserver.Info{})
 	webtest.Rewrite(t, path, after)
 
 	return webtest.StreamOnce(t, handler, "/api/events").Body.String()

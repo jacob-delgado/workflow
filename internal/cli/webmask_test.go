@@ -75,7 +75,7 @@ func TestTheWebServerMasksACredentialSavedInSettings(t *testing.T) {
 		t.Fatalf("writing the configuration: %v", err)
 	}
 
-	cfg, err := config.Load(t.TempDir(), home)
+	cfg, err := config.Load(home, "")
 	if err != nil {
 		t.Fatalf("loading the configuration: %v", err)
 	}

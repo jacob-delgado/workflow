@@ -16,47 +16,15 @@ import (
 	"github.com/jacob-delgado/workflow/internal/config"
 )
 
-func TestTheWorkingDirectoryFileLayersOverTheHomeFile(t *testing.T) {
+func TestLoadReadsTheHomeFile(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	workDir := t.TempDir()
-	homeDir := t.TempDir()
-
-	wantPath := write(t, workDir, `{"jira": {"project": "WORK"}}`)
-	write(t, homeDir, completeConfig)
-
-	// Act
-	cfg, err := config.Load(workDir, homeDir)
-	if err != nil {
-		t.Fatalf("Load: %v", err)
-	}
-
-	// Assert
-	if cfg.Path != wantPath {
-		t.Errorf("saves to %s, want the working directory's %s", cfg.Path, wantPath)
-	}
-
-	if cfg.Jira.Project != "WORK" || cfg.Jira.Token != "jira-token-1234" {
-		t.Errorf("jira = %q, %q; want the working directory's project over the home file's token",
-			cfg.Jira.Project, cfg.Jira.Token.Reveal())
-	}
-
-	if cfg.Messaging.ClientID != "1234.5678" {
-		t.Errorf("messaging.client_id = %q, want the home file's", cfg.Messaging.ClientID)
-	}
-}
-
-func TestLoadFallsBackToHome(t *testing.T) {
-	t.Parallel()
-
-	// Arrange
-	workDir := t.TempDir()
 	homeDir := t.TempDir()
 	wantPath := write(t, homeDir, completeConfig)
 
 	// Act
-	cfg, err := config.Load(workDir, homeDir)
+	cfg, err := config.Load(homeDir, "")
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
@@ -71,53 +39,11 @@ func TestLoadFallsBackToHome(t *testing.T) {
 	}
 }
 
-func TestLoadFindsTheRepositoryConfigFromASubdirectory(t *testing.T) {
-	t.Parallel()
-
-	// Arrange
-	// A repository whose config sits at its root, with work happening in a
-	// subdirectory below it. The home directory holds a different file.
-	repoRoot := t.TempDir()
-
-	err := os.Mkdir(filepath.Join(repoRoot, ".git"), 0o700)
-	if err != nil {
-		t.Fatalf("making the repo marker: %v", err)
-	}
-
-	wantPath := write(t, repoRoot, `{"jira": {"base_url": "https://repo.example.com"}}`)
-
-	subDir := filepath.Join(repoRoot, "internal", "deep")
-
-	err = os.MkdirAll(subDir, 0o700)
-	if err != nil {
-		t.Fatalf("making the subdirectory: %v", err)
-	}
-
-	homeDir := t.TempDir()
-	write(t, homeDir, completeConfig)
-
-	// Act
-	cfg, err := config.Load(subDir, homeDir)
-	if err != nil {
-		t.Fatalf("Load: %v", err)
-	}
-
-	// Assert
-	// The repository's own file is found, not skipped for the one at home.
-	if cfg.Path != wantPath {
-		t.Errorf("loaded %s, want the repository's own %s", cfg.Path, wantPath)
-	}
-
-	if cfg.Jira.BaseURL != "https://repo.example.com" {
-		t.Errorf("jira.base_url = %q, want the repository config's value", cfg.Jira.BaseURL)
-	}
-}
-
 func TestLoadReportsNotFound(t *testing.T) {
 	t.Parallel()
 
 	// Act
-	_, err := config.Load(t.TempDir(), t.TempDir())
+	_, err := config.Load(t.TempDir(), "")
 
 	// Assert
 	if !errors.Is(err, config.ErrNotFound) {
@@ -148,45 +74,11 @@ func TestLoadRejectsMalformedAndUnknownKeys(t *testing.T) {
 			write(t, workDir, contents)
 
 			// Act
-			_, err := config.Load(workDir, t.TempDir())
+			_, err := config.Load(workDir, "")
 
 			// Assert
 			if !errors.Is(err, config.ErrInvalid) {
 				t.Errorf("error = %v, want ErrInvalid", err)
-			}
-		})
-	}
-}
-
-func TestLocateIgnoresAnEmptyDirectory(t *testing.T) {
-	t.Parallel()
-
-	// A caller with no working directory, or a machine with no home directory,
-	// hands Locate an empty string rather than a path. It must skip that entry,
-	// not join it into a relative .workflow.json looked up wherever the process
-	// happens to run.
-	homeWithFile := t.TempDir()
-	homeFile := write(t, homeWithFile, completeConfig)
-
-	cases := map[string]struct {
-		workDir, homeDir string
-		want             config.Files
-		wantErr          error
-	}{
-		"no working directory": {workDir: "", homeDir: homeWithFile, want: config.Files{Home: homeFile}},
-		"no home directory":    {workDir: t.TempDir(), homeDir: "", wantErr: config.ErrNotFound},
-	}
-
-	for name, tt := range cases {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-
-			// Act
-			got, err := config.Locate(tt.workDir, tt.homeDir)
-
-			// Assert
-			if got != tt.want || !errors.Is(err, tt.wantErr) {
-				t.Errorf("Locate(%q, %q) = %+v, %v, want %+v, %v", tt.workDir, tt.homeDir, got, err, tt.want, tt.wantErr)
 			}
 		})
 	}
@@ -199,18 +91,18 @@ func TestALoadReadsTheConfigurationWithItsRevision(t *testing.T) {
 	path := write(t, t.TempDir(), readContents)
 
 	// Act
-	cfg, revision, err := config.LoadLayersAt(config.Files{Home: path})
+	cfg, revision, err := config.ReadFile(path)
 	// Assert
 	if err != nil {
-		t.Fatalf("LoadLayersAt: %v", err)
+		t.Fatalf("ReadFile: %v", err)
 	}
 
 	if cfg.Jira.BaseURL != "https://read.example.com" || cfg.Path != path {
-		t.Errorf("LoadLayersAt = Jira at %q from %q, want the file's configuration from %q", cfg.Jira.BaseURL, cfg.Path, path)
+		t.Errorf("ReadFile = Jira at %q from %q, want the file's configuration from %q", cfg.Jira.BaseURL, cfg.Path, path)
 	}
 
 	if want := revisionOf(t, path); revision != want || !revision.Exists() {
-		t.Errorf("LoadLayersAt revision = %v, want the file's, %v", revision, want)
+		t.Errorf("ReadFile revision = %v, want the file's, %v", revision, want)
 	}
 }
 
@@ -227,16 +119,16 @@ func TestALoadOfNoFileIsTheDefaultsAtNoFile(t *testing.T) {
 			t.Parallel()
 
 			// Arrange
-			files := config.Files{Home: pathIn(t.TempDir())}
-			want := config.Default()
-			want.Path, want.Files = files.Home, files
+			files := pathIn(t.TempDir())
+			want := config.File{Config: config.Default()}
+			want.Path = files
 
 			// Act
-			cfg, revision, err := config.LoadLayersAt(files)
+			cfg, revision, err := config.ReadFile(files)
 
 			// Assert
 			if err != nil || revision != (config.Revision{}) || !reflect.DeepEqual(cfg, want) {
-				t.Errorf("LoadLayersAt = %+v at %v, %v; want the defaults at the no-file revision", cfg, revision, err)
+				t.Errorf("ReadFile = %+v at %v, %v; want the defaults at the no-file revision", cfg, revision, err)
 			}
 		})
 	}
@@ -249,11 +141,11 @@ func TestALoadRefusesAFileThatIsNotValid(t *testing.T) {
 	path := write(t, t.TempDir(), `{"jira": `)
 
 	// Act
-	_, _, err := config.LoadLayersAt(config.Files{Home: path})
+	_, _, err := config.ReadFile(path)
 
 	// Assert
 	if !errors.Is(err, config.ErrInvalid) {
-		t.Errorf("LoadLayersAt = %v, want ErrInvalid", err)
+		t.Errorf("ReadFile = %v, want ErrInvalid", err)
 	}
 }
 
@@ -261,11 +153,11 @@ func TestALoadReportsAFileItCannotRead(t *testing.T) {
 	t.Parallel()
 
 	// Act
-	_, _, err := config.LoadLayersAt(config.Files{Home: t.TempDir()})
+	_, _, err := config.ReadFile(t.TempDir())
 
 	// Assert
 	if err == nil || errors.Is(err, os.ErrNotExist) || errors.Is(err, config.ErrInvalid) {
-		t.Errorf("LoadLayersAt a directory = %v, want the read's own failure", err)
+		t.Errorf("ReadFile a directory = %v, want the read's own failure", err)
 	}
 }
 
@@ -279,40 +171,11 @@ func TestALoadReportsAFileItCannotOpen(t *testing.T) {
 	path := filepath.Join(notADirectory, config.FileName)
 
 	// Act
-	_, _, err := config.LoadLayersAt(config.Files{Home: path})
+	_, _, err := config.ReadFile(path)
 
 	// Assert
 	if !errors.Is(err, syscall.ENOTDIR) || !strings.Contains(err.Error(), path) {
-		t.Errorf("LoadLayersAt = %v, want the open's own failure, naming %s", err, path)
-	}
-}
-
-func TestRepoRootFindsTheEnclosingRepository(t *testing.T) {
-	t.Parallel()
-
-	// Arrange
-	// A subdirectory below a repository whose root holds .git.
-	repoRoot := t.TempDir()
-
-	err := os.Mkdir(filepath.Join(repoRoot, ".git"), 0o700)
-	if err != nil {
-		t.Fatalf("making the repo marker: %v", err)
-	}
-
-	subDir := filepath.Join(repoRoot, "internal", "deep")
-
-	err = os.MkdirAll(subDir, 0o700)
-	if err != nil {
-		t.Fatalf("making the subdirectory: %v", err)
-	}
-
-	// Act
-	got := config.RepoRoot(subDir)
-
-	// Assert
-	// A config written here is found from any subdirectory below it.
-	if got != repoRoot {
-		t.Errorf("RepoRoot(%q) = %q, want the repository root %q", subDir, got, repoRoot)
+		t.Errorf("ReadFile = %v, want the open's own failure, naming %s", err, path)
 	}
 }
 
@@ -366,21 +229,6 @@ func TestParseReportsAReaderThatFails(t *testing.T) {
 	// Assert
 	if !errors.Is(err, config.ErrInvalid) || !errors.Is(err, errReadFailed) {
 		t.Errorf("Parse = %v, want ErrInvalid wrapping the read's own failure", err)
-	}
-}
-
-func TestRepoRootOutsideARepositoryIsTheDirectoryItself(t *testing.T) {
-	t.Parallel()
-
-	// Arrange
-	dir := t.TempDir()
-
-	// Act
-	got := config.RepoRoot(dir)
-
-	// Assert
-	if got != dir {
-		t.Errorf("RepoRoot(%q) = %q, want the directory unchanged", dir, got)
 	}
 }
 

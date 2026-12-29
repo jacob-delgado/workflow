@@ -213,7 +213,7 @@ func TestLoadReadsEveryKnownMessagingKind(t *testing.T) {
 			write(t, workDir, `{"messaging": {"kind": "`+string(tt.kind)+`", "webhook_url": "`+webhookURL+`"}}`)
 
 			// Act
-			cfg, err := config.Load(workDir, t.TempDir())
+			cfg, err := config.Load(workDir, "")
 			// Assert
 			if err != nil {
 				t.Fatalf("Load returned %v, want messaging.kind %q accepted", err, tt.kind)
@@ -246,7 +246,7 @@ func TestAnUnknownMessagingKindIsRefused(t *testing.T) {
 			write(t, workDir, `{"messaging": {"kind": "`+tt.kind+`", "webhook_url": "`+webhookURL+`"}}`)
 
 			// Act
-			_, err := config.Load(workDir, t.TempDir())
+			_, err := config.Load(workDir, "")
 
 			// Assert
 			if !errors.Is(err, config.ErrInvalid) || !errors.Is(err, config.ErrInvalidMessaging) {

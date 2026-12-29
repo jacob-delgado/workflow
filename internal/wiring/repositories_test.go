@@ -76,12 +76,29 @@ func TestHereIsWhereTheSessionWorksAndTheRepositoryItIsIn(t *testing.T) {
 	}
 }
 
+func TestLookNamesTheHomeFileAndTheSectionThatApplies(t *testing.T) {
+	// Arrange
+	keepGitUntranslated(t)
+	home := homeOfItsOwn(t)
+	write(t, filepath.Join(home, config.FileName), "{}\n", config.FileMode)
+	root, within := repositoryWithOrigin(t)
+	repositories := wired(t, config.Default(), wiring.Workspace{Root: t.TempDir()}, nil).Repositories
+
+	// Act
+	place, err := repositories.Look(t.Context(), within)
+
+	// Assert
+	if err != nil || place.Root != root || place.Config != filepath.Join(home, config.FileName) ||
+		place.RepositoryKey != "github.com/acme/api" {
+		t.Errorf("Look = %+v, %v; want the home file, and the section keyed by origin's host and path", place, err)
+	}
+}
+
 func TestLookReadsAnotherDirectoryAsAPlace(t *testing.T) {
 	// Arrange
 	keepGitUntranslated(t)
 	homeOfItsOwn(t)
 	root, within := repositoryWithOrigin(t)
-	write(t, filepath.Join(root, ".workflow.json"), "{}\n", 0o600)
 	repositories := wired(t, config.Default(), wiring.Workspace{Root: t.TempDir()}, nil).Repositories
 
 	// Act
@@ -89,8 +106,8 @@ func TestLookReadsAnotherDirectoryAsAPlace(t *testing.T) {
 
 	// Assert
 	if err != nil || place.Dir != within || place.Root != root || place.Remote.Path != "acme/api" ||
-		place.Config.Repo != filepath.Join(root, ".workflow.json") {
-		t.Errorf("Look = %+v, %v; want %s in %s, with its configuration", place, err, within, root)
+		place.RepositoryKey != "github.com/acme/api" {
+		t.Errorf("Look = %+v, %v; want %s in %s, with the key of its section", place, err, within, root)
 	}
 }
 

@@ -21,20 +21,20 @@ import (
 	"github.com/jacob-delgado/workflow/internal/workdirs"
 )
 
-// noFileHere is why there is no configuration to read or write: none applies
-// where the server works, and Settings sets one up.
-const noFileHere = "no " + config.FileName + " applies where the server works; set one up in Settings, " +
-	"or run workflow config init"
+// noHomeFile is why there is no configuration to read or write: there is no
+// ~/.workflow.json yet, and Settings sets one up.
+const noHomeFile = "no ~/" + config.FileName + " yet; set one up in Settings, or run workflow config init"
 
-// notTakenUp is why there is no configuration to read or write where a file
-// was made since none applied: the server has not taken it up.
-const notTakenUp = "a " + config.FileName + " was made here that the server has not taken up; " +
+// notTakenUp is why there is no configuration to read or write where
+// ~/.workflow.json was made since the server found none: the server has not
+// taken it up.
+const notTakenUp = "a ~/" + config.FileName + " was made that the server has not taken up; " +
 	"read the configuration again, or restart workflow --web"
 
-// setupNeeded reports a server with no configuration file to read or write,
-// where a first one can be set up.
+// setupNeeded reports a server with no home file to read or write, where a
+// first one can be set up.
 func (s *server) setupNeeded() bool {
-	return s.files == (config.Files{}) && s.deps.Settings.Setup.Write != nil
+	return s.path == "" && s.deps.Settings.Setup.Write != nil
 }
 
 // configMadeSince is GetConfig by a server where no file applied: a file made
@@ -46,7 +46,7 @@ func (s *server) configMadeSince(
 	ctx context.Context, request api.GetConfigRequestObject,
 ) (api.GetConfigResponseObject, error) {
 	if !s.fileMade() {
-		return api.GetConfig404ApplicationProblemPlusJSONResponse(problem.New(api.ProblemCodeNotFound, noFileHere)), nil
+		return api.GetConfig404ApplicationProblemPlusJSONResponse(problem.New(api.ProblemCodeNotFound, noHomeFile)), nil
 	}
 
 	next, served := s.takeUpMade(ctx)
@@ -81,7 +81,7 @@ func (s *server) noConfigToUpdate() api.UpdateConfigResponseObject {
 		return api.UpdateConfig409ApplicationProblemPlusJSONResponse(problem.New(api.ProblemCodeConflict, notTakenUp))
 	}
 
-	return api.UpdateConfig404ApplicationProblemPlusJSONResponse(problem.New(api.ProblemCodeNotFound, noFileHere))
+	return api.UpdateConfig404ApplicationProblemPlusJSONResponse(problem.New(api.ProblemCodeNotFound, noHomeFile))
 }
 
 // GetSetup says whether a first configuration file is needed here, the file
@@ -129,13 +129,12 @@ func (s *server) shownFile(path string) string {
 // nothing: the file could not be taken up until that write ends.
 const writeHoldsSetupBack = "a write is in flight; set up once it has finished, nothing was written"
 
-// SetUp checks the Jira and Confluence tokens, writes the first
-// configuration file, and
-// takes it up where the server works. No answer carries a credential. One
-// setup runs at a time, by the server in effect once it may: a setup before it
-// may have put another in place. It holds the gate alone from the start, as a
-// switch does, so no write begun after it can keep its file from being taken
-// up, and a write in flight refuses it before anything is written.
+// SetUp checks the Jira and Confluence tokens, writes ~/.workflow.json, the
+// one configuration file, and takes it up. No answer carries a credential.
+// One setup runs at a time, by the server in effect once it may: a setup
+// before it may have put another in place. It holds the gate alone from the
+// start, as a switch does, so no write begun after it can keep its file from
+// being taken up, and a write in flight refuses it before anything is written.
 func (s *server) SetUp(ctx context.Context, request api.SetUpRequestObject) (api.SetUpResponseObject, error) {
 	s.worlds.setups.Lock()
 	defer s.worlds.setups.Unlock()
@@ -157,7 +156,7 @@ func (s *server) SetUp(ctx context.Context, request api.SetUpRequestObject) (api
 func (s *server) setUp(ctx context.Context, body api.SetupRequest) api.SetUpResponseObject {
 	if !s.setupNeeded() {
 		return api.SetUp409ApplicationProblemPlusJSONResponse(problem.New(api.ProblemCodeConflict,
-			"a configuration file already applies here; edit it in Settings"))
+			"~/"+config.FileName+" is already there; edit it in Settings"))
 	}
 
 	if s.fileMade() {
@@ -273,9 +272,9 @@ func (s *server) setupRefusal(ctx context.Context, err error) api.SetUpResponseO
 	return problem.Answer[api.SetUpdefaultApplicationProblemPlusJSONResponse](s.fault(err))
 }
 
-// takeUp serves the file just written from now on, where the server works,
-// as a switch does under ctx with the gate SetUp holds, and reports whether it
-// could.
+// takeUp serves the file just written from now on, as a switch to where the
+// server works does under ctx with the gate SetUp holds, and reports whether
+// it could.
 func (s *server) takeUp(ctx context.Context) bool {
 	_, err := s.worlds.switchHeld(ctx, s.deps.Repositories.Here.Dir)
 	s.noteTakeUp(err)

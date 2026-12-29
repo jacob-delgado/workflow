@@ -28,7 +28,7 @@ func TestASlackUserTokenPostsAsTheUser(t *testing.T) {
 	write(t, workDir, `{"messaging": {"kind": "slack", "client_id": "`+slackClientID+`", "channel": "#dev"}}`)
 
 	// Act
-	cfg, err := config.Load(workDir, t.TempDir())
+	cfg, err := config.Load(workDir, "")
 
 	// Assert
 	if err != nil || cfg.Messaging.Mode() != config.MessagingUser {
@@ -50,7 +50,7 @@ func TestASlackUserTokenAndAWebhookTogetherAreRefused(t *testing.T) {
 		` "webhook_url": "`+webhookURL+`", "channel": "#dev"}}`)
 
 	// Act
-	_, err := config.Load(workDir, t.TempDir())
+	_, err := config.Load(workDir, "")
 
 	// Assert
 	if !errors.Is(err, config.ErrInvalidMessaging) || !strings.Contains(err.Error(), "not both") {
@@ -67,7 +67,7 @@ func TestTheUserTokenSettingsBelongToSlackAlone(t *testing.T) {
 		` "client_id": "`+slackClientID+`"}}`)
 
 	// Act
-	_, err := config.Load(workDir, t.TempDir())
+	_, err := config.Load(workDir, "")
 
 	// Assert
 	if !errors.Is(err, config.ErrInvalidMessaging) {
@@ -83,7 +83,7 @@ func TestMessagingClientSecretIsRefused(t *testing.T) {
 	write(t, dir, `{"messaging": {"kind": "slack", "client_id": "1234.5678", "client_secret": "client-secret-9999"}}`)
 
 	// Act
-	_, err := config.Load(dir, t.TempDir())
+	_, err := config.Load(dir, "")
 
 	// Assert
 	if !errors.Is(err, config.ErrInvalid) || !strings.Contains(err.Error(), `"client_secret"`) ||
@@ -100,7 +100,7 @@ func TestAnExpiryThatIsNotATimeIsRefused(t *testing.T) {
 	write(t, workDir, `{"messaging": {"kind": "slack", "client_id": "`+slackClientID+`", "expires_at": "tomorrow"}}`)
 
 	// Act
-	_, err := config.Load(workDir, t.TempDir())
+	_, err := config.Load(workDir, "")
 
 	// Assert
 	if !errors.Is(err, config.ErrInvalidMessaging) {

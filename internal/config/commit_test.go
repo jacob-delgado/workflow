@@ -18,7 +18,7 @@ func TestCommitSectionIsRead(t *testing.T) {
 	write(t, workDir, `{"commit": {"default_scope": "api"}}`)
 
 	// Act
-	cfg, err := config.Load(workDir, t.TempDir())
+	cfg, err := config.Load(workDir, "")
 	if err != nil {
 		t.Fatalf("Load returned %v, want nil", err)
 	}
@@ -37,7 +37,7 @@ func TestADefaultScopeWithBadCharactersIsRefused(t *testing.T) {
 	write(t, workDir, `{"commit": {"default_scope": "Two Words"}}`)
 
 	// Act
-	_, err := config.Load(workDir, t.TempDir())
+	_, err := config.Load(workDir, "")
 
 	// Assert
 	if !errors.Is(err, config.ErrInvalid) || !errors.Is(err, config.ErrInvalidCommit) {
@@ -53,7 +53,7 @@ func TestTheCommitConventionFieldsAreRead(t *testing.T) {
 	write(t, workDir, `{"commit": {"types": ["hotfix", "chore"], "subject_limit": 50, "refs_trailer": "Closes"}}`)
 
 	// Act
-	cfg, err := config.Load(workDir, t.TempDir())
+	cfg, err := config.Load(workDir, "")
 	if err != nil {
 		t.Fatalf("Load returned %v, want nil", err)
 	}
@@ -85,7 +85,7 @@ func TestAnIllFormedCommitConventionIsRefused(t *testing.T) {
 			write(t, workDir, body)
 
 			// Act
-			_, err := config.Load(workDir, t.TempDir())
+			_, err := config.Load(workDir, "")
 
 			// Assert
 			if !errors.Is(err, config.ErrInvalid) || !errors.Is(err, config.ErrInvalidCommit) {

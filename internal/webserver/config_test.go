@@ -58,75 +58,13 @@ func TestUpdateConfigWritesTheFile(t *testing.T) {
 		t.Fatalf("status = %d, want 200: %s", recorder.Code, recorder.Body.String())
 	}
 
-	saved, _, err := config.LoadLayersAt(config.Files{Home: cfg.Path})
+	saved, _, err := config.ReadFile(cfg.Path)
 	if err != nil {
 		t.Fatalf("reading the saved file: %v", err)
 	}
 
 	if saved.Jira.BaseURL != "https://new.example.com" {
 		t.Errorf("saved jira.base_url = %q, want the written value", saved.Jira.BaseURL)
-	}
-}
-
-// layeredConfig is a configuration read from a home file and a repository's
-// file over it, as the server reads one working in a repository.
-func layeredConfig(t *testing.T) config.Config {
-	t.Helper()
-
-	home, repo := filepath.Join(t.TempDir(), config.FileName), filepath.Join(t.TempDir(), config.FileName)
-
-	for path, contents := range map[string]string{home: `{}`, repo: `{"jira": {"project": "OSS"}}`} {
-		err := os.WriteFile(path, []byte(contents), config.FileMode)
-		if err != nil {
-			t.Fatalf("writing %s: %v", path, err)
-		}
-	}
-
-	cfg, _, err := config.LoadLayersAt(config.Files{Home: home, Repo: repo})
-	if err != nil {
-		t.Fatalf("reading the layers: %v", err)
-	}
-
-	return cfg
-}
-
-func TestUpdateConfigKeepsWhatOnlyTheHomeFileMayHoldOutOfTheRepositoryFile(t *testing.T) {
-	t.Parallel()
-
-	const typedToken = "forge-token-typed-in-settings"
-
-	// A program to run is one a save never changes at all, so it is refused
-	// naming the setting before the repository's file is considered.
-	cases := map[string]struct {
-		change func(*config.Config)
-		want   string
-	}{
-		"a typed credential": {func(cfg *config.Config) { cfg.Forge.Token = typedToken }, "home"},
-		"a program to run": {
-			func(cfg *config.Config) { cfg.Taskwarrior.Program = "/opt/homebrew/bin/task" }, "taskwarrior.program",
-		},
-	}
-
-	for name, tt := range cases {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-
-			// Arrange
-			cfg := layeredConfig(t)
-			next := cfg
-			tt.change(&next)
-
-			// Act
-			recorder := webtest.PutConfig(t, webtest.Serve(t, webserver.Deps{}, cfg), webtest.Marshal(t, next))
-
-			// Assert
-			failure := webtest.Decode[api.Problem](t, recorder)
-			if recorder.Code != http.StatusUnprocessableEntity || failure.Code != api.ProblemCodeUnprocessable ||
-				!strings.Contains(failure.Detail, tt.want) || strings.Contains(failure.Detail, typedToken) {
-				t.Errorf("status %d, problem %+v; want 422 naming %q, without the token",
-					recorder.Code, failure, tt.want)
-			}
-		})
 	}
 }
 
@@ -267,7 +205,7 @@ func TestUpdateConfigKeepsAMaskedSecret(t *testing.T) {
 		t.Fatalf("status = %d, want 200: %s", recorder.Code, recorder.Body.String())
 	}
 
-	saved, _, err := config.LoadLayersAt(config.Files{Home: cfg.Path})
+	saved, _, err := config.ReadFile(cfg.Path)
 	if err != nil {
 		t.Fatalf("reading the saved file: %v", err)
 	}
@@ -296,7 +234,7 @@ func TestUpdateConfigSetsANewSecret(t *testing.T) {
 		t.Fatalf("status = %d, want 200: %s", recorder.Code, recorder.Body.String())
 	}
 
-	saved, _, err := config.LoadLayersAt(config.Files{Home: cfg.Path})
+	saved, _, err := config.ReadFile(cfg.Path)
 	if err != nil {
 		t.Fatalf("reading the saved file: %v", err)
 	}
@@ -329,7 +267,7 @@ func TestUpdateConfigResolvesHeaders(t *testing.T) {
 		t.Fatalf("status = %d, want 200: %s", recorder.Code, recorder.Body.String())
 	}
 
-	saved, _, err := config.LoadLayersAt(config.Files{Home: cfg.Path})
+	saved, _, err := config.ReadFile(cfg.Path)
 	if err != nil {
 		t.Fatalf("reading the saved file: %v", err)
 	}
@@ -461,7 +399,7 @@ func TestUpdateConfigSavesAKeymapTheInterfaceAccepts(t *testing.T) {
 		t.Fatalf("status = %d, want 200: %s", recorder.Code, recorder.Body.String())
 	}
 
-	saved, _, err := config.LoadLayersAt(config.Files{Home: cfg.Path})
+	saved, _, err := config.ReadFile(cfg.Path)
 	if err != nil {
 		t.Fatalf("reading the saved file: %v", err)
 	}
@@ -506,7 +444,7 @@ func TestTheWebConfigRoundTripKeepsTaskwarrior(t *testing.T) {
 		t.Fatalf("status = %d, want 200: %s", recorder.Code, recorder.Body.String())
 	}
 
-	saved, _, err := config.LoadLayersAt(config.Files{Home: cfg.Path})
+	saved, _, err := config.ReadFile(cfg.Path)
 	if err != nil {
 		t.Fatalf("reading the saved file: %v", err)
 	}

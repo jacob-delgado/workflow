@@ -29,9 +29,9 @@ const savedURL = "https://saved.example.com"
 func revisionOf(t *testing.T, path string) config.Revision {
 	t.Helper()
 
-	revision, err := config.RevisionOfLayers(config.Files{Home: path})
+	revision, err := config.RevisionOf(path)
 	if err != nil {
-		t.Fatalf("RevisionOfLayers(%s): %v", path, err)
+		t.Fatalf("RevisionOf(%s): %v", path, err)
 	}
 
 	return revision
@@ -54,19 +54,19 @@ func TestASaveWritesOverTheRevisionItWasGiven(t *testing.T) {
 	read := revisionOf(t, path)
 
 	// Act
-	written, err := config.SaveLayers(config.SaveLocks{}, config.Files{Home: path}, savedConfig(), read)
+	written, err := config.Save(config.SaveLocks{}, path, config.File{Config: savedConfig()}, read)
 	// Assert
 	if err != nil {
-		t.Fatalf("SaveLayers: %v", err)
+		t.Fatalf("Save: %v", err)
 	}
 
-	saved, _, err := config.LoadLayersAt(config.Files{Home: path})
+	saved, _, err := config.ReadFile(path)
 	if err != nil || saved.Jira.BaseURL != savedURL {
 		t.Errorf("the file reads back as Jira at %q (%v), want the saved configuration", saved.Jira.BaseURL, err)
 	}
 
 	if now := revisionOf(t, path); written != now || !written.Exists() {
-		t.Errorf("SaveLayers returned revision %v, want the file's revision now, %v", written, now)
+		t.Errorf("Save returned revision %v, want the file's revision now, %v", written, now)
 	}
 }
 
@@ -77,14 +77,14 @@ func TestASaveWritesAFileThatIsStillMissing(t *testing.T) {
 	path := filepath.Join(t.TempDir(), config.FileName)
 
 	// Act
-	written, err := config.SaveLayers(config.SaveLocks{}, config.Files{Home: path}, savedConfig(), config.Revision{})
+	written, err := config.Save(config.SaveLocks{}, path, config.File{Config: savedConfig()}, config.Revision{})
 	// Assert
 	if err != nil {
-		t.Fatalf("SaveLayers: %v", err)
+		t.Fatalf("Save: %v", err)
 	}
 
 	if now := revisionOf(t, path); written != now || !now.Exists() {
-		t.Errorf("SaveLayers returned revision %v, want the revision of the file it made, %v", written, now)
+		t.Errorf("Save returned revision %v, want the revision of the file it made, %v", written, now)
 	}
 }
 
@@ -104,10 +104,10 @@ func TestASaveLeavesAnExistingFileOwnerOnly(t *testing.T) {
 	read := revisionOf(t, path)
 
 	// Act
-	_, err = config.SaveLayers(config.SaveLocks{}, config.Files{Home: path}, config.Default(), read)
+	_, err = config.Save(config.SaveLocks{}, path, config.File{Config: config.Default()}, read)
 	// Assert
 	if err != nil {
-		t.Fatalf("SaveLayers: %v", err)
+		t.Fatalf("Save: %v", err)
 	}
 
 	info, err := os.Stat(path)
@@ -141,11 +141,11 @@ func TestASaveRefusesAFileThatChangedSinceItsRevision(t *testing.T) {
 			putFile(t, path, tt.after)
 
 			// Act
-			_, err := config.SaveLayers(config.SaveLocks{}, config.Files{Home: path}, savedConfig(), read)
+			_, err := config.Save(config.SaveLocks{}, path, config.File{Config: savedConfig()}, read)
 
 			// Assert
 			if !errors.Is(err, config.ErrChangedOnDisk) {
-				t.Errorf("SaveLayers = %v, want ErrChangedOnDisk", err)
+				t.Errorf("Save = %v, want ErrChangedOnDisk", err)
 			}
 
 			if got := fileContents(t, path); got != tt.after {
@@ -173,11 +173,11 @@ func TestASaveReportsAPathItCannotUse(t *testing.T) {
 			path := pathIn(t.TempDir())
 
 			// Act
-			_, err := config.SaveLayers(config.SaveLocks{}, config.Files{Home: path}, config.Default(), config.Revision{})
+			_, err := config.Save(config.SaveLocks{}, path, config.File{Config: config.Default()}, config.Revision{})
 
 			// Assert
 			if err == nil || errors.Is(err, config.ErrChangedOnDisk) {
-				t.Errorf("SaveLayers = %v, want the failure to read or write the path", err)
+				t.Errorf("Save = %v, want the failure to read or write the path", err)
 			}
 		})
 	}
@@ -196,11 +196,11 @@ func TestTheRevisionOfNoFileIsNoFile(t *testing.T) {
 			t.Parallel()
 
 			// Act
-			revision, err := config.RevisionOfLayers(config.Files{Home: pathIn(t.TempDir())})
+			revision, err := config.RevisionOf(pathIn(t.TempDir()))
 
 			// Assert
 			if err != nil || revision.Exists() || revision != (config.Revision{}) {
-				t.Errorf("RevisionOfLayers = %v, %v; want the no-file revision and no error", revision, err)
+				t.Errorf("RevisionOf = %v, %v; want the no-file revision and no error", revision, err)
 			}
 		})
 	}
@@ -210,11 +210,11 @@ func TestTheRevisionReportsAFileItCannotRead(t *testing.T) {
 	t.Parallel()
 
 	// Act
-	_, err := config.RevisionOfLayers(config.Files{Home: t.TempDir()})
+	_, err := config.RevisionOf(t.TempDir())
 
 	// Assert
 	if err == nil || errors.Is(err, fs.ErrNotExist) {
-		t.Errorf("RevisionOfLayers of a directory = %v, want the read's own failure", err)
+		t.Errorf("RevisionOf of a directory = %v, want the read's own failure", err)
 	}
 }
 

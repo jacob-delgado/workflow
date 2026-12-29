@@ -17,7 +17,7 @@ import (
 // heldElsewhere is the save locks kept in a state directory of the test's
 // own, with files' locks held as another workflow would hold them until the
 // test ends or it lets them go.
-func heldElsewhere(t *testing.T, files config.Files) (config.SaveLocks, func()) {
+func heldElsewhere(t *testing.T, files string) (config.SaveLocks, func()) {
 	t.Helper()
 
 	locks := config.SaveLocksIn(t.TempDir())
@@ -32,25 +32,25 @@ func heldElsewhere(t *testing.T, files config.Files) (config.SaveLocks, func()) 
 	return locks, unlock
 }
 
-// projectLayer is a repository file setting the Jira project alone.
-const projectLayer = `{"jira": {"project": "OSS"}}`
+// projectFile is a home file setting the Jira project alone.
+const projectFile = `{"jira": {"project": "OSS"}}`
 
 func TestASaveWritesNothingWhileAnotherWorkflowHoldsTheLock(t *testing.T) {
 	t.Parallel()
 
 	synctest.Test(t, func(t *testing.T) {
 		// Arrange
-		files, cfg, over := readLayered(t, projectLayer)
+		files, cfg, over := readHomeHolding(t, projectFile)
 		locks, _ := heldElsewhere(t, files)
 		cfg.Messaging.Channel = devChannel
 
 		// Act
-		_, err := config.SaveLayers(locks, files, cfg, over)
+		_, err := config.Save(locks, files, cfg, over)
 
 		// Assert
-		now, revErr := config.RevisionOfLayers(files)
+		now, revErr := config.RevisionOf(files)
 		if !errors.Is(err, config.ErrSaveLocked) || revErr != nil || now != over {
-			t.Errorf("SaveLayers = %v; the files are as they were: %t (%v); want %v and nothing written while "+
+			t.Errorf("Save = %v; the files are as they were: %t (%v); want %v and nothing written while "+
 				"another workflow held the lock", err, now == over, revErr, config.ErrSaveLocked)
 		}
 	})
@@ -61,7 +61,7 @@ func TestASaveWaitsForTheLockAndThenWrites(t *testing.T) {
 
 	synctest.Test(t, func(t *testing.T) {
 		// Arrange
-		files, cfg, over := readLayered(t, projectLayer)
+		files, cfg, over := readHomeHolding(t, projectFile)
 		locks, unlock := heldElsewhere(t, files)
 		cfg.Messaging.Channel = devChannel
 		started := time.Now()
@@ -75,7 +75,7 @@ func TestASaveWaitsForTheLockAndThenWrites(t *testing.T) {
 		}()
 
 		// Act
-		_, err := config.SaveLayers(locks, files, cfg, over)
+		_, err := config.Save(locks, files, cfg, over)
 
 		// Assert
 		waited := time.Since(started)
@@ -83,33 +83,7 @@ func TestASaveWaitsForTheLockAndThenWrites(t *testing.T) {
 		<-released
 
 		if err != nil || waited < time.Second || reread(t, files).Messaging.Channel != devChannel {
-			t.Errorf("SaveLayers = %v after %v; want the save written once the holder let go after 1s", err, waited)
-		}
-	})
-}
-
-func TestCreatingALayerWritesNothingWhileAnotherWorkflowHoldsTheLock(t *testing.T) {
-	t.Parallel()
-
-	synctest.Test(t, func(t *testing.T) {
-		// Arrange
-		files := config.Files{Home: write(t, t.TempDir(), homeFile), Repo: filepath.Join(t.TempDir(), config.FileName)}
-
-		cfg, over, err := config.LoadLayersAt(files)
-		if err != nil {
-			t.Fatalf("LoadLayersAt: %v", err)
-		}
-
-		locks, _ := heldElsewhere(t, files)
-
-		// Act
-		err = config.CreateLayers(locks, files, cfg, over)
-
-		// Assert
-		_, statErr := os.Lstat(files.Repo)
-		if !errors.Is(err, config.ErrSaveLocked) || !errors.Is(statErr, os.ErrNotExist) {
-			t.Errorf("CreateLayers = %v, the repository file: %v; want %v and no file made", err, statErr,
-				config.ErrSaveLocked)
+			t.Errorf("Save = %v after %v; want the save written once the holder let go after 1s", err, waited)
 		}
 	})
 }
@@ -137,7 +111,7 @@ func TestAWriteTakenBackWaitsForTheLockAndLeavesTheFileWhenItCannot(t *testing.T
 
 		// Act
 		_, _, err := config.SaveEdit(config.Edit{
-			Files: files, Locks: locks, Read: read, Over: revision, Edited: edited,
+			Path: files, Locks: locks, Read: read, Over: revision, Edited: edited,
 			PlaceSlackCredentials: refusedWhileHeld,
 		})
 
@@ -154,21 +128,20 @@ func TestASaveAddsNothingBesideTheFilesAndKeepsItsLockInTheStateDirectory(t *tes
 	t.Parallel()
 
 	// Arrange
-	files, cfg, over := readLayered(t, projectLayer)
+	files, cfg, over := readHomeHolding(t, projectFile)
 	stateDir := t.TempDir()
 	cfg.Messaging.Channel = devChannel
 
 	// Act
-	_, err := config.SaveLayers(config.SaveLocksIn(stateDir), files, cfg, over)
+	_, err := config.Save(config.SaveLocksIn(stateDir), files, cfg, over)
 
 	// Assert
-	beside, readErr := os.ReadDir(filepath.Dir(files.Repo))
+	beside, readErr := os.ReadDir(filepath.Dir(files))
 	kept, keptErr := os.ReadDir(stateDir)
 
-	if err != nil || readErr != nil || keptErr != nil || len(beside) != 2 || len(kept) == 0 {
-		t.Errorf("SaveLayers = %v; the repository holds %v (%v), the state directory %v (%v); want only the file "+
-			"and the repository marker beside it, and the lock in the state directory", err, beside, readErr, kept,
-			keptErr)
+	if err != nil || readErr != nil || keptErr != nil || len(beside) != 1 || len(kept) == 0 {
+		t.Errorf("Save = %v; the home directory holds %v (%v), the state directory %v (%v); want only the file "+
+			"there, and the lock in the state directory", err, beside, readErr, kept, keptErr)
 	}
 }
 
@@ -177,7 +150,7 @@ func TestWithNoStateDirectoryASaveTakesNoLock(t *testing.T) {
 
 	synctest.Test(t, func(t *testing.T) {
 		// Arrange
-		files, cfg, over := readLayered(t, projectLayer)
+		files, cfg, over := readHomeHolding(t, projectFile)
 		none := config.SaveLocksIn("")
 
 		unlock, err := none.Hold(files)
@@ -190,11 +163,11 @@ func TestWithNoStateDirectoryASaveTakesNoLock(t *testing.T) {
 		started := time.Now()
 
 		// Act
-		_, err = config.SaveLayers(none, files, cfg, over)
+		_, err = config.Save(none, files, cfg, over)
 
 		// Assert
 		if err != nil || time.Since(started) != 0 {
-			t.Errorf("SaveLayers = %v after %v; want the save written at once, with no lock to wait on", err,
+			t.Errorf("Save = %v after %v; want the save written at once, with no lock to wait on", err,
 				time.Since(started))
 		}
 	})
@@ -216,7 +189,7 @@ func TestAFileReachedTwoWaysIsLockedOnce(t *testing.T) {
 		started := time.Now()
 
 		// Act
-		unlock, err := config.SaveLocksIn(t.TempDir()).Hold(config.Files{Home: link, Repo: target})
+		unlock, err := config.SaveLocksIn(t.TempDir()).Hold(link)
 
 		// Assert
 		if err != nil || time.Since(started) != 0 {
@@ -234,7 +207,7 @@ func TestHoldReportsAFileWhosePathCannotBeFollowed(t *testing.T) {
 
 	// Arrange
 	notADirectory := write(t, t.TempDir(), homeFile)
-	files := config.Files{Home: filepath.Join(notADirectory, config.FileName)}
+	files := filepath.Join(notADirectory, config.FileName)
 
 	// Act
 	_, err := config.SaveLocksIn(t.TempDir()).Hold(files)
@@ -249,7 +222,7 @@ func TestHoldReportsAStateDirectoryItCannotMake(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	files := config.Files{Home: write(t, t.TempDir(), homeFile)}
+	files := write(t, t.TempDir(), homeFile)
 	underAFile := filepath.Join(write(t, t.TempDir(), homeFile), "state")
 
 	// Act
@@ -269,7 +242,7 @@ func TestHoldReportsALockItCannotOpen(t *testing.T) {
 		t.Skip("root opens a file in a directory whatever its mode, so the lock would open")
 	}
 
-	files := config.Files{Home: write(t, t.TempDir(), homeFile)}
+	files := write(t, t.TempDir(), homeFile)
 	stateDir := t.TempDir()
 	sealDirectory(t, stateDir)
 

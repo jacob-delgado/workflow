@@ -45,9 +45,9 @@ func TestSettingsKeepsATypedForgeTokenInTheKeychainForItsHost(t *testing.T) {
 			t.Parallel()
 
 			// Arrange
-			files := config.Files{Home: write(t, t.TempDir(), tt.home)}
+			files := write(t, t.TempDir(), tt.home)
 
-			read, revision, err := config.LoadLayersAt(files)
+			read, revision, err := config.ReadFile(files)
 			if err != nil {
 				t.Fatalf("reading: %v", err)
 			}
@@ -59,7 +59,7 @@ func TestSettingsKeepsATypedForgeTokenInTheKeychainForItsHost(t *testing.T) {
 
 			// Act
 			_, _, err = config.SaveEdit(config.Edit{
-				Files: files, Read: read, Over: revision, Edited: edited, RemoteHost: tt.remote,
+				Path: files, Read: read, Over: revision, Edited: edited, RemoteHost: tt.remote,
 				KeepSecrets: func(typed []config.TypedSecret) error {
 					handed = typed
 
@@ -68,7 +68,7 @@ func TestSettingsKeepsATypedForgeTokenInTheKeychainForItsHost(t *testing.T) {
 			})
 
 			// Assert
-			written, readErr := os.ReadFile(files.Home)
+			written, readErr := os.ReadFile(files)
 			if !errors.Is(err, tt.wantErr) || !reflect.DeepEqual(handed, tt.want) || readErr != nil ||
 				strings.Contains(string(written), typedForgeToken) {
 				t.Errorf("SaveEdit = %v, handed %+v, the file holds the token %t; want %v, %+v, none in the file",
@@ -82,9 +82,9 @@ func TestATypedForgeTokenWithNoHostIsRefusedNamingForgeHost(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	files := config.Files{Home: write(t, t.TempDir(), projectAlone)}
+	files := write(t, t.TempDir(), projectAlone)
 
-	read, revision, err := config.LoadLayersAt(files)
+	read, revision, err := config.ReadFile(files)
 	if err != nil {
 		t.Fatalf("reading: %v", err)
 	}
@@ -94,7 +94,7 @@ func TestATypedForgeTokenWithNoHostIsRefusedNamingForgeHost(t *testing.T) {
 
 	// Act
 	_, _, err = config.SaveEdit(config.Edit{
-		Files: files, Read: read, Over: revision, Edited: edited,
+		Path: files, Read: read, Over: revision, Edited: edited,
 		KeepSecrets: func([]config.TypedSecret) error { return nil },
 	})
 

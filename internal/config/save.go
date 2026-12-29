@@ -315,22 +315,23 @@ func SharedMode(path string) (os.FileMode, bool) {
 	return mode, mode&othersMask != 0
 }
 
-// Edit is a configuration changed in an editor — the web's Settings, or the
+// Edit is the home file changed in an editor — the web's Settings, or the
 // terminal's — over a read of it, with each credential the editor was shown
 // masked.
 type Edit struct {
-	// Files are the configuration files the read was made from.
-	Files Files
+	// Path is the home file the read was made from.
+	Path string
 	// Locks are the locks the write, and a write taken back, hold from the
 	// revision check through the rename.
 	Locks SaveLocks
-	// Read is the configuration the editor was seeded from, unmasked.
-	Read Config
-	// Over is the revision of the files the read found.
+	// Read is the file the editor was seeded from, unmasked.
+	Read File
+	// Over is the revision of the file the read found.
 	Over Revision
 	// Edited is what the editor holds: a credential left masked or empty
-	// stands for Read's.
-	Edited Config
+	// stands for Read's. Its repositories' sections are written as it holds
+	// them.
+	Edited File
 	// Removed are the credentials the editor removed: each is written empty,
 	// whatever Edited holds for it.
 	Removed []Credential
@@ -352,62 +353,46 @@ type Edit struct {
 	RemoteHost string
 }
 
-// SaveEdit writes an edited configuration over the read it was made from,
+// SaveEdit writes an edited home file over the read it was made from,
 // keeping each credential the editor left masked, and returns what it wrote
-// with the revision it left. Files changed since the read are refused with
-// ErrChangedOnDisk, a credential the files read did not hold that would
-// land in a repository's file with ErrCredentialInRepository, and text a
-// load would refuse, a control character among it, with ErrInvalid; each
-// way nothing is written. A Jira, Confluence or forge token typed is kept in
-// the keychain item for its address where KeepSecrets is wired, and refused
-// with ErrNoAddress where there is no address, and with ErrRepositoryAddress
-// where that address is not the home file's in a save to a repository's
-// file; Slack secrets typed are placed where PlaceSlackCredentials is; so
-// none lands in a file.
+// with the revision it left. A file changed since the read is refused with
+// ErrChangedOnDisk, and text a load would refuse, a control character among
+// it, with ErrInvalid; each way nothing is written. A Jira, Confluence or
+// forge token typed is kept in the keychain item for its address where
+// KeepSecrets is wired, and refused with ErrNoAddress where there is no
+// address; Slack secrets typed are placed where PlaceSlackCredentials is; so
+// none lands in the file. Every repository's section is written as Edited
+// holds it.
 //
-// The file is written first, so a save the files refuse neither replaces the
+// The file is written first, so a save the file refuses neither replaces the
 // keychain's items nor spends the refresh token typed. The tokens are kept
 // next, and the Slack secrets placed last, since that spends the refresh
 // token and nothing may fail after it. A keychain or a Slack that refuses
-// takes the write back, unless the files have changed since; a token a
+// takes the write back, unless the file has changed since; a token a
 // keychain already kept when Slack then refuses stays kept, as the token
 // typed for its address.
-func SaveEdit(edit Edit) (Config, Revision, error) {
-	incoming := KeepStored(edit.Edited, edit.Read, edit.Removed)
-	incoming.Path, incoming.Files = edit.Files.Target(), edit.Files
+func SaveEdit(edit Edit) (File, Revision, error) {
+	incoming := KeepStored(edit.Edited.Config, edit.Read.Config, edit.Removed)
+	incoming.Path = edit.Path
 
 	err := refuseAddressless(edit.addressed(incoming), edit.typedKept(incoming))
-	if err == nil {
-		err = edit.refuseRepositoryAddress(incoming, edit.typedKept(incoming))
+	if err != nil {
+		return File{}, Revision{}, err
 	}
 
-	if err != nil {
-		return Config{}, Revision{}, err
-	}
+	file := File{Config: edit.fileFor(incoming), Repositories: edit.Edited.Repositories}
 
-	err = edit.refuseUnheld(incoming, edit.heldSecretFields(incoming))
+	saved, err := Replace(edit.Locks, edit.Path, file, edit.Over)
 	if err != nil {
-		return Config{}, Revision{}, err
-	}
-
-	file := edit.fileFor(incoming)
-
-	err = edit.refuseUnheld(file, slackSecretFields())
-	if err != nil {
-		return Config{}, Revision{}, err
-	}
-
-	saved, err := Replace(edit.Locks, edit.Files, file, edit.Over)
-	if err != nil {
-		return Config{}, Revision{}, err
+		return File{}, Revision{}, err
 	}
 
 	err = edit.handOff(incoming)
 	if err != nil {
-		return Config{}, Revision{}, errors.Join(err, saved.TakeBack(edit.Locks))
+		return File{}, Revision{}, errors.Join(err, saved.TakeBack(edit.Locks))
 	}
 
-	return file, saved.Revision(), nil
+	return file.pruned(), saved.Revision(), nil
 }
 
 // fileFor is what the file holds for incoming: without a token the keychain

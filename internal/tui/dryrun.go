@@ -42,9 +42,9 @@ func heldBack(deps Deps) Deps {
 func heldBackSettings(deps seams.Settings) seams.Settings {
 	if deps.Save != nil {
 		deps.Save = func(
-			context.Context, config.Config, []config.Credential, config.Revision,
-		) (config.Config, config.Revision, error) {
-			return config.Config{}, config.Revision{}, errDryRun
+			context.Context, config.File, []config.Credential, config.Revision,
+		) (config.File, config.Revision, error) {
+			return config.File{}, config.Revision{}, errDryRun
 		}
 	}
 

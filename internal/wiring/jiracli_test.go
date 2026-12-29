@@ -6,9 +6,8 @@ package wiring_test
 // Where workflow finds no Jira token of its own for jira.base_url, it sends
 // the one jira-cli keeps for the same Jira, signing in as jira-cli does:
 // from jira-cli's keyring item where a keychain answers, else from
-// $JIRA_API_TOKEN, then ~/.netrc. Never to another Jira, never where a
-// repository's file chose the address, and never in place of a failure of
-// workflow's own sources.
+// $JIRA_API_TOKEN, then ~/.netrc. Never to another Jira than the home file
+// names, and never in place of a failure of workflow's own sources.
 
 import (
 	"context"
@@ -142,7 +141,7 @@ func (w jiraCLIWorld) environment(memo keychain.Memo) wiring.Environment {
 // homeSettings are the Jira settings a home file pointing at homeJira, and
 // nothing else, gives.
 func homeSettings() config.Jira {
-	return config.Jira{BaseURL: homeJira, AddressFromHome: true}
+	return config.Jira{BaseURL: homeJira}
 }
 
 // onMacOSKeeping is macOS's keychain over security keeping kept.
@@ -432,10 +431,6 @@ func TestJiraCLIsTokenIsNeverSentWhereItDoesNotBelong(t *testing.T) {
 		"another port": {
 			config: jiraCLIConfig(homeJira+":8443", "bearer"), settings: homeSettings(), want: jiracli.ErrOtherServer,
 		},
-		"an address a repository's file set": {
-			config: jiraCLIConfig(homeJira, "bearer"), settings: config.Jira{BaseURL: homeJira},
-			want: wiring.ErrRepositoryChoseJira,
-		},
 		"a client certificate": {
 			config: jiraCLIConfig(homeJira, "mtls"), settings: homeSettings(), want: jiracli.ErrAuthUnsupported,
 		},
@@ -478,6 +473,33 @@ func TestJiraCLIsTokenIsNeverSentWhereItDoesNotBelong(t *testing.T) {
 	}
 }
 
+func TestJiraCLIsTokenGoesToTheHomeFilesJira(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	const key config.RepoKey = "github.com/acme/api"
+
+	home := writeConfig(t, `{"jira": {"base_url": "`+homeJira+`"},`+
+		` "repositories": {"`+string(key)+`": {"jira": {"project": "API"}}}}`)
+
+	file, _, err := config.ReadFile(home)
+	if err != nil {
+		t.Fatalf("loading the file: %v", err)
+	}
+
+	process := newJiraCLIWorld(t, jiraCLIConfig(homeJira, "bearer")).withVariable(jiraCLIVariableToken).
+		environment(keychain.Memo{})
+
+	// Act
+	sent, origin, err := process.JiraCredential(t.Context(), file.For(key).Jira)
+
+	// Assert
+	if err != nil || sent.Token.Reveal() != jiraCLIVariableToken || origin.Source != credentials.SourceJiraCLIVariable {
+		t.Errorf("sent %q from %q, %v; want jira-cli's token, sent to the Jira the home file names", sent.Token,
+			origin, err)
+	}
+}
+
 func TestWithNoJiraCLINothingConfiguredSendsNothingAsBefore(t *testing.T) {
 	t.Parallel()
 
@@ -501,7 +523,7 @@ func TestWithNoJiraAddressJiraCLIIsNeverRead(t *testing.T) {
 		environment(keychain.Memo{})
 
 	// Act
-	sent, origin, err := process.JiraCredential(t.Context(), config.Jira{AddressFromHome: true})
+	sent, origin, err := process.JiraCredential(t.Context(), config.Jira{})
 
 	// Assert
 	if err != nil || sent.Token != "" || origin.Source != credentials.SourceNone {

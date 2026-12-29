@@ -16,7 +16,6 @@ import (
 
 	"github.com/jacob-delgado/workflow/internal/cli/clitest"
 	"github.com/jacob-delgado/workflow/internal/cli/cmdkit"
-	"github.com/jacob-delgado/workflow/internal/cli/secret"
 )
 
 // The Confluence the tests keep a token for, its item and the token.
@@ -72,7 +71,7 @@ func TestSecretSetConfluenceKeepsTheTokenForTheAddressGivenWithoutItsTrailingSla
 	}
 }
 
-func TestSecretSetConfluenceRefusesAnAddressARepositoryFileSets(t *testing.T) {
+func TestSecretSetConfluenceKeepsTheHomeFilesAddressWhateverTheRepositoryFileSays(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
@@ -92,10 +91,9 @@ func TestSecretSetConfluenceRefusesAnAddressARepositoryFileSets(t *testing.T) {
 	_, err = clitest.RunStreamsAt(t, where, typed(confluenceKept), "secret", "set", "confluence")
 
 	// Assert
-	if !errors.Is(err, secret.ErrRepositoryAddress) || !strings.Contains(err.Error(), "confluence.base_url") ||
-		kept.runs() != 0 {
-		t.Errorf("secret set confluence = %v after %d runs; want ErrRepositoryAddress naming confluence.base_url, "+
-			"nothing run", err, kept.runs())
+	if err != nil || kept.keptIn(wikiItem) != confluenceKept {
+		t.Errorf("secret set confluence = %v, kept %q under %q; want the token kept for the home file's address, "+
+			"the repository's own file never read", err, kept.keptIn(wikiItem), wikiItem)
 	}
 }
 

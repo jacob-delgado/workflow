@@ -21,7 +21,7 @@ func TestTaskwarriorIsOnAndUnconfiguredByDefault(t *testing.T) {
 	write(t, workDir, `{}`)
 
 	// Act
-	cfg, err := config.Load(workDir, t.TempDir())
+	cfg, err := config.Load(workDir, "")
 	if err != nil {
 		t.Fatalf("Load returned %v, want nil", err)
 	}
@@ -40,7 +40,7 @@ func TestTaskwarriorProgramAndDisabledAreRead(t *testing.T) {
 	write(t, homeDir, `{"taskwarrior": {"program": "`+taskProgram+`", "disabled": true}}`)
 
 	// Act
-	cfg, err := config.Load(t.TempDir(), homeDir)
+	cfg, err := config.Load(homeDir, "")
 	if err != nil {
 		t.Fatalf("Load returned %v, want nil", err)
 	}
@@ -69,7 +69,7 @@ func TestATaskwarriorProgramThatIsNoNameOrAbsolutePathIsRefused(t *testing.T) {
 			write(t, homeDir, `{"taskwarrior": {"program": "`+program+`"}}`)
 
 			// Act
-			_, err := config.Load(t.TempDir(), homeDir)
+			_, err := config.Load(homeDir, "")
 
 			// Assert
 			if !errors.Is(err, config.ErrInvalid) || !errors.Is(err, config.ErrInvalidTaskwarriorProgram) {
@@ -87,7 +87,7 @@ func TestATaskwarriorProgramIsKeptAsWritten(t *testing.T) {
 	write(t, homeDir, `{"taskwarrior": {"program": "/opt/my task "}}`)
 
 	// Act
-	cfg, err := config.Load(t.TempDir(), homeDir)
+	cfg, err := config.Load(homeDir, "")
 	if err != nil {
 		t.Fatalf("Load returned %v, want nil", err)
 	}

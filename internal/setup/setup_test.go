@@ -97,7 +97,7 @@ func TestWriteSavesTheWebhookAsSlacks(t *testing.T) {
 	}
 
 	// Assert
-	cfg, _, err := config.LoadLayersAt(config.Files{Home: written.Path})
+	cfg, _, err := config.ReadFile(written.Path)
 	if err != nil || cfg.Messaging.Kind != config.KindSlack || cfg.Messaging.WebhookURL != request.Answers.Webhook {
 		t.Errorf("wrote messaging %+v (%v), want the webhook as Slack's", cfg.Messaging, err)
 	}

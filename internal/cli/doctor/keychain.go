@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/jacob-delgado/workflow/internal/config"
 	"github.com/jacob-delgado/workflow/internal/credentials"
 	"github.com/jacob-delgado/workflow/internal/keychain"
 	"github.com/jacob-delgado/workflow/internal/sanitize"
@@ -70,7 +69,7 @@ func programOf(backend keychain.Backend) string {
 
 // ignoredAsData is each source in ignored as the JSON report gives it, its
 // file written from home, or nil for none.
-func ignoredAsData(ignored credentials.Ignored, files config.Files, home string) []ignoredFacts {
+func ignoredAsData(ignored credentials.Ignored, path, home string) []ignoredFacts {
 	if len(ignored) == 0 {
 		return nil
 	}
@@ -78,7 +77,7 @@ func ignoredAsData(ignored credentials.Ignored, files config.Files, home string)
 	facts := make([]ignoredFacts, 0, len(ignored))
 	for _, source := range ignored {
 		facts = append(facts, ignoredFacts{
-			Where: source.Where.Spelled(), File: source.Where.File(files, home),
+			Where: source.Where.Spelled(), File: source.Where.File(path, home),
 			What: sanitize.Line(source.What), Fix: source.Fix(),
 		})
 	}
@@ -98,7 +97,7 @@ func reportKept(out io.Writer, run doctorRun) {
 
 	label := "Ignored:"
 	for _, source := range run.ignored {
-		fmt.Fprintf(out, "%-*s %s\n", labelWidth, label, source.Named(run.cfg.Layers(), run.env.Process.Home))
+		fmt.Fprintf(out, "%-*s %s\n", labelWidth, label, source.Named(run.cfg.Path, run.env.Process.Home))
 		fmt.Fprintf(out, "%-*s   %s\n", labelWidth, "", source.Fix())
 
 		label = ""

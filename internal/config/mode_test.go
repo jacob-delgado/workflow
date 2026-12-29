@@ -193,7 +193,7 @@ func TestMissingIsEmptyForCompleteConfig(t *testing.T) {
 	workDir := t.TempDir()
 	write(t, workDir, completeConfig)
 
-	cfg, err := config.Load(workDir, t.TempDir())
+	cfg, err := config.Load(workDir, "")
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}

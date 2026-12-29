@@ -22,7 +22,7 @@ func TestBranchSectionIsRead(t *testing.T) {
 		`"prefixes": {"Bug": "bugfix"}}}`)
 
 	// Act
-	cfg, err := config.Load(workDir, t.TempDir())
+	cfg, err := config.Load(workDir, "")
 	if err != nil {
 		t.Fatalf("Load returned %v, want nil", err)
 	}
@@ -82,7 +82,7 @@ func TestABranchTemplateWithoutTheKeyIsRefused(t *testing.T) {
 	write(t, workDir, `{"branch": {"template": "{prefix}/{slug}"}}`)
 
 	// Act
-	_, err := config.Load(workDir, t.TempDir())
+	_, err := config.Load(workDir, "")
 
 	// Assert
 	if !errors.Is(err, config.ErrInvalid) || !errors.Is(err, config.ErrInvalidBranch) {
@@ -98,7 +98,7 @@ func TestANegativeSlugLimitIsRefused(t *testing.T) {
 	write(t, workDir, `{"branch": {"slug_limit": -3}}`)
 
 	// Act
-	_, err := config.Load(workDir, t.TempDir())
+	_, err := config.Load(workDir, "")
 
 	// Assert
 	if !errors.Is(err, config.ErrInvalid) || !errors.Is(err, config.ErrInvalidBranch) {

@@ -38,7 +38,7 @@ func withoutContext() map[string]string {
 		"Jira.BrowseURL":              "builds a link for someone to click",
 		"Forge.Templates":             "reads the work tree's files through os.Root, which takes no context",
 		"Messaging.RefreshDirectory":  "drops what the directory holds in memory",
-		"Settings.Read":               "reads local files through config.LoadLayersAt, which takes no context",
+		"Settings.Read":               "reads the home file through config.ReadFile, which takes no context",
 		"Settings.RemoveLocalData":    "renames and removes files, a clean that must finish once begun",
 		"Setup.Offer":                 "says where the file may go, asking nothing",
 		"Repositories.Subdirectories": "lists a directory through os.ReadDir, which takes no context",

@@ -116,13 +116,13 @@ func TestAForgeTokenEditedOnDiskIsHandedOnOnceRead(t *testing.T) {
 	path := filepath.Join(t.TempDir(), config.FileName)
 	webtest.Rewrite(t, path, fileAtStart)
 
-	cfg, _, err := config.LoadLayersAt(config.Files{Home: path})
+	cfg, _, err := config.ReadFile(path)
 	if err != nil {
 		t.Fatalf("loading the served file: %v", err)
 	}
 
 	recorder := &settingsRecorder{kind: forge.KindGitLab}
-	handler := webtest.ServeWith(t, webserver.Deps{UseForgeSettings: recorder.use}, cfg,
+	handler := webtest.ServeWith(t, webserver.Deps{UseForgeSettings: recorder.use}, cfg.Config,
 		webserver.Info{Version: webtest.TestVersion})
 	webtest.Rewrite(t, path, `{"jira": {"token": "`+fileToken+`"}, "forge": {"token": "glpat-edited-on-disk"}}`)
 

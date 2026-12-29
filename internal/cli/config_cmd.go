@@ -19,6 +19,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/confluence"
 	"github.com/jacob-delgado/workflow/internal/jira"
 	"github.com/jacob-delgado/workflow/internal/keychain"
+	"github.com/jacob-delgado/workflow/internal/sanitize"
 	"github.com/jacob-delgado/workflow/internal/setup"
 	"github.com/jacob-delgado/workflow/internal/tier"
 )
@@ -545,10 +546,20 @@ func warnIfNotIgnored(cmd *cobra.Command, notes console.Notes, path string) {
 }
 
 // runConfigShow prints the loaded configuration with every credential masked:
-// the JSON alone on stdout, so it pipes into jq, and which file it came from on
-// stderr.
+// the JSON alone on stdout, so it pipes into jq, and on stderr the file it came
+// from and the section of it in effect here, if any.
 func runConfigShow(cmd *cobra.Command, cfg config.Config) error {
-	cmdkit.NotesOf(cmd).Note(fmt.Sprintf("# %s", cfg.Layers()))
+	cmdkit.NotesOf(cmd).Note("# " + sectionInEffect(cfg))
 
 	return cmdkit.EncodeJSON(cmd.OutOrStdout(), cfg.Redacted())
+}
+
+// sectionInEffect names the file cfg was read from and the section of it laid
+// over its top level, or says that none applies.
+func sectionInEffect(cfg config.Config) string {
+	if cfg.Repository == "" {
+		return cfg.Path + ", no section applies here"
+	}
+
+	return cfg.Path + ", with its section for " + sanitize.Line(string(cfg.Repository))
 }

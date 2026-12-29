@@ -265,8 +265,8 @@ func outlastingSettings(outlive lifetime.Outliving, settings seams.Settings) sea
 	}
 
 	settings.Save = func(
-		ctx context.Context, edited config.Config, removed []config.Credential, over config.Revision,
-	) (config.Config, config.Revision, error) {
+		ctx context.Context, edited config.File, removed []config.Credential, over config.Revision,
+	) (config.File, config.Revision, error) {
 		outlives, release := outlive(ctx, "saving settings")
 		defer release()
 
