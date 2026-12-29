@@ -43,6 +43,8 @@ type configFacts struct {
 	Tracker         string   `json:"tracker"`
 	JiraURL         string   `json:"jira_url"`
 	JiraAuthMode    string   `json:"jira_auth_mode"`
+	ConfluenceURL   string   `json:"confluence_url"`
+	ConfluenceAuth  string   `json:"confluence_auth_mode"`
 	MessagingTarget string   `json:"messaging_target"`
 	MessagingMode   string   `json:"messaging_mode"`
 	WorldReadable   bool     `json:"world_readable"`
@@ -103,6 +105,8 @@ func configurationFacts(run doctorRun) (configFacts, error) {
 		Tracker:         trackerOf(cfg.Jira),
 		JiraURL:         config.DisplayURL(cfg.Jira.BaseURL),
 		JiraAuthMode:    run.jira.authMode(cfg.Jira, run.store).String(),
+		ConfluenceURL:   config.DisplayURL(cfg.Confluence.BaseURL),
+		ConfluenceAuth:  cfg.Confluence.AuthModeUnder(run.store).String(),
 		MessagingTarget: cfg.Messaging.Target(),
 		MessagingMode:   cfg.Messaging.Mode().String(),
 		WorldReadable:   review.shared,

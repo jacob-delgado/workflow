@@ -14,6 +14,7 @@ import (
 
 	"github.com/jacob-delgado/workflow/internal/cli/cmdkit"
 	"github.com/jacob-delgado/workflow/internal/config"
+	"github.com/jacob-delgado/workflow/internal/confluence"
 	"github.com/jacob-delgado/workflow/internal/forge"
 	"github.com/jacob-delgado/workflow/internal/httpx"
 	"github.com/jacob-delgado/workflow/internal/jira"
@@ -28,8 +29,8 @@ import (
 // what the bug report template invites people to paste.
 func reportCredentials(ctx context.Context, out io.Writer, run doctorRun, remote string) error {
 	if !run.online {
-		fmt.Fprint(out, "\nCredentials were not checked. Add --online to ask Jira, your forge and Slack; "+
-			"a webhook is left unchecked.\n")
+		fmt.Fprint(out, "\nCredentials were not checked. Add --online to ask Jira, Confluence, your forge and "+
+			"Slack; a webhook is left unchecked.\n")
 
 		return nil
 	}
@@ -44,7 +45,7 @@ func reportCredentials(ctx context.Context, out io.Writer, run doctorRun, remote
 // credentialLine is one service's check, as both reports give it: the
 // service, how the check went, the already-masked detail, the forge's CLI
 // whose own login carried it, where one did, and, for Jira, where its token
-// came from.
+// came from, and for Confluence too.
 type credentialLine struct {
 	Service string `json:"service"`
 	Status  string `json:"status"`
@@ -103,12 +104,14 @@ type credentialCheck struct {
 }
 
 // credentialChecks are the online checks, in the order both reports make
-// them: Jira, the messaging service, then the forge the remote names.
+// them: Jira, Confluence, the messaging service, then the forge the remote
+// names.
 func credentialChecks(ctx context.Context, run doctorRun, remote string) []credentialCheck {
 	cfg, doers := run.cfg, onlineDoers(run.cfg, run.log)
 
 	return []credentialCheck{
 		{name: "Jira", run: func() (credentialLine, error) { return checkJira(ctx, doers.jira, run.env.Process, run.jira) }},
+		{name: "Confluence", run: func() (credentialLine, error) { return checkConfluence(ctx, doers.confluence, run) }},
 		{
 			name: cfg.Messaging.Service(),
 			run:  func() (credentialLine, error) { return checkMessaging(ctx, doers.messaging, run) },
@@ -140,8 +143,9 @@ func credentialVerdict(outcomes ...error) error {
 // commands that wire the services do. The forge is not among them: gh or glab
 // may carry its requests, which wiring.ReachForge decides.
 type serviceDoers struct {
-	jira      httpx.Doer
-	messaging httpx.Doer
+	jira       httpx.Doer
+	confluence httpx.Doer
+	messaging  httpx.Doer
 }
 
 // onlineDoers wraps the online transport for each service in log, which may be
@@ -150,8 +154,9 @@ func onlineDoers(cfg config.Config, log *wiring.RequestLog) serviceDoers {
 	doer := cmdkit.OnlineDoer(cfg)
 
 	return serviceDoers{
-		jira:      log.Wrap("jira", doer),
-		messaging: log.Wrap("slack", doer),
+		jira:       log.Wrap("jira", doer),
+		confluence: log.Wrap("confluence", doer),
+		messaging:  log.Wrap("slack", doer),
 	}
 }
 
@@ -377,7 +382,7 @@ func userTokenNote(ctx context.Context, process wiring.Environment, cfg config.C
 // asking to wait, a refused redirect, or an answer never finished.
 func credentialOutcome(err error, service string) error {
 	switch {
-	case cmdkit.IsAny(err, jira.ErrNoCredential, messaging.ErrNoCredential):
+	case cmdkit.IsAny(err, jira.ErrNoCredential, messaging.ErrNoCredential, confluence.ErrNoCredential):
 		return fmt.Errorf("%w: %s", ErrCredentialMissing, service)
 	case cmdkit.IsAny(err, cmdkit.ServicesUnreachable()...):
 		return fmt.Errorf("%w: %s", ErrUnreachable, service)

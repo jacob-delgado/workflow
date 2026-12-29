@@ -20,8 +20,8 @@ import (
 )
 
 // notChecked is the report's last line when --online is left off.
-const notChecked = "Credentials were not checked. Add --online to ask Jira, your forge and Slack; " +
-	"a webhook is left unchecked.\n"
+const notChecked = "Credentials were not checked. Add --online to ask Jira, Confluence, your forge and " +
+	"Slack; a webhook is left unchecked.\n"
 
 // keptInFiles is the report's Credentials row on a system workflow reaches
 // no keychain on, as every test's is that names none.
@@ -33,6 +33,7 @@ func webhookJira(path string) string {
 	return "Configuration: " + path + "\n" +
 		"Tracker:       Jira at https://jira.example.com\n" +
 		"Jira:          https://jira.example.com (bearer token)\n" +
+		"Confluence:    (not set) (none)\n" +
 		"Slack:         the channel its webhook is bound to (incoming webhook)\n" +
 		keptInFiles +
 		seenBy(path, config.KeyJiraToken, config.KeyWebhookURL)
@@ -114,6 +115,7 @@ func TestDoctorReportsWhatIsMissingAndWrongWordForWord(t *testing.T) {
 	got, want := reportIn(t, dir, "Configuration: "+path+"\n"+
 		"Tracker:       Jira at https://jira.example.com\n"+
 		"Jira:          https://jira.example.com (bearer token)\n"+
+		"Confluence:    (not set) (none)\n"+
 		"Slack:         (not set) (none)\n"+
 		keptInFiles+
 		seenBy(path, config.KeyJiraToken)+"\n"+
@@ -186,6 +188,7 @@ func TestDoctorOnlineReportsTheCredentialsItCheckedWordForWord(t *testing.T) {
 	want := "\nEverything required is set.\n\n" +
 		"Credentials:\n" +
 		"  jira       authenticates as Fred F. User (fred) (token from the configuration file)\n" +
+		"  confluence not configured\n" +
 		"  slack      an incoming webhook cannot be checked without posting with it\n" +
 		"  forge      no repository remote, so there is no forge to ask\n"
 	if !strings.HasSuffix(printed.Stdout, want) {

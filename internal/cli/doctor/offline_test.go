@@ -24,7 +24,7 @@ func TestDoctorOfflineSaysWhatOnlineAsksAndThatAWebhookStaysUnchecked(t *testing
 	output, err := clitest.Run(t, dir, "doctor")
 
 	// Assert
-	const want = "Credentials were not checked. Add --online to ask Jira, your forge and Slack; " +
+	const want = "Credentials were not checked. Add --online to ask Jira, Confluence, your forge and Slack; " +
 		"a webhook is left unchecked."
 	if err != nil || !strings.Contains(output, want) {
 		t.Errorf("doctor = %v, want success saying %q:\n%s", err, want, output)

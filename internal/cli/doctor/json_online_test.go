@@ -391,8 +391,8 @@ func TestDoctorOnlineSaysTheSameOfEachCredentialInProseAndJSON(t *testing.T) {
 	credentials, _ := decodeReport(t, asJSON.Stdout)["credentials"].(map[string]any)
 	results, _ := credentials["results"].([]any)
 
-	if len(results) != 3 {
-		t.Fatalf("the online report has %d results, want Jira's, messaging's and the forge's:\n%s",
+	if len(results) != 4 {
+		t.Fatalf("the online report has %d results, want Jira's, Confluence's, messaging's and the forge's:\n%s",
 			len(results), asJSON.Stdout)
 	}
 

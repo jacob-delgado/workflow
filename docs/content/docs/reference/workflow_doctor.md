@@ -20,8 +20,8 @@ helper git keeps the remote's passwords with outside the keychain.
 
 Makes no network calls by default, so it is safe to run anywhere and
 tells you only that a credential is present. Add --online to ask Jira,
-your forge and Slack whether each credential works; a webhook is left
-unchecked. Add --json for the same facts as data, with the same masking.
+Confluence, your forge and Slack whether each credential works; a webhook
+is left unchecked. Add --json for the same facts as data, with the same masking.
 
 ```
 workflow doctor [flags]
@@ -39,7 +39,7 @@ workflow doctor [flags]
 ```
   -h, --help[=true|false]     help for doctor
   -j, --json[=true|false]     print the report as JSON
-      --online[=true|false]   ask Jira, the forge and Slack if each credential works (not a webhook)
+      --online[=true|false]   ask Jira, Confluence, the forge and Slack if each credential works (not a webhook)
 ```
 
 ### Options inherited from parent commands
