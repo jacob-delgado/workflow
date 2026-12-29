@@ -183,6 +183,10 @@ func refusing(key string, err error) FieldError {
 // case, and text holding a control character.
 func decode(contents []byte) (Config, error) {
 	decoder := json.NewDecoder(bytes.NewReader(contents))
+	// A key workflow has dropped, as messaging.client_secret, is refused in
+	// these words too, with none of its own: before 1.0 no older file is
+	// read or explained, and the documentation and the breaking change that
+	// dropped it say to delete it.
 	decoder.DisallowUnknownFields()
 
 	cfg := Default()
