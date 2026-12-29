@@ -699,7 +699,7 @@ export type CreateBranchRequest = {
 };
 
 /**
- * A line in Taskwarrior's own grammar: words, with attributes such as project:web, due:friday or +tag among them.
+ * A line in Taskwarrior's own grammar: words, with attributes such as project:web, due:friday or +tag among them. A word before any `--` that starts rc. or rc:, in any case, which Taskwarrior would read as a change to its configuration (another taskrc, its hooks, where its data lives), is refused with 422 and nothing runs; after `--` it stays a word.
  */
 export type TaskLine = {
     /**
@@ -4504,7 +4504,7 @@ export type AddTaskData = {
 
 export type AddTaskErrors = {
     /**
-     * The line is empty, Taskwarrior is not available, or it refused the line; nothing was added.
+     * The line is empty or would change Taskwarrior's configuration, Taskwarrior is not available, or it refused the line; nothing was added.
      */
     422: Problem;
     /**
@@ -4789,7 +4789,7 @@ export type ModifyTaskErrors = {
      */
     409: Problem;
     /**
-     * The line is empty, or Taskwarrior is not available or refused the change.
+     * The line is empty or would change Taskwarrior's configuration, or Taskwarrior is not available or refused the change.
      */
     422: Problem;
     /**
