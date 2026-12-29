@@ -37,7 +37,7 @@ type blockMarkup struct {
 // are; a Teams webhook's text shows no heading, so it is bold there too, and
 // it reads HTML, so & and < are escaped as HTML; Discord shows three levels
 // and the rest are bold; and a plain webhook, which reads no markup, has a
-// heading's words alone. An empty or unknown
+// heading's words alone and every mention broken. An empty or unknown
 // kind renders for Slack.
 func RenderMarkdown(kind config.MessagingKind, text string) string {
 	markup := blockMarkupFor(kind)
@@ -79,15 +79,24 @@ func blockMarkupFor(kind config.MessagingKind) blockMarkup {
 	case config.KindTeams:
 		return blockMarkup{escape: htmlEscape, heading: markdownBold, item: markdownItem}
 	case config.KindDiscord:
-		return blockMarkup{escape: keepText, heading: discordHeading, item: markdownItem}
+		return blockMarkup{escape: keepMarkdown, heading: discordHeading, item: markdownItem}
 	case config.KindWebhook:
-		return blockMarkup{escape: sanitize.UnescapeMarkdown, heading: headingWords, item: markdownItem}
+		return blockMarkup{escape: plainWords, heading: headingWords, item: markdownItem}
 	case config.KindSlack:
 		return slackBlocks()
 	default:
 		return slackBlocks()
 	}
 }
+
+// keepMarkdown is a line of Markdown kept as written, for Discord, which
+// reads Markdown and no HTML.
+func keepMarkdown(line string) string { return line }
+
+// plainWords is a line of Markdown as a plain webhook takes it: its escapes
+// undone, since it reads no markup, and its mentions broken, as an
+// announcement's are.
+func plainWords(line string) string { return breakMentions(sanitize.UnescapeMarkdown(line)) }
 
 // slackBlocks is Slack's mrkdwn: a heading as a bold line, an item as a
 // bullet, and &, < and > escaped so a title cannot ping a channel.

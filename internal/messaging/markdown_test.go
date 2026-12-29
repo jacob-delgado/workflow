@@ -45,10 +45,10 @@ func TestASummaryRendersForEachService(t *testing.T) {
 			want: "# 2026-10-01 to 2026-10-02\n\n## 2026\n\n### 2026-10 October\n\n**2026-10-01 Thursday**\n\n" +
 				"**09:00**\n\n- committed abc1234 Fix <!channel> & more\n\nJira had more than this shows.\n",
 		},
-		"a plain webhook reads no markup, so a heading is its words": {
+		"a plain webhook reads no markup, so a heading is its words, and a mention is broken": {
 			kind: config.KindWebhook,
 			want: "2026-10-01 to 2026-10-02\n\n2026\n\n2026-10 October\n\n2026-10-01 Thursday\n\n09:00\n\n" +
-				"- committed abc1234 Fix <!channel> & more\n\nJira had more than this shows.\n",
+				"- committed abc1234 Fix <\u200d!channel> & more\n\nJira had more than this shows.\n",
 		},
 	}
 

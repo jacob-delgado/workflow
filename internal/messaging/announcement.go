@@ -6,6 +6,7 @@ package messaging
 import (
 	"net/url"
 	"strings"
+	"unicode"
 
 	"github.com/jacob-delgado/workflow/internal/config"
 	"github.com/jacob-delgado/workflow/internal/sanitize"
@@ -65,7 +66,7 @@ func markupFor(kind config.MessagingKind) markup {
 	case config.KindDiscord:
 		return markup{link: markdownLink(sanitize.EscapeMarkdown), escape: sanitize.EscapeMarkdown}
 	case config.KindWebhook:
-		return markup{link: plainLink, escape: keepText}
+		return markup{link: plainLink, escape: breakMentions}
 	case config.KindSlack:
 		return slackMarkup()
 	default:
@@ -113,16 +114,57 @@ func htmlEscape(text string) string {
 	return strings.NewReplacer("&", "&amp;", "<", "&lt;").Replace(text)
 }
 
-// plainLink renders the title followed by its bare URL, for a plain webhook that
-// reads no markup but will usually auto-link a URL of its own accord.
+// plainLink renders the title, its mentions broken, followed by its bare URL,
+// for a plain webhook that reads no markup but will usually auto-link a URL of
+// its own accord.
 func plainLink(url, title string) string {
-	return title + " " + url
+	return breakMentions(title) + " " + url
 }
 
-// keepText is the identity escape, for the plain webhook kind alone: it is plain
-// text, assumed to read no markup, so there is nothing to neutralize.
-func keepText(text string) string {
-	return text
+// zeroWidthJoiner is the invisible character breakMentions puts inside a
+// mention, which no service reads as part of one.
+const zeroWidthJoiner = '\u200d'
+
+// breakMentions is the plain webhook kind's escape. Such a webhook reads no
+// markup, but the services one usually feeds — Mattermost, Rocket.Chat and
+// their like — read @channel, @here, @all or a name at the start of a word as
+// a mention, and some read Slack's <!channel> and <@id> too, so a value anyone
+// can write could ping a whole channel. Each such @ is followed, and each <!
+// or <@ split, by a zero-width joiner, which shows nothing but leaves no
+// mention to read. An @ inside a word, as an address has, mentions no one
+// and is kept as written. Underscores before an @ do not make it one inside
+// a word, since Mattermost trims them from the front of a word, so _@channel
+// is @channel to it: the @ is inside a word only where a letter or a digit
+// comes before those underscores.
+func breakMentions(text string) string {
+	var broken strings.Builder
+
+	previous := ' '
+	insideWord := false
+
+	for _, character := range text {
+		sigil := character == '@' || character == '!'
+		if sigil && previous == '<' {
+			broken.WriteRune(zeroWidthJoiner)
+		}
+
+		broken.WriteRune(character)
+
+		if character == '@' && !insideWord {
+			broken.WriteRune(zeroWidthJoiner)
+		}
+
+		insideWord = letterOrDigit(character) || (character == '_' && insideWord)
+		previous = character
+	}
+
+	return broken.String()
+}
+
+// letterOrDigit reports a letter or a digit, after which, and after any
+// underscores following it, an @ is inside a word.
+func letterOrDigit(character rune) bool {
+	return unicode.IsLetter(character) || unicode.IsDigit(character)
 }
 
 // isWebURL reports whether raw is an absolute http or https URL with a host —
@@ -136,8 +178,9 @@ func isWebURL(raw string) bool {
 // Text is the announcement rendered for its kind. Every substituted value is
 // escaped for the kind's markup — Slack mrkdwn, Markdown for Discord, and
 // Markdown and HTML for Teams — and a plain webhook, which reads no markup,
-// takes it as written: a title is anyone's to write, and unescaped,
-// "<!channel>" in one pings a whole Slack channel, "<img>" loads an image in
+// takes it as written but for its mentions, which are broken: a title is
+// anyone's to write, and unescaped, "<!channel>" in one pings a whole Slack
+// channel, "@channel" a whole Mattermost one, "<img>" loads an image in
 // Teams, and a ">" ends a link early.
 func (a Announcement) Text() string {
 	renderer := markupFor(a.Kind)
