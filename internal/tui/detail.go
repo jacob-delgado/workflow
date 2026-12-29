@@ -13,6 +13,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/jacob-delgado/workflow/internal/jira"
+	"github.com/jacob-delgado/workflow/internal/sanitize"
 	"github.com/jacob-delgado/workflow/internal/tui/latest"
 )
 
@@ -38,6 +39,9 @@ type issueDetail struct {
 	key    jira.Key
 	read   latest.Read[jira.IssueDetail]
 	scroll int
+	// wrapped is the long text of the read shown, wrapped for the width it
+	// was last drawn at.
+	wrapped *wrappedText
 }
 
 // shows reports that issueKey is the issue read, with a read of it out or
@@ -65,6 +69,10 @@ func (msg detailLoaded) apply(m Model) (Model, tea.Cmd) {
 	read, taken := m.detail.read.Answered(msg.round, msg.detail, msg.err)
 	if taken {
 		m.detail.read = read
+	}
+
+	if taken && msg.err == nil {
+		m.detail.wrapped = &wrappedText{width: 0, description: "", bodies: nil}
 	}
 
 	return m, nil
@@ -120,7 +128,7 @@ func (m Model) readSelected(issueKey jira.Key) (Model, tea.Cmd) {
 	}
 
 	if m.detail.key != issueKey {
-		m.detail = issueDetail{key: issueKey, read: m.detail.read.Cleared(), scroll: 0}
+		m.detail = issueDetail{key: issueKey, read: m.detail.read.Cleared(), scroll: 0, wrapped: nil}
 	}
 
 	return m.readDetail()
@@ -250,13 +258,15 @@ func (m Model) selectedIssueView(selected jira.Issue, width int) string {
 	}
 
 	// A blank row sets the Tasks block apart from who reported the issue, unless
-	// the full read, still loading or failed, opens with one of its own.
+	// the full read, still loading or failed, opens with one of its own. The
+	// full read's lines come wrapped already, its long text once per width.
 	tasks, full := m.issueTasksBlock(selected.Key, width), m.detail.lines(m.readView(), selected.Key, width)
 	if len(tasks) > 0 && full[0] != "" {
 		tasks = append(tasks, "")
 	}
 
-	return wrap(strings.Join(slices.Concat(lines, tasks, full), "\n"), width)
+	return strings.Join(slices.Concat(strings.Split(wrap(strings.Join(slices.Concat(lines, tasks), "\n"), width), "\n"),
+		full), "\n")
 }
 
 // issueFacts is an issue's type, priority and status on one line, leaving out any
@@ -287,11 +297,11 @@ func (d issueDetail) lines(view readView, issueKey jira.Key, width int) []string
 	}
 
 	detail, _ := d.read.Value()
-	shown := func() []string { return fullLines(view, detail, width) }
+	shown := func() []string { return fullLines(view, detail, d.wrapped.at(detail, width), width) }
 	failed := func() []string {
 		retry := "press " + view.keys.refresh.Help().Key + " to try again"
 
-		return []string{"", kit.failureBlock(d.read.Err(), width), retry}
+		return []string{"", kit.failureBlock(d.read.Err(), width), wrap(retry, width)}
 	}
 
 	return drawRead(d.read, drawnRead[[]string]{
@@ -300,23 +310,62 @@ func (d issueDetail) lines(view readView, issueKey jira.Key, width int) []string
 	})
 }
 
-// fullLines is what a full read of an issue found: the reporter, the
-// description, and the most recent comments.
-func fullLines(view readView, detail jira.IssueDetail, width int) []string {
+// fullLines is what a full read of an issue found, each line wrapped to width:
+// the reporter, the description, and the most recent comments, whose long
+// text comes wrapped from long.
+func fullLines(view readView, detail jira.IssueDetail, long *wrappedText, width int) []string {
 	kit := view.kit
 	lines := []string{kit.styles.label.Render("reported by " + detail.Reporter)}
 	lines = append(lines, issuePeopleAndTags(kit.styles, detail)...)
 	lines = append(lines, "")
 
+	description := long.description
 	if strings.TrimSpace(detail.Description) == "" {
-		lines = append(lines, kit.styles.label.Render("no description"))
-	} else {
-		lines = append(lines, wrap(detail.Description, width))
+		description = kit.styles.label.Render("no description")
 	}
 
-	lines = append(lines, issueRelations(kit, detail)...)
+	lines = append(wrapEach(lines, width), description)
+	lines = append(lines, wrapEach(issueRelations(kit, detail), width)...)
 
-	return append(lines, view.comments(detail)...)
+	return append(lines, view.comments(detail, long.bodies, width)...)
+}
+
+// wrapEach is each of lines wrapped to width.
+func wrapEach(lines []string, width int) []string {
+	for index, line := range lines {
+		lines[index] = wrap(line, width)
+	}
+
+	return lines
+}
+
+// wrappedText is the long text of an issue read, its description and its
+// comments' bodies, wrapped for the width it was last drawn at. Wrapping a
+// description that runs to megabytes on every frame would stall the
+// interface, so it is wrapped once per width instead; a new read of the
+// issue starts it afresh. It is held by pointer so the frame that first
+// draws at a width keeps what it wrapped for the frames after it.
+type wrappedText struct {
+	width       int
+	description string
+	bodies      []string
+}
+
+// at is detail's long text wrapped for width: as it was, when it was wrapped
+// for width before, and wrapped anew otherwise.
+func (w *wrappedText) at(detail jira.IssueDetail, width int) *wrappedText {
+	if w.width == width {
+		return w
+	}
+
+	w.width, w.description = width, wrap(detail.Description, width)
+	w.bodies = make([]string, len(detail.Comments))
+
+	for index, comment := range detail.Comments {
+		w.bodies[index] = wrap(sanitize.Text(comment.Body), width)
+	}
+
+	return w
 }
 
 // readView is what an issue's detail draws with beside its own read: the

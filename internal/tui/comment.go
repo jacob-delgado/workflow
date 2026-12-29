@@ -168,20 +168,21 @@ func (msg commentPosted) apply(m Model) (Model, tea.Cmd) {
 	return m.reloadDetail(msg.issueKey)
 }
 
-// comments draws the most recent comments, oldest of them first.
-func (v readView) comments(detail jira.IssueDetail) []string {
+// comments draws the most recent comments, oldest of them first, each line
+// wrapped to width: their bodies, as bodies holds each wrapped already.
+func (v readView) comments(detail jira.IssueDetail, bodies []string, width int) []string {
 	if detail.CommentTotal == 0 {
 		return nil
 	}
 
-	shown := detail.Comments[max(0, len(detail.Comments)-v.commentsShown):]
-	heading := fmt.Sprintf("Comments %s of %s", strconv.Itoa(len(shown)), strconv.Itoa(detail.CommentTotal))
-	lines := []string{"", v.kit.styles.strong.Render(heading)}
+	first := max(0, len(detail.Comments)-v.commentsShown)
+	heading := fmt.Sprintf("Comments %s of %s", strconv.Itoa(len(detail.Comments)-first),
+		strconv.Itoa(detail.CommentTotal))
+	lines := []string{"", wrap(v.kit.styles.strong.Render(heading), width)}
 
-	for _, comment := range shown {
-		lines = append(lines, "",
-			v.kit.styles.label.Render(sanitize.Line(comment.Author)+v.kit.marks.separator+age(v.now, comment.Created)),
-			sanitize.Text(comment.Body))
+	for index, comment := range detail.Comments[first:] {
+		said := sanitize.Line(comment.Author) + v.kit.marks.separator + age(v.now, comment.Created)
+		lines = append(lines, "", wrap(v.kit.styles.label.Render(said), width), bodies[first+index])
 	}
 
 	return lines
