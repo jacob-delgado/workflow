@@ -10,6 +10,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/forge"
 	"github.com/jacob-delgado/workflow/internal/loop"
 	"github.com/jacob-delgado/workflow/internal/messaging"
+	"github.com/jacob-delgado/workflow/internal/sanitize"
 	"github.com/jacob-delgado/workflow/internal/store"
 	"github.com/jacob-delgado/workflow/internal/tier"
 )
@@ -45,6 +46,9 @@ func momentNamed(name string) (messaging.Moment, bool) {
 // it, since Approve refused any other, so a merge is any write that is
 // neither an announcement nor a Summary post.
 func run(ctx context.Context, runners Runners, approved store.PendingWrite) error {
+	// What runs is neutralized as every surface shows it, so a write planted
+	// in the store with a control in it runs as its approver read it.
+	approved.Channel, approved.Text = sanitize.Line(approved.Channel), sanitize.Text(approved.Text)
 	write := tier.Write(approved.Write)
 
 	if write == tier.Announce {

@@ -135,6 +135,8 @@ workflow [flags]
 ### SEE ALSO
 
 * [workflow announce](../workflow_announce/)	 - Announce the branch's pull or merge request to your team's chat
+* [workflow approvals](../workflow_approvals/)	 - List the writes an agent parked in this repository, waiting for your approval
+* [workflow approve](../workflow_approve/)	 - Approve a write an agent parked, at a terminal, and run it as shown
 * [workflow assign](../workflow_assign/)	 - Assign an issue to someone, in Jira or on the forge
 * [workflow audit](../workflow_audit/)	 - List the writes made from the command line, the web and MCP, newest first
 * [workflow branch](../workflow_branch/)	 - Start work on an issue: create its branch, named by the convention, and switch to it
@@ -148,6 +150,7 @@ workflow [flags]
 * [workflow issues](../workflow_issues/)	 - List a view's issues, as the Issues pane lists them
 * [workflow mcp](../workflow_mcp/)	 - Serve workflow to a coding agent over the Model Context Protocol, on standard input and output
 * [workflow pr](../workflow_pr/)	 - Open a pull or merge request for the current branch
+* [workflow reject](../workflow_reject/)	 - Reject a write an agent parked, at a terminal; nothing runs
 * [workflow repositories](../workflow_repositories/)	 - List where workflow works: this directory, its repository's worktrees and your favorites
 * [workflow reviews](../workflow_reviews/)	 - List the pull or merge requests that are waiting on your review
 * [workflow secret](../workflow_secret/)	 - Keep a credential in the keychain, or remove it

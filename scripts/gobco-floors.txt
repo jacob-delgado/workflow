@@ -36,6 +36,11 @@ internal/approval 98
 # twice or waits forever.
 internal/armed 98
 
+# internal/cli/audit decides a parked write at a terminal: an arm it misses
+# shows a write other than the one it decides, decides one no longer
+# waiting, or records a refusal as a write made.
+internal/cli/audit 98
+
 # internal/cli/doctor puts every configured credential to its service, and
 # masks the origin and base remote addresses it reports.
 internal/cli/doctor 98
