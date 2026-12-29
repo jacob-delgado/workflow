@@ -827,6 +827,22 @@ stopped as it writes and the answer refused as too large. A failed job's log
 longer than that cannot be read through the tool; keep a token for the
 forge's host, and workflow reads the log's end over HTTP, however long it is.
 
+The tool follows a forge's redirect itself, signing what it follows as it
+does, so workflow holds it to the forge's own https address. It runs with
+`$HTTP_PROXY` naming a proxy nothing answers at and `$REQUEST_METHOD` set,
+under which Go refuses every plain http request, whatever `$NO_PROXY` names,
+so none leaves the machine: a `glab` login whose `api_protocol` is `http`
+cannot carry the forge's requests. `glab`, which carries its token onto a
+redirect to any host, runs with `$HTTPS_PROXY` naming that proxy too and
+`$NO_PROXY` naming the forge's host and port alone. So `glab` reaches the
+forge straight, past any proxy `$HTTPS_PROXY` or `$GLAB_PROXY` names, and at
+the host and port of the repository's remote, which its login's `api_host`
+must name. Behind a proxy it cannot go past, or where `glab` keeps a proxy of
+its own for the host, keep a token for the forge instead: workflow sends it
+over its own client, which honors the proxy and follows no redirect. `gh`,
+which signs no request to another host, keeps the https proxy and `$NO_PROXY`
+the environment names.
+
 So if you already use `gh auth login` or `glab auth login`, there is nothing
 to configure and no second copy of a credential to keep safe.
 `workflow doctor --online` reports which token it used, or that it went
