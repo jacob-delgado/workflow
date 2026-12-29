@@ -113,7 +113,7 @@ cmd/testshape/        the thin main that runs internal/testshape
 api/                  the OpenAPI contract for --web, embedded in the binary
 web/                  the React + TypeScript frontend --web serves
 scripts/              the gate scripts lefthook, task and CI share
-build/                the build container, its tools' checksums, and the SBOM's exclusions
+build/                the build container, its tools' checksums, and the SBOM's configuration
 docs/                 the Hugo documentation site
 .devcontainer/        the development container definition
 .github/              CI workflows, and the issue and pull request templates
