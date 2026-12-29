@@ -505,8 +505,8 @@ func configDTO(file config.File) (api.Config, error) {
 	return out, nil
 }
 
-// errHeldSetting is a save over the API that changes a setting heldSettings
-// names.
+// errHeldSetting is a save over the API that changes a setting
+// holdSettings holds.
 var errHeldSetting = errors.New("names a program or a variable workflow uses as you, " +
 	"so a save here keeps it as the file holds it; change it in the file itself")
 
@@ -522,12 +522,11 @@ type heldSetting struct {
 // holdSettings is incoming with the settings workflow runs a program by, or
 // reads the environment by, as you — the commands that print the Jira and
 // Confluence tokens, the variables that hold them, and the task program — as
-// inEffect holds them,
-// whatever posted carried for them: a page or a program that drives the API
-// never chooses what workflow runs. A save that carries another value for one
-// than shown, the read of inEffect a page was served, is refused, naming it,
-// rather than quietly kept as it was; a source a keychain ignores was shown
-// empty, and is kept as the file holds it.
+// inEffect holds them, whatever posted carried for them: a page or a program
+// that drives the API never chooses what workflow runs. A save that carries
+// another value for one than shown, the read of inEffect a page was served,
+// is refused, naming it, rather than quietly kept as it was; a source a
+// keychain ignores was shown empty, and is kept as the file holds it.
 func holdSettings(posted api.Config, incoming, inEffect, shown config.Config) (config.Config, error) {
 	for _, setting := range []heldSetting{
 		{name: "jira.token_command", posted: posted.Jira.TokenCommand, shown: shown.Jira.TokenCommand},
