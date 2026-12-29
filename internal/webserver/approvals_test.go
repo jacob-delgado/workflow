@@ -404,3 +404,25 @@ func TestAParkedPostShowsAWebhooksOwnChannelWhateverItNames(t *testing.T) {
 		t.Errorf("waiting %+v, want the post shown going to the webhook's own channel", waiting)
 	}
 }
+
+func TestAnAgentsSummaryHoldingTextNoOneSeesIsRefusedNotParked(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	deps := parkingDeps(store.New(t.TempDir(), store.ModeWrites), &sent{})
+	deps.Store.Parking.Park = func(context.Context, store.PendingWrite) (store.PendingWrite, error) {
+		return store.PendingWrite{}, seams.ErrUnseenText
+	}
+	agent, _ := servedTo(t, deps)
+	fields := tuesdaysSummary()
+	fields[textField] = summaryMarkdown + "\u200b"
+
+	// Act
+	recorder := postActivity(t, agent, fields)
+
+	// Assert
+	refused := assertProblem(t, recorder, http.StatusUnprocessableEntity, "no one sees")
+	if refused.Code != api.ProblemCodeUnprocessable {
+		t.Errorf("problem = %+v, want unprocessable", refused)
+	}
+}

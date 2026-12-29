@@ -165,7 +165,10 @@ it, or a write nothing here is set up to run, is refused and still waits.
 `workflow reject ID`
 drops it. The web page's Settings lists and decides them too. Where the store
 keeps nothing, `store.disabled` among it, nothing parks, and the tool
-refuses. `approval_status` tells the agent what became of one. Read a
+refuses. A text holding characters no one sees, tag or zero-width characters,
+is refused rather than parked, so what you approve is all that it posts. Write
+a flag spelled with tag characters into a post of your own.
+`approval_status` tells the agent what became of one. Read a
 post's text before you approve it: an agent that read something planted can
 put it there, and approving it sends it.
 

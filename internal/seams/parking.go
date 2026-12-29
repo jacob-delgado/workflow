@@ -5,9 +5,15 @@ package seams
 
 import (
 	"context"
+	"errors"
 
 	"github.com/jacob-delgado/workflow/internal/store"
 )
+
+// ErrUnseenText refuses to park a write whose text holds characters no one
+// sees: what its approver is shown would not be all that it posts.
+var ErrUnseenText = errors.New("the text holds characters no one sees, which a post would carry " +
+	"past its approver; write it as plain text")
 
 // Parking is where a write an agent asked for past what it was granted
 // waits for its owner, in the store: this repository's writes waiting, and
@@ -19,7 +25,8 @@ type Parking struct {
 	// here names.
 	Repo string
 	// Park keeps write waiting, stamped with this repository and the time,
-	// its text neutralized as it goes in, and answers it as kept.
+	// its text neutralized as it goes in, and answers it as kept; a text
+	// holding characters no one sees is refused, ErrUnseenText.
 	Park func(ctx context.Context, write store.PendingWrite) (store.PendingWrite, error)
 	// Waiting is every write parked in this repository still waiting, the
 	// oldest first.

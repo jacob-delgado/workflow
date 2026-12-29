@@ -2124,7 +2124,9 @@ paths:
         approval_required, naming it; approved, it is posted at once,
         through the same CI gate and claim, and one asked for once CI passes
         is approved only once CI at its head has passed. Where the store
-        keeps nothing to park it in, it is refused 403 with not_granted.
+        keeps nothing to park it in, it is refused 403 with not_granted, and
+        text holding characters no one sees (tag or zero-width characters),
+        which its approver would not be shown, is refused 422 and not parked.
       tags: [messaging]
       requestBody:
         required: true
@@ -2881,7 +2883,9 @@ paths:
         and text are checked, it is parked for the owner to approve (GET
         /api/approvals), whole text and destination, and answered 403 with
         code approval_required, naming it; where the store keeps nothing to
-        park it in, it is refused 403 with not_granted.
+        park it in, it is refused 403 with not_granted, and text holding
+        characters no one sees (tag or zero-width characters), which its
+        approver would not be shown, is refused 422 and not parked.
       tags: [summary]
       requestBody:
         required: true

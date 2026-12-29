@@ -334,3 +334,22 @@ func TestApprovalStatusOfNoWriteIsRefused(t *testing.T) {
 		t.Errorf("%s of no write failed with %q, want it refused", toolApprovalStatus, failure(result))
 	}
 }
+
+func TestASummaryHoldingTextNoOneSeesIsRefusedNotParked(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	deps := userTokenParkingDeps(store.New(t.TempDir(), store.ModeWrites))
+	deps.Parking.Park = func(context.Context, store.PendingWrite) (store.PendingWrite, error) {
+		return store.PendingWrite{}, seams.ErrUnseenText
+	}
+	session := serve(t, deps)
+
+	// Act
+	result := call(t, session, toolSummaryPost, map[string]any{textArg: summaryMarkdown + "\u200b"})
+
+	// Assert
+	if said := failure(result); !strings.Contains(said, "refused") || !strings.Contains(said, "no one sees") {
+		t.Errorf("%s = %q, want it refused, saying the text holds characters no one sees", toolSummaryPost, said)
+	}
+}

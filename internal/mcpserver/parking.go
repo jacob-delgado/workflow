@@ -295,6 +295,10 @@ func (t tools) parked(ctx context.Context, said string, write store.PendingWrite
 		return parkedAnswer{}, errNothingParks
 	}
 
+	if errors.Is(err, seams.ErrUnseenText) {
+		return parkedAnswer{}, refused(err)
+	}
+
 	if err != nil {
 		return parkedAnswer{}, fmt.Errorf("parking the write: %w", err)
 	}
