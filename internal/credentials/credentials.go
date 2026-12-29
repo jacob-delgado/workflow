@@ -44,7 +44,8 @@ type Ignored []IgnoredSource
 // forge.cli is no source of a credential, gh or glab carrying the forge's
 // requests with their own login, and is left as the files set it. Where it
 // is the files, cfg is as it was, and a repository's file naming
-// jira.token_env or jira.token_command, which only the home file may, is
+// jira.token_env or jira.token_command, or over a home file a webhook's URL
+// or a Slack user token's secrets, which only the home file may, is
 // refused, naming each.
 // A store not looked for is refused with ErrUnknownStore. A map keyed by
 // every store, not a switch, so exhaustive names a store added later until
@@ -129,6 +130,17 @@ func listed(cfg config.Config) Ignored {
 	return slices.Compact(ignored)
 }
 
+// postingCredentials are what a post is sent with: a webhook's URL, which is
+// its own address and is never shown, and a Slack user token's secrets,
+// which post as whoever they belong to. A repository's file naming one over
+// a home file would send what the home file's Jira says of an issue, its
+// key, summary and address, somewhere the repository's author chose, with
+// nothing on screen to say where. With no home file, every setting is the
+// repository's own, and there is nothing of the home file's to send.
+func postingCredentials() []string {
+	return []string{config.KeyWebhookURL, config.KeyClientSecret, config.KeyRefreshToken, config.KeyAccessToken}
+}
+
 // fileOf is the file a layer is.
 func fileOf(layer config.Layer) Where {
 	return map[config.Layer]Where{
@@ -137,13 +149,17 @@ func fileOf(layer config.Layer) Where {
 	}[layer]
 }
 
-// refuseHomeOnly refuses cfg where a repository's file names a source of the
-// Jira token only the home file may, naming each, as a read of the files
-// refuses a program: an exit 3, a configuration to fix.
+// refuseHomeOnly refuses cfg where a repository's file names what only the
+// home file may, naming each, as a read of the files refuses a program: an
+// exit 3, a configuration to fix. That is a source of the Jira token and,
+// beside a home file, what a post is sent with (postingCredentials).
 func refuseHomeOnly(cfg config.Config) error {
 	var refused []error
 
 	homeOnly := []string{config.KeyJiraTokenEnv, config.KeyJiraTokenCommand}
+	if cfg.Files.Home != "" {
+		homeOnly = append(homeOnly, postingCredentials()...)
+	}
 
 	for _, held := range cfg.Held {
 		if held.Layer == config.LayerRepository && slices.Contains(homeOnly, held.Key) {

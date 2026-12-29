@@ -327,7 +327,7 @@ func guidedAnswers(cmd *cobra.Command, path string, opts initOptions, prompt cmd
 	}
 
 	keep := guidedKeeper(cmd, opts.dryRun)
-	asking := guidedAsking{prompt: prompt, keep: keep}
+	asking := guidedAsking{prompt: prompt, keep: keep, homeFile: opts.layers.Home}
 
 	asked, err := askAnswers(cmd.Context(), out, asking, requestLog.Wrap("jira", cmdkit.OnlineDoer(config.Config{})))
 	if errors.Is(err, io.EOF) || errors.Is(err, cmdkit.ErrNoTerminal) {
@@ -340,11 +340,13 @@ func guidedAnswers(cmd *cobra.Command, path string, opts initOptions, prompt cmd
 // keeper keeps a secret in the keychain under the item named, under ctx.
 type keeper = func(ctx context.Context, service keychain.Service, secret string) error
 
-// guidedAsking is what the guided setup asks with: the prompt, and the
-// keychain that keeps the Jira token, nil where there is none.
+// guidedAsking is what the guided setup asks with: the prompt, the keychain
+// that keeps the Jira token, nil where there is none, and the home file the
+// new one lies over, empty where it stands alone.
 type guidedAsking struct {
-	prompt cmdkit.Prompt
-	keep   keeper
+	prompt   cmdkit.Prompt
+	keep     keeper
+	homeFile string
 }
 
 // guidedKeeper is the keychain found where cmd runs, as the guided setup
@@ -427,7 +429,7 @@ func askAnswers(ctx context.Context, out io.Writer, asking guidedAsking, doer ji
 		return guidedAsked{}, err
 	}
 
-	webhook, err := collectMessaging(out, asking.prompt)
+	webhook, err := collectMessaging(out, asking)
 	if err != nil {
 		return guidedAsked{}, err
 	}
@@ -488,9 +490,18 @@ func checkTyped(ctx context.Context, out io.Writer, doer jira.Doer, settings con
 // check. A blank answer leaves Slack to a user token, which `workflow slack
 // login` sets up, since it needs the app's client ID and a refresh token; the
 // other services' webhooks are left to the docs and a later hand edit of the
-// messaging block.
-func collectMessaging(out io.Writer, prompt cmdkit.Prompt) (config.Secret, error) {
-	webhook, err := prompt.Secret("Slack incoming webhook URL, blank to post with your user token instead: ")
+// messaging block. With no keychain to keep its URL, over a home file, which
+// alone may then hold one, it asks nothing and names that file: a
+// repository's file holding the URL is refused by every later command.
+func collectMessaging(out io.Writer, asking guidedAsking) (config.Secret, error) {
+	if asking.keep == nil && asking.homeFile != "" {
+		fmt.Fprintf(out, "  %-10s with no keychain, a webhook's URL goes in %s alone; "+
+			"set it there, or run `workflow slack login`\n", "slack", asking.homeFile)
+
+		return "", nil
+	}
+
+	webhook, err := asking.prompt.Secret("Slack incoming webhook URL, blank to post with your user token instead: ")
 	if err != nil {
 		return "", err
 	}
