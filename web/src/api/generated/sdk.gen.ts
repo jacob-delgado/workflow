@@ -833,7 +833,7 @@ export const listTasks = <ThrowOnError extends boolean = false>(options?: Option
 /**
  * Add a task from a line in Taskwarrior's own grammar.
  *
- * Adds a task the way `task add` does: a description with attributes such as project:web or due:friday among its words. Answers the pending list after the write. Refused with 422 when the line is empty or would change Taskwarrior's configuration (see TaskLine), Taskwarrior is not available, or Taskwarrior refuses the line, with its own words.
+ * Adds a task the way `task add` does: a description with attributes such as project:web or due:friday among its words. Answers the pending list after the write. Refused with 422 when the line is empty or would change or read Taskwarrior's configuration (see TaskLine), Taskwarrior is not available, or Taskwarrior refuses the line, with its own words.
  */
 export const addTask = <ThrowOnError extends boolean = false>(options: Options<AddTaskData, ThrowOnError>): RequestResult<AddTaskResponses, AddTaskErrors, ThrowOnError> => (options.client ?? client).post<AddTaskResponses, AddTaskErrors, ThrowOnError>({
     responseValidator: async (data) => await zAddTaskResponse.parseAsync(data),
@@ -941,7 +941,7 @@ export const annotateTask = <ThrowOnError extends boolean = false>(options: Opti
 /**
  * Change a task by a line in Taskwarrior's own grammar.
  *
- * Changes the task the way `task modify` does — project:web, due:friday, +tag, or new words for its description — whatever context Taskwarrior has active. Answers the pending list after the write. Refused with 409 when Taskwarrior changes nothing, and 422 when the line is empty or would change Taskwarrior's configuration (see TaskLine), or Taskwarrior is not available or refuses the line, with its own words.
+ * Changes the task the way `task modify` does — project:web, due:friday, +tag, or new words for its description — whatever context Taskwarrior has active. Answers the pending list after the write. Refused with 409 when Taskwarrior changes nothing, and 422 when the line is empty or would change or read Taskwarrior's configuration (see TaskLine), or Taskwarrior is not available or refuses the line, with its own words.
  */
 export const modifyTask = <ThrowOnError extends boolean = false>(options: Options<ModifyTaskData, ThrowOnError>): RequestResult<ModifyTaskResponses, ModifyTaskErrors, ThrowOnError> => (options.client ?? client).post<ModifyTaskResponses, ModifyTaskErrors, ThrowOnError>({
     responseValidator: async (data) => await zModifyTaskResponse.parseAsync(data),

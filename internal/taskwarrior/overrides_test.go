@@ -35,6 +35,10 @@ func TestALineThatOverridesTaskwarriorsConfigurationIsRefused(t *testing.T) {
 		"another hooks location": "fix it rc.hooks.location=/tmp/x/hooks",
 		"a setting by colon":     "rc.hooks:on fix it",
 		"in capitals":            "fix it RC.data.location=/tmp/x",
+		"a DOM reference":        "x project:rc.sync.encryption_secret",
+		"a reference by equals":  "x pro=RC.data.location",
+		"inside an expression":   "x due:(rc.x)",
+		"after another word":     "x tag:y+rc.z",
 	}
 
 	for write, run := range lineWrites() {
@@ -75,5 +79,20 @@ func TestAWordAfterTheEndOfOptionsMayReadAsAnOverride(t *testing.T) {
 	want := append(writeOverrides(), "rc.verbose=new-uuid", addWord, "project:release", "--", "ship", "rc.2")
 	if !slices.Equal(fake.calls[0].args, want) {
 		t.Errorf("Add ran task %q, want %q", fake.calls[0].args, want)
+	}
+}
+
+func TestAValueThatOnlyEndsInRcIsKept(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	fake := answering(addWord, "Created task "+taskUUID+".\n")
+
+	// Act
+	_, err := fake.client().Add(t.Context(), "build project:src.main")
+
+	// Assert
+	if err != nil || len(fake.calls) != 1 {
+		t.Errorf("Add ran %+v and returned %v, want one run", fake.calls, err)
 	}
 }
