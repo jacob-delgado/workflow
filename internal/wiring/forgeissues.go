@@ -52,7 +52,8 @@ func trackerDeps(
 }
 
 // forgeIssuesDeps adapts the forge's issues to the tracker seam the Issues pane
-// reads. The pane, the detail, the status change, assigning, commenting and the
+// reads, a page at a time as workflow mcp and --web list them. The pane, the
+// detail, the status change, assigning, commenting and the
 // link run unchanged; logged work and a remote link, which a forge issue has no
 // equivalent for here, are left nil so those features simply do not appear,
 // and its linked pages are none.
@@ -65,6 +66,9 @@ func forgeIssuesDeps(setup forgeSetup, connect func(context.Context) (forgeConne
 		},
 		SearchLenient: func(ctx context.Context, _ string, _ int) (jira.SearchResult, error) {
 			return listForgeIssues(ctx, connect)
+		},
+		SearchAfter: func(ctx context.Context, _ string, after jira.Cursor) (jira.SearchResult, error) {
+			return forgeIssuesAfter(ctx, connect, after)
 		},
 		Issue: func(ctx context.Context, issueKey jira.Key) (jira.IssueDetail, error) {
 			return readForgeIssue(ctx, connect, issueKey)
@@ -159,6 +163,19 @@ func listForgeIssues(
 	}
 
 	return jira.SearchResult{Issues: rows, Total: len(rows)}, nil
+}
+
+// forgeIssuesAfter is the page of the forge's issues after the cursor: every
+// one on the first page, which names no page after it, since the forge
+// answers them in one list, and none on any later page a cursor could name.
+func forgeIssuesAfter(
+	ctx context.Context, connect func(context.Context) (forgeConnection, error), after jira.Cursor,
+) (jira.SearchResult, error) {
+	if after.More() {
+		return jira.SearchResult{Issues: []jira.Issue{}}, nil
+	}
+
+	return listForgeIssues(ctx, connect)
 }
 
 // readForgeIssue reads one issue in full and shapes it as issue detail.

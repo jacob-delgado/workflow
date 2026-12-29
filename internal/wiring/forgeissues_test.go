@@ -71,6 +71,34 @@ func TestTheForgeTrackerAnswersALenientSearchAsItsSearch(t *testing.T) {
 	}
 }
 
+func TestTheForgeTrackerListsItsIssuesOnOnePage(t *testing.T) {
+	// Arrange
+	installForgeCLI(t, "gh", forgeReplies{search: theBugList})
+	tracker := forgeTracker(t)
+
+	// Act
+	result, err := tracker.SearchAfter(t.Context(), "", jira.Cursor{})
+
+	// Assert
+	if err != nil || len(result.Issues) != 1 || result.Issues[0].Key != "42" || result.Next.More() {
+		t.Errorf("SearchAfter = %+v, %v; want the assigned issue 42 on the one page there is", result, err)
+	}
+}
+
+func TestTheForgeTrackersPageAfterTheFirstIsEmpty(t *testing.T) {
+	// Arrange
+	installForgeCLI(t, "gh", forgeReplies{search: theBugList})
+	tracker := forgeTracker(t)
+
+	// Act
+	result, err := tracker.SearchAfter(t.Context(), "", jira.Cursor{After: "42", At: 0})
+
+	// Assert
+	if err != nil || len(result.Issues) != 0 || result.Next.More() {
+		t.Errorf("SearchAfter = %+v, %v; want no issues and no page after", result, err)
+	}
+}
+
 func TestTheForgeTrackerReadsAnIssueAsDetail(t *testing.T) {
 	// Arrange
 	installForgeCLI(t, "gh", forgeReplies{issue: theBugDetail})
