@@ -26,6 +26,9 @@ The kinds, and the address each is kept for:
   webhook [<name>]    a webhook's URL; the home .workflow.json's messaging.webhook
   jira-header <Name>  a jira.headers value, for the home .workflow.json's
                       jira.base_url
+  confluence [<base_url>]
+                      the Confluence token; the home .workflow.json's
+                      confluence.base_url
 A default a repository's file overrides is refused: the address is then
 given as the argument, so a repository never chooses where a credential is
 kept.
@@ -42,6 +45,7 @@ workflow secret set <kind> [<address>] [flags]
   workflow secret set forge github.com
   workflow secret set webhook releases                     # then set messaging.webhook
   workflow secret set jira-header X-Gateway
+  workflow secret set confluence https://wiki.example.com
 ```
 
 ### Options
