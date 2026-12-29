@@ -22,6 +22,11 @@ var createdTaskLine = regexp.MustCompile(`Created task ([0-9a-f]{8}-[0-9a-f]{4}-
 // capturing how many operations it reverted.
 var revertedOperationsLine = regexp.MustCompile(`^The following (\d+) operations would be reverted:$`)
 
+// configurationReference matches a reference to Taskwarrior's configuration
+// anywhere in a value, as a DOM reference reads it: rc. opening a name of its
+// own, in any case, not the end of one such as src.
+var configurationReference = regexp.MustCompile(`(?i)(^|[^a-z0-9_.])rc\.`)
+
 // Add creates a task from line, in Taskwarrior's own grammar, and returns the
 // new task's uuid.
 func (c Client) Add(ctx context.Context, line string) (string, error) {
@@ -82,10 +87,13 @@ func (c Client) Modify(ctx context.Context, uuid, line string) error {
 
 // grammarWords splits a line in Taskwarrior's own grammar into the words
 // handed to it, refusing one before any -- that Taskwarrior would read as a
-// change to its configuration: rc: names another taskrc, and rc.<name> sets
-// any setting, the hooks it runs and where its data lives among them. What
-// Taskwarrior reads and runs is the taskrc's to say, never a line's; after
-// --, every word is a word, so -- keeps one that only looks like an override.
+// change to its configuration or a read of it: rc: names another taskrc,
+// rc.<name> sets any setting, the hooks it runs and where its data lives
+// among them, and an attribute's value naming rc.<name> is a DOM reference
+// Taskwarrior replaces with that setting, a sync secret among them, and stores
+// on the task. What Taskwarrior reads and runs is the taskrc's to say, and its
+// settings stay in it, never a line's to read; after --, every word is a word,
+// so -- keeps one that only looks like an override.
 func grammarWords(line string) ([]string, error) {
 	words := strings.Fields(line)
 
@@ -96,6 +104,11 @@ func grammarWords(line string) ([]string, error) {
 
 		if overridesConfiguration(word) {
 			return nil, fmt.Errorf("%w: %q would change Taskwarrior's configuration; put -- before it to keep it a word",
+				ErrRefused, word)
+		}
+
+		if readsConfiguration(word) {
+			return nil, fmt.Errorf("%w: %q would read Taskwarrior's configuration; put -- before it to keep it a word",
 				ErrRefused, word)
 		}
 	}
@@ -109,6 +122,18 @@ func overridesConfiguration(word string) bool {
 	lower := strings.ToLower(word)
 
 	return strings.HasPrefix(lower, "rc.") || strings.HasPrefix(lower, "rc:")
+}
+
+// readsConfiguration reports a word whose value, after its first : or =,
+// refers to a configuration setting, which Taskwarrior would read in its
+// place: project:rc.name, due:(rc.name) or tags:a+rc.name.
+func readsConfiguration(word string) bool {
+	separator := strings.IndexAny(word, ":=")
+	if separator < 0 {
+		return false
+	}
+
+	return configurationReference.MatchString(word[separator+1:])
 }
 
 // Undo reverts Taskwarrior's last change and says how many operations that

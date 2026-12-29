@@ -805,8 +805,10 @@ stay words, which is how the track line keeps a summary such as
 annotation is taken as words throughout. A word before any `--` that starts
 `rc.` or `rc:`, in any case, is refused before Taskwarrior runs: Taskwarrior
 would read it as a change to its configuration, such as another taskrc or
-hooks directory, and what it reads and runs is your taskrc's to say. Put `--`
-before such a word, as in `-- ship rc.2`, to keep it in the description. A
+hooks directory, and what it reads and runs is your taskrc's to say. So is a
+word whose value names a setting, as `project:rc.name` or `due:(rc.name)` do,
+which Taskwarrior would replace with that setting and keep on the task. Put
+`--` before such a word, as in `-- ship rc.2`, to keep it in the description. A
 line Taskwarrior refuses stays open under its reason, to fix and send again.
 
 **The Tasks pane** lists your pending tasks in Taskwarrior's active context,

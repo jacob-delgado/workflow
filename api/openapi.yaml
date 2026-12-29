@@ -2486,8 +2486,8 @@ paths:
         Adds a task the way `task add` does: a description with attributes such
         as project:web or due:friday among its words. Answers the pending list
         after the write. Refused with 422 when the line is empty or would
-        change Taskwarrior's configuration (see TaskLine), Taskwarrior is not
-        available, or Taskwarrior refuses the line, with its own words.
+        change or read Taskwarrior's configuration (see TaskLine), Taskwarrior
+        is not available, or Taskwarrior refuses the line, with its own words.
       tags: [tasks]
       requestBody:
         required: true
@@ -2769,7 +2769,7 @@ paths:
         +tag, or new words for its description — whatever context Taskwarrior
         has active. Answers the pending list after the write. Refused with 409
         when Taskwarrior changes nothing, and 422 when the line is empty or
-        would change Taskwarrior's configuration (see TaskLine), or
+        would change or read Taskwarrior's configuration (see TaskLine), or
         Taskwarrior is not available or refuses the line, with its own words.
       tags: [tasks]
       parameters:
@@ -4489,8 +4489,10 @@ components:
         project:web, due:friday or +tag among them. A word before any `--`
         that starts rc. or rc:, in any case, which Taskwarrior would read as a
         change to its configuration (another taskrc, its hooks, where its data
-        lives), is refused with 422 and nothing runs; after `--` it stays a
-        word.
+        lives), or whose value after its first : or = names rc.<setting>, as
+        project:rc.name or due:(rc.name), which Taskwarrior would replace with
+        that setting, is refused with 422 and nothing runs; after `--` it stays
+        a word.
       required: [line]
       properties:
         line:

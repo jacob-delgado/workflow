@@ -786,7 +786,7 @@ export type CreateBranchRequest = {
 };
 
 /**
- * A line in Taskwarrior's own grammar: words, with attributes such as project:web, due:friday or +tag among them. A word before any `--` that starts rc. or rc:, in any case, which Taskwarrior would read as a change to its configuration (another taskrc, its hooks, where its data lives), is refused with 422 and nothing runs; after `--` it stays a word.
+ * A line in Taskwarrior's own grammar: words, with attributes such as project:web, due:friday or +tag among them. A word before any `--` that starts rc. or rc:, in any case, which Taskwarrior would read as a change to its configuration (another taskrc, its hooks, where its data lives), or whose value after its first : or = names rc.<setting>, as project:rc.name or due:(rc.name), which Taskwarrior would replace with that setting, is refused with 422 and nothing runs; after `--` it stays a word.
  */
 export type TaskLine = {
     /**

@@ -20,6 +20,8 @@ func TestAWriteTaskwarriorRefusesIs422WithItsWords(t *testing.T) {
 	// Taskwarrior's words say what in the line it could not take; they keep
 	// all but where its data is and which sync server a hook named.
 	notADate := "'xyz' is not a valid date in the 'Y-M-D' format."
+	readsConfiguration := `"project:rc.sync.encryption_secret" would read Taskwarrior's configuration; ` +
+		"put -- before it to keep it a word"
 	refused := "Taskwarrior refused the command"
 	cases := map[string]struct {
 		words, wantDetail string
@@ -27,6 +29,10 @@ func TestAWriteTaskwarriorRefusesIs422WithItsWords(t *testing.T) {
 		homeUnknown bool
 	}{
 		"its words": {words: notADate, wantDetail: refused + ": " + notADate},
+		"a value reading the configuration": {
+			words:      readsConfiguration,
+			wantDetail: refused + ": " + readsConfiguration,
+		},
 		"its words, with no home known": {
 			words: notADate, homeUnknown: true, wantDetail: refused + ": " + notADate,
 		},

@@ -177,10 +177,12 @@ In scope:
   Markdown for Discord, Markdown and HTML for Teams, and the mentions a plain
   webhook's chat service reads. A task line goes to Taskwarrior as words,
   and a word before `--` that Taskwarrior would read as a change to its
-  configuration (`rc.` or `rc:`) is refused, so what Taskwarrior reads and
-  runs is your taskrc's to say. A way for such text to post markup or a
-  mention of its own, or for a line to change what Taskwarrior runs, is a
-  security bug.
+  configuration (`rc.` or `rc:`), or as a read of it (a value naming
+  `rc.<setting>`, as `project:rc.name` does, which Taskwarrior would store on
+  the task), is refused, so what Taskwarrior reads and runs is your taskrc's
+  to say, and its settings stay in it. A way for such text to post markup or
+  a mention of its own, or for a line to change what Taskwarrior runs or copy
+  a setting out of the taskrc, is a security bug.
 - Data at rest. The on-disk store (`internal/store`) keeps workflow state
   between sessions in three SQLite files under the OS-native data directory.
   `workflow.db` is a cache of conveniences a session can make again: the
