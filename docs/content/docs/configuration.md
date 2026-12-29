@@ -995,7 +995,8 @@ nobody.
   `[codeowners]` header adds to them. The base is read as the base remote's
   copy when one has been fetched (`origin`'s, or `upstream`'s in a fork's
   clone), so a stale `origin/<base>` gives stale owners — `git fetch` brings
-  them up to date.
+  them up to date. A file larger than 3 MiB, past which GitHub ignores one, is
+  refused unread, and proposes nobody; the terminal says why.
 - **Which patterns.** Each forge's patterns read as that forge reads them. On
   GitLab a pattern matches a whole path: `docs/` and `/docs/` cover
   everything under a `docs` directory, while `docs` and `/docs` name only a
