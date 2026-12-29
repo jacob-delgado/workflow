@@ -14,7 +14,6 @@ import (
 
 	"github.com/jacob-delgado/workflow/internal/cli/cmdkit"
 	"github.com/jacob-delgado/workflow/internal/config"
-	"github.com/jacob-delgado/workflow/internal/credentials"
 	"github.com/jacob-delgado/workflow/internal/forge"
 	"github.com/jacob-delgado/workflow/internal/httpx"
 	"github.com/jacob-delgado/workflow/internal/jira"
@@ -404,8 +403,9 @@ func credentialUnchecked(service, why string) (credentialLine, error) {
 	return credentialLine{Service: service, Detail: why}, fmt.Errorf("%w: %s", errUnchecked, service)
 }
 
-// checkJira asks Jira who the configured token authenticates as, carrying
-// the jira.headers values every command's requests carry. With no
+// checkJira asks Jira who the token every command would send authenticates
+// as, workflow's own or jira-cli's, carrying the jira.headers values every
+// command's requests carry. With no
 // jira.base_url there is no Jira to ask: the forge's issues are the tracker, and
 // the forge's own check covers them. Doctor asks only of a configuration that
 // loaded, and loading refuses any jira.base_url the client would.
@@ -416,16 +416,10 @@ func checkJira(
 		return credentialUnchecked("jira", "not configured — the forge's issues are the tracker")
 	}
 
-	token, source, err := process.ResolveToken(ctx, settings)
+	settings, source, err := process.JiraCredential(ctx, settings)
 	if err != nil {
 		return credentialMissing("jira", err.Error())
 	}
-
-	if token == "" && source.Source != credentials.SourceNone {
-		return credentialMissing("jira", "no token from "+source.String())
-	}
-
-	settings.Token = token
 
 	settings.Headers, err = process.HeadersSent(ctx, settings)
 	if err != nil {

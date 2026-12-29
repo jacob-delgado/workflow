@@ -53,8 +53,9 @@ func setUpCauses() []setUpCause {
 	return []setUpCause{
 		{jira.ErrNoCredential, "Jira has no token; keep it with `workflow secret set jira`, and a " +
 			"jira.headers value with `workflow secret set jira-header <Name>`, or, where there is no " +
-			"keychain, set jira.token, or check that jira.token_command or jira.token_env gives one — " +
-			"workflow doctor --online tests it"},
+			"keychain, set jira.token, or check that jira.token_command or jira.token_env gives one; or keep " +
+			"jira-cli's token for the same Jira as the home file's jira.base_url, in its keyring item, or, where " +
+			"there is no keychain, in $JIRA_API_TOKEN or ~/.netrc — workflow doctor --online tests it"},
 		{forge.ErrNoToken, "no forge token was found, nor gh or glab to go through; keep one with " +
 			"`workflow secret set forge`, or install gh for GitHub or glab for GitLab and sign in with it, or, " +
 			"where there is no keychain, set $GITHUB_TOKEN, $GITLAB_TOKEN or forge.token; workflow doctor names " +

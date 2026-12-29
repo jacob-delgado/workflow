@@ -24,6 +24,7 @@ func TestEveryNotSetUpCauseSaysWhatToSet(t *testing.T) {
 		names string
 	}{
 		"no Jira token":           {cause: jira.ErrNoCredential, names: "jira.token"},
+		"no Jira token, jira-cli": {cause: jira.ErrNoCredential, names: "jira-cli's token for the same Jira"},
 		"no forge token":          {cause: forge.ErrNoToken, names: "forge.token"},
 		"no forge token, kept":    {cause: forge.ErrNoToken, names: "workflow secret set forge"},
 		"no forge CLI to sign in": {cause: forge.ErrNoToken, names: "glab"},

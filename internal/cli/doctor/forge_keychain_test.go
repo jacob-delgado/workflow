@@ -31,7 +31,7 @@ func keepingProbesAlone() keychain.Platform {
 
 	run := func(_ context.Context, program proc.Command, input []byte) ([]byte, error) {
 		switch {
-		case program.Args[0] == "store":
+		case program.Args[0] == store:
 			stored = string(input)
 		case program.Args[0] == lookup && slices.Contains(program.Args, "workflow-probe"):
 			return []byte(stored), nil

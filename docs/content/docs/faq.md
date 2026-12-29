@@ -263,8 +263,9 @@ for `jira.base_url`, and nothing else: `jira.token`, `jira.token_env` and
 ([Why does workflow say my jira.token is ignored?](#why-does-workflow-say-my-jiratoken-is-ignored)).
 Where there is none, workflow takes the first of three sources: `jira.token`
 in the file, then the environment variable `jira.token_env` names, then the
-output of `jira.token_command`, which runs directly with no shell. For the
-**forge**, where there is a keychain, it is the keychain item for the forge's
+output of `jira.token_command`, which runs directly with no shell. With no
+Jira token of its own, workflow sends [jira-cli's](#can-workflow-use-the-jira-token-jira-cli-already-keeps)
+for the same Jira. For the **forge**, where there is a keychain, it is the keychain item for the forge's
 host alone (`workflow secret set forge`); where there is none, the
 order is the environment (`$GITHUB_TOKEN` or `$GH_TOKEN` for github.com,
 `$GITLAB_TOKEN` or `$GLAB_TOKEN` for gitlab.com or the host `$GITLAB_HOST` (or
@@ -286,6 +287,28 @@ file]({{< relref "/docs/configuration#keeping-tokens-out-of-the-file" >}}) and
 [Configuration: The forge token you probably do not
 need]({{< relref "/docs/configuration#the-forge-token-you-probably-do-not-need" >}}).
 
+### Can workflow use the Jira token jira-cli already keeps?
+
+Yes, where workflow finds no Jira token of its own: no keychain item for
+`jira.base_url` where there is a keychain, or none of `jira.token`,
+`jira.token_env` and `jira.token_command` set where there is none. It reads
+jira-cli's configuration (`$JIRA_CONFIG_FILE`, else `.jira/.config.yml`
+under `$XDG_CONFIG_HOME`, else `~/.config/.jira/.config.yml`), with
+`$JIRA_SERVER`, `$JIRA_LOGIN` and `$JIRA_AUTH_TYPE` over its keys as jira-cli
+reads them, and sends jira-cli's token as jira-cli does, Bearer or HTTP Basic
+beside its login, from jira-cli's keyring item where there is a keychain,
+else from `$JIRA_API_TOKEN` or `~/.netrc`. It does so only where jira-cli's
+server is the same scheme, host and port as `jira.base_url`, and only where
+that address is your home file's, never another a repository's file sets;
+not for `auth_type: mtls`; and never in place of a
+keychain that is locked or a `token_command` that fails. Where it does not,
+the "no Jira token" error and `workflow doctor --online` say why. `workflow
+doctor --online` names `jira-cli's keyring item`, its `JIRA_API_TOKEN`
+variable or its `.netrc` machine as the source, never the token. Where there
+is a keychain, `$JIRA_API_TOKEN` is ignored, with a warning. See
+[Configuration: jira-cli's
+token]({{< relref "/docs/configuration#jira-clis-token" >}}).
+
 ### A repository's file changes the Jira, forge or messaging address, and now there is no token. Why?
 
 A credential is inherited only by the address it was written for. A repository's
@@ -294,7 +317,9 @@ file that changes `jira.base_url` does not inherit the home file's `jira.token`,
 not inherit `forge.token`, and one that changes `messaging.kind` does not
 inherit the webhook or the Slack user token. This keeps a cloned repository from
 sending your token to an address of its choosing; with no token, a Jira call
-fails with `no Jira token to send`. Keep a token for the new address yourself.
+fails with `no Jira token to send`. jira-cli's token is never sent to an
+address a repository's file sets other than the home file's, even jira-cli's
+own server. Keep a token for the new address yourself.
 Where there is a keychain, the token is the keychain item kept for the address
 in effect, which Settings or `config init` can fill. Settings refuses to write any
 other new credential into a repository's file, and a token in your home file is

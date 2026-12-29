@@ -11,6 +11,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/config"
 	"github.com/jacob-delgado/workflow/internal/forge"
 	"github.com/jacob-delgado/workflow/internal/httpx"
+	"github.com/jacob-delgado/workflow/internal/jiracli"
 )
 
 // SlackAPIVariable names the environment variable that points every Slack
@@ -45,8 +46,9 @@ func onThisMachine(address string) bool {
 
 // InEnvironment is every variable getenv sets that store leaves unread, by
 // its name, in order: where a keychain keeps credentials, each forge token
-// variable set (forge.TokenVariables), and SlackAPIVariable naming an
-// address off this machine. None where the files keep them, nor where no
+// variable set (forge.TokenVariables), jira-cli's token variable, read only
+// where there is no keychain, and SlackAPIVariable naming an address off
+// this machine. None where the files keep them, nor where no
 // one has looked for a keychain. A map keyed by every store, as Apply's is.
 func InEnvironment(store config.CredentialStore, getenv func(string) string) Ignored {
 	listedHere := map[config.CredentialStore]bool{
@@ -62,7 +64,7 @@ func InEnvironment(store config.CredentialStore, getenv func(string) string) Ign
 
 	var ignored Ignored
 
-	for _, name := range forge.TokenVariables() {
+	for _, name := range append(forge.TokenVariables(), jiracli.TokenVariable) {
 		if getenv(name) != "" {
 			ignored = append(ignored, IgnoredSource{Where: WhereEnvironment, What: "$" + name})
 		}

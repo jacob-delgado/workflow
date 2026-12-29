@@ -24,6 +24,15 @@ const (
 	SourceVariable
 	// SourceProgram is a program's output.
 	SourceProgram
+	// SourceJiraCLIKeyring is the keychain item jira-cli keeps its token
+	// in.
+	SourceJiraCLIKeyring
+	// SourceJiraCLIVariable is the environment variable jira-cli reads its
+	// token from.
+	SourceJiraCLIVariable
+	// SourceJiraCLINetrc is the .netrc machine jira-cli reads its token
+	// from, the file named.
+	SourceJiraCLINetrc
 )
 
 // Origin is where a credential came from: its Source, and the name of the
@@ -41,6 +50,11 @@ func (o Origin) String() string {
 		SourceFile:         "the configuration file",
 		SourceVariable:     "the " + o.Name + " environment variable",
 		SourceProgram:      "token_command",
+		// jira-cli's are named for whose they are, never by the login
+		// they are kept under.
+		SourceJiraCLIKeyring:  "jira-cli's keyring item",
+		SourceJiraCLIVariable: "jira-cli's " + o.Name + " environment variable",
+		SourceJiraCLINetrc:    "jira-cli's machine in " + o.Name,
 	}[o.Source]
 }
 

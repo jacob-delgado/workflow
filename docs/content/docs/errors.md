@@ -242,7 +242,10 @@ Status 422. The service the request needs is not set up, so nothing was asked
 of it: a Jira token that is not configured — where there is a keychain, not
 kept in its item for the Jira address, which `workflow secret set jira`
 keeps, or a `jira.headers` value not kept in its item, which `workflow secret
-set jira-header <Name>` keeps — or that its command or variable did not give;
+set jira-header <Name>` keeps — or that its command or variable did not give,
+with jira-cli's token for the same Jira found nowhere or not sent, the detail
+saying why after what workflow found of its own (see [Configuration:
+jira-cli's token]({{< relref "/docs/configuration#jira-clis-token" >}}));
 no forge token found (where there is a keychain, none kept in its item for the
 forge's host, which `workflow secret set forge` keeps; else `$GITHUB_TOKEN`, a
 `gh` sign-in, `$GITLAB_TOKEN` or `forge.token`); no messaging credential (no

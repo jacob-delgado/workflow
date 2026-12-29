@@ -16,6 +16,7 @@ import (
 	"strings"
 
 	"github.com/jacob-delgado/workflow/internal/config"
+	"github.com/jacob-delgado/workflow/internal/jiracli"
 	"github.com/jacob-delgado/workflow/internal/sanitize"
 )
 
@@ -238,6 +239,7 @@ func keptWith(what string) string {
 		{prefix: config.KeyWebhookURL, command: "workflow secret set webhook"},
 		{prefix: "messaging.", command: "workflow slack login"},
 		{prefix: "jira.", command: "workflow secret set jira"},
+		{prefix: "$" + jiracli.TokenVariable, command: "workflow secret set jira"},
 		{prefix: "forge.", command: "workflow secret set forge"},
 		{prefix: "$", command: "workflow secret set forge"},
 	}

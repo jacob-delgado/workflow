@@ -53,6 +53,11 @@ JIRA TOKEN (on-premises / Data Center)
   which is what Data Center expects. Set jira.user only if your instance needs
   HTTP Basic authentication, in which case the token is used as the password.
 
+  Signed in with jira-cli already? With no token of its own, workflow sends
+  jira-cli's, as jira-cli sends it, to the same Jira as the home file's
+  jira.base_url alone: from jira-cli's keyring item where there is a keychain,
+  else from $JIRA_API_TOKEN or ~/.netrc.
+
 MESSAGING — SLACK, TEAMS, DISCORD OR A PLAIN WEBHOOK
 
   messaging.kind picks the service: slack (the default when empty), teams,

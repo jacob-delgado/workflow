@@ -119,19 +119,18 @@ type jiraConnected struct {
 }
 
 // connectJira finds the Jira token, reading the keychain found here, or where
-// there is none the file, the variable or the command settings name, and
-// builds the client that carries it over doer. No source at all is a client
-// that sends no token; a source that gives none is no credential at all, and
-// is reported as such before anything is sent.
+// there is none the file, the variable or the command settings name, or,
+// where those find none, jira-cli's, as JiraCredential finds it, and builds
+// the client that carries it over doer. No source at all is a client that
+// sends no token; a source that gives none is no credential at all, and is
+// reported as such before anything is sent.
 func (e Environment) connectJira(
 	ctx context.Context, settings config.Jira, doer jira.Doer,
 ) (jiraConnected, error) {
-	token, origin, err := e.resolveSetToken(ctx, settings)
+	settings, origin, err := e.JiraCredential(ctx, settings)
 	if err != nil {
 		return jiraConnected{}, fmt.Errorf("%w: %w", jira.ErrNoCredential, err)
 	}
-
-	settings.Token = token
 
 	settings.Headers, err = e.HeadersSent(ctx, settings)
 	if err != nil {
