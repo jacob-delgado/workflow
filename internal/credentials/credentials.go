@@ -138,7 +138,7 @@ func listed(cfg config.Config) Ignored {
 // nothing on screen to say where. With no home file, every setting is the
 // repository's own, and there is nothing of the home file's to send.
 func postingCredentials() []string {
-	return []string{config.KeyWebhookURL, config.KeyClientSecret, config.KeyRefreshToken, config.KeyAccessToken}
+	return []string{config.KeyWebhookURL, config.KeyRefreshToken, config.KeyAccessToken}
 }
 
 // fileOf is the file a layer is.

@@ -97,8 +97,8 @@ file's.
 
 **Only your home file says where a post goes** where there is no keychain.
 A repository's file read over your home file that sets `messaging.webhook_url`
-or a Slack user token's secrets (`client_secret`, `refresh_token`,
-`access_token`) is refused when it loads, naming the file and each setting:
+or a Slack user token's secrets (`refresh_token`, `access_token`) is
+refused when it loads, naming the file and each setting:
 a post carries what your Jira says of an issue, and a webhook's URL is never
 shown, so a repository could otherwise send it anywhere unseen. Set them in
 `~/.workflow.json`. With no home file, the repository's file is the whole
