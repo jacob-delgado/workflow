@@ -6,6 +6,7 @@ package wiring_test
 import (
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -38,6 +39,14 @@ func TestMain(m *testing.M) {
 	os.Exit(withTheTestsGit(m))
 }
 
+// noJiraCLIConfig is the jira-cli configuration the tests read unless one
+// sets $JIRA_CONFIG_FILE: a file no test makes, in a directory TestMain made
+// with MkdirTemp, so no other user can have made it first, with a token in
+// it, at a name they could guess.
+//
+//nolint:gochecknoglobals // set once by TestMain before any test runs
+var noJiraCLIConfig string
+
 // withTheTestsGit runs the tests m holds with every git the process starts
 // reading the tests' own configuration (gittest.Configure), written into a
 // directory it removes once they have run, and returns their exit code: a
@@ -49,6 +58,8 @@ func withTheTestsGit(m *testing.M) int {
 	if err != nil {
 		panic(err)
 	}
+
+	noJiraCLIConfig = filepath.Join(configured, "no-jira-cli", ".config.yml")
 
 	err = gittest.Configure(configured, os.Setenv)
 	if err != nil {

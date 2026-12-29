@@ -11,7 +11,6 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -38,10 +37,37 @@ const (
 	worldFileMode os.FileMode = 0o600
 )
 
+// worlds is where every test's world lives while a package's tests run: a
+// directory Main makes before any test runs, by MkdirTemp, so it is this
+// process's alone, never one another user of the shared temporary directory
+// made first, at a name they could guess, with a PATH or a variable in it for
+// a test's runs to read.
+//
+//nolint:gochecknoglobals // made once by Main before any test runs, and read by every test's world
+var worlds string
+
+// makeWorldsRoot makes the directory every test's world lives in, the test
+// user's alone.
+func makeWorldsRoot() string {
+	root, err := os.MkdirTemp("", "workflow-cli-tests-*")
+	if err != nil {
+		panic(err)
+	}
+
+	worlds = root
+
+	return root
+}
+
 // worldsRoot is where every test's world lives while a package's tests run,
-// named for the process so two runs of them never share one.
+// which Main made; a package whose TestMain did not run Main has none, and
+// its test is stopped there rather than writing worlds beside its source.
 func worldsRoot() string {
-	return filepath.Join(os.TempDir(), "workflow-cli-tests-"+strconv.Itoa(os.Getpid()))
+	if worlds == "" {
+		panic("clitest: a test's world is used, but TestMain did not run clitest.Main")
+	}
+
+	return worlds
 }
 
 // worldOf is the directory test t keeps what its runs see of the outside world

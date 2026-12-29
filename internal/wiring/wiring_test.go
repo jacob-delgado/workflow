@@ -106,11 +106,11 @@ func processEnvironment() wiring.Environment {
 	return wiring.Environment{Home: home, Getenv: withoutJiraCLI, StateDir: store.DefaultDir, LookPath: proc.LookPath}
 }
 
-// withoutJiraCLI is os.Getenv, but for $JIRA_CONFIG_FILE, which names a file
-// no test makes unless a test set it.
+// withoutJiraCLI is os.Getenv, but for $JIRA_CONFIG_FILE, which names
+// noJiraCLIConfig unless a test set it.
 func withoutJiraCLI(name string) string {
 	if name == jiracli.ConfigVariable && os.Getenv(name) == "" {
-		return filepath.Join(os.TempDir(), "workflow-wiring-tests-no-jira-cli", ".config.yml")
+		return noJiraCLIConfig
 	}
 
 	return os.Getenv(name)

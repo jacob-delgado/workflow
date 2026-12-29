@@ -27,9 +27,10 @@ func Main(m *testing.M) int {
 	roots := trustTestServers()
 	shadows := withoutMachinePrograms()
 	home := awayFromHome()
+	root := makeWorldsRoot()
 	code := m.Run()
 
-	for _, removed := range append(shadows, roots, home, worldsRoot()) {
+	for _, removed := range append(shadows, roots, home, root) {
 		err := os.RemoveAll(removed)
 		if err != nil {
 			panic(err)
