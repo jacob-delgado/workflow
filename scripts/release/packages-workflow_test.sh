@@ -12,7 +12,8 @@
 # repository built for each case, holds that release to main's
 # check-release-tag.sh before the tap can move to it, since the check in
 # release.yml is the tagged commit's own and a tag pushed by hand can name a
-# commit whose release.yml has none.
+# commit whose release.yml has none. The release's checksums are then held to
+# release.yml's attestation before the formula is written from them.
 #
 # Usage:
 #   scripts/release/packages-workflow_test.sh
@@ -112,6 +113,53 @@ count_case
 if ! grep -qE '^ +fetch-depth: 0$' "${workflow}"; then
   fail_case "the release checked before the tap moves" "packages.yml's checkout leaves out main's history and its tags"
 fi
+
+# The checksums the formula is written from are downloaded from the release
+# page, which anyone who can edit the release can replace. release.yml attests
+# SHA256SUMS, so before the formula is written, the attestation is verified as
+# release.yml's, built from the release's own tag on GitHub's runners: read out
+# of the workflow and run under bash with a stand-in gh that verifies only
+# that exact ask.
+readonly verify_script="${workdir}/verify.sh"
+step_script "Verify the release's checksums were attested by release.yml" >"${verify_script}"
+
+download_at="$(awk -F: '/Download the release.s checksums$/ { print $1; exit }' <<<"${steps}")"
+verify_at="$(awk -F: '/Verify the release.s checksums were attested by release.yml$/ { print $1; exit }' <<<"${steps}")"
+formula_at="$(awk -F: '/Write the Homebrew formula$/ { print $1; exit }' <<<"${steps}")"
+count_case
+if [[ -z "${verify_at}" ]] || ((verify_at < download_at || verify_at > formula_at)); then
+  fail_case "the checksums verified before the formula is written" \
+    "want the verify step between the download and the formula, got lines '${download_at}', '${verify_at}', '${formula_at}'"
+fi
+count_case
+if ! grep -qE '^ +attestations: read$' "${workflow}"; then
+  fail_case "the checksums verified before the formula is written" "the job is not given attestations: read"
+fi
+
+mkdir -p "${workdir}/verify-bin"
+cat >"${workdir}/verify-bin/gh" <<'STUB'
+#!/usr/bin/env bash
+want="attestation verify ${RUNNER_TEMP}/release/SHA256SUMS --repo o/workflow"
+want+=" --signer-workflow o/workflow/.github/workflows/release.yml --source-ref refs/tags/v1.6.0"
+want+=" --deny-self-hosted-runners"
+if [[ "$*" == "${want}" && "${GH_STUB_ATTESTED}" == yes ]]; then
+  exit 0
+fi
+echo "gh stub: no attestation verifies '$*'" >&2
+exit 1
+STUB
+chmod +x "${workdir}/verify-bin/gh"
+
+# verify_latest runs the verify step as Actions runs a bash step, the stand-in
+# gh finding the checksums attested or not.
+#   verify_latest <yes|no>
+verify_latest() {
+  env PATH="${workdir}/verify-bin:${PATH}" GH_STUB_ATTESTED="$1" GITHUB_REPOSITORY=o/workflow \
+    TAG=v1.6.0 RUNNER_TEMP="${workdir}/runner" bash --noprofile --norc -eo pipefail "${verify_script}"
+}
+
+expect_exit pass "checksums release.yml attested" verify_latest yes
+expect_exit fail "checksums no attestation verifies" verify_latest no
 
 # quiet_git runs git, keeping what it says out of the test's output.
 quiet_git() {
