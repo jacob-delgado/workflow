@@ -75,6 +75,36 @@ test('says what to do about each source, its command as code', () => {
   expect(address).not.toContain('workflow secret set')
 })
 
+test('names an ignored Confluence token and how to keep it', () => {
+  // Arrange
+  const keepConfluence = 'Keep it with `workflow secret set confluence`, then remove it from there.'
+  useSnapshotStore.setState({
+    snapshot: makeSnapshot({
+      credentials: {
+        store: 'keychain',
+        onlookers: [],
+        ignored: [
+          {
+            where: 'home_file',
+            file: '~/.workflow.json',
+            what: 'confluence.token',
+            fix: keepConfluence,
+          },
+        ],
+      },
+    }),
+  })
+
+  // Act
+  render(<CredentialsBanner />)
+
+  // Assert
+  expect(screen.getByText('workflow secret set confluence').tagName).toBe('CODE')
+  expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+    'confluence.token in ~/.workflow.json: Keep it with workflow secret set confluence, then remove it from there.',
+  ])
+})
+
 test('is absent when nothing is ignored', () => {
   // Arrange
   useSnapshotStore.setState({ snapshot: makeSnapshot() })
