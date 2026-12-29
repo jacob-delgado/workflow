@@ -362,10 +362,15 @@ commit messages above, so a well-formed commit is also a changelog entry:
 
    `release.yml` starts for any `v*` tag, one pushed by hand too, so its first
    job, `scripts/release/check-release-tag.sh`, refuses a tag that is not a
-   release of main before anything is built: the tag must name a commit main
-   holds, and `.release-please-manifest.json` at that commit must hold the
-   tag's version. Who may push a `v*` tag at all is a repository setting, a
-   tag ruleset, which no commit can hold.
+   release of main: the tag must name a commit main holds, and
+   `.release-please-manifest.json` at that commit must hold the tag's version.
+   That job is the tagged commit's own, though, and a tag pushed at a commit
+   from before it runs a `release.yml` with no such check, which builds and
+   publishes all the same. `packages.yml` always runs main's copy, so it runs
+   the same check on the latest release's tag and leaves the Homebrew tap
+   where it is for one that is not a release of main. What keeps such a
+   GitHub Release from being published at all is who may push a `v*` tag, a
+   repository setting, a tag ruleset, which no commit can hold.
 
    A tag job in `release-please.yml` that pushed the tag and then failed, or
    was canceled, before `.github/workflows/release.yml` started is finished by

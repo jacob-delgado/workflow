@@ -1,15 +1,20 @@
 #!/usr/bin/env bash
-# Fail unless the tag release.yml was started for is a release of main.
+# Fail unless the tag GITHUB_REF names is a release of main.
 #
 # Usage:
 #   check-release-tag.sh
 #
-# Runs first in .github/workflows/release.yml, in a checkout of the tag with
-# main's history beside it (fetch-depth: 0), and every other job waits on it.
-# release.yml starts for any v* tag, pushed by hand or dispatched by
-# push-release-tag.sh, so whatever push-release-tag.sh checks of a release
-# commit on its own path proves nothing of a tag pushed by hand. This holds
-# every tag to what a release is, before anything is built or published:
+# Runs in a checkout of the tag with main's history beside it (fetch-depth: 0):
+# first in .github/workflows/release.yml, which every other job there waits
+# on, and in .github/workflows/packages.yml, in a worktree of the latest
+# release's tag, before the Homebrew tap moves to it. release.yml starts for
+# any v* tag, pushed by hand or dispatched by push-release-tag.sh, so whatever
+# push-release-tag.sh checks of a release commit on its own path proves
+# nothing of a tag pushed by hand. And release.yml runs the tagged commit's
+# own copy of itself, so a tag pushed at a commit from before this check runs
+# none: packages.yml, which always runs main's, is what keeps such a release
+# off the tap, and who may push a v* tag at all is the repository's tag
+# ruleset. This holds every tag to what a release is:
 #
 #   - the ref is a tag named v and a version, as release-please writes one;
 #   - the tag names the commit checked out;
@@ -20,7 +25,9 @@
 # A published release cannot be taken back, so anything less stops the run.
 #
 # Environment:
-#   GITHUB_REF  the ref the run was started for, as Actions sets it.
+#   GITHUB_REF  the ref to check: the one release.yml was started for, as
+#               Actions sets it, or the latest release's tag, as packages.yml
+#               sets it.
 #
 # Exits 0 for a release of main, and 1 for any other ref.
 set -euo pipefail
