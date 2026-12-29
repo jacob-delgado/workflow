@@ -9,6 +9,8 @@ weight: 20
 
 Start work on an issue: create its branch, named by the convention, and switch to it
 
+Tier: local (writes: createBranch, createWorktree)
+
 ### Synopsis
 
 Start work on an issue: name its branch the way the interface does — from

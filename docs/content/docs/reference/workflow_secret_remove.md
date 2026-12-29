@@ -9,6 +9,8 @@ weight: 30
 
 Remove a credential from the keychain
 
+Tier: credential (writes: secretRemove)
+
 ### Synopsis
 
 Remove the credential of <kind> kept for <address> from the keychain, once you

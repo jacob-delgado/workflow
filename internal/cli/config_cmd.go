@@ -19,14 +19,16 @@ import (
 	"github.com/jacob-delgado/workflow/internal/jira"
 	"github.com/jacob-delgado/workflow/internal/keychain"
 	"github.com/jacob-delgado/workflow/internal/setup"
+	"github.com/jacob-delgado/workflow/internal/tier"
 )
 
 // newConfigCmd builds the `workflow config` subtree.
 func newConfigCmd(prompt cmdkit.Prompt) *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "config",
-		Short: "Create and inspect the configuration file",
-		Args:  cobra.NoArgs,
+		Use:         "config",
+		Annotations: cmdkit.Makes(tier.NoWrite),
+		Short:       "Create and inspect the configuration file",
+		Args:        cobra.NoArgs,
 		// Runnable, so NoArgs refuses an unknown subcommand as misuse; declared
 		// here, not left to cmdkit.MarkMisuse, so the generated reference shows
 		// it too.
@@ -88,7 +90,8 @@ func newConfigInitCmd(prompt cmdkit.Prompt) *cobra.Command {
 			`workflow config init --template   # a blank file to fill in by hand`,
 			`workflow config init --global     # one file in your home, for every directory`,
 		),
-		Args: cobra.NoArgs,
+		Annotations: cmdkit.Makes(tier.SetUp),
+		Args:        cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			opts.dryRun = cmdkit.DryRunRequested(cmd)
 
@@ -131,8 +134,9 @@ func showLoadError(cmd *cobra.Command, err error) error {
 // newConfigShowCmd builds `workflow config show`.
 func newConfigShowCmd() *cobra.Command {
 	return &cobra.Command{
-		Use:   "show",
-		Short: "Print the configuration in effect, with tokens masked",
+		Use:         "show",
+		Annotations: cmdkit.Makes(tier.NoWrite),
+		Short:       "Print the configuration in effect, with tokens masked",
 		Long: "Print the configuration in effect as JSON, with every credential masked.\n" +
 			"The JSON alone goes to stdout, so it pipes into jq; the file it came from is\n" +
 			"named on stderr. With no configuration file it says how to create one and\n" +

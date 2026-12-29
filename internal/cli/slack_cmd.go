@@ -21,6 +21,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/loopback"
 	"github.com/jacob-delgado/workflow/internal/messaging"
 	"github.com/jacob-delgado/workflow/internal/slackauth"
+	"github.com/jacob-delgado/workflow/internal/tier"
 	"github.com/jacob-delgado/workflow/internal/wiring"
 )
 
@@ -63,10 +64,11 @@ const loginStart = "/slack/login"
 // up.
 func newSlackCmd(prompt cmdkit.Prompt) *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "slack",
-		Short: "Set up posting to Slack with a rotating user token",
-		Args:  cobra.NoArgs,
-		RunE:  func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
+		Use:         "slack",
+		Annotations: cmdkit.Makes(tier.NoWrite),
+		Short:       "Set up posting to Slack with a rotating user token",
+		Args:        cobra.NoArgs,
+		RunE:        func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
 	}
 
 	cmd.AddCommand(newSlackLoginCmd(prompt))
@@ -77,8 +79,9 @@ func newSlackCmd(prompt cmdkit.Prompt) *cobra.Command {
 // newSlackLoginCmd builds `workflow slack login`.
 func newSlackLoginCmd(prompt cmdkit.Prompt) *cobra.Command {
 	return &cobra.Command{
-		Use:   "login",
-		Short: "Log in to Slack in the browser for the user token workflow posts with",
+		Use:         "login",
+		Annotations: cmdkit.Makes(tier.SlackLogin),
+		Short:       "Log in to Slack in the browser for the user token workflow posts with",
 		Long: `Ask for your Slack app's client ID, offering the one ` + config.FileName + ` names, and
 open Slack in your browser to authorize it: your workspace's own sign-in,
 single sign-on included, happens there. Slack sends the browser back to

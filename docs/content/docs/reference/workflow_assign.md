@@ -9,6 +9,8 @@ weight: 20
 
 Assign an issue to someone, in Jira or on the forge
 
+Tier: notify (writes: assignIssue)
+
 ### Synopsis
 
 Assign an issue to the person a username names: their Jira username for a

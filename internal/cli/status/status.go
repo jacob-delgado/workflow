@@ -24,6 +24,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/jira"
 	"github.com/jacob-delgado/workflow/internal/loop"
 	"github.com/jacob-delgado/workflow/internal/sanitize"
+	"github.com/jacob-delgado/workflow/internal/tier"
 	"github.com/jacob-delgado/workflow/internal/wiring"
 	"github.com/jacob-delgado/workflow/internal/workdirs"
 )
@@ -82,8 +83,9 @@ func NewCmd(prompt cmdkit.Prompt) *cobra.Command {
 	var opts statusOptions
 
 	cmd := &cobra.Command{
-		Use:   "status [directory...]",
-		Short: "Print the current work's issue, stage and CI on one line",
+		Use:         "status [directory...]",
+		Annotations: cmdkit.Makes(tier.NoWrite),
+		Short:       "Print the current work's issue, stage and CI on one line",
 		Long: "Print, on one line, the issue the branch is for, how far along the loop\n" +
 			"the work has got, and how CI stands — the same progress the interface's\n" +
 			"top row shows, for a shell prompt or a status bar. --json prints it as data;\n" +

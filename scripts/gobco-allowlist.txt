@@ -56,6 +56,10 @@ internal/webserver/config.go configDTO any 2 err != nil
 internal/webserver/config.go fromDTO any 1 err != nil
 internal/webserver/stream.go sendEvent any 1 err != nil
 
+# The command reference renders each page into a bytes.Buffer, which never
+# refuses a write, and cobra's Markdown fails only on a write it is refused.
+internal/docsgen/docsgen.go writePages any 2 err != nil
+
 # A listener just opened, by a server that failed to build, is refused a
 # close only by a failing system, which no test can make.
 internal/cli/web.go listening.close any 1 err != nil

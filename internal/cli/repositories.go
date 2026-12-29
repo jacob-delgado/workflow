@@ -15,6 +15,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/cli/cmdkit"
 	"github.com/jacob-delgado/workflow/internal/report"
 	"github.com/jacob-delgado/workflow/internal/sanitize"
+	"github.com/jacob-delgado/workflow/internal/tier"
 )
 
 // newRepositoriesCmd builds `workflow repositories`.
@@ -22,8 +23,9 @@ func newRepositoriesCmd() *cobra.Command {
 	var asJSON bool
 
 	cmd := &cobra.Command{
-		Use:   "repositories",
-		Short: "List where workflow works: this directory, its repository's worktrees and your favorites",
+		Use:         "repositories",
+		Annotations: cmdkit.Makes(tier.NoWrite),
+		Short:       "List where workflow works: this directory, its repository's worktrees and your favorites",
 		Long: "List where workflow works, as the Repositories pane and the web's Repositories\n" +
 			"section show it: this directory and its repository, the repository's worktrees,\n" +
 			"the main one first, and the directories you keep as favorites, each with what is\n" +

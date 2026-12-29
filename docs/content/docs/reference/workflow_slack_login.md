@@ -9,6 +9,8 @@ weight: 30
 
 Log in to Slack in the browser for the user token workflow posts with
 
+Tier: credential (writes: slackLogin)
+
 ### Synopsis
 
 Ask for your Slack app's client ID, offering the one .workflow.json names, and

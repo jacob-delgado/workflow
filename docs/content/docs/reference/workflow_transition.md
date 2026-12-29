@@ -9,6 +9,8 @@ weight: 20
 
 Move an issue to a status, in Jira or on the forge
 
+Tier: notify (writes: changeStatus)
+
 ### Synopsis
 
 Move an issue to the status named, matched whatever its case, by the move the

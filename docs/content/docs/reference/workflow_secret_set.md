@@ -9,6 +9,8 @@ weight: 30
 
 Keep a credential in the keychain
 
+Tier: credential (writes: secretSet)
+
 ### Synopsis
 
 Keep a credential of <kind> for <address> in the keychain, replacing any kept

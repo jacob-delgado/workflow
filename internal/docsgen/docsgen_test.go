@@ -258,3 +258,44 @@ func TestRunNamesADirectoryItCannotList(t *testing.T) {
 			code, stderr.String())
 	}
 }
+
+func TestRunSaysHowFarEachWriteCommandReaches(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	dir := t.TempDir()
+
+	// Act
+	generate(t, dir)
+
+	// Assert
+	want := map[string]string{
+		"workflow_announce.md": "Announce the branch's pull or merge request to your team's chat\n\n" +
+			"Tier: broadcast (writes: announce)\n\n",
+		"workflow_pr.md": "\n\nTier: broadcast " +
+			"(writes: push, openPullRequest, linkPullRequest, transitionIssue, announce)\n\n",
+		"workflow_secret_set.md": "\n\nTier: credential (writes: secretSet)\n\n",
+	}
+	for name, line := range want {
+		if page := readPage(t, dir, name); !strings.Contains(page, line) {
+			t.Errorf("%s does not say how far its writes reach, %q:\n%.600s", name, line, page)
+		}
+	}
+}
+
+func TestRunGivesACommandThatWritesNothingNoTier(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	dir := t.TempDir()
+
+	// Act
+	generate(t, dir)
+
+	// Assert
+	for _, name := range []string{"workflow_status.md", "workflow.md", "workflow_completion_bash.md"} {
+		if page := readPage(t, dir, name); strings.Contains(page, "Tier:") {
+			t.Errorf("%s names a tier, but its command writes nothing itself:\n%.400s", name, page)
+		}
+	}
+}

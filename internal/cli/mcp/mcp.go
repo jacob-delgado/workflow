@@ -38,8 +38,9 @@ func NewCmd() *cobra.Command {
 	)
 
 	cmd := &cobra.Command{
-		Use:   "mcp",
-		Short: "Serve workflow to a coding agent over the Model Context Protocol, on standard input and output",
+		Use:         "mcp",
+		Annotations: cmdkit.Makes(tier.NoWrite),
+		Short:       "Serve workflow to a coding agent over the Model Context Protocol, on standard input and output",
 		Long: "Serve workflow to a coding agent over the Model Context Protocol: the agent's\n" +
 			"client starts it, writes its requests on standard input and reads the answers\n" +
 			"on standard output, which carries the protocol and nothing else. It ends,\n" +

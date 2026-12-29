@@ -9,6 +9,8 @@ weight: 20
 
 Finish a merged branch: switch to its base, catch the base up, and delete the branch
 
+Tier: local (writes: finishBranch)
+
 ### Synopsis
 
 Finish the checked-out branch once its pull or merge request has merged: switch

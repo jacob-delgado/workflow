@@ -23,6 +23,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/jira"
 	"github.com/jacob-delgado/workflow/internal/report"
 	"github.com/jacob-delgado/workflow/internal/sanitize"
+	"github.com/jacob-delgado/workflow/internal/tier"
 )
 
 // errUnknownView is a --view naming no view the configuration offers.
@@ -39,8 +40,9 @@ func NewIssuesCmd() *cobra.Command {
 	var opts issuesOptions
 
 	cmd := &cobra.Command{
-		Use:   "issues",
-		Short: "List a view's issues, as the Issues pane lists them",
+		Use:         "issues",
+		Annotations: cmdkit.Makes(tier.NoWrite),
+		Short:       "List a view's issues, as the Issues pane lists them",
 		Long: "List the issues of one of jira.views — the first when --view names none, or\n" +
 			"the issues assigned to you when none is configured — one a line: the key, the\n" +
 			"summary and the status. A view is scoped to you unless its query names the\n" +
@@ -154,8 +156,9 @@ func NewIssueCmd() *cobra.Command {
 	var asJSON bool
 
 	cmd := &cobra.Command{
-		Use:   "issue <issue>",
-		Short: "Print an issue in full, in Jira or on the forge",
+		Use:         "issue <issue>",
+		Annotations: cmdkit.Makes(tier.NoWrite),
+		Short:       "Print an issue in full, in Jira or on the forge",
 		Long: "Print an issue in full, as the Issues pane's detail shows it: its summary, its\n" +
 			"type, status and priority, who reported it and who it is assigned to, its link,\n" +
 			"its description and its comments, oldest first. --json prints the web API's\n" +

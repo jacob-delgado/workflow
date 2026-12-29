@@ -9,6 +9,8 @@ weight: 30
 
 Set up the configuration file, asking for the Jira token and a Slack webhook and checking the Jira token
 
+Tier: credential (writes: setUp)
+
 ### Synopsis
 
 Ask for the Jira address and token and a Slack incoming webhook, check the

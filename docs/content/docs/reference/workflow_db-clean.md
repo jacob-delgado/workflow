@@ -9,6 +9,8 @@ weight: 20
 
 Remove workflow's local data, the databases it keeps between sessions
 
+Tier: irreversible (writes: removeLocalData)
+
 ### Synopsis
 
 List the database files workflow keeps between sessions, with each one's size

@@ -13,11 +13,13 @@
 package docsgen
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -25,6 +27,7 @@ import (
 
 	"github.com/jacob-delgado/workflow/internal/cli"
 	"github.com/jacob-delgado/workflow/internal/cli/cmdkit"
+	"github.com/jacob-delgado/workflow/internal/tier"
 )
 
 // Exit statuses: the reference was written, or it was not.
@@ -35,6 +38,9 @@ const (
 
 // dirMode is the permission for the output directory.
 const dirMode os.FileMode = 0o755
+
+// pageMode is the permission for each page, as cobra's own walk leaves it.
+const pageMode os.FileMode = 0o644
 
 // weightStep spaces the Hugo sort weights of successive command depths.
 const weightStep = 10
@@ -83,12 +89,70 @@ func write(args []string) error {
 		return err
 	}
 
-	err = doc.GenMarkdownTreeCustom(referenceTree(), outDir, frontMatter, hugoLink)
+	err = writePages(referenceTree(), outDir)
 	if err != nil {
 		return fmt.Errorf("generating command reference: %w", err)
 	}
 
 	return nil
+}
+
+// writePages writes the page of cmd and of every available command under it,
+// each saying how far its writes reach. Cobra's own tree walk also skips an
+// additional help topic, but one is never available, so the one check covers
+// both.
+func writePages(cmd *cobra.Command, outDir string) error {
+	for _, child := range cmd.Commands() {
+		if !child.IsAvailableCommand() {
+			continue
+		}
+
+		err := writePages(child, outDir)
+		if err != nil {
+			return err
+		}
+	}
+
+	path := filepath.Join(outDir, strings.ReplaceAll(cmd.CommandPath(), " ", "_")+".md")
+
+	var page bytes.Buffer
+
+	err := doc.GenMarkdownCustom(cmd, &page, hugoLink)
+	if err != nil {
+		return fmt.Errorf("writing %s: %w", filepath.Base(path), err)
+	}
+
+	contents := frontMatter(path) + withTier(cmd, page.String())
+
+	err = os.WriteFile(path, []byte(contents), pageMode)
+	if err != nil {
+		return fmt.Errorf("writing %s: %w", filepath.Base(path), err)
+	}
+
+	return nil
+}
+
+// withTier is page, cobra's markdown for cmd, with a line under its short
+// description saying the tier its writes reach and naming them, for a
+// command that names a write; a read, and a command that names none, is
+// left as it was.
+func withTier(cmd *cobra.Command, page string) string {
+	writes, named := cmdkit.WritesOf(cmd)
+	if !named || slices.Equal(writes, []tier.Write{tier.NoWrite}) {
+		return page
+	}
+
+	names := make([]string, 0, len(writes))
+	for _, write := range writes {
+		names = append(names, string(write))
+	}
+
+	// cobra opens every page with its heading and short description, each
+	// followed by a blank line.
+	opening := "## " + cmd.CommandPath() + "\n\n" + cmd.Short + "\n\n"
+	line := fmt.Sprintf("Tier: %s (writes: %s)\n\n", cmdkit.ReachOf(cmd), strings.Join(names, ", "))
+
+	return strings.Replace(page, opening, opening+line, 1)
 }
 
 // referenceTree is the command tree as the reference documents it.
