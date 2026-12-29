@@ -4,6 +4,7 @@
 package confluence
 
 import (
+	"bytes"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -27,12 +28,13 @@ const (
 )
 
 // textOut is the text a page is written as, a line at a time, up to a bound
-// of runes: the lines finished, the one being written and the prefix it
-// opened with, the break owed before the next, and how many runes are
-// written.
+// of runes: the lines finished, the one being written and the bytes of the
+// prefix it opened with, the break owed before the next, and how many runes
+// are written. Nothing it asks of the line being written reads the whole
+// line, which may run to the bound, so writing it costs its length.
 type textOut struct {
 	done   strings.Builder
-	line   strings.Builder
+	line   []byte
 	open   bool
 	owed   gap
 	opened int
@@ -84,18 +86,16 @@ func (o *textOut) tighten() {
 
 // bare reports the line being written holding nothing but its prefix.
 func (o *textOut) bare() bool {
-	return utf8.RuneCountInString(o.line.String()) == o.opened
+	return len(o.line) == o.opened
 }
 
 // dropTrailing takes suffix off the end of the line being written.
 func (o *textOut) dropTrailing(suffix string) {
-	if !o.open || !strings.HasSuffix(o.line.String(), suffix) {
+	if !o.open || !bytes.HasSuffix(o.line, []byte(suffix)) {
 		return
 	}
 
-	kept := strings.TrimSuffix(o.line.String(), suffix)
-	o.line.Reset()
-	o.line.WriteString(kept)
+	o.line = o.line[:len(o.line)-len(suffix)]
 	o.runes -= utf8.RuneCountInString(suffix)
 }
 
@@ -122,7 +122,7 @@ func (o *textOut) write(text, prefix string) {
 		text = string([]rune(text)[:room])
 	}
 
-	o.line.WriteString(text)
+	o.line = append(o.line, text...)
 	o.runes += utf8.RuneCountInString(text)
 }
 
@@ -143,15 +143,15 @@ func (o *textOut) openLine(prefix string) {
 		}
 	}
 
-	o.line.WriteString(prefix)
-	o.open, o.owed, o.tight, o.opened = true, gapNone, false, utf8.RuneCountInString(prefix)
-	o.runes += o.opened
+	o.line = append(o.line, prefix...)
+	o.open, o.owed, o.tight, o.opened = true, gapNone, false, len(prefix)
+	o.runes += utf8.RuneCountInString(prefix)
 }
 
 // finishLine ends the line being written, its trailing spaces dropped.
 func (o *textOut) finishLine() {
-	o.done.WriteString(strings.TrimRightFunc(o.line.String(), unicode.IsSpace))
-	o.line.Reset()
+	o.done.Write(bytes.TrimRightFunc(o.line, unicode.IsSpace))
+	o.line = o.line[:0]
 	o.open = false
 	o.lines++
 }
@@ -159,8 +159,7 @@ func (o *textOut) finishLine() {
 // lineEnds reports whether the line being written ends with suffix, or is
 // empty, so a separator is not written twice.
 func (o *textOut) lineEnds(suffix string) bool {
-	return !o.open || o.bare() ||
-		strings.HasSuffix(strings.TrimRight(o.line.String(), " "), strings.TrimRight(suffix, " "))
+	return !o.open || o.bare() || bytes.HasSuffix(bytes.TrimRight(o.line, " "), []byte(strings.TrimRight(suffix, " ")))
 }
 
 // spaced reports the next text starting a line, or following a space, so
@@ -170,14 +169,13 @@ func (o *textOut) spaced() bool {
 		return true
 	}
 
-	line := []rune(o.line.String())
-
-	return len(line) == o.opened || line[len(line)-1] == ' '
+	return o.bare() || o.line[len(o.line)-1] == ' '
 }
 
-// lineText is what the line being written holds past offset runes, past
+// lineText is what the line being written holds past offset bytes, past
 // its prefix where offset is none, and whether it is still the line that
-// was being written at the mark that gave them.
+// was being written at the mark that gave them. A trailing break dropped
+// since the mark may leave the line shorter than offset.
 func (o *textOut) lineText(lines, offset int) (string, bool) {
 	if lines != o.lines {
 		return "", false
@@ -191,17 +189,18 @@ func (o *textOut) lineText(lines, offset int) (string, bool) {
 		offset = o.opened
 	}
 
-	return string([]rune(o.line.String())[offset:]), true
+	return string(o.line[min(offset, len(o.line)):]), true
 }
 
-// mark is where the next text goes: the line it is on and how far along it,
-// none where no line is open yet, so the prefix it opens with is not text.
+// mark is where the next text goes: the line it is on and how many bytes
+// along it, none where no line is open yet, so the prefix it opens with is
+// not text.
 func (o *textOut) mark() (int, int) {
 	if !o.open {
 		return o.lines, -1
 	}
 
-	return o.lines, utf8.RuneCountInString(o.line.String())
+	return o.lines, len(o.line)
 }
 
 // collapsed is text with each run of white space one space, as HTML reads

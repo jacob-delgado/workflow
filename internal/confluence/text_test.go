@@ -255,6 +255,9 @@ func TestTenThousandNestedListsAreBoundedNotRecursed(t *testing.T) {
 
 	// Arrange
 	storage := strings.Repeat("<ul><li>deeper", 10000) + strings.Repeat("</li></ul>", 10000)
+	// A wall-clock bound fails on a busy machine or under the race detector,
+	// so the nesting is measured against a flat page as long.
+	baseline := costOf(strings.Repeat("<a></a>", len(storage)/len("<a></a>")))
 	began := time.Now()
 
 	// Act
@@ -263,8 +266,8 @@ func TestTenThousandNestedListsAreBoundedNotRecursed(t *testing.T) {
 	// Assert
 	lines := strings.Split(text, "\n")
 
-	if took := time.Since(began); took > time.Second {
-		t.Errorf("Text took %v, want under a second", took)
+	if took := time.Since(began); took > costRatio*baseline {
+		t.Errorf("Text took %v, want at most %d times the %v a flat page as long takes", took, costRatio, baseline)
 	}
 
 	if last := lines[len(lines)-1]; len(last)-len(strings.TrimLeft(last, " ")) > 2*8 {

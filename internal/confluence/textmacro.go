@@ -76,7 +76,7 @@ func parameter(_ *walker, start xml.StartElement, opened *frame) {
 func plainBody(w *walker, _ xml.StartElement, opened *frame) {
 	opened.sink = sinkDrop
 
-	if w.nearest(func(open frame) bool { return open.macro != nil }).verbatim != nil && opened.outer == sinkText {
+	if w.nearest(func(open *frame) bool { return open.macro != nil }).verbatim != nil && opened.outer == sinkText {
 		opened.sink = sinkVerbatim
 	}
 }
@@ -85,7 +85,7 @@ func plainBody(w *walker, _ xml.StartElement, opened *frame) {
 // macro's marker.
 func richBody(w *walker, _ xml.StartElement, opened *frame) {
 	if opened.outer == sinkText {
-		w.showMacro(w.nearest(func(open frame) bool { return open.macro != nil }).macro)
+		w.showMacro(w.nearest(func(open *frame) bool { return open.macro != nil }).macro)
 	}
 }
 
