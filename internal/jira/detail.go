@@ -115,13 +115,22 @@ func (c Client) Issue(ctx context.Context, issueKey Key) (IssueDetail, error) {
 // there without loading them, which no one scrolls to in a terminal anyway.
 const commentLoadCap = 1000
 
+// commentTextBudget bounds how much comment text a single read pages in,
+// summed over the comments' bodies: bodyLimit bounds each answer, but not the
+// pages together, and a thousand long comments would hold gigabytes.
+const commentTextBudget = 32 << 20
+
 // withAllComments fetches any comments past the first page Jira folded into the
 // issue, so the list does not trail CommentTotal. The paging stops at the cap,
-// or at an empty page from a server whose total runs ahead of its comments,
-// and the "N of Total" heading says how many are shown. A page that cannot
-// be read fails the whole read, as the issue's own request would.
+// once the comments read hold commentTextBudget of text, or at an empty page
+// from a server whose total runs ahead of its comments, and the "N of Total"
+// heading says how many are shown. A page that cannot be read fails the whole
+// read, as the issue's own request would.
 func (c Client) withAllComments(ctx context.Context, issueKey Key, detail IssueDetail) (IssueDetail, error) {
-	for len(detail.Comments) < detail.CommentTotal && len(detail.Comments) < commentLoadCap {
+	read := textOf(detail.Comments)
+
+	for len(detail.Comments) < detail.CommentTotal && len(detail.Comments) < commentLoadCap &&
+		read < commentTextBudget {
 		page, err := c.commentPage(ctx, issueKey, len(detail.Comments))
 		if err != nil {
 			return IssueDetail{}, fmt.Errorf("reading the comments past the first %d: %w", len(detail.Comments), err)
@@ -131,10 +140,20 @@ func (c Client) withAllComments(ctx context.Context, issueKey Key, detail IssueD
 			break
 		}
 
-		detail.Comments = append(detail.Comments, page...)
+		detail.Comments, read = append(detail.Comments, page...), read+textOf(page)
 	}
 
 	return detail, nil
+}
+
+// textOf is how much text comments hold, in bytes of their bodies.
+func textOf(comments []Comment) int {
+	held := 0
+	for _, comment := range comments {
+		held += len(comment.Body)
+	}
+
+	return held
 }
 
 // commentPage reads one page of an issue's comments, starting at startAt.

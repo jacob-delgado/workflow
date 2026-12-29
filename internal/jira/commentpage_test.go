@@ -144,3 +144,79 @@ func TestAnIssueReadWhoseCommentPageFailsFails(t *testing.T) {
 		t.Error("the page past the two comments was never asked for, so no refusal was met")
 	}
 }
+
+func TestAnIssueReadStopsPagingCommentsOnceTheirTextRunsLong(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	// A thousand comments, each a mebibyte, one to a page: read whole, they
+	// would hold a gibibyte.
+	const total = 1000
+
+	issueBody := `{"key":"OPS-1","fields":{"summary":"s",` +
+		`"status":{"name":"Open","statusCategory":{"key":"new"}},"issuetype":{"name":"Task"},` +
+		`"priority":null,"description":"d","reporter":{"displayName":"Ana"},` +
+		`"comment":{"total":` + strconv.Itoa(total) + `,"comments":[]}}}`
+	page := `{"total":` + strconv.Itoa(total) + `,"comments":[{"author":{"displayName":"Bo"},"body":"` +
+		strings.Repeat("x", 1<<20) + `","created":""}]}`
+
+	var pages atomic.Int64
+
+	client := serve(t, func(writer http.ResponseWriter, request *http.Request) {
+		if strings.HasSuffix(request.URL.Path, "/comment") {
+			pages.Add(1)
+			answer(page, servedUser)(writer, request)
+
+			return
+		}
+
+		answer(issueBody, servedUser)(writer, request)
+	})
+
+	// Act
+	detail, err := client.Issue(t.Context(), "OPS-1")
+
+	// Assert
+	if err != nil || len(detail.Comments) >= 100 || pages.Load() >= 100 || detail.CommentTotal != total {
+		t.Errorf("Issue = %v, %d comments over %d pages of %d; want the paging stopped long before the end",
+			err, len(detail.Comments), pages.Load(), detail.CommentTotal)
+	}
+}
+
+func TestAnIssueReadStopsPagingCommentsAtItsCap(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	// Five thousand short comments, a hundred to a page.
+	const total = 5000
+
+	issueBody := `{"key":"OPS-1","fields":{"summary":"s",` +
+		`"status":{"name":"Open","statusCategory":{"key":"new"}},"issuetype":{"name":"Task"},` +
+		`"priority":null,"description":"d","reporter":{"displayName":"Ana"},` +
+		`"comment":{"total":` + strconv.Itoa(total) + `,"comments":[]}}}`
+	comment := `{"author":{"displayName":"Bo"},"body":"x","created":""}`
+	page := `{"total":` + strconv.Itoa(total) + `,"comments":[` +
+		strings.TrimSuffix(strings.Repeat(comment+",", 100), ",") + `]}`
+
+	var pages atomic.Int64
+
+	client := serve(t, func(writer http.ResponseWriter, request *http.Request) {
+		if strings.HasSuffix(request.URL.Path, "/comment") {
+			pages.Add(1)
+			answer(page, servedUser)(writer, request)
+
+			return
+		}
+
+		answer(issueBody, servedUser)(writer, request)
+	})
+
+	// Act
+	detail, err := client.Issue(t.Context(), "OPS-1")
+
+	// Assert
+	if err != nil || len(detail.Comments) != 1000 || pages.Load() != 10 {
+		t.Errorf("Issue = %v, %d comments over %d pages; want the thousand the cap allows, over ten",
+			err, len(detail.Comments), pages.Load())
+	}
+}
