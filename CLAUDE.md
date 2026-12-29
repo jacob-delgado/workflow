@@ -49,6 +49,7 @@ internal/seams/       the seams every surface shares, over domain and loop types
 internal/tier/        how far each write reaches, and the most an agent can be granted
 internal/wiring/      connects every surface's seams to the real clients
 internal/loop/        the loop composed once for every surface, over their seams
+internal/approval/    a write an agent parked, once approved: decided once, run as it was shown, in its own repository
 internal/armed/       an announcement armed until CI passes: one hold, its watch and its reads, which every surface drives
 internal/progress/    how far along the loop the work is, derived each time
 internal/activity/    what was done over a period, grouped by year, month, day and hour
