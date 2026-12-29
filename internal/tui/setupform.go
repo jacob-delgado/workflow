@@ -62,6 +62,12 @@ type setupForm struct {
 }
 
 var (
+	_ floating = setupForm{}
+	_ relaying = setupForm{}
+	_ waiting  = setupForm{}
+)
+
+var (
 	_ sender[setupForm] = setupForm{}
 	_ pasteable         = setupForm{}
 	_ relaying          = setupForm{}

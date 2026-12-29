@@ -221,6 +221,8 @@ type statusPicker struct {
 	opened int
 }
 
+var _ relaying = statusPicker{}
+
 var (
 	_ sender[statusPicker] = statusPicker{}
 	_ clickable            = statusPicker{}

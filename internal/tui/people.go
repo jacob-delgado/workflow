@@ -102,6 +102,8 @@ type peopleOverlay struct {
 	opened int
 }
 
+var _ linksOwners = peopleOverlay{}
+
 var (
 	_ sender[peopleOverlay] = peopleOverlay{}
 	_ linksOwners           = peopleOverlay{}

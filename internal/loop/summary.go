@@ -115,6 +115,8 @@ type RepositoryError struct {
 	Err        error
 }
 
+var _ error = RepositoryError{}
+
 // Error is the failure prefixed by the repository's name.
 func (e RepositoryError) Error() string { return e.Repository + ": " + e.Err.Error() }
 
@@ -125,6 +127,8 @@ func (e RepositoryError) Unwrap() error { return e.Err }
 // failure apiece. It is its own type, rather than errors.Join's, so Failures
 // splits it and never an error that merely wraps two causes.
 type RepositoryErrors []error
+
+var _ error = RepositoryErrors{}
 
 // Error is every failure, one to a line.
 func (e RepositoryErrors) Error() string { return errors.Join(e...).Error() }

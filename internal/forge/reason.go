@@ -149,6 +149,8 @@ type RefusalError struct {
 	Reason string
 }
 
+var _ error = (*RefusalError)(nil)
+
 // Error is the status, with the forge's reason after it.
 func (r *RefusalError) Error() string {
 	if r.Reason == "" {

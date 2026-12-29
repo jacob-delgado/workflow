@@ -32,6 +32,8 @@ type helpOverlay struct {
 	scroll       int
 }
 
+var _ lightBordered = helpOverlay{}
+
 var (
 	_ overlay       = helpOverlay{}
 	_ floating      = helpOverlay{}
