@@ -30,8 +30,9 @@ const myselfPath = "/rest/api/2/myself"
 // before it is decoded.
 const jsonMediaType = "application/json"
 
-// bodyLimit bounds how much of an answer is read. An issue with a thousand
-// comments is a few megabytes; an answer past this is not one worth decoding.
+// bodyLimit bounds how much of one answer is read: an answer past it is not
+// one worth decoding. It bounds each page of comments too, and what an issue
+// read pages in across them is bounded by commentTextBudget.
 const bodyLimit = 16 << 20
 
 // Errors this package returns. Callers distinguish them with errors.Is. A
