@@ -31,7 +31,8 @@ export const zPendingApproval = z.object({
         'expired'
     ]),
     decided_at: z.iso.datetime({ offset: true }).optional(),
-    digest: z.string()
+    digest: z.string(),
+    warning: z.string().optional()
 });
 
 /**

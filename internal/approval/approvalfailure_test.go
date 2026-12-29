@@ -23,7 +23,7 @@ var errForge = errors.New("the forge failed")
 // world's runners changed by change.
 func approvedWith(
 	t *testing.T, write store.PendingWrite, world *world, change func(*approval.Runners),
-) (store.PendingWrite, error) {
+) (approval.Approved, error) {
 	t.Helper()
 
 	parking := parkingIn(store.New(t.TempDir(), store.ModeWrites), here)
@@ -183,5 +183,52 @@ func TestAMergeTheForgeRefusesIsReported(t *testing.T) {
 	// Assert
 	if !errors.Is(err, errForge) {
 		t.Errorf("Approve = %v, want the forge's refusal", err)
+	}
+}
+
+// errUnconfirmed is the store failing to confirm a claim.
+var errUnconfirmed = errors.New("the store could not confirm the claim")
+
+// unconfirmingMemory takes every claim and fails to confirm it.
+func unconfirmingMemory() loop.AnnounceMemory {
+	return loop.AnnounceMemory{
+		Claim: func(context.Context, loop.Announced) (loop.Claim, error) {
+			return loop.Claim{Kind: loop.ClaimTaken, Generation: 1}, nil
+		},
+		Confirm: func(context.Context, loop.Announced, int) error { return errUnconfirmed },
+	}
+}
+
+func TestAnApprovedAnnouncementWhoseClaimIsNotConfirmedSaysSo(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	world := &world{head: shownHead}
+
+	// Act
+	approved, err := approvedWith(t, readyAnnouncement(), world, func(runners *approval.Runners) {
+		runners.Memory = unconfirmingMemory()
+	})
+
+	// Assert
+	why, unconfirmed := loop.UnconfirmedReason(approved.Unconfirmed)
+	if err != nil || !unconfirmed || why != errUnconfirmed.Error() || len(world.posts) != 1 {
+		t.Errorf("Approve = %+v, %v after %d posts; want it posted once, its claim unconfirmed because %q",
+			approved, err, len(world.posts), errUnconfirmed)
+	}
+}
+
+func TestAnApprovedAnnouncementWhoseClaimIsConfirmedWarnsOfNothing(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	world := &world{head: shownHead}
+
+	// Act
+	approved, err := approvedWith(t, readyAnnouncement(), world, func(*approval.Runners) {})
+
+	// Assert
+	if err != nil || approved.Unconfirmed != nil || approved.Write.Decision != store.Approved {
+		t.Errorf("Approve = %+v, %v; want it approved with nothing unconfirmed", approved, err)
 	}
 }

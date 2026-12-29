@@ -13,6 +13,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/approval"
 	"github.com/jacob-delgado/workflow/internal/cli/cmdkit"
 	"github.com/jacob-delgado/workflow/internal/loop"
+	"github.com/jacob-delgado/workflow/internal/sanitize"
 	"github.com/jacob-delgado/workflow/internal/seams"
 	"github.com/jacob-delgado/workflow/internal/store"
 	"github.com/jacob-delgado/workflow/internal/tier"
@@ -65,7 +66,14 @@ type decision struct {
 	question string
 	declined string
 	write    tier.Write
-	decide   func(cmd *cobra.Command, conn cmdkit.Connection, shown store.PendingWrite) (string, error)
+	decide   func(cmd *cobra.Command, conn cmdkit.Connection, shown store.PendingWrite) (decided, error)
+}
+
+// decided is what a decision made says: the note that it was made, and a
+// warning after it, or none.
+type decided struct {
+	said    string
+	warning string
 }
 
 // approving is approve's part: the write runs once approved.
@@ -74,14 +82,14 @@ func approving() decision {
 		question: "Approve it, and run it as shown?",
 		declined: "Not approved; it still waits.",
 		write:    tier.ApproveWrite,
-		decide: func(cmd *cobra.Command, conn cmdkit.Connection, shown store.PendingWrite) (string, error) {
-			_, err := approval.Approve(cmd.Context(), conn.Deps.Store.Parking, approvalRunners(conn),
+		decide: func(cmd *cobra.Command, conn cmdkit.Connection, shown store.PendingWrite) (decided, error) {
+			approved, err := approval.Approve(cmd.Context(), conn.Deps.Store.Parking, approvalRunners(conn),
 				approval.Shown{ID: shown.ID, Digest: shown.Digest()})
 			if err != nil {
-				return "", fmt.Errorf("approving %s: %w", shown.ID, err)
+				return decided{}, fmt.Errorf("approving %s: %w", shown.ID, err)
 			}
 
-			return "Approved " + shown.ID + "; it ran as shown.", nil
+			return decided{said: "Approved " + shown.ID + "; it ran as shown.", warning: unconfirmed(approved)}, nil
 		},
 	}
 }
@@ -92,15 +100,27 @@ func rejecting() decision {
 		question: "Reject it? It never runs.",
 		declined: "Not rejected; it still waits.",
 		write:    tier.RejectWrite,
-		decide: func(cmd *cobra.Command, conn cmdkit.Connection, shown store.PendingWrite) (string, error) {
+		decide: func(cmd *cobra.Command, conn cmdkit.Connection, shown store.PendingWrite) (decided, error) {
 			_, err := approval.Reject(cmd.Context(), conn.Deps.Store.Parking, shown.ID)
 			if err != nil {
-				return "", fmt.Errorf("rejecting %s: %w", shown.ID, err)
+				return decided{}, fmt.Errorf("rejecting %s: %w", shown.ID, err)
 			}
 
-			return "Rejected " + shown.ID + "; nothing ran.", nil
+			return decided{said: "Rejected " + shown.ID + "; nothing ran.", warning: ""}, nil
 		},
 	}
+}
+
+// unconfirmed is the warning an approved announcement that went out, but
+// whose claim the store could not confirm, earns, as workflow announce
+// warns of its own; "" for any other write approved.
+func unconfirmed(approved approval.Approved) string {
+	why, unconfirmed := loop.UnconfirmedReason(approved.Unconfirmed)
+	if !unconfirmed {
+		return ""
+	}
+
+	return loop.UnconfirmedWarning + " " + sanitize.Line(why)
 }
 
 // decide shows the write parked by writeID whole, asks the person at prompt as
@@ -134,7 +154,7 @@ func decide(cmd *cobra.Command, prompt cmdkit.Prompt, writeID string, chosen dec
 		return err
 	}
 
-	said, err := chosen.decide(cmd, conn, shown)
+	made, err := chosen.decide(cmd, conn, shown)
 	conn.Auditing(out.Notes)(cmd.Context(), seams.Written{
 		Surface: seams.OnCommandLine, Actor: "", Write: chosen.write, Subject: writeID, Outcome: decisionOutcome(err),
 	})
@@ -143,7 +163,11 @@ func decide(cmd *cobra.Command, prompt cmdkit.Prompt, writeID string, chosen dec
 		return err
 	}
 
-	out.Notes.Note(said)
+	out.Notes.Note(made.said)
+
+	if made.warning != "" {
+		out.Notes.Warn(made.warning)
+	}
 
 	return nil
 }

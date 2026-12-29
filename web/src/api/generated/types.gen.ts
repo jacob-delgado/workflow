@@ -74,6 +74,10 @@ export type PendingApproval = {
      */
     decided_at?: string;
     digest: string;
+    /**
+     * Set only on approveWrite's answer for an announcement that went out but whose claim the store could not confirm; the claim still keeps it from going again, and the approval is not a failure. Left out everywhere else.
+     */
+    warning?: string;
 };
 
 /**

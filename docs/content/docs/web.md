@@ -1018,7 +1018,8 @@ held back. [Agent sessions](#agent-sessions) says what one may do. Below it,
 for and parked for you, who asked and until when it waits, a post's whole
 text and where it goes, or a merge's pull request, method and head;
 **Approve and post** or **Approve and merge** runs it as shown, and
-**Reject** drops it.
+**Reject** drops it. An approved announcement whose claim the store could
+not confirm says so after where it went, as one of your own does.
 
 ## What stays in the terminal
 

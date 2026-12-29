@@ -183,7 +183,7 @@ func TestApprovingAMergeMergesTheHeadShown(t *testing.T) {
 		approval.Shown{ID: parked.ID, Digest: parked.Digest()})
 
 	// Assert
-	if err != nil || decided.Decision != store.Approved {
+	if err != nil || decided.Write.Decision != store.Approved {
 		t.Fatalf("Approve = %+v, %v; want it approved", decided, err)
 	}
 

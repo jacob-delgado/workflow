@@ -141,6 +141,30 @@ test('approves a write by the digest of what was shown', async () => {
   expect(await screen.findByText(/Nothing waits for your approval/)).toBeTruthy()
 })
 
+test('says an approved announcement went though the store could not confirm it', async () => {
+  // Arrange
+  const unconfirmed = 'The store did not confirm it; it is not offered again.'
+  fakeApi({
+    '/api/approvals': () => ({ approvals: [announcement] }),
+    [`/api/approvals/${announcement.id}/approve`]: () => ({
+      ...announcement,
+      decision: 'approved',
+      decided_at: '2026-12-29T10:05:00Z',
+      warning: unconfirmed,
+    }),
+  })
+  const user = userEvent.setup()
+  renderWithClient(<Approvals />)
+
+  // Act
+  await user.click(await screen.findByRole('button', { name: 'Approve and post' }))
+
+  // Assert
+  expect(
+    await screen.findByText(`Approved: the announcement went to #dev. ${unconfirmed}`),
+  ).toBeTruthy()
+})
+
 test('rejects a write, and nothing runs', async () => {
   // Arrange
   const requests = parking([announcement])
