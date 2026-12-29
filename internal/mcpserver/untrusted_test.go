@@ -4,6 +4,7 @@
 package mcpserver_test
 
 import (
+	"context"
 	"encoding/json"
 	"slices"
 	"sort"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/jacob-delgado/workflow/internal/forge"
 	"github.com/jacob-delgado/workflow/internal/mcpserver"
+	"github.com/jacob-delgado/workflow/internal/store"
 	"github.com/jacob-delgado/workflow/internal/tier"
 )
 
@@ -32,7 +34,11 @@ func workflowsOwn() map[string][]string {
 		toolStatusChanges: {
 			"changes[].fields[].kind", "changes[].to_status_category",
 		},
-		toolOpen: {"opened.follow_ups[].action", "opened.pull.mergeable", "opened.pull.state"},
+		toolOpen:           {"opened.follow_ups[].action", "opened.pull.mergeable", "opened.pull.state"},
+		toolAnnounce:       {"id"},
+		toolSummaryPost:    {"id"},
+		toolMerge:          {"id"},
+		toolApprovalStatus: {"expires_at", "decided_at"},
 		"review_queue": {
 			"queue.facet_order[].kind", "queue.requests[].ci", "queue.requests[].facets[].kind",
 			"queue.requests[].opened_at",
@@ -57,22 +63,26 @@ func everyToolArgs() map[string]map[string]any {
 	key := string(issueKey)
 
 	return map[string]map[string]any{
-		toolIssueList:     {},
-		toolIssueRead:     {keyArg: key},
-		toolStatusChanges: {keyArg: key},
-		toolPages:         {keyArg: key},
-		"jira_search":     {"jql": projectQuery},
-		"branch_read":     {},
-		"review_read":     {},
-		"check_log":       {"id": checkID},
-		"review_queue":    {},
-		"summary":         {},
-		toolBranchStart:   {keyArg: key},
-		toolComment:       {keyArg: key, textArg: onIt},
-		toolStatusChange:  {keyArg: key, statusArg: "in progress"},
-		toolAssign:        {keyArg: key, usernameArg: "bo"},
-		toolWorklog:       {keyArg: key, durationArg: "2h"},
-		toolOpen:          {},
+		toolIssueList:      {},
+		toolIssueRead:      {keyArg: key},
+		toolStatusChanges:  {keyArg: key},
+		toolPages:          {keyArg: key},
+		"jira_search":      {"jql": projectQuery},
+		"branch_read":      {},
+		"review_read":      {},
+		"check_log":        {"id": checkID},
+		"review_queue":     {},
+		"summary":          {},
+		toolBranchStart:    {keyArg: key},
+		toolComment:        {keyArg: key, textArg: onIt},
+		toolStatusChange:   {keyArg: key, statusArg: "in progress"},
+		toolAssign:         {keyArg: key, usernameArg: "bo"},
+		toolWorklog:        {keyArg: key, durationArg: "2h"},
+		toolOpen:           {},
+		toolAnnounce:       {},
+		toolSummaryPost:    {textArg: summaryMarkdown},
+		toolMerge:          {methodArg: string(forge.MergeSquash)},
+		toolApprovalStatus: {"id": "PARKED0001"},
 	}
 }
 
@@ -92,6 +102,22 @@ func answeringDeps(tool string) mcpserver.Deps {
 
 	if tool == toolOpen {
 		deps.Forge.FindPullRequest = openingForge(&writes{}).FindPullRequest
+	}
+
+	return parkingAnswers(tool, deps)
+}
+
+// parkingAnswers is deps with messaging set up over a webhook, the branch's
+// pull request mergeable for the merge, and one write parked for the status
+// to read.
+func parkingAnswers(tool string, deps mcpserver.Deps) mcpserver.Deps {
+	deps.Config.Messaging.WebhookURL = "https://hooks.slack.com/services/T0/B0/x"
+	if tool == toolMerge {
+		deps.Forge = mergeableForge(&[]forge.PullRequest{})
+	}
+
+	deps.Parking.Parked = func(_ context.Context, id string) (store.PendingWrite, bool, error) {
+		return store.PendingWrite{ID: id, Write: string(tier.Announce), Decision: store.Waiting}, true, nil
 	}
 
 	return deps

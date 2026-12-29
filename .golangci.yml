@@ -226,8 +226,10 @@ linters:
         # reads, internal/loop and internal/report, whose flows and shapes it
         # shares with the other surfaces, internal/tier for how far a tool
         # reaches, internal/sanitize for the text a model reads, and
-        # internal/lifetime for the writes that outlast their call, so no
-        # terminal or web library drifts into it.
+        # internal/lifetime for the writes that outlast their call,
+        # internal/store, whose parked write a tool hands the parking seam,
+        # and internal/approval, which says how a parked post goes as every
+        # surface parks it, so no terminal or web library drifts into it.
         mcpserver-beside-the-surfaces:
           list-mode: strict
           files:
@@ -240,6 +242,7 @@ linters:
             - github.com/oapi-codegen/runtime/types
             - github.com/jacob-delgado/workflow/internal/activity
             - github.com/jacob-delgado/workflow/internal/api
+            - github.com/jacob-delgado/workflow/internal/approval
             - github.com/jacob-delgado/workflow/internal/config
             - github.com/jacob-delgado/workflow/internal/convention
             - github.com/jacob-delgado/workflow/internal/forge
@@ -250,6 +253,7 @@ linters:
             - github.com/jacob-delgado/workflow/internal/report
             - github.com/jacob-delgado/workflow/internal/sanitize
             - github.com/jacob-delgado/workflow/internal/seams
+            - github.com/jacob-delgado/workflow/internal/store
             - github.com/jacob-delgado/workflow/internal/tier
         # internal/setup is the first run all three surfaces ask for — the
         # command line at a prompt, the terminal and the web in a form — so it
@@ -285,6 +289,7 @@ linters:
             - github.com/oapi-codegen/runtime/types
             - github.com/jacob-delgado/workflow/internal/activity
             - github.com/jacob-delgado/workflow/internal/api
+            - github.com/jacob-delgado/workflow/internal/approval
             - github.com/jacob-delgado/workflow/internal/config
             - github.com/jacob-delgado/workflow/internal/convention
             - github.com/jacob-delgado/workflow/internal/forge

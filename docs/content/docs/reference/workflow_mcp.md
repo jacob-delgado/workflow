@@ -21,8 +21,10 @@ review queue and the Summary, each in the shapes workflow --json prints. A
 write is offered only up to --tier: read offers none, local adds starting
 work on an issue, and notify adds the writes others are told of, a comment,
 a status change, an assignee, logged work and opening the pull request.
-Announcing, posting and merging are never offered. Under --dry-run each
-write says what it would do and does none.
+An announcement, a Summary post and a merge are never made: from local up,
+their tools park each for you, to approve or reject with workflow approve or
+reject, or on the web page, and nothing parks where the store keeps nothing.
+Under --dry-run each write says what it would do and does none.
 
 A write reaches a Jira issue only of a project --project names, or of
 jira.project where it names none, and a forge issue only with

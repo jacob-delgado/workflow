@@ -69,8 +69,10 @@ func offer[In, Out any](
 		ctx, release := session.lifetime(ctx, spec)
 		defer release()
 
-		answer, err := handle(ctx, input)
-		session.recorded(ctx, spec, called{client: clientOf(request), subject: subjectOf(input)}, err)
+		client := clientOf(request)
+
+		answer, err := handle(context.WithValue(ctx, clientKey{}, client), input)
+		session.recorded(ctx, spec, called{client: client, subject: subjectOf(input)}, err)
 
 		if err == nil {
 			answer, err = seen(answer)
@@ -132,6 +134,18 @@ func clientOf(request *mcp.CallToolRequest) string {
 	name := []rune(params.ClientInfo.Name)
 
 	return string(name[:min(len(name), longestClientName)])
+}
+
+// clientKey keys, in a call's context, the name the client that made it gave
+// itself, which a write parked for the person names as who asked.
+type clientKey struct{}
+
+// clientIn is the name the client that made the call ctx is of gave itself,
+// or none.
+func clientIn(ctx context.Context) string {
+	name, _ := ctx.Value(clientKey{}).(string)
+
+	return name
 }
 
 // subjected is the input of a tool that names what it is made to: an issue.
@@ -196,6 +210,7 @@ func offerTools(server *mcp.Server, session tools) {
 	session.offerSummary(server)
 	session.offerWrites(server)
 	session.offerPullRequestOpen(server)
+	session.offerParking(server)
 }
 
 var (
