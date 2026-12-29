@@ -8,8 +8,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -25,6 +28,10 @@ var (
 	// ErrInsecureLog is a log the forge redirected to an address that is not
 	// https, which is not followed.
 	ErrInsecureLog = errors.New("the forge sent the log to an address that is not https, so it was not read")
+	// ErrNearerLog is a log the forge redirected to an address nearer this
+	// machine than the forge itself, which is not followed.
+	ErrNearerLog = errors.New("the forge sent the log to an address nearer this machine than the forge, " +
+		"so it was not read")
 	// ErrLogNotRedirected is a redirect for a log that names no address to
 	// follow it to.
 	ErrLogNotRedirected = errors.New("the forge redirected the log without saying where it is")
@@ -199,22 +206,53 @@ func answered(response *http.Response, err error) (*http.Response, error) {
 }
 
 // followLog asks the storage a log was redirected to for it, refusing an
-// address that is not https, and sending no token.
+// address that is not https or is nearer this machine than the forge, and
+// sending no token.
 func (c Client) followLog(ctx context.Context, location string) (*http.Response, error) {
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, location, nil)
-	if err != nil || request.URL.Scheme != "https" {
-		return nil, ErrInsecureLog
+	request, err := c.storageRequest(ctx, location)
+	if err != nil {
+		return nil, err
 	}
 
-	request.Header.Set("User-Agent", userAgent)
-
 	response, err := c.do(request)
+	if errors.Is(err, ErrNearerLog) {
+		return nil, ErrNearerLog
+	}
+
 	if err != nil {
 		// The storage's address is a signed URL, so it stays out of the error.
 		return nil, httpx.Unreachable(ErrUnreachable, "", err)
 	}
 
 	return answered(response, storageError(response.StatusCode))
+}
+
+// storageRequest is the request for a log at location, refused where it is not
+// https or names a place nearer this machine than the forge, and otherwise
+// checking each address it connects to, once its name is looked up, as no
+// nearer either: a name can point one way when it is read and another when
+// it is followed.
+func (c Client) storageRequest(ctx context.Context, location string) (*http.Request, error) {
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, location, nil)
+	if err != nil || request.URL.Scheme != "https" {
+		return nil, ErrInsecureLog
+	}
+
+	forgeReach := c.forgeReach(ctx)
+	if reachOfName(request.URL.Hostname()) > forgeReach {
+		return nil, ErrNearerLog
+	}
+
+	request = request.WithContext(httpx.CheckingDials(ctx, request.URL, func(address netip.Addr) error {
+		if reachOf(address) > forgeReach {
+			return ErrNearerLog
+		}
+
+		return nil
+	}))
+	request.Header.Set("User-Agent", userAgent)
+
+	return request, nil
 }
 
 // storageError is the storage's answer as an error, or nil for a log handed
@@ -271,4 +309,104 @@ func lastBytes(log io.Reader) ([]byte, bool, error) {
 			return nil, false, fmt.Errorf("reading the log: %w", err)
 		}
 	}
+}
+
+// reach is how near this machine an address answers: anywhere, on a private
+// network, on the link alone — where a cloud keeps its metadata server — or
+// on this machine alone.
+type reach int
+
+const (
+	reachAnywhere reach = iota
+	reachNetwork
+	reachLink
+	reachMachine
+)
+
+// sharedAddressSpace is the block carriers and overlay networks such as
+// Tailscale number a network of their own in, which no host on the internet
+// is given.
+const sharedAddressSpace = "100.64.0.0/10"
+
+// reachOf is how near this machine address answers.
+func reachOf(address netip.Addr) reach {
+	switch {
+	case address.IsLoopback() || address.IsUnspecified():
+		return reachMachine
+	case address.IsLinkLocalUnicast() || address.IsLinkLocalMulticast():
+		return reachLink
+	case address.IsPrivate() || netip.MustParsePrefix(sharedAddressSpace).Contains(address):
+		return reachNetwork
+	default:
+		return reachAnywhere
+	}
+}
+
+// reachOfName is how near this machine host answers by what it says of
+// itself, whatever case it is in and with or without the root's dot: an
+// address, localhost, or a name ending in a number, which no domain's does
+// and which some resolvers read as an IPv4 address, 127.1 as 127.0.0.1, so
+// it is taken as the nearest it could be. Any other name could point
+// anywhere, which only the address its connection reaches can say.
+func reachOfName(host string) reach {
+	name := strings.TrimSuffix(strings.ToLower(host), ".")
+
+	address, err := netip.ParseAddr(name)
+	if err == nil {
+		return reachOf(address.Unmap())
+	}
+
+	if name == "localhost" || strings.HasSuffix(name, ".localhost") || endsInNumber.MatchString(name) {
+		return reachMachine
+	}
+
+	return reachAnywhere
+}
+
+// endsInNumber matches a name whose last label is a number: decimal, or
+// hexadecimal after 0x.
+var endsInNumber = regexp.MustCompile(`(?:^|\.)(?:[0-9]+|0x[0-9a-f]*)$`)
+
+// forgeReach is how near this machine the forge answers: by the farthest of
+// the addresses its name points to, so a name that points both in and out
+// counts as out, and a name that points nowhere this machine can find as
+// anywhere.
+func (c Client) forgeReach(ctx context.Context) reach {
+	addresses, err := c.lookup(ctx, hostOf(c.base))
+	if err != nil || len(addresses) == 0 {
+		return reachAnywhere
+	}
+
+	farthest := reachMachine
+	for _, address := range addresses {
+		farthest = min(farthest, reachOf(address.Unmap()))
+	}
+
+	return farthest
+}
+
+// hostOf is the host an address names, without its port or brackets.
+func hostOf(address string) string {
+	_, rest, _ := strings.Cut(address, "://")
+	authority, _, _ := strings.Cut(rest, "/")
+
+	return (&url.URL{Host: authority}).Hostname()
+}
+
+// Lookup finds the addresses a host name points to, or the address it is.
+type Lookup func(ctx context.Context, host string) ([]netip.Addr, error)
+
+// LookingUp is the client finding where the forge's name points with lookup,
+// in place of this machine's resolver.
+func (c Client) LookingUp(lookup Lookup) Client {
+	c.lookup = lookup
+
+	return c
+}
+
+// lookUpAnyIP finds the IPv4 and IPv6 addresses host points to with this
+// machine's resolver.
+func lookUpAnyIP(ctx context.Context, host string) ([]netip.Addr, error) {
+	//nolint:wrapcheck // forgeReach reads only that the lookup failed, never why.
+	return net.DefaultResolver.LookupNetIP(ctx, "ip", host)
 }

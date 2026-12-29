@@ -194,6 +194,7 @@ func TestACheckLogTheForgeCouldNotHandOverIsAnUpstreamFault(t *testing.T) {
 
 	cases := map[string]error{
 		"sent to plain http":     forge.ErrInsecureLog,
+		"sent nearer than it":    forge.ErrNearerLog,
 		"redirected nowhere":     forge.ErrLogNotRedirected,
 		"its storage refused it": fmt.Errorf("%w: status 403", forge.ErrLogStorage),
 	}

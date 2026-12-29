@@ -133,9 +133,12 @@ func (i Identity) Name() string {
 
 // Client talks to one forge's REST API.
 type Client struct {
-	do    Doer
-	base  string
-	token Token
+	do Doer
+	// lookup finds where a name points, which says how near this machine the
+	// forge is, and so where it may send a log's fetch.
+	lookup Lookup
+	base   string
+	token  Token
 	// kind is which forge answers, so a refusal can name it; unknown until On
 	// says.
 	kind Kind
@@ -143,7 +146,7 @@ type Client struct {
 
 // New builds a client. Pass the base URL from Repo.APIBase.
 func New(do Doer, base string, token Token) Client {
-	return Client{do: do, base: strings.TrimRight(base, "/"), token: token}
+	return Client{do: do, lookup: lookUpAnyIP, base: strings.TrimRight(base, "/"), token: token}
 }
 
 // On is the client told which forge it talks to, so a token the forge turns
