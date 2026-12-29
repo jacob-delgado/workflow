@@ -30,9 +30,10 @@ func MomentName(moment messaging.Moment) string {
 	return readyName
 }
 
-// momentNamed is the moment name names, and whether it names one.
-func momentNamed(name string) (messaging.Moment, bool) {
-	switch name {
+// MomentOf is the moment the announcement write parked keeps, and whether
+// it keeps one this build names.
+func MomentOf(write store.PendingWrite) (messaging.Moment, bool) {
+	switch write.Moment {
 	case readyName:
 		return messaging.MomentReady, true
 	case mergedName:
@@ -70,7 +71,7 @@ var errNoMoment = fmt.Errorf("%w: the announcement names no moment", ErrNotParka
 // CI gate and the store's claim, so one already posted elsewhere is not
 // posted again.
 func announce(ctx context.Context, runners Runners, approved store.PendingWrite) error {
-	moment, named := momentNamed(approved.Moment)
+	moment, named := MomentOf(approved)
 	if !named {
 		return errNoMoment
 	}

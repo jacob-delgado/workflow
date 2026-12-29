@@ -15,6 +15,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/approval"
 	"github.com/jacob-delgado/workflow/internal/cli/cmdkit"
 	"github.com/jacob-delgado/workflow/internal/config"
+	"github.com/jacob-delgado/workflow/internal/messaging"
 	"github.com/jacob-delgado/workflow/internal/sanitize"
 	"github.com/jacob-delgado/workflow/internal/seams"
 	"github.com/jacob-delgado/workflow/internal/store"
@@ -131,7 +132,7 @@ func showWrite(out io.Writer, write store.PendingWrite, settings config.Messagin
 // passed there where it was asked for so.
 func announcing(write store.PendingWrite) string {
 	moment := "ready for review"
-	if write.Moment == "merged" {
+	if named, _ := approval.MomentOf(write); named == messaging.MomentMerged {
 		moment = "merged"
 	}
 
