@@ -16,6 +16,9 @@ import (
 // searchPath is Confluence's search by CQL.
 const searchPath = "/rest/api/content/search"
 
+// expandKey is the query key naming what an answer expands.
+const expandKey = "expand"
+
 // The bounds of a page of results Confluence is asked for, whatever a
 // caller asks.
 const (
@@ -177,9 +180,9 @@ func searchQuery(cql string, from Cursor, limit int) (url.Values, error) {
 	}
 
 	query := url.Values{
-		"cql":    {cql},
-		"limit":  {strconv.Itoa(min(max(limit, fewestHits), mostHits))},
-		"expand": {"space,version"},
+		"cql":     {cql},
+		"limit":   {strconv.Itoa(min(max(limit, fewestHits), mostHits))},
+		expandKey: {"space,version"},
 	}
 
 	switch {
