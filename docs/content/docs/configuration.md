@@ -36,15 +36,16 @@ workflow reads a single JSON file, `.workflow.json`.
 ```
 
 Run `workflow config init` and it asks for the Jira address and token and
-checks them, then asks for a Slack incoming webhook, which it saves unchecked,
+checks them, then, if you use Confluence, its address and token, checked the
+same way with Confluence, then asks for a Slack incoming webhook, which it saves unchecked,
 since a webhook cannot be checked without posting; leave it blank to post with
 your Slack user token, which `workflow slack login` sets up afterwards. It warns if the file would
 not be ignored by git, and writes what passed — nothing is echoed as you type a
 token or the webhook. Add `--global`
 to write it to your home directory, or `--template` to write a blank file to
 fill in by hand instead of being asked. With no file, the terminal interface
-and the web's Settings ask the same questions in a form, where to write it
-first ([Using workflow]({{< relref "/docs/usage#setting-up" >}}),
+and the web's Settings ask the same questions in a form, but Confluence's,
+which their Settings take afterwards, and where to write it first ([Using workflow]({{< relref "/docs/usage#setting-up" >}}),
 [Web]({{< relref "/docs/web#setting-up" >}})).
 
 ## Where it looks, and what wins
@@ -274,7 +275,8 @@ tools [`workflow mcp`]({{< relref "/docs/mcp" >}}) offers a coding agent.
 2. Open your avatar menu → **Settings** → **Personal Access Tokens**.
 3. Create a token, with an expiry, and keep it with
    `workflow secret set confluence`, which asks for it, with your instance's
-   URL in `confluence.base_url` (its context path too, if it has one).
+   URL in `confluence.base_url` (its context path too, if it has one); or
+   give both to `workflow config init`, which checks them first.
 
 The token is sent as a bearer token, `Authorization: Bearer`, to
 `confluence.base_url` alone; there is no user and no headers for it, and no
@@ -448,9 +450,9 @@ WARN jira.token in ~/.workflow.json is ignored: workflow reads credentials from 
 
 Keep the Jira token in the keychain with `workflow secret set jira`,
 `workflow config init` or Settings, the Confluence token with `workflow
-secret set confluence` or Settings, the Slack user token with `workflow
-slack login` or Settings, and the forge token with `workflow secret set
-forge` or Settings, then delete the ignored keys from the file and unset the
+secret set confluence`, `workflow config init` or Settings, the Slack user
+token with `workflow slack login` or Settings, and the forge token with
+`workflow secret set forge` or Settings, then delete the ignored keys from the file and unset the
 ignored variables. A `gh` or `glab` login is not ignored: where the keychain
 keeps no token for the forge's host, the tool, where it is installed, carries
 the forge's requests with the login it holds in its own store, as `forge.cli`

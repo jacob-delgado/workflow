@@ -30,7 +30,7 @@ func TestGuidedInitWritesWhatChecksOut(t *testing.T) {
 	dir := t.TempDir()
 	jiraURL := clitest.WorkingJira(t)
 	prompt := clitest.Scripted(
-		[]string{jiraURL},
+		[]string{jiraURL, ""},
 		[]string{guidedToken, "https://hooks.slack.example/x"},
 	)
 
@@ -57,7 +57,7 @@ func TestGuidedInitSkipsAServiceThatFailsItsCheckWhenDeclined(t *testing.T) {
 	// Arrange
 	dir := t.TempDir()
 	badJira := clitest.JiraServer(t, http.StatusUnauthorized, "<html>login</html>", new(atomic.Bool)).URL
-	prompt := clitest.Scripted([]string{badJira, "n"}, []string{"bad-token", ""})
+	prompt := clitest.Scripted([]string{badJira, "n", ""}, []string{"bad-token", ""})
 
 	// Act
 	output, err := clitest.RunGuided(t, dir, prompt, "config", "init")
@@ -82,7 +82,7 @@ func TestGuidedInitKeepsAFailedServiceWhenInsisted(t *testing.T) {
 	// Arrange
 	dir := t.TempDir()
 	badJira := clitest.JiraServer(t, http.StatusUnauthorized, "<html>login</html>", new(atomic.Bool)).URL
-	prompt := clitest.Scripted([]string{badJira, "y"}, []string{"insisted-token", ""})
+	prompt := clitest.Scripted([]string{badJira, "y", ""}, []string{"insisted-token", ""})
 
 	// Act
 	output, err := clitest.RunGuided(t, dir, prompt, "config", "init")
@@ -127,7 +127,7 @@ func TestGuidedInitWarnsWhenTheFileIsNotGitIgnored(t *testing.T) {
 	dir := t.TempDir()
 	clitest.GitInit(t, dir)
 
-	prompt := clitest.Scripted([]string{""}, []string{""})
+	prompt := clitest.Scripted([]string{"", ""}, []string{""})
 
 	// Act
 	printed, err := clitest.RunStreams(t, dir, prompt, "config", "init")
@@ -168,7 +168,7 @@ func TestGuidedInitStoresTheTokenInTheKeychainWhereThereIsOne(t *testing.T) {
 	security := newSecurity()
 	where := clitest.Place{Dir: t.TempDir(), Home: t.TempDir(), Keychain: onMacOS(security)}
 	jiraURL := clitest.WorkingJira(t)
-	prompt := clitest.Scripted([]string{jiraURL, "y"}, []string{guidedToken, ""})
+	prompt := clitest.Scripted([]string{jiraURL, ""}, []string{guidedToken, ""})
 
 	// Act
 	printed, err := clitest.RunStreamsAt(t, where, prompt, "config", "init", "--global")
@@ -199,7 +199,7 @@ func TestGuidedInitKeepsARepositoryFilesTokenInTheKeychainForItsAddress(t *testi
 	dir := t.TempDir()
 	jiraURL := clitest.WorkingJira(t)
 	security := newSecurity()
-	prompt := clitest.Scripted([]string{jiraURL, "y"}, []string{guidedToken, ""})
+	prompt := clitest.Scripted([]string{jiraURL, ""}, []string{guidedToken, ""})
 
 	// Act
 	output, err := runOnMacOS(t, dir, security, prompt, "config", "init")
@@ -218,7 +218,7 @@ func TestGuidedInitKeepsTheTokenInTheFileWhereThereIsNoKeychain(t *testing.T) {
 	// Arrange
 	dir := t.TempDir()
 	jiraURL := clitest.WorkingJira(t)
-	prompt := clitest.Scripted([]string{jiraURL}, []string{guidedToken, ""})
+	prompt := clitest.Scripted([]string{jiraURL, ""}, []string{guidedToken, ""})
 
 	// Act
 	output, err := clitest.RunGuided(t, dir, prompt, "config", "init")
@@ -241,7 +241,7 @@ func TestGuidedInitReportsAKeychainFailure(t *testing.T) {
 	dir := t.TempDir()
 	jiraURL := clitest.WorkingJira(t)
 
-	prompt := clitest.Scripted([]string{jiraURL, "y"}, []string{guidedToken, ""})
+	prompt := clitest.Scripted([]string{jiraURL, ""}, []string{guidedToken, ""})
 	security := &securityAt{kept: map[string]string{}, refusal: errPromptBroke}
 
 	// Act
@@ -321,7 +321,7 @@ func TestGuidedInitStaysQuietWhenTheFileIsGitIgnored(t *testing.T) {
 		t.Fatalf("writing .gitignore: %v", err)
 	}
 
-	prompt := clitest.Scripted([]string{""}, []string{""})
+	prompt := clitest.Scripted([]string{"", ""}, []string{""})
 
 	// Act
 	output, err := clitest.RunGuided(t, dir, prompt, "config", "init")
@@ -371,7 +371,7 @@ func TestGuidedInitDryRunWritesAndStoresNothing(t *testing.T) {
 	jiraURL := clitest.WorkingJira(t)
 
 	security := newSecurity()
-	prompt := clitest.Scripted([]string{jiraURL, "y"}, []string{guidedToken, "https://hooks.slack.example/x"})
+	prompt := clitest.Scripted([]string{jiraURL, ""}, []string{guidedToken, "https://hooks.slack.example/x"})
 
 	// Act
 	printed, err := runOnMacOS(t, dir, security, prompt, "config", "init", "--dry-run")
@@ -435,7 +435,7 @@ func TestGuidedInitWithNoWebhookPointsToTheSlackLogin(t *testing.T) {
 
 	// Arrange
 	dir := t.TempDir()
-	prompt := clitest.Scripted([]string{clitest.WorkingJira(t)}, []string{guidedToken, ""})
+	prompt := clitest.Scripted([]string{clitest.WorkingJira(t), ""}, []string{guidedToken, ""})
 
 	// Act
 	output, err := clitest.RunGuided(t, dir, prompt, "config", "init")

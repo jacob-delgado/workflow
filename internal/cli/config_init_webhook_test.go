@@ -28,7 +28,7 @@ func TestConfigInitKeepsTheWebhookInTheKeychain(t *testing.T) {
 	dir := t.TempDir()
 	security := newSecurity()
 	prompt := cmdkit.Prompt{
-		Line:   clitest.AnswersThenEnds(""),
+		Line:   clitest.AnswersThenEnds("", ""),
 		Secret: clitest.AnswersThenEnds(typedWebhook),
 	}
 
@@ -58,7 +58,7 @@ func TestConfigInitWithoutAKeychainKeepsTheWebhookInTheFile(t *testing.T) {
 	// Arrange
 	dir := t.TempDir()
 	prompt := cmdkit.Prompt{
-		Line:   clitest.AnswersThenEnds(""),
+		Line:   clitest.AnswersThenEnds("", ""),
 		Secret: clitest.AnswersThenEnds(typedWebhook),
 	}
 
@@ -80,7 +80,7 @@ func TestConfigInitWhoseKeychainRefusesTheWebhookLeavesNoFile(t *testing.T) {
 	security := newSecurity()
 	security.refusal = errNotUsrBinSecurity
 	prompt := cmdkit.Prompt{
-		Line:   clitest.AnswersThenEnds(""),
+		Line:   clitest.AnswersThenEnds("", ""),
 		Secret: clitest.AnswersThenEnds(typedWebhook),
 	}
 
@@ -105,7 +105,7 @@ func TestConfigInitOverAHomeFileWithoutAKeychainWritesNoWebhookAndLeavesAConfigu
 	where := clitest.HomeAndRepository(t)
 
 	// Act
-	printed, err := clitest.RunStreamsAt(t, where, clitest.Scripted([]string{""}, []string{typedWebhook}),
+	printed, err := clitest.RunStreamsAt(t, where, clitest.Scripted([]string{"", ""}, []string{typedWebhook}),
 		"config", "init")
 
 	// Assert

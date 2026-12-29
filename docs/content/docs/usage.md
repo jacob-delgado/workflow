@@ -1099,7 +1099,8 @@ everything reads as it does in a clone that is no fork.
 
 With no `.workflow.json` to read, the Issues pane says so and `enter` sets one
 up there, as `S` on the Repositories pane does; `workflow config init` asks the
-same questions at a prompt. It asks them in a dialog over the screen, one at a
+same questions at a prompt, and Confluence's address and token as well, which
+Settings takes here once the file is written. It asks them in a dialog over the screen, one at a
 time, in [forms](#forms): where the file goes — the repository, so it applies
 across it, or your home directory, so it applies everywhere — then Jira's
 address and your personal access token, which is masked as it is typed and

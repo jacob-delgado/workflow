@@ -65,7 +65,7 @@ func TestConfigInitIntoADirectoryItCannotWriteSaysSo(t *testing.T) {
 		},
 		"the guided setup, every prompt skipped": {
 			args:   strings.Fields("config init"),
-			prompt: func(*testing.T) cmdkit.Prompt { return clitest.Scripted([]string{""}, []string{""}) },
+			prompt: func(*testing.T) cmdkit.Prompt { return clitest.Scripted([]string{"", ""}, []string{""}) },
 		},
 	}
 
@@ -168,7 +168,7 @@ func TestGuidedInitStopsTheKeychainWriteWhenTheCommandIsCanceled(t *testing.T) {
 	fred := func() (*user.User, error) {
 		return &user.User{Username: loginName, HomeDir: "/Users/" + loginName}, nil
 	}
-	prompt := clitest.Scripted([]string{clitest.WorkingJira(t), "y"}, []string{guidedToken, ""})
+	prompt := clitest.Scripted([]string{clitest.WorkingJira(t), ""}, []string{guidedToken, ""})
 	macOS := keychain.Platform{GOOS: "darwin", Run: security, CurrentUser: fred, Getenv: os.Getenv}
 	root := cli.NewRootCmdOver(
 		prompt, nil, nil, clitest.EnvironmentFor(t, clitest.Place{Dir: t.TempDir(), Home: t.TempDir(), Keychain: macOS}),

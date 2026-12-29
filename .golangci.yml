@@ -273,6 +273,7 @@ linters:
           allow:
             - $gostd
             - github.com/jacob-delgado/workflow/internal/config
+            - github.com/jacob-delgado/workflow/internal/confluence
             - github.com/jacob-delgado/workflow/internal/gitrepo
             - github.com/jacob-delgado/workflow/internal/jira
             - github.com/jacob-delgado/workflow/internal/keychain

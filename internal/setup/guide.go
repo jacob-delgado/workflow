@@ -117,6 +117,10 @@ func (g Guide) written(request Request, cfg config.Config) config.Config {
 		cfg.Jira = InKeychain(cfg.Jira)
 	}
 
+	if g.keepsConfluenceToken(request) {
+		cfg.Confluence = ConfluenceInKeychain(cfg.Confluence)
+	}
+
 	if g.keepsWebhook(request) {
 		cfg.Messaging = WebhookInKeychain(cfg.Messaging)
 	}
@@ -124,12 +128,19 @@ func (g Guide) written(request Request, cfg config.Config) config.Config {
 	return cfg
 }
 
-// keep keeps the token and the webhook request answers in the keychain,
+// keep keeps the tokens and the webhook request answers in the keychain,
 // where it keeps them, under ctx, taking the write back with undo where it
 // refuses.
 func (g Guide) keep(ctx context.Context, undo Undo, request Request) error {
 	if g.keepsToken(request) {
 		err := KeepFor(ctx, g.StoreSecret, undo, request.Answers.Jira)
+		if err != nil {
+			return err
+		}
+	}
+
+	if g.keepsConfluenceToken(request) {
+		err := KeepConfluenceFor(ctx, g.StoreSecret, undo, request.Answers.Confluence)
 		if err != nil {
 			return err
 		}
@@ -153,4 +164,13 @@ func (g Guide) keepsWebhook(request Request) bool {
 // keep.
 func (g Guide) keepsToken(request Request) bool {
 	return g.StoreSecret != nil && request.Answers.Jira.BaseURL != "" && request.Answers.Jira.Token != ""
+}
+
+// keepsConfluenceToken reports whether the keychain keeps the Confluence
+// token request answers: wherever there is a keychain, and never with
+// Confluence left out or no token to keep.
+func (g Guide) keepsConfluenceToken(request Request) bool {
+	answered := request.Answers.Confluence
+
+	return g.StoreSecret != nil && answered.Configured() && answered.Token != ""
 }

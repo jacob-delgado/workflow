@@ -32,6 +32,6 @@ workflow config [flags]
 ### SEE ALSO
 
 * [workflow](../workflow/)	 - Run your Jira, Git forge and messaging workflow, in the terminal or a browser
-* [workflow config init](../workflow_config_init/)	 - Set up the configuration file, asking for the Jira token and a Slack webhook and checking the Jira token
+* [workflow config init](../workflow_config_init/)	 - Set up the configuration file, asking for the Jira and Confluence tokens and a Slack webhook and checking the tokens
 * [workflow config show](../workflow_config_show/)	 - Print the configuration in effect, with tokens masked
 

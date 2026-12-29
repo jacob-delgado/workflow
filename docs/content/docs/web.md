@@ -925,7 +925,8 @@ a save never writes your edits over a file they were not made for.
 #### Setting up
 
 With no `.workflow.json` where the server works, Settings asks what
-`workflow config init` asks instead of showing a form of defaults. First,
+`workflow config init` asks, but Confluence's address and token, which it takes
+once the file is written, instead of showing a form of defaults. First,
 where the file goes: the repository, where it applies across it, or your home
 directory, where it applies everywhere. Then Jira's address and your personal
 access token, typed into a field that shows nothing of it, whose hint says

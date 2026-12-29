@@ -3,7 +3,7 @@
 
 // Package setup is the first run every surface shares: where the
 // configuration file goes, Jira's address and token checked against Jira
-// before they are kept, the OS keychain offered for the token, a messaging
+// before they are kept, and Confluence's against Confluence, the OS keychain offered for the token, a messaging
 // webhook, and the file written. The command line's `config init` asks its
 // questions at a prompt; the terminal and the web ask the same ones in a form.
 package setup
@@ -113,11 +113,12 @@ func RefuseExisting(path string) error {
 	return nil
 }
 
-// Answers are what setup asks: Jira's address and token, and a Slack incoming
-// webhook. A blank address or webhook skips that question.
+// Answers are what setup asks: Jira's address and token, Confluence's, and a
+// Slack incoming webhook. A blank address or webhook skips that question.
 type Answers struct {
-	Jira    config.Jira
-	Webhook config.Secret
+	Jira       config.Jira
+	Confluence config.Confluence
+	Webhook    config.Secret
 }
 
 // Over is cfg with the answers in place of its own, and as it was where a
@@ -125,6 +126,7 @@ type Answers struct {
 // file's.
 func (a Answers) Over(cfg config.Config) config.Config {
 	cfg.Jira = withJira(cfg.Jira, a.Jira)
+	cfg.Confluence = withConfluence(cfg.Confluence, a.Confluence)
 	cfg.Messaging = withWebhook(cfg.Messaging, a.Webhook)
 
 	return cfg
@@ -170,11 +172,20 @@ func Check(ctx context.Context, doer jira.Doer, settings config.Jira) (string, e
 }
 
 // Keepable reports whether a check that failed with err may be kept anyway:
-// a Jira that is unreachable or refuses the token now may answer later, but an
-// address that is not one never will, and one carrying a username and password
-// must never reach the file.
+// a Jira or a Confluence that is unreachable or refuses the token now may
+// answer later, but an address that is not one never will, and one carrying
+// a username and password must never reach the file.
 func Keepable(err error) bool {
-	return !errors.Is(err, config.ErrInvalidBaseURL) && !errors.Is(err, config.ErrCredentialInBaseURL)
+	for _, never := range []error{
+		config.ErrInvalidBaseURL, config.ErrCredentialInBaseURL,
+		config.ErrInvalidConfluenceURL, config.ErrCredentialInConfluenceURL,
+	} {
+		if errors.Is(err, never) {
+			return false
+		}
+	}
+
+	return true
 }
 
 // Identify names a user, falling back to the login when an instance is
