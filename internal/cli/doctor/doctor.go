@@ -45,8 +45,10 @@ var (
 	// service that never answered.
 	ErrCredentialRejected = errors.New("a credential was rejected")
 	// ErrCredentialMissing reports a service doctor had no credential to ask
-	// about: none is configured, Jira's keychain item, token_command or
-	// token_env gave none, or the Slack user token was never logged in.
+	// about: none is configured; Jira's keychain item, token_command or
+	// token_env gave none, jira-cli's token was not sent in their place, or
+	// the keychain keeps no item for a jira.headers value; or the Slack user
+	// token was never logged in.
 	ErrCredentialMissing = errors.New("a credential is missing")
 	// errRefreshHeldBack reports a Slack user token due a refresh that a dry
 	// run holds back, since the refresh writes the new pair where it is kept.
