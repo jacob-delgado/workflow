@@ -16,17 +16,34 @@ import (
 	"net/http"
 )
 
-// Handler is the request boundary around serve: the API under /api, checked
+// Server is what the boundary hands a request on to: Serve takes each
+// request the contract admitted, and Refused, where it is set, hears of each
+// write the boundary refused someone it admitted, so the audit records the
+// attempt as refused.
+type Server struct {
+	Serve   OperationServer
+	Refused RefusedWrite
+}
+
+// RefusedWrite hears of a write the boundary refused a caller it admitted
+// (the owner, or a live agent session): request, carrying who asked
+// (CallerOf), the operation it asked for, and the status it was answered.
+// A write that presented no session of this run is not heard of, since no
+// one this run admitted asked for it.
+type RefusedWrite func(request *http.Request, operation Operation, status int)
+
+// Handler is the request boundary around server: the API under /api, checked
 // against the contract by the request validator, which admits only a request
 // presenting one of sessions, and a write only up to the tier its session was
-// granted, before serve takes it; the contract itself, which it answers at
+// granted, before server.Serve takes it, telling server.Refused of a write it
+// refused; the contract itself, which it answers at
 // /api/openapi.yaml to a request presenting a session; and the embedded
 // single-page app, assets, under every other path. The whole surface is
 // behind the loopback guard, so a browser aimed at the server from a foreign
 // origin is refused, read-only when dryRun is set, and every answer carries
 // the content policy, so no other page can frame the app. It fails when the
 // embedded spec cannot be loaded or routed, which is a build defect.
-func Handler(dryRun bool, sessions *Sessions, assets fs.FS, serve OperationServer) (http.Handler, error) {
+func Handler(dryRun bool, sessions *Sessions, assets fs.FS, server Server) (http.Handler, error) {
 	spec, err := routedContract()
 	if err != nil {
 		return nil, err
@@ -40,9 +57,9 @@ func Handler(dryRun bool, sessions *Sessions, assets fs.FS, serve OperationServe
 	// before any directory's server: the contract asks no session for it.
 	admitted := spec.admitting(sessions)
 	root := http.NewServeMux()
-	root.Handle("GET /api/proof", admitted.admit(sessions.Owner().prove))
-	root.Handle("/api/", admitted.admit(serve))
-	root.Handle("GET "+contractPath, admitted.admit(serveContract))
+	root.Handle("GET /api/proof", admitted.admit(Server{Serve: sessions.Owner().prove, Refused: nil}))
+	root.Handle("/api/", admitted.admit(server))
+	root.Handle("GET "+contractPath, admitted.admit(Server{Serve: serveContract, Refused: nil}))
 	root.Handle("/", spaHandler(assets))
 
 	return withPolicyHeaders(guardLoopback(refuseWritesInDryRun(dryRun, root))), nil

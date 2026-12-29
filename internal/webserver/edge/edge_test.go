@@ -39,6 +39,20 @@ type operations struct {
 	reached atomic.Int32
 	marked  atomic.Pointer[edge.Operation]
 	caller  atomic.Pointer[edge.Caller]
+	refused atomic.Pointer[refusal]
+}
+
+// refusal is a write the boundary told operations it refused: who asked,
+// for what, and how it was answered.
+type refusal struct {
+	caller    edge.Caller
+	operation edge.Operation
+	status    int
+}
+
+// heardRefused is an edge.RefusedWrite.
+func (o *operations) heardRefused(request *http.Request, operation edge.Operation, status int) {
+	o.refused.Store(&refusal{caller: edge.CallerOf(request.Context()), operation: operation, status: status})
 }
 
 // serve is an edge.OperationServer.
@@ -72,7 +86,7 @@ func build(t *testing.T, dryRun bool, session edge.Session, assets fs.FS, ops *o
 func buildUnder(t *testing.T, dryRun bool, sessions *edge.Sessions, assets fs.FS, ops *operations) http.Handler {
 	t.Helper()
 
-	handler, err := edge.Handler(dryRun, sessions, assets, ops.serve)
+	handler, err := edge.Handler(dryRun, sessions, assets, edge.Server{Serve: ops.serve, Refused: ops.heardRefused})
 	if err != nil {
 		t.Fatalf("building the boundary: %v", err)
 	}

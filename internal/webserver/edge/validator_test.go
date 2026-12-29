@@ -128,14 +128,20 @@ func TestTheServerIsToldHowTheContractMarksEachOperation(t *testing.T) {
 	}{
 		"a switch of directory": {
 			method: http.MethodPut, target: "/api/repositories/here", body: `{"dir":"/elsewhere"}`,
-			want: edge.Operation{Switches: true, EndsWithItsPage: false},
+			want: edge.Operation{ID: "switchRepository", Switches: true, EndsWithItsPage: false},
 		},
 		"the desktop's folder dialog": {
 			method: http.MethodPost, target: "/api/directories/choose",
-			want: edge.Operation{Switches: false, EndsWithItsPage: true},
+			want: edge.Operation{ID: "chooseFolder", Switches: false, EndsWithItsPage: true},
 		},
-		"a checkout": {method: http.MethodPost, target: checkoutPath, body: `{"branch":"main"}`},
-		"a read":     {method: http.MethodGet, target: branchPath},
+		"a checkout": {
+			method: http.MethodPost, target: checkoutPath, body: `{"branch":"main"}`,
+			want: edge.Operation{ID: "checkout", Switches: false, EndsWithItsPage: false},
+		},
+		"a read": {
+			method: http.MethodGet, target: branchPath,
+			want: edge.Operation{ID: "getBranch", Switches: false, EndsWithItsPage: false},
+		},
 	}
 
 	for name, tt := range cases {

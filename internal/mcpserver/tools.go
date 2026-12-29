@@ -15,6 +15,7 @@ import (
 
 	"github.com/jacob-delgado/workflow/internal/lifetime"
 	"github.com/jacob-delgado/workflow/internal/report"
+	"github.com/jacob-delgado/workflow/internal/seams"
 	"github.com/jacob-delgado/workflow/internal/tier"
 )
 
@@ -64,11 +65,13 @@ func offer[In, Out any](
 	mcp.AddTool(server, &mcp.Tool{
 		Name: spec.name, Description: spec.about + untrustedNote, Annotations: spec.annotations(),
 		OutputSchema: outputSchema[Out](),
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, input In) (*mcp.CallToolResult, Out, error) {
+	}, func(ctx context.Context, request *mcp.CallToolRequest, input In) (*mcp.CallToolResult, Out, error) {
 		ctx, release := session.lifetime(ctx, spec)
 		defer release()
 
 		answer, err := handle(ctx, input)
+		session.recorded(ctx, spec, called{client: clientOf(request), subject: subjectOf(input)}, err)
+
 		if err == nil {
 			answer, err = seen(answer)
 		}
@@ -81,6 +84,68 @@ func offer[In, Out any](
 
 		return nil, answer, nil
 	})
+}
+
+// called is a call of a tool as the audit names it: the client that made it,
+// by the name it gave, and what it was made to.
+type called struct {
+	client  string
+	subject string
+}
+
+// recorded records call of spec, which returned err, in the audit: a write
+// alone, and none under a dry run, which makes none. A write is refused when
+// the tool turned it down in its own words, and failed on any other error.
+func (t tools) recorded(ctx context.Context, spec toolSpec, call called, err error) {
+	if t.deps.Record == nil || t.deps.DryRun || spec.write.Tier().ReadOnly() {
+		return
+	}
+
+	outcome := seams.OutcomeOf(err)
+	if errors.Is(err, errRefused) {
+		outcome = seams.WriteRefused
+	}
+
+	t.deps.Record(ctx, seams.Written{
+		Surface: seams.OverMCP, Actor: call.client, Write: spec.write, Subject: call.subject, Outcome: outcome,
+	})
+}
+
+// longestClientName is how many characters of the name a client gives
+// itself are kept: the audit and an approver read it as who asked, and a
+// client chooses it, so it is not taken at any length.
+const longestClientName = 64
+
+// clientOf is the name the client that made request gave itself as it
+// connected, its first longestClientName characters, or none where it gave
+// none.
+func clientOf(request *mcp.CallToolRequest) string {
+	if request == nil || request.Session == nil {
+		return ""
+	}
+
+	params := request.Session.InitializeParams()
+	if params == nil || params.ClientInfo == nil {
+		return ""
+	}
+
+	name := []rune(params.ClientInfo.Name)
+
+	return string(name[:min(len(name), longestClientName)])
+}
+
+// subjected is the input of a tool that names what it is made to: an issue.
+type subjected interface {
+	subject() string
+}
+
+// subjectOf is what input names its tool's call made to, or none.
+func subjectOf(input any) string {
+	if named, ok := input.(subjected); ok {
+		return named.subject()
+	}
+
+	return ""
 }
 
 // lifetime is the context a call of spec runs under, and what ends it: a

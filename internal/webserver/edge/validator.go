@@ -106,6 +106,9 @@ func (c contract) admitting(sessions *Sessions) contract {
 
 // Operation is what the spec marks of the operation a request asks for.
 type Operation struct {
+	// ID is the operation's operationId, which names its write, if it
+	// makes one, by internal/tier's name.
+	ID string
 	// Switches is an operation that changes what the server works with —
 	// the directory, or a first configuration file set up (x-switch).
 	Switches bool
@@ -120,7 +123,7 @@ func operationOf(operation *openapi3.Operation) Operation {
 	switches, _ := operation.Extensions[switchExtension].(bool)
 	endsWithItsPage, _ := operation.Extensions[endsWithItsPageExtension].(bool)
 
-	return Operation{Switches: switches, EndsWithItsPage: endsWithItsPage}
+	return Operation{ID: operation.OperationID, Switches: switches, EndsWithItsPage: endsWithItsPage}
 }
 
 // OperationServer serves a request the contract admitted, told how the spec
@@ -128,12 +131,13 @@ func operationOf(operation *openapi3.Operation) Operation {
 type OperationServer func(writer http.ResponseWriter, request *http.Request, operation Operation)
 
 // admit checks each request against the contract, routing it once, and
-// against the tier its caller was granted, before serve takes it, carrying
-// its caller; one the contract or the grant does not admit is answered here,
-// with the house error envelope. Every operation of the contract but
-// proveSession asks for a session, so a request served carries the owner or
-// an agent session, or, for the proof alone, no caller at all.
-func (c contract) admit(serve OperationServer) http.Handler {
+// against the tier its caller was granted, before server.Serve takes it,
+// carrying its caller; one the contract or the grant does not admit is
+// answered here, with the house error envelope, and a write so refused a
+// caller it admitted is told to server.Refused. Every operation of the
+// contract but proveSession asks for a session, so a request served carries
+// the owner or an agent session, or, for the proof alone, no caller at all.
+func (c contract) admit(server Server) http.Handler {
 	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		route, parameters, err := c.router.FindRoute(request)
 		if err != nil {
@@ -148,7 +152,8 @@ func (c contract) admit(serve OperationServer) http.Handler {
 			Request: request, PathParams: parameters, Route: route, Options: &c.options,
 		})
 		if err != nil {
-			refuseInvalid(writer, err)
+			status := refuseInvalid(writer, err)
+			server.heardRefused(request, presented.caller, operationOf(route.Operation), status)
 
 			return
 		}
@@ -156,8 +161,21 @@ func (c contract) admit(serve OperationServer) http.Handler {
 		request, release := presented.caller.bound(request)
 		defer release()
 
-		serve(writer, request, operationOf(route.Operation))
+		server.Serve(writer, request, operationOf(route.Operation))
 	})
+}
+
+// heardRefused tells Refused, where it is set, of request, a write refused
+// caller with status, where caller is someone the boundary admitted.
+func (s Server) heardRefused(request *http.Request, caller Caller, operation Operation, status int) {
+	if s.Refused == nil || IsSafeMethod(request.Method) || (!caller.owner && caller.agent == nil) {
+		return
+	}
+
+	request, release := caller.bound(request)
+	defer release()
+
+	s.Refused(request, operation, status)
 }
 
 // refuseUnrouted answers a request the contract routes nowhere. A known path
@@ -176,28 +194,28 @@ func (c contract) refuseUnrouted(writer http.ResponseWriter, request *http.Reque
 		"this endpoint does not answer that method; it answers "+allowed)
 }
 
-// refuseInvalid answers a request routed to an operation it does not fit. One
-// that presents no session of this run is unauthorized, and an agent
-// session's write past its tier not granted, before anything else about it
-// is checked; every other mismatch — a bad parameter, a body that does not
-// fit the schema — is a bad request. The specific validation detail stays off
-// the wire; that the request did not match the contract is what the caller
-// acts on.
-func refuseInvalid(writer http.ResponseWriter, err error) {
+// refuseInvalid answers a request routed to an operation it does not fit,
+// and is the status it answered. One that presents no session of this run
+// is unauthorized, and an agent session's write past its tier not granted,
+// before anything else about it is checked; every other mismatch — a bad
+// parameter, a body that does not fit the schema — is a bad request. The
+// specific validation detail stays off the wire; that the request did not
+// match the contract is what the caller acts on.
+func refuseInvalid(writer http.ResponseWriter, err error) int {
+	code, detail := api.ProblemCodeBadRequest, "the request did not match the API contract"
+
 	if denied, isDenied := errors.AsType[*notGrantedError](err); isDenied {
-		problem.Write(writer, api.ProblemCodeNotGranted, denied.detail)
-
-		return
-	}
-
-	if refused, unauthorized := errors.AsType[*openapi3filter.SecurityRequirementsError](err); unauthorized {
+		code, detail = api.ProblemCodeNotGranted, denied.detail
+	} else if refused, unauthorized := errors.AsType[*openapi3filter.SecurityRequirementsError](err); unauthorized {
 		writer.Header().Set("WWW-Authenticate", `Bearer realm="workflow"`)
-		problem.Write(writer, api.ProblemCodeUnauthorized, unauthorizedDetail(refused))
 
-		return
+		code, detail = api.ProblemCodeUnauthorized, unauthorizedDetail(refused)
 	}
 
-	problem.Write(writer, api.ProblemCodeBadRequest, "the request did not match the API contract")
+	refusal := problem.New(code, detail)
+	problem.Write(writer, code, detail)
+
+	return refusal.Status
 }
 
 // noSession is what a request presenting no session of this run is told.

@@ -147,7 +147,10 @@ func slackLogin(cmd *cobra.Command, prompt cmdkit.Prompt, conn cmdkit.Connection
 		return err
 	}
 
-	return logIn(cmd.Context(), notes, conn, clientID)
+	err = logIn(cmd.Context(), notes, conn, clientID)
+	conn.Recorder(notes)(cmd.Context(), tier.SlackLogin, "slack", err)
+
+	return err
 }
 
 // loginAllowed refuses a login the configuration cannot take.

@@ -298,7 +298,9 @@ pane and the web's Issues section paint at once, before the live search
 returns). `kept.db`, beside it, holds what the
 user decided and cannot be seen again: whom a forge owner is on Slack, a
 repository's groups, the favorite directories. `audit.db` holds a line for
-each write recorded, kept for 90 days, which no clean removes. All three are SQLite databases
+each write the command line, `--web` and `workflow mcp` made (never the
+terminal interface's, which are the person at the keyboard's own), kept for 90
+days, which no clean removes. All three are SQLite databases
 (`modernc.org/sqlite`, pure Go) under the OS-native data directory:
 
 - macOS — `~/Library/Application Support/workflow`

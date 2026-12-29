@@ -40,6 +40,14 @@ func serve(t *testing.T, deps mcpserver.Deps) served {
 func serveSignaled(t *testing.T, deps mcpserver.Deps) (served, context.CancelFunc) {
 	t.Helper()
 
+	return serveTo(t, deps, testName)
+}
+
+// serveTo is serveSignaled for a client that gives itself client as its
+// name.
+func serveTo(t *testing.T, deps mcpserver.Deps, client string) (served, context.CancelFunc) {
+	t.Helper()
+
 	ctx, signal := context.WithCancel(t.Context())
 	t.Cleanup(signal)
 
@@ -53,9 +61,9 @@ func serveSignaled(t *testing.T, deps mcpserver.Deps) (served, context.CancelFun
 		_ = serverOut.Close()
 	}()
 
-	client := mcp.NewClient(&mcp.Implementation{Name: testName, Version: "0"}, nil)
+	connecting := mcp.NewClient(&mcp.Implementation{Name: client, Version: "0"}, nil)
 
-	session, err := client.Connect(ctx, &mcp.IOTransport{Reader: fromServer, Writer: toServer}, nil)
+	session, err := connecting.Connect(ctx, &mcp.IOTransport{Reader: fromServer, Writer: toServer}, nil)
 	if err != nil {
 		t.Fatalf("connecting to the server: %v", err)
 	}

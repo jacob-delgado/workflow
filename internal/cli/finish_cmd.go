@@ -33,6 +33,7 @@ type finishSeams struct {
 	// GitLab — the preview and a failed read use.
 	Kind    forge.Kind
 	Confirm func(question string) (bool, error)
+	Record  cmdkit.Recorder
 }
 
 // errFinishMoved refuses a confirmed finish whose branch, read again, would
@@ -108,6 +109,7 @@ func runFinishCommand(cmd *cobra.Command, prompt cmdkit.Prompt, opts cmdkit.Writ
 		MadeAfter: conn.Deps.Git.MadeAfter,
 		Kind:      conn.Deps.Forge.Kind,
 		Confirm:   func(question string) (bool, error) { return cmdkit.Confirm(prompt, question) },
+		Record:    conn.Recorder(cmdkit.NotesOf(cmd)),
 	}
 
 	return runFinish(cmd.Context(), cmdkit.OutputOf(cmd), seams, opts)
@@ -142,6 +144,8 @@ func runFinish(ctx context.Context, out cmdkit.Output, seams finishSeams, opts c
 	}
 
 	err = seams.Finish(ctx, finishing)
+	seams.Record(ctx, tier.FinishBranch, finishing.Branch, err)
+
 	if err != nil {
 		return fmt.Errorf("finishing %s: %w", finishing.Branch, err)
 	}

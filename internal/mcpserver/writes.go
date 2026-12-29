@@ -67,6 +67,21 @@ type worklogInput struct {
 	Comment  string `json:"comment,omitempty" jsonschema:"a note on the work"`
 }
 
+// subject is the issue a start of work is asked for.
+func (i startInput) subject() string { return i.Key }
+
+// subject is the issue a comment is asked for.
+func (i commentInput) subject() string { return i.Key }
+
+// subject is the issue a move is asked for.
+func (i statusInput) subject() string { return i.Key }
+
+// subject is the issue an assignment is asked for.
+func (i assignInput) subject() string { return i.Key }
+
+// subject is the issue logged work is asked for.
+func (i worklogInput) subject() string { return i.Key }
+
 // offerWrites adds the writes the session's grant reaches.
 func (t tools) offerWrites(server *mcp.Server) {
 	offer(server, t, toolSpec{

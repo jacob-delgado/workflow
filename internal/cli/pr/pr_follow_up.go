@@ -13,6 +13,7 @@ import (
 	"github.com/jacob-delgado/workflow/internal/jira"
 	"github.com/jacob-delgado/workflow/internal/loop"
 	"github.com/jacob-delgado/workflow/internal/sanitize"
+	"github.com/jacob-delgado/workflow/internal/tier"
 )
 
 // followUp makes the interface's two offers once the pull request is open: to
@@ -62,6 +63,8 @@ func offerLink(
 	}
 
 	err = seams.LinkPull(ctx, opened.issueKey, opened.pull.URL, opened.pull.Title)
+	seams.Record(ctx, tier.LinkPullRequest, issue, err)
+
 	if err != nil {
 		notes.Warn("Could not link " + pull + " on " + issue + " (" + sanitize.Line(err.Error()) + ").")
 
@@ -102,6 +105,8 @@ func offerReviewStatus(
 	}
 
 	err = seams.Transition(ctx, issueKey, target, nil)
+	seams.Record(ctx, tier.TransitionIssue, string(issueKey), err)
+
 	if err != nil {
 		notes.Warn("Could not move " + string(issueKey) + " to " + target.ToStatus + " (" +
 			sanitize.Line(err.Error()) + ").")

@@ -21,26 +21,36 @@ import (
 )
 
 // issueWrite is a change to an issue a command makes: the preview it prints,
-// what it says around the confirmation, and the write itself, which answers
-// what to say once it is made.
+// what it says around the confirmation, the write itself, which answers what
+// to say once it is made, and how the audit names it and the issue.
 type issueWrite struct {
 	preview string
 	say     cmdkit.WritePrompt
 	write   func(ctx context.Context) (string, error)
+	made    tier.Write
+	issue   jira.Key
 }
 
-// run previews the write, and makes it once confirmed, saying so.
-func (w issueWrite) run(
-	ctx context.Context, out cmdkit.Output, opts cmdkit.WriteOptions, confirm func(string) (bool, error),
-) error {
+// issueAsking is how an issue write asks and records: the confirmation, and
+// the audit's recorder.
+type issueAsking struct {
+	confirm func(string) (bool, error)
+	record  cmdkit.Recorder
+}
+
+// run previews the write, and makes it once confirmed, saying so and
+// recording it in the audit however it went.
+func (w issueWrite) run(ctx context.Context, out cmdkit.Output, opts cmdkit.WriteOptions, asking issueAsking) error {
 	fmt.Fprintln(out.Artifact, w.preview)
 
-	proceed, err := opts.Proceed(out.Notes, confirm, w.say)
+	proceed, err := opts.Proceed(out.Notes, asking.confirm, w.say)
 	if err != nil || !proceed {
 		return err
 	}
 
 	done, err := w.write(ctx)
+	asking.record(ctx, w.made, string(w.issue), err)
+
 	if err != nil {
 		return err
 	}
@@ -59,6 +69,7 @@ type transitionSeams struct {
 	Transitions func(ctx context.Context, issueKey jira.Key) ([]jira.Transition, error)
 	Transition  func(ctx context.Context, issueKey jira.Key, to jira.Transition, values []jira.FieldValue) error
 	Confirm     func(question string) (bool, error)
+	Record      cmdkit.Recorder
 }
 
 // NewTransitionCmd builds `workflow transition <issue> <status>`.
@@ -96,6 +107,7 @@ func NewTransitionCmd(prompt cmdkit.Prompt) *cobra.Command {
 				Transitions: conn.Deps.Jira.Transitions,
 				Transition:  conn.Deps.Jira.Transition,
 				Confirm:     func(question string) (bool, error) { return cmdkit.Confirm(prompt, question) },
+				Record:      conn.Recorder(cmdkit.NotesOf(cmd)),
 			}
 
 			return runTransition(cmd.Context(), cmdkit.OutputOf(cmd), seams, jira.Key(args[0]), status, opts)
@@ -140,7 +152,8 @@ func runTransition(
 
 			return "Moved " + key + " to " + target + ".", nil
 		},
-	}.run(ctx, out, opts, seams.Confirm)
+		made: tier.ChangeStatus, issue: issueKey,
+	}.run(ctx, out, opts, issueAsking{confirm: seams.Confirm, record: seams.Record})
 }
 
 // ErrAssigneeBlank refuses an assignment that names no one.
@@ -151,6 +164,7 @@ var ErrAssigneeBlank = errors.New("an assignee needs a username")
 type assignSeams struct {
 	Assign  func(ctx context.Context, issueKey jira.Key, assignee string) error
 	Confirm func(question string) (bool, error)
+	Record  cmdkit.Recorder
 }
 
 // NewAssignCmd builds `workflow assign <issue> <username>`.
@@ -185,6 +199,7 @@ func NewAssignCmd(prompt cmdkit.Prompt) *cobra.Command {
 			seams := assignSeams{
 				Assign:  conn.Deps.Jira.Assign,
 				Confirm: func(question string) (bool, error) { return cmdkit.Confirm(prompt, question) },
+				Record:  conn.Recorder(cmdkit.NotesOf(cmd)),
 			}
 
 			return runAssign(cmd.Context(), cmdkit.OutputOf(cmd), seams, jira.Key(args[0]), assignee, opts)
@@ -218,7 +233,8 @@ func runAssign(
 
 			return "Assigned " + key + " to " + who + ".", nil
 		},
-	}.run(ctx, out, opts, seams.Confirm)
+		made: tier.AssignIssue, issue: issueKey,
+	}.run(ctx, out, opts, issueAsking{confirm: seams.Confirm, record: seams.Record})
 }
 
 // Why work cannot be logged.
@@ -237,6 +253,7 @@ var (
 type worklogSeams struct {
 	AddWorklog func(ctx context.Context, issueKey jira.Key, timeSpent, comment string) (jira.Worklog, error)
 	Confirm    func(question string) (bool, error)
+	Record     cmdkit.Recorder
 }
 
 // worklogEntry is the work a worklog records: on which issue, how long, and
@@ -284,6 +301,7 @@ func NewWorklogCmd(prompt cmdkit.Prompt) *cobra.Command {
 			seams := worklogSeams{
 				AddWorklog: conn.Deps.Jira.AddWorklog,
 				Confirm:    func(question string) (bool, error) { return cmdkit.Confirm(prompt, question) },
+				Record:     conn.Recorder(cmdkit.NotesOf(cmd)),
 			}
 
 			return runWorklog(cmd.Context(), cmdkit.OutputOf(cmd), seams, entry, opts)
@@ -340,5 +358,6 @@ func runWorklog(
 
 			return "Logged " + cmp.Or(logged.TimeSpent, entry.spent) + " on " + key + ".", nil
 		},
-	}.run(ctx, out, opts, seams.Confirm)
+		made: tier.LogWork, issue: entry.issueKey,
+	}.run(ctx, out, opts, issueAsking{confirm: seams.Confirm, record: seams.Record})
 }

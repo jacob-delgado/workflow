@@ -86,6 +86,9 @@ type prSeams struct {
 	MessagingSetUp bool
 	// Chosen is what the open was told to make in place of what is composed.
 	Chosen pullChoices
+	// Record records each write the flow makes in the audit, once it
+	// returned.
+	Record cmdkit.Recorder
 }
 
 // NewCmd builds `workflow pr`.
@@ -191,6 +194,7 @@ func runPRCommand(cmd *cobra.Command, prompt cmdkit.Prompt, opts prOptions) erro
 		Confirm:        func(question string) (bool, error) { return cmdkit.Confirm(prompt, question) },
 		MessagingSetUp: cfg.Messaging.Mode() != config.MessagingNone && !opts.announce,
 		Chosen:         opts.chosen,
+		Record:         conn.Recorder(cmdkit.NotesOf(cmd)),
 	}
 
 	report, err := reportPR(cmd.Context(), cmdkit.OutputOf(cmd), seams, opts)
@@ -346,11 +350,17 @@ func openPull(
 	branch gitrepo.Branch,
 ) (prReport, error) {
 	err := loop.EnsurePushed(ctx, seams.Push, branch)
+	if !branch.Pushed() {
+		seams.Record(ctx, tier.Push, branch.Name, err)
+	}
+
 	if err != nil {
 		return prReport{}, pushFailure(branch.Name, err)
 	}
 
 	created, err := seams.CreatePull(ctx, request)
+	seams.Record(ctx, tier.OpenPullRequest, branch.Name, err)
+
 	if err != nil {
 		return prReport{}, fmt.Errorf("opening the %s: %w", seams.Kind.Noun(), err)
 	}

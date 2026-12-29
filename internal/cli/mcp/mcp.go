@@ -108,7 +108,7 @@ func run(cmd *cobra.Command, grantName string, named bounds) error {
 		Jira: conn.Deps.Jira, Git: conn.Deps.Git, Forge: conn.Deps.Forge, Tasks: conn.Deps.Tasks,
 		Config: conn.Config, Now: time.Now, Grant: grant, DryRun: cmdkit.DryRunRequested(cmd),
 		Version: buildinfo.Current(), Projects: writableProjects(named.projects, conn.Config.Jira.Project),
-		ForgeIssues: named.forgeIssues,
+		ForgeIssues: named.forgeIssues, Record: conn.Auditing(cmdkit.NotesOf(cmd)),
 	})
 }
 

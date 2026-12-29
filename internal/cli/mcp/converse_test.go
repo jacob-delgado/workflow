@@ -69,9 +69,17 @@ func converse(t *testing.T, requests []string, args ...string) (clitest.Streams,
 func converseIn(t *testing.T, repo string, requests []string, args ...string) (clitest.Streams, error) {
 	t.Helper()
 
+	return converseAt(t, clitest.Place{Dir: repo, Home: t.TempDir()}, requests, args...)
+}
+
+// converseAt is converse where the test chose, its input and output the
+// conversation's.
+func converseAt(t *testing.T, where clitest.Place, requests []string, args ...string) (clitest.Streams, error) {
+	t.Helper()
+
 	input, toServer := io.Pipe()
 	answers := &lines{each: make(chan string, len(requests)+1)}
-	where := clitest.Place{Dir: repo, Home: t.TempDir(), Input: input, Output: answers}
+	where.Input, where.Output = input, answers
 
 	go func() {
 		defer func() { _ = toServer.Close() }()

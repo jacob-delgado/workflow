@@ -496,3 +496,59 @@ func TestNoOneIsTheCallerOutsideARequestTheBoundaryAdmitted(t *testing.T) {
 		t.Errorf("caller = %+v, want no one", caller)
 	}
 }
+
+func TestAWriteRefusedAnAgentSessionIsToldTheServerAsTheSessions(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	sessions := edge.NewSessions(t.Context(), edge.NewSession())
+	handed := handedOver(t, sessions, edge.Grant{Name: agentName, Tier: tier.Local})
+	ops := &operations{}
+	handler := serveAgents(t, sessions, ops)
+
+	// Act
+	notifyWrite().asAgent(handed).send(t, handler)
+
+	// Assert
+	heard := ops.refused.Load()
+	if heard == nil {
+		t.Fatal("the server was not told of the write refused")
+	}
+
+	if agent, presented := heard.caller.Agent(); !presented || agent.Name != agentName ||
+		heard.operation.ID != "push" || heard.status != http.StatusForbidden {
+		t.Errorf("the server was told %+v, want the agent session's push refused 403", *heard)
+	}
+}
+
+func TestAWriteThatPresentedNoSessionIsNotToldTheServer(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	ops := &operations{}
+	handler := serveBare(t, edge.NewSession(), ops)
+
+	// Act
+	recorder := localWrite().send(t, handler)
+
+	// Assert
+	if recorder.Code != http.StatusUnauthorized || ops.refused.Load() != nil {
+		t.Errorf("status = %d and the server was told %+v, want 401 and nothing told", recorder.Code, ops.refused.Load())
+	}
+}
+
+func TestAReadRefusedIsNotToldTheServer(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	ops := &operations{}
+	handler := serveOver(t, ops)
+
+	// Act
+	recorder := call{method: http.MethodGet, target: "/api/activity?from=yesterday"}.send(t, handler)
+
+	// Assert
+	if recorder.Code < http.StatusBadRequest || ops.refused.Load() != nil {
+		t.Errorf("status = %d and the server was told %+v, want a refusal told no one", recorder.Code, ops.refused.Load())
+	}
+}
