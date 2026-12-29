@@ -1456,7 +1456,8 @@ own. A favorite is kept as the directory's path alone; whether it is still
 there, and whether it is a repository, is read from the disk each time.
 
 Beside them are empty lock files, which hold nothing and are never a secret:
-`slack-refresh.lock`, which a Slack token's refresh takes, and one
+`slack-refresh.lock`, which a Slack token's refresh takes, and never follows
+as a link, and one
 `config-<hash>.lock` for each configuration file workflow has saved, named
 from the file's path. A save of the configuration — Settings, `workflow config
 init`, a Slack login — holds the lock of each file it reads from its check

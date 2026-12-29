@@ -178,3 +178,26 @@ func TestALockThatCannotBeOpenedIsReported(t *testing.T) {
 		})
 	}
 }
+
+func TestALockThatIsALinkIsRefusedAndMakesNothingWhereItPoints(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	dir := t.TempDir()
+	pointedAt := filepath.Join(dir, "elsewhere")
+	path := filepath.Join(dir, "slack.lock")
+
+	err := os.Symlink(pointedAt, path)
+	if err != nil {
+		t.Fatalf("linking the lock: %v", err)
+	}
+
+	// Act
+	_, err = slackauth.FileLock(path)(t.Context())
+
+	// Assert
+	_, statErr := os.Lstat(pointedAt)
+	if err == nil || !strings.Contains(err.Error(), "opening the lock") || !errors.Is(statErr, os.ErrNotExist) {
+		t.Errorf("the lock = %v, what it points at: %v; want the link refused and nothing made", err, statErr)
+	}
+}
