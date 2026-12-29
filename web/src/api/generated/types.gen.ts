@@ -3355,7 +3355,7 @@ export type MergePullRequestData = {
 
 export type MergePullRequestErrors = {
     /**
-     * There is no pull request that can be merged now; nothing was merged.
+     * There is no pull request that can be merged now, or its branch moved on from the head read; nothing was merged.
      */
     409: Problem;
     /**

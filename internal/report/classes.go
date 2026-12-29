@@ -140,6 +140,12 @@ func jiraFaults() []Class {
 func forgeFaults() []Class {
 	return []Class{
 		{
+			Causes: []error{forge.ErrHeadMoved},
+			Code:   api.ProblemCodeConflict,
+			Detail: "the pull request's branch moved since it was read, so nothing was merged; " +
+				"read it again and merge what is there now",
+		},
+		{
 			Causes: []error{forge.ErrNoToken},
 			Code:   api.ProblemCodeUnprocessable,
 			// Not the resolver's own words: for a host other than github.com or

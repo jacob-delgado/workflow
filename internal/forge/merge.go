@@ -5,19 +5,57 @@ package forge
 
 import (
 	"context"
+	"errors"
 	"net/http"
+
+	"github.com/jacob-delgado/workflow/internal/httpx"
 )
 
-// githubMergeBody is the body that merges a pull request: the method to use.
+// ErrHeadMoved refuses a merge of a pull request whose branch moved on from
+// the commit it was read at, so what merges is only ever what was shown.
+var ErrHeadMoved = errors.New("the pull request's branch moved since it was read, so it was not merged")
+
+// githubMergeBody is the body that merges a pull request: the method to use,
+// and the head it must still be at.
 type githubMergeBody struct {
 	MergeMethod string `json:"merge_method"`
+	SHA         string `json:"sha,omitempty"`
 }
 
-// githubMergePull merges a pull request by the given method.
+// githubMergePull merges a pull request by the given method, only while it
+// is still at the head it was read at.
 func githubMergePull(ctx context.Context, client Client, repo Repo, pull PullRequest, method MergeMethod) error {
 	path := githubPullPath(repo, pull.Number) + "/merge"
 
-	return send(ctx, client, http.MethodPut, path, githubMergeBody{MergeMethod: string(method)})
+	return mergeAt(ctx, client, path, pull.HeadCommit,
+		githubMergeBody{MergeMethod: string(method), SHA: pull.HeadCommit})
+}
+
+// mergeAt asks the forge to merge at path, sending payload, which names
+// head where the pull request was read with one: both forges answer 409 to a
+// merge whose head is no longer the branch's, which is ErrHeadMoved. Any
+// other answer is read as send reads it.
+func mergeAt(ctx context.Context, client Client, path, head string, payload any) error {
+	if client.token == "" {
+		return ErrNoToken
+	}
+
+	request, err := client.newRequest(ctx, http.MethodPut, path, payload)
+	if err != nil {
+		return err
+	}
+
+	response, err := client.do(request)
+	if err != nil {
+		return httpx.Unreachable(ErrUnreachable, client.base, err)
+	}
+	defer func() { _ = response.Body.Close() }()
+
+	if head != "" && response.StatusCode == http.StatusConflict {
+		return ErrHeadMoved
+	}
+
+	return client.answerError(response)
 }
 
 // githubRepoSettings is the repository object's merge-method allow flags.
@@ -55,18 +93,22 @@ func githubMergeMethods(ctx context.Context, client Client, repo Repo) ([]MergeM
 	return methods, nil
 }
 
-// gitlabMergeBody is the body that merges a merge request: whether to squash.
+// gitlabMergeBody is the body that merges a merge request: whether to
+// squash, and the head it must still be at.
 type gitlabMergeBody struct {
-	Squash bool `json:"squash"`
+	Squash bool   `json:"squash"`
+	SHA    string `json:"sha,omitempty"`
 }
 
 // gitlabMergePull merges a merge request. Whether it lands as a merge commit or
 // a rebase is the project's own setting, not chosen per merge, so the method
-// matters here only in whether it squashes.
+// matters here only in whether it squashes. It merges only while the merge
+// request is still at the head it was read at.
 func gitlabMergePull(ctx context.Context, client Client, repo Repo, pull PullRequest, method MergeMethod) error {
 	path := gitlabMergePath(repo, pull.Number) + "/merge"
 
-	return send(ctx, client, http.MethodPut, path, gitlabMergeBody{Squash: method == MergeSquash})
+	return mergeAt(ctx, client, path, pull.HeadCommit,
+		gitlabMergeBody{Squash: method == MergeSquash, SHA: pull.HeadCommit})
 }
 
 // gitlabProjectSettings is the project object's merge configuration: how it

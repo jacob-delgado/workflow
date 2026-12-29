@@ -56,6 +56,11 @@ internal/webserver/config.go configDTO any 2 err != nil
 internal/webserver/config.go fromDTO any 1 err != nil
 internal/webserver/stream.go sendEvent any 1 err != nil
 
+# A re-run or retry is sent on the same API address and token the read of the
+# runs or the pipeline just before it used, to a path built from that read's
+# integer ids, so building its request cannot fail where the read's did not.
+internal/forge/client.go send any 1 err != nil
+
 # The command reference renders each page into a bytes.Buffer, which never
 # refuses a write, and cobra's Markdown fails only on a write it is refused.
 internal/docsgen/docsgen.go writePages any 2 err != nil
