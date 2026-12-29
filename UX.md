@@ -193,7 +193,7 @@ belongs to `--web` alone, as its sessions do.
 | **Settings and local data** | | | |
 | Set up from nothing | `config init`, `slack login` | `enter` on the no-file screen, or `S` on the Repositories pane | Settings, with no file |
 | Read the configuration | `config show` | Settings: `S` on the Repositories pane | Settings |
-| Keep a credential in the keychain | `secret set jira`, `secret set jira-header`, `secret set forge` or `secret set webhook`, the value at a hidden prompt, at a terminal alone; `secret remove` of the same, once confirmed there | Settings | Settings |
+| Keep a credential in the keychain | `secret set jira`, `secret set jira-header`, `secret set forge`, `secret set webhook` or `secret set confluence`, the value at a hidden prompt, at a terminal alone; `secret remove` of the same, once confirmed there | Settings | Settings |
 | See which credentials the keychain ignores | a warning on stderr, once a run for each; `doctor` lists them | the footer's notice as it opens | a banner under the header |
 | See who else can see a credential | `doctor` lists them; a warning on stderr, once a run, for a Slack address off this machine alone | the footer's notice as it opens | a banner under the header |
 | Remove a stored credential or header | edit the file | Settings: `D`, after a last look | Settings: Remove…, after a confirm |

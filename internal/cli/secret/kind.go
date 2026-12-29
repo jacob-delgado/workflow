@@ -25,6 +25,7 @@ const (
 	kindForge      = "forge"
 	kindWebhook    = "webhook"
 	kindJiraHeader = "jira-header"
+	kindConfluence = "confluence"
 )
 
 // hostName matches a host as the forge names one (forge.Hostname): letters,
@@ -71,6 +72,13 @@ func kinds() map[string]kind {
 				return homeAddress(cmd, webhookSetting())
 			}),
 		},
+		kindConfluence: {
+			word: kindConfluence, noun: "Confluence token", argument: "<base_url>", given: confluenceAddress,
+			missing: optional,
+			locate: addressed(keychain.ConfluenceToken, func(cmd *cobra.Command) (string, string, error) {
+				return homeAddress(cmd, confluenceBaseURL())
+			}),
+		},
 		kindJiraHeader: {
 			word: kindJiraHeader, noun: "jira.headers value", argument: "<Name>", given: headerName,
 			missing: func() error {
@@ -84,7 +92,7 @@ func kinds() map[string]kind {
 
 // words are the words that name each kind, in order.
 func words() []string {
-	return []string{kindJira, kindForge, kindWebhook, kindJiraHeader}
+	return []string{kindJira, kindForge, kindWebhook, kindJiraHeader, kindConfluence}
 }
 
 // optional is no fault: a kind whose address has a default.
@@ -155,6 +163,17 @@ func jiraAddress(given string) (string, error) {
 	return strings.TrimRight(given, "/"), nil
 }
 
+// confluenceAddress is a Confluence address given, without a trailing
+// slash; one that is no Confluence address is a usage error.
+func confluenceAddress(given string) (string, error) {
+	err := config.CheckConfluenceURL(given)
+	if err != nil {
+		return "", fmt.Errorf("%w: %w", cmdkit.ErrUsage, err)
+	}
+
+	return strings.TrimRight(given, "/"), nil
+}
+
 // forgeHost is a forge host given, named as the forge compares one; one that
 // names no host is a usage error.
 func forgeHost(given string) (string, error) {
@@ -198,6 +217,14 @@ func jiraBaseURL() homeSetting {
 	return homeSetting{
 		kind: kindJira, key: "jira.base_url",
 		value: func(cfg config.Config) string { return strings.TrimRight(cfg.Jira.BaseURL, "/") },
+	}
+}
+
+// confluenceBaseURL is confluence.base_url, without a trailing slash.
+func confluenceBaseURL() homeSetting {
+	return homeSetting{
+		kind: kindConfluence, key: "confluence.base_url",
+		value: func(cfg config.Config) string { return strings.TrimRight(cfg.Confluence.BaseURL, "/") },
 	}
 }
 

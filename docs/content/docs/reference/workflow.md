@@ -57,6 +57,16 @@ JIRA TOKEN (on-premises / Data Center)
   jira.base_url alone: from jira-cli's keyring item where there is a keychain,
   else from $JIRA_API_TOKEN or ~/.netrc.
 
+CONFLUENCE TOKEN (Data Center, optional)
+
+  workflow reads Confluence pages, never writes one. Make a personal access
+  token in Confluence (avatar menu, Settings, Personal Access Tokens) and set
+  the instance's URL, with its context path, as confluence.base_url. Then keep
+  the token with "workflow secret set confluence" where there is a keychain,
+  or put it in the file as confluence.token where there is none. It is sent as
+  a bearer token to confluence.base_url alone, and no other program's
+  Confluence token is ever sent in its place.
+
 MESSAGING — SLACK, TEAMS, DISCORD OR A PLAIN WEBHOOK
 
   messaging.kind picks the service: slack (the default when empty), teams,

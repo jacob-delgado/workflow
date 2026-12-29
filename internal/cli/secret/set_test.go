@@ -278,12 +278,12 @@ func TestSecretSetOfAnUnknownKindIsUsage(t *testing.T) {
 	where := homeWithJira(t, onMacOS(kept))
 
 	// Act
-	printed, err := clitest.RunStreamsAt(t, where, clitest.UnusedPrompt(t), "secret", "set", "confluence")
+	printed, err := clitest.RunStreamsAt(t, where, clitest.UnusedPrompt(t), "secret", "set", "wiki")
 
 	// Assert
 	wantExit(t, err, 2)
 
-	if !strings.Contains(printed.Stderr, `"confluence"`) {
+	if !strings.Contains(printed.Stderr, `"wiki"`) {
 		t.Errorf("stderr = %q, want it to name the kind refused", printed.Stderr)
 	}
 }
