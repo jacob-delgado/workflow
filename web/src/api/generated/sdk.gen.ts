@@ -345,7 +345,7 @@ export const getMergeMethods = <ThrowOnError extends boolean = false>(options?: 
 /**
  * Merge the branch's pull request by a permitted method.
  *
- * Merges the checked-out branch's pull request by the method asked, one the repository permits, after the preview the page shows — the terminal's M. The pull request is read again first and merged only if it can still be merged. Refused with 409 when it cannot be merged now, and 422 when the method is not one permitted or the forge refuses the merge: a token without the scope a merge needs is told in the forge's words, naming the scope, never its address.
+ * Merges the checked-out branch's pull request by the method asked, one the repository permits, after the preview the page shows — the terminal's M. The pull request is read again first and merged only if it can still be merged, and only at the commit that read found its branch at: the forge is sent that head, and refuses the merge if the branch moved on meanwhile. Refused with 409 when it cannot be merged now or its branch moved on from the head read, and 422 when the method is not one permitted or the forge refuses the merge: a token without the scope a merge needs is told in the forge's words, naming the scope, never its address.
  */
 export const mergePullRequest = <ThrowOnError extends boolean = false>(options: Options<MergePullRequestData, ThrowOnError>): RequestResult<MergePullRequestResponses, MergePullRequestErrors, ThrowOnError> => (options.client ?? client).post<MergePullRequestResponses, MergePullRequestErrors, ThrowOnError>({
     responseValidator: async (data) => await zMergePullRequestResponse.parseAsync(data),

@@ -227,6 +227,10 @@ func forgeErrors() []knownError {
 			brief: "an unexpected forge answer",
 			full:  "The forge answered with a status it does not document. Try again.",
 		}},
+		{forge.ErrHeadMoved, wording{
+			brief: "its branch moved; read it again",
+			full:  "The branch moved on since the pull request was read, so nothing was merged. Read it again.",
+		}},
 		{forge.ErrUnreachable, wording{
 			brief: "could not reach the forge",
 			full:  "The forge did not answer in time. Check the network, then try again.",

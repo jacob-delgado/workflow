@@ -227,3 +227,15 @@ func TestTheTaskListAndAWriteShareTaskwarriorsReasons(t *testing.T) {
 		})
 	}
 }
+
+func TestAMergeOfAHeadThatMovedIsAConflict(t *testing.T) {
+	t.Parallel()
+
+	// Act
+	told, _ := report.Classify(forge.ErrHeadMoved, report.SharedFaults().All())
+
+	// Assert
+	if told.Code != api.ProblemCodeConflict || !strings.Contains(told.Detail, "moved") {
+		t.Errorf("Classify(%v) = %+v, want a conflict saying the branch moved", forge.ErrHeadMoved, told)
+	}
+}

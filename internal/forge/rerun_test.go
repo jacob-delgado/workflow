@@ -278,3 +278,35 @@ func TestRerunChecksNeedsAForgeThatIsKnown(t *testing.T) {
 		t.Errorf("RerunChecks = %v, %v and asked %v; want ErrUnknownForge before asking", reran, err, *seen)
 	}
 }
+
+func TestRerunChecksReportsTheForgeUnreachableWhenTheRerunCannotBeSent(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	// The runs are read, and the connection drops before the re-run is answered.
+	client := serveForge(t, func(writer http.ResponseWriter, request *http.Request) {
+		if request.Method == http.MethodPost {
+			connection, _, err := http.NewResponseController(writer).Hijack()
+			if err != nil {
+				t.Errorf("hijacking the re-run: %v", err)
+
+				return
+			}
+
+			_ = connection.Close()
+
+			return
+		}
+
+		writer.Header().Set("Content-Type", "application/json")
+		_, _ = writer.Write([]byte(`{"workflow_runs":[{"id":11,"conclusion":"failure"}]}`))
+	})
+
+	// Act
+	reran, err := client.RerunChecks(t.Context(), githubRepo(), forge.PullRequest{Number: 42}, "abc123")
+
+	// Assert
+	if reran || !errors.Is(err, forge.ErrUnreachable) {
+		t.Errorf("RerunChecks = %v, %v; want nothing re-run and ErrUnreachable", reran, err)
+	}
+}
