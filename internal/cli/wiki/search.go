@@ -17,12 +17,9 @@ import (
 	"github.com/jacob-delgado/workflow/internal/tier"
 )
 
-// The page sizes a search may ask for, and the one it asks for unless told.
-const (
-	fewestHits  = 1
-	mostHits    = 50
-	defaultHits = 25
-)
+// defaultHits is the page size a search asks for unless told, within
+// confluence.FewestHits and confluence.MostHits.
+const defaultHits = 25
 
 // searchOptions are `workflow confluence search`'s flags.
 type searchOptions struct {
@@ -52,7 +49,8 @@ func newSearchCmd() *cobra.Command {
 		},
 	}
 
-	cmd.Flags().IntVar(&opts.limit, "limit", defaultHits, "the most to list, 1 to 50")
+	cmd.Flags().IntVar(&opts.limit, "limit", defaultHits,
+		fmt.Sprintf("the most to list, %d to %d", confluence.FewestHits, confluence.MostHits))
 	cmdkit.AddJSONFlag(cmd, &opts.asJSON, "print the page of results as JSON")
 
 	return cmd
@@ -61,8 +59,9 @@ func newSearchCmd() *cobra.Command {
 // runSearchCommand checks what was given, then wires the real Confluence to
 // the search.
 func runSearchCommand(cmd *cobra.Command, cql string, opts searchOptions) error {
-	if opts.limit < fewestHits || opts.limit > mostHits {
-		return fmt.Errorf(`%w: %d for "--limit": give %d to %d`, cmdkit.ErrUsage, opts.limit, fewestHits, mostHits)
+	if opts.limit < confluence.FewestHits || opts.limit > confluence.MostHits {
+		return fmt.Errorf(`%w: %d for "--limit": give %d to %d`, cmdkit.ErrUsage, opts.limit,
+			confluence.FewestHits, confluence.MostHits)
 	}
 
 	conn, err := cmdkit.Connect(cmd)

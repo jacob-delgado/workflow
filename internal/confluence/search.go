@@ -20,10 +20,10 @@ const searchPath = "/rest/api/content/search"
 const expandKey = "expand"
 
 // The bounds of a page of results Confluence is asked for, whatever a
-// caller asks.
+// caller asks, which a caller may hold its own asking to.
 const (
-	fewestHits = 1
-	mostHits   = 50
+	FewestHits = 1
+	MostHits   = 50
 )
 
 // queryCap bounds a CQL query, once escaped as it is sent: a request line
@@ -181,7 +181,7 @@ func searchQuery(cql string, from Cursor, limit int) (url.Values, error) {
 
 	query := url.Values{
 		"cql":     {cql},
-		"limit":   {strconv.Itoa(min(max(limit, fewestHits), mostHits))},
+		"limit":   {strconv.Itoa(min(max(limit, FewestHits), MostHits))},
 		expandKey: {"space,version"},
 	}
 
