@@ -116,10 +116,15 @@ change at home still reaches the repository. Nor is a credential you type there
 keychain — or a setting only your home file may make: the save is refused,
 writing nothing, and you set it in your home file instead. A Jira token you type
 is the exception where there is a keychain (macOS, or Linux with a Secret
-Service): it goes to the keychain item for the Jira address, never into a file,
-so a repository that points Jira at another address takes a token of its own
-from Settings. A token typed with no `jira.base_url` to keep it under is
-refused there, saving nothing. A credential already in the repository's file is kept,
+Service): it goes to the keychain item for the Jira address, never into a file.
+That address is your home file's: a credential typed for an address a
+repository's file sets, or that the save would set there — a Jira token or
+header value for another `jira.base_url`, a webhook URL for another
+`messaging.webhook`, a forge token for another `forge.host` where no remote
+names the host — is refused, saving nothing, since a repository's file never
+chooses where a credential is sent. Keep one for that address with `workflow
+secret set jira <base_url>` and its kin, naming it yourself. A token typed
+with no `jira.base_url` to keep it under is refused there, saving nothing. A credential already in the repository's file is kept,
 and can be removed. `workflow config init` in a repository, over a home file,
 starts from the home file's settings — a question left blank keeps the home
 file's answer — and `--template` writes an empty layer rather than blanks that
@@ -511,10 +516,11 @@ where the file, the environment or a program gives it.
 `workflow config init` keeps the token there for you, asking nothing, for your
 home file (`--global`) or a repository's alike: it saves it in the item for
 the address you typed, and the file never holds the token. Settings — the
-terminal's and the web's — does the same with a Jira token you type, for the
-address in the form, whichever file it saves: your home file, or a
-repository's that points Jira somewhere else, which then reads the token kept
-for its own address. A token the keychain will not keep saves nothing: `config
+terminal's and the web's — does the same with a Jira token you type, for your
+home file's address, whichever file it saves; in a repository whose file
+points Jira somewhere else, or where the form would point it there, it refuses
+the token, saving nothing, and `workflow secret set jira <base_url>` keeps one
+for that address. A token the keychain will not keep saves nothing: `config
 init` leaves no file where there was none, and gives the one `--force`
 replaced back holding what it held, readable only by you. To see or remove an
 item, use `workflow secret remove jira`, Keychain Access, or

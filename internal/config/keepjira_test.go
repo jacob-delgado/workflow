@@ -5,8 +5,9 @@ package config_test
 
 // A Jira token typed into Settings where a keychain keeps credentials is
 // kept in the keychain item for the address it is for, and the file saved
-// holds none: so a repository that points Jira at another address gets a
-// token of its own without one ever landing in its file.
+// holds none. The address is the home file's: a repository's file that
+// points Jira elsewhere never chooses where a token typed is sent, as
+// `workflow secret set` never lets it.
 
 import (
 	"errors"
@@ -37,11 +38,16 @@ func (k keptTokens) keep(typed []config.TypedSecret) error {
 // otherAddressRepo is a repository's file pointing Jira at another address.
 const otherAddressRepo = `{"jira": {"base_url": "` + otherJiraURL + `"}}`
 
-func TestSettingsKeepsATypedTokenInTheKeychainItemForItsAddress(t *testing.T) {
+// projectRepo is a repository's file that leaves Jira at the home file's
+// address.
+const projectRepo = `{"jira": {"project": "OSS"}}`
+
+func TestSettingsRefusesATokenTypedForAnAddressARepositoryChose(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
 	files, read, revision := readLayered(t, otherAddressRepo)
+	before, readErr := os.ReadFile(files.Repo)
 	edited := read.Redacted()
 	edited.Jira.Token = typedToken
 	kept := keptTokens{}
@@ -52,19 +58,32 @@ func TestSettingsKeepsATypedTokenInTheKeychainItemForItsAddress(t *testing.T) {
 	})
 
 	// Assert
-	written, readErr := os.ReadFile(files.Repo)
-	if err != nil || readErr != nil || strings.Contains(string(written), typedToken) {
-		t.Fatalf("SaveEdit = %v; the repository's file holds %q (%v); want it saved without the token",
-			err, written, readErr)
+	after, afterErr := os.ReadFile(files.Repo)
+	if !errors.Is(err, config.ErrRepositoryAddress) || !strings.Contains(err.Error(), baseURLKey) ||
+		strings.Contains(err.Error(), typedToken) || len(kept) != 0 || readErr != nil || afterErr != nil ||
+		string(after) != string(before) {
+		t.Errorf("SaveEdit = %v, kept %d items; want ErrRepositoryAddress naming jira.base_url, nothing kept "+
+			"and nothing written", err, len(kept))
 	}
+}
 
-	if saved := reread(t, files); saved.Jira.Token != "" {
-		t.Error("the saved files hold a token; want the keychain to keep it alone")
-	}
+func TestSettingsKeepsATypedTokenForTheHomeAddressUnderARepositoryFile(t *testing.T) {
+	t.Parallel()
 
-	if len(kept) != 1 || kept["workflow-jira "+otherJiraURL] != typedToken {
-		t.Errorf("the keychain kept %d items, the typed token for the repository's address %t; want that alone",
-			len(kept), kept["workflow-jira "+otherJiraURL] == typedToken)
+	// Arrange
+	files, read, revision := readLayered(t, projectRepo)
+	edited := read.Redacted()
+	edited.Jira.Token = typedToken
+	kept := keptTokens{}
+
+	// Act
+	_, _, err := config.SaveEdit(config.Edit{
+		Files: files, Read: read, Over: revision, Edited: edited, KeepSecrets: kept.keep,
+	})
+
+	// Assert
+	if err != nil || len(kept) != 1 || kept[keychain.JiraToken(read.Jira.BaseURL)] != typedToken {
+		t.Errorf("SaveEdit = %v, kept %d items; want the typed token kept for the home file's address", err, len(kept))
 	}
 }
 
@@ -115,7 +134,7 @@ func TestSettingsTouchesNoKeychainWhenAHomeOnlySettingIsRefused(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	files, read, revision := readLayered(t, otherAddressRepo)
+	files, read, revision := readLayered(t, projectRepo)
 	edited := read.Redacted()
 	edited.Jira.Token, edited.Taskwarrior.Program = typedToken, taskProgram
 	kept := keptTokens{}

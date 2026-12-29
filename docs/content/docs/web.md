@@ -866,10 +866,13 @@ first, with nothing saved and nothing spent, saying to unlock it. Where there
 is none, the file keeps what you type (see
 [Configuration]({{< relref "/docs/configuration" >}})). The access token and its
 expiry have no field: workflow writes them. Where there is a keychain, a Jira
-token you type goes to the keychain item for the Jira address, never into a
-file, so a repository whose file points Jira at another address takes a token
-of its own here; a token the keychain will not keep saves nothing, and one
-typed with no Base URL to keep it under is refused, saving nothing. What
+token you type goes to the keychain item for your home file's Jira address,
+never into a file. A credential typed for an address a repository's file
+sets, or that the save would set there, is refused, saving nothing, since a
+repository's file never chooses where a credential is sent: keep it with
+`workflow secret set`, naming the address yourself. A token the keychain will
+not keep saves nothing, and one typed with no Base URL to keep it under is
+refused, saving nothing. What
 the form has no field for is kept unchanged when you save: `version`,
 `jira.token_command`, `jira.token_env`, and the Slack access token and its
 expiry. The task program is shown but not typed into: workflow runs it, and

@@ -4,9 +4,10 @@
 package webserver_test
 
 // A Jira token typed into the web's Settings, where a keychain keeps
-// credentials, is kept in the keychain item for its address, so a repository
-// pointing Jira at another address gets a token of its own and its file holds
-// none; and a read there shows no source of the token the files hold.
+// credentials, is kept in the keychain item for the home file's address, and
+// the repository's file holds none; a repository pointing Jira at another
+// address never chooses where a token typed is sent, so that save is
+// refused; and a read there shows no source of the token the files hold.
 
 import (
 	"context"
@@ -97,7 +98,7 @@ func typingJiraToken(cfg config.Config) config.Config {
 	return cfg
 }
 
-func TestATokenTypedForAMovedJiraIsKeptInTheKeychainForItsAddress(t *testing.T) {
+func TestATokenTypedForAMovedJiraIsRefusedNamingTheAddress(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
@@ -108,18 +109,15 @@ func TestATokenTypedForAMovedJiraIsKeptInTheKeychainForItsAddress(t *testing.T) 
 	saved := webtest.PutConfig(t, handler, webtest.Marshal(t, typingJiraToken(cfg)))
 
 	// Assert
-	if saved.Code != http.StatusOK || strings.Contains(saved.Body.String(), typedForMovedJira) {
-		t.Fatalf("status = %d, want 200 carrying no token: %s", saved.Code, saved.Body.String())
+	body := saved.Body.String()
+	if saved.Code != http.StatusUnprocessableEntity || strings.Contains(body, typedForMovedJira) ||
+		!strings.Contains(body, "jira.base_url") || !strings.Contains(body, "workflow secret set") || len(kept) != 0 {
+		t.Errorf("status = %d, the keychain handed %d: %s; want 422 naming jira.base_url and the command, "+
+			"nothing kept", saved.Code, len(kept), body)
 	}
 
-	written, readErr := os.ReadFile(cfg.Files.Repo)
-	if readErr != nil || strings.Contains(string(written), typedForMovedJira) {
-		t.Errorf("the repository's file holds %q (%v); want the token kept out", written, readErr)
-	}
-
-	if len(kept) != 1 || kept["workflow-jira "+movedJiraAddress] != typedForMovedJira {
-		t.Errorf("the keychain was handed %d items, the token for the moved address %t; want that alone",
-			len(kept), kept["workflow-jira "+movedJiraAddress] == typedForMovedJira)
+	if written, _ := os.ReadFile(cfg.Files.Repo); string(written) != `{"jira": {"base_url": "`+movedJiraAddress+`"}}` {
+		t.Errorf("the repository's file holds %q; want it as it was", written)
 	}
 }
 
@@ -127,19 +125,21 @@ func TestATokenTheKeychainWillNotKeepIsRefusedWithoutIt(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	handler, cfg := movedJiraServed(t, func(context.Context, []config.TypedSecret) error { return errKeychainRefused })
+	const repo = `{"jira": {"project": "OSS"}}`
+
+	handler, cfg := jiraServed(t, repo, func(context.Context, []config.TypedSecret) error { return errKeychainRefused })
 
 	// Act
 	saved := webtest.PutConfig(t, handler, webtest.Marshal(t, typingJiraToken(cfg)))
 
 	// Assert
 	if saved.Code != http.StatusUnprocessableEntity || strings.Contains(saved.Body.String(), typedForMovedJira) ||
-		!strings.Contains(saved.Body.String(), "keychain") {
+		!strings.Contains(saved.Body.String(), "keychain did not keep") {
 		t.Errorf("status = %d: %s; want 422 saying the keychain kept no token, naming none",
 			saved.Code, saved.Body.String())
 	}
 
-	if written, _ := os.ReadFile(cfg.Files.Repo); string(written) != `{"jira": {"base_url": "`+movedJiraAddress+`"}}` {
+	if written, _ := os.ReadFile(cfg.Files.Repo); string(written) != repo {
 		t.Errorf("the repository's file holds %q; want it as it was", written)
 	}
 }

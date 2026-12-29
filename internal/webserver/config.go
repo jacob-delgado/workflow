@@ -251,7 +251,8 @@ func (s *server) writeOver(ctx context.Context, posted api.Config, over basis) a
 // over: saving again, not reading again, answers it.
 func unsavable(err error) (string, bool) {
 	switch {
-	case errors.Is(err, errHeldSetting), errors.Is(err, config.ErrNoAddress):
+	case errors.Is(err, errHeldSetting), errors.Is(err, config.ErrNoAddress),
+		errors.Is(err, config.ErrRepositoryAddress):
 		return err.Error(), true
 	case errors.Is(err, errSlackRefused):
 		return "Slack refused the client ID or the refresh token; check them, then save again", true

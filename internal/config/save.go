@@ -360,8 +360,10 @@ type Edit struct {
 // load would refuse, a control character among it, with ErrInvalid; each
 // way nothing is written. A Jira or forge token typed is kept in the keychain
 // item for its address where KeepSecrets is wired, and refused with
-// ErrNoAddress where there is no address; Slack secrets typed are placed
-// where PlaceSlackCredentials is; so none lands in a file.
+// ErrNoAddress where there is no address, and with ErrRepositoryAddress
+// where that address is not the home file's in a save to a repository's
+// file; Slack secrets typed are placed where PlaceSlackCredentials is; so
+// none lands in a file.
 //
 // The file is written first, so a save the files refuse neither replaces the
 // keychain's items nor spends the refresh token typed. The tokens are kept
@@ -375,6 +377,10 @@ func SaveEdit(edit Edit) (Config, Revision, error) {
 	incoming.Path, incoming.Files = edit.Files.Target(), edit.Files
 
 	err := refuseAddressless(edit.addressed(incoming), edit.typedKept(incoming))
+	if err == nil {
+		err = edit.refuseRepositoryAddress(incoming, edit.typedKept(incoming))
+	}
+
 	if err != nil {
 		return Config{}, Revision{}, err
 	}
