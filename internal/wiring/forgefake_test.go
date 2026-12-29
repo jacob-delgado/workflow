@@ -59,6 +59,10 @@ type forgeReplies struct {
 	comments string // GET/POST .../issues/{n}/comments — a thread, or a comment posted
 	garbage  bool   // emit a non-HTTP reply and exit 0 → an unreadable response
 	fail     bool   // emit garbage and exit non-zero  → a command failure
+	// asGh answers `gh auth token` as gh does for a host other than
+	// github.com that it holds no login for: with the enterprise variable
+	// it was run with, whatever host it was asked about, or with nothing.
+	asGh bool
 }
 
 // forgeCLI is a stand-in gh or glab. It records every invocation's arguments
@@ -127,7 +131,12 @@ func forgeScript(dir string, replies forgeReplies) string {
 	case replies.garbage:
 		return "#!/bin/sh\n" + record + "printf 'not a valid http response\\n'\n"
 	default:
-		return "#!/bin/sh\n" + environment(dir) + tokenLookup(dir) + record +
+		lookup := tokenLookup(dir)
+		if replies.asGh {
+			lookup = enterpriseLookup(dir)
+		}
+
+		return "#!/bin/sh\n" + environment(dir) + lookup + record +
 			"for a in \"$@\"; do url=\"$a\"; done\n" +
 			"case \"$url\" in\n" +
 			"  *\"/search/issues\"*) f=search ;;\n" +
@@ -155,6 +164,19 @@ func tokenLookup(dir string) string {
 	return "if [ \"$1\" = auth ]; then\n" +
 		"  printf 'x\\n' >> \"" + dir + "/token-lookups\"\n" +
 		"  printf 'stand-in-token\\n'\n" +
+		"  exit 0\n" +
+		"fi\n"
+}
+
+// enterpriseLookup is gh's own answer to `gh auth token --hostname` for a
+// host it holds no login for: the enterprise variable, for any such host,
+// or, with none set, a failure. It marks each ask as tokenLookup does.
+func enterpriseLookup(dir string) string {
+	return "if [ \"$1\" = auth ]; then\n" +
+		"  printf 'x\\n' >> \"" + dir + "/token-lookups\"\n" +
+		"  token=\"${GH_ENTERPRISE_TOKEN:-$GITHUB_ENTERPRISE_TOKEN}\"\n" +
+		"  [ -n \"$token\" ] || { echo 'no oauth token found' >&2; exit 1; }\n" +
+		"  printf '%s\\n' \"$token\"\n" +
 		"  exit 0\n" +
 		"fi\n"
 }
