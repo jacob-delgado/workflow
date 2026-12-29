@@ -61,6 +61,9 @@ type backend interface {
 	// delete removes the secret kept for account under service; one that
 	// holds none is deleted already, and any other failure is ErrNotDeleted.
 	delete(ctx context.Context, service Service, account string) error
+	// findBorrowed is the secret another program keeps for account under
+	// service, as go-keyring keeps one, failing as find does.
+	findBorrowed(ctx context.Context, service Service, account string) (string, error)
 }
 
 // Item is a secret the keychain holds under service, for the user running
