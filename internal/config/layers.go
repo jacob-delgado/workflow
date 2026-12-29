@@ -14,6 +14,7 @@ import (
 	"maps"
 	"os"
 	"reflect"
+	"strings"
 )
 
 // Files are the configuration files that apply to a directory: the home
@@ -274,19 +275,35 @@ func readTrusted(file *os.File) ([]byte, error) {
 // parseLayers checks each file's keys, merges the files and validates the
 // result.
 func parseLayers(files Files, home, repo layer) (Config, error) {
-	merged, held, err := mergeLayers(home, repo)
+	merged, err := mergeLayers(home, repo)
 	if err != nil {
 		return Default(), err
 	}
 
-	cfg, err := Parse(bytes.NewReader(merged))
+	cfg, err := Parse(bytes.NewReader(merged.contents))
 	if err != nil {
 		return Default(), fmt.Errorf("%s: %w", files, err)
 	}
 
-	cfg.Held = held
+	cfg.Held = merged.held
+	cfg.Jira.AddressFromHome = cfg.Jira.Configured() && sameAddress(merged.homeAddress, cfg.Jira.BaseURL)
 
 	return cfg, nil
+}
+
+// mergedLayers is the repository's file over the home directory's, as
+// mergeLayers makes it: the one JSON object, every source of a credential
+// either file sets, and the Jira address the home file sets alone.
+type mergedLayers struct {
+	contents    []byte
+	held        []HeldCredential
+	homeAddress string
+}
+
+// sameAddress reports two Jira addresses a request reaches alike: the same
+// but for trailing slashes.
+func sameAddress(home, inEffect string) bool {
+	return strings.TrimRight(home, "/") == strings.TrimRight(inEffect, "/")
 }
 
 // mergeLayers is the repository's file over the home directory's, as one
@@ -297,27 +314,31 @@ func parseLayers(files Files, home, repo layer) (Config, error) {
 // refused; a source of the Jira token only the home file may name is never
 // merged, and is held, with every source of it either file sets, for
 // credentials.Apply to refuse or ignore.
-func mergeLayers(home, repo layer) ([]byte, []HeldCredential, error) {
+func mergeLayers(home, repo layer) (mergedLayers, error) {
 	beneath, err := decodeLayer(home)
 	if err != nil {
-		return nil, nil, err
+		return mergedLayers{}, err
 	}
 
 	over, err := decodeLayer(repo)
 	if err != nil {
-		return nil, nil, err
+		return mergedLayers{}, err
 	}
 
 	err = refuseHomeOnly(repo.path, over.config, Default(), programSettings())
 	if err != nil {
-		return nil, nil, err
+		return mergedLayers{}, err
 	}
 
 	held := append(heldIn(LayerHome, beneath.config), heldIn(LayerRepository, over.config)...)
 	own := withoutTokenSources(over.value)
 	moved := movedSections(beneath.config, configOf(mergeValues(beneath.value, own)))
 
-	return encodeValue(mergeValues(withoutCredentials(beneath.value, moved), own)), held, nil
+	return mergedLayers{
+		contents:    encodeValue(mergeValues(withoutCredentials(beneath.value, moved), own)),
+		held:        held,
+		homeAddress: beneath.config.Jira.BaseURL,
+	}, nil
 }
 
 // decodedLayer is one configuration file read two ways: as a configuration
