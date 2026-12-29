@@ -4,6 +4,7 @@
 package jira
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -132,10 +133,35 @@ func (c Client) reason(body io.Reader) string {
 	return c.masked(strings.Join(explained, "; "))
 }
 
-// masked hides the configured token in text a server chose, which is about to
-// be printed. The token cannot be empty here — newRequest sends nothing without
-// one — which matters, because replacing "" would splice the mask between every
-// character.
+// masked hides every credential the client sends in text a server chose,
+// which is about to be printed: the token, the Basic credential it is encoded
+// into, and each header's value.
 func (c Client) masked(text string) string {
-	return strings.ReplaceAll(text, c.settings.Token.Reveal(), config.Redact(c.settings.Token.Reveal()))
+	for _, secret := range c.sent() {
+		text = strings.ReplaceAll(text, secret, config.Redact(secret))
+	}
+
+	return text
+}
+
+// sent is each credential a request carries, as a server could echo it back:
+// the token, which cannot be empty here, since newRequest sends nothing
+// without one; under Basic, the user and token as their header encodes them;
+// and each header's value that is not empty, since replacing "" would splice
+// the mask between every character.
+func (c Client) sent() []string {
+	token := c.settings.Token.Reveal()
+	secrets := []string{token}
+
+	if c.settings.AuthMode() == config.AuthBasic {
+		secrets = append(secrets, base64.StdEncoding.EncodeToString([]byte(c.settings.User+":"+token)))
+	}
+
+	for _, value := range c.settings.Headers {
+		if revealed := value.Reveal(); revealed != "" {
+			secrets = append(secrets, revealed)
+		}
+	}
+
+	return secrets
 }

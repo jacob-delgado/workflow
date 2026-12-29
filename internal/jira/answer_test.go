@@ -4,11 +4,14 @@
 package jira_test
 
 import (
+	"encoding/base64"
 	"errors"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
+	"github.com/jacob-delgado/workflow/internal/config"
 	"github.com/jacob-delgado/workflow/internal/httpx"
 	"github.com/jacob-delgado/workflow/internal/jira"
 )
@@ -212,5 +215,55 @@ func TestAnAnonymousFailureIsNotServedAnonymously(t *testing.T) {
 	// Assert
 	if !errors.Is(err, jira.ErrUnauthorized) || errors.Is(err, jira.ErrServedAnonymously) {
 		t.Errorf("Assign returned %v, want ErrUnauthorized alone: a failure did nothing", err)
+	}
+}
+
+func TestARefusalMasksEveryCredentialTheClientSends(t *testing.T) {
+	t.Parallel()
+
+	const proxySecret = "proxy-secret-for-tests"
+
+	basic := base64.StdEncoding.EncodeToString([]byte(servedUser + ":" + token))
+	cases := map[string]struct {
+		settings func(baseURL string) config.Jira
+		quoted   string
+	}{
+		"the Basic credential": {
+			settings: func(baseURL string) config.Jira {
+				return config.Jira{BaseURL: baseURL, Token: token, User: servedUser}
+			},
+			quoted: "Authorization: Basic " + basic,
+		},
+		"a header's value": {
+			settings: func(baseURL string) config.Jira {
+				settings := bearerConfig(baseURL)
+				settings.Headers = map[string]config.Secret{"X-Proxy-Auth": proxySecret, "X-Empty": ""}
+
+				return settings
+			},
+			quoted: "X-Proxy-Auth: " + proxySecret,
+		},
+	}
+
+	for name, tt := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			// Arrange
+			body := `{"errorMessages":["Rejected ` + tt.quoted + `"],"errors":{}}`
+			server := httptest.NewServer(failWith(http.StatusBadRequest, body, servedUser))
+			t.Cleanup(server.Close)
+
+			client := jira.New(server.Client().Do, tt.settings(server.URL))
+
+			// Act
+			_, err := client.Search(t.Context(), jira.AssignedToMe, 0)
+
+			// Assert
+			if err == nil || !strings.Contains(err.Error(), "Rejected") ||
+				strings.Contains(err.Error(), basic) || strings.Contains(err.Error(), proxySecret) {
+				t.Errorf("Search returned %v, want Jira's reason with %s masked", err, name)
+			}
+		})
 	}
 }
