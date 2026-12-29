@@ -36,29 +36,29 @@ func jiraDeps(settings config.Jira, jiraClient *jiraConnection) seams.Jira {
 
 	return seams.Jira{
 		Search: func(ctx context.Context, jql string, startAt int) (jira.SearchResult, error) {
-			return askJira(ctx, jiraClient, func(client jira.Client) (jira.SearchResult, error) {
+			return flatPage(askJira(ctx, jiraClient, func(client jira.Client) (jira.SearchResult, error) {
 				return client.Search(ctx, jql, startAt)
-			})
+			}))
 		},
 		SearchAfter: func(ctx context.Context, jql string, after jira.Cursor) (jira.SearchResult, error) {
-			return askJira(ctx, jiraClient, func(client jira.Client) (jira.SearchResult, error) {
+			return flatPage(askJira(ctx, jiraClient, func(client jira.Client) (jira.SearchResult, error) {
 				return client.SearchAfter(ctx, jql, after)
-			})
+			}))
 		},
 		SearchLenient: func(ctx context.Context, jql string, startAt int) (jira.SearchResult, error) {
-			return askJira(ctx, jiraClient, func(client jira.Client) (jira.SearchResult, error) {
+			return flatPage(askJira(ctx, jiraClient, func(client jira.Client) (jira.SearchResult, error) {
 				return client.SearchLenient(ctx, jql, startAt)
-			})
+			}))
 		},
 		Issue: func(ctx context.Context, issueKey jira.Key) (jira.IssueDetail, error) {
-			return askJiraIssue(ctx, jiraClient, issueKey, func(client jira.Client) (jira.IssueDetail, error) {
+			return flatDetail(askJiraIssue(ctx, jiraClient, issueKey, func(client jira.Client) (jira.IssueDetail, error) {
 				return client.Issue(ctx, issueKey)
-			})
+			}))
 		},
 		Transitions: func(ctx context.Context, issueKey jira.Key) ([]jira.Transition, error) {
-			return askJiraIssue(ctx, jiraClient, issueKey, func(client jira.Client) ([]jira.Transition, error) {
+			return flatMoves(askJiraIssue(ctx, jiraClient, issueKey, func(client jira.Client) ([]jira.Transition, error) {
 				return client.Transitions(ctx, issueKey)
-			})
+			}))
 		},
 		Transition: func(ctx context.Context, issueKey jira.Key, to jira.Transition, values []jira.FieldValue) error {
 			return tellJiraIssue(ctx, jiraClient, issueKey, func(client jira.Client) error {

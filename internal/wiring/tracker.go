@@ -272,14 +272,87 @@ func jiraRows(issues []jira.Issue) []jira.Issue {
 func toCachedIssues(issues []jira.Issue) []store.CachedIssue {
 	cached := make([]store.CachedIssue, len(issues))
 	for index, issue := range issues {
+		issue = flattened(issue)
 		cached[index] = store.CachedIssue{
-			Key: sanitize.Line(string(issue.Key)), Summary: sanitize.Line(issue.Summary),
-			Status: sanitize.Line(issue.Status), StatusCategory: issue.StatusCategory.Word(),
-			Type: sanitize.Line(issue.Type), Priority: sanitize.Line(issue.Priority),
+			Key: string(issue.Key), Summary: issue.Summary, Status: issue.Status,
+			StatusCategory: issue.StatusCategory.Word(), Type: issue.Type, Priority: issue.Priority,
 		}
 	}
 
 	return cached
+}
+
+// flattened is issue with each of its fields on one line, as every list
+// shows it a row a field: a summary, a status, a type or a priority anyone who
+// can edit an issue writes is answered with no line break, or control, to
+// draw a row of its own.
+func flattened(issue jira.Issue) jira.Issue {
+	issue.Key = jira.Key(sanitize.Line(string(issue.Key)))
+	issue.Summary, issue.Status = sanitize.Line(issue.Summary), sanitize.Line(issue.Status)
+	issue.Type, issue.Priority = sanitize.Line(issue.Type), sanitize.Line(issue.Priority)
+
+	return issue
+}
+
+// flatPage is the page a search answered, each issue flattened, and its
+// error.
+func flatPage(result jira.SearchResult, err error) (jira.SearchResult, error) {
+	for index, issue := range result.Issues {
+		result.Issues[index] = flattened(issue)
+	}
+
+	return result, err
+}
+
+// flatDetail is the issue a read answered with each field shown on one line
+// flattened, its people's names, the issues it relates to and how, and its
+// comments' authors, and its error. Its description and each comment's body
+// keep their lines, as the detail shows them.
+func flatDetail(detail jira.IssueDetail, err error) (jira.IssueDetail, error) {
+	detail.Issue = flattened(detail.Issue)
+	detail.Reporter, detail.Assignee = sanitize.Line(detail.Reporter), sanitize.Line(detail.Assignee)
+	detail.Labels, detail.Components = flatNames(detail.Labels), flatNames(detail.Components)
+	detail.FixVersions, detail.Parent = flatNames(detail.FixVersions), flatLinked(detail.Parent)
+
+	for index, subtask := range detail.Subtasks {
+		detail.Subtasks[index] = flatLinked(subtask)
+	}
+
+	for index, link := range detail.IssueLinks {
+		detail.IssueLinks[index] = jira.IssueLink{Relation: sanitize.Line(link.Relation), Issue: flatLinked(link.Issue)}
+	}
+
+	for index, comment := range detail.Comments {
+		detail.Comments[index].Author = sanitize.Line(comment.Author)
+	}
+
+	return detail, err
+}
+
+// flatLinked is issue, related to another, with each field on one line.
+func flatLinked(issue jira.LinkedIssue) jira.LinkedIssue {
+	return jira.LinkedIssue{
+		Key: sanitize.Line(issue.Key), Summary: sanitize.Line(issue.Summary), Status: sanitize.Line(issue.Status),
+	}
+}
+
+// flatNames is names, each on one line.
+func flatNames(names []string) []string {
+	for index, name := range names {
+		names[index] = sanitize.Line(name)
+	}
+
+	return names
+}
+
+// flatMoves is the moves an issue offers, each named, and the status it
+// leads to, on one line, and its error.
+func flatMoves(moves []jira.Transition, err error) ([]jira.Transition, error) {
+	for index, move := range moves {
+		moves[index].Name, moves[index].ToStatus = sanitize.Line(move.Name), sanitize.Line(move.ToStatus)
+	}
+
+	return moves, err
 }
 
 // fromCachedIssues rebuilds the tracker's issues from the store, sanitizing each
