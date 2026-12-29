@@ -2,8 +2,10 @@ name: Release
 
 # Builds the cross-platform binaries for a vX.Y.Z tag, publishes the GitHub
 # Release with them attached, republishes the documentation site and updates
-# the Homebrew tap, in four jobs:
+# the Homebrew tap, in five jobs:
 #
+#   tag      refuses a tag that is not a release of main before any other job
+#            runs: scripts/release/check-release-tag.sh says what one is.
 #   build    runs the gate, cross-compiles every release target, checks that
 #            each one built, writes the SBOM, and hands dist/ on as a workflow
 #            artifact.
@@ -16,7 +18,8 @@ name: Release
 #            tap installs the version people just got, the latest.
 #
 # Normally dispatched by release-please.yml right after it pushes the tag; the
-# push trigger is the manual path, for a tag pushed by hand. The release and its
+# push trigger is the manual path, for a tag pushed by hand, held by the tag job
+# to what push-release-tag.sh holds a release commit to. The release and its
 # assets are created in ONE call (softprops/action-gh-release), because GitHub
 # refuses asset uploads to an already-published release.
 
@@ -37,8 +40,25 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # fetch-depth: 0 so the checkout holds main's history and every tag, which
+  # the check reads.
+  tag:
+    name: Check the tag is a release of main
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Refuse a tag that is not a release of main
+        run: scripts/release/check-release-tag.sh
+
   build:
     name: Build and verify
+    needs: tag
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
