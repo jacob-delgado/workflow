@@ -8,6 +8,7 @@ import (
 
 	"github.com/jacob-delgado/workflow/internal/api"
 	"github.com/jacob-delgado/workflow/internal/config"
+	"github.com/jacob-delgado/workflow/internal/confluence"
 	"github.com/jacob-delgado/workflow/internal/forge"
 	"github.com/jacob-delgado/workflow/internal/gitrepo"
 	"github.com/jacob-delgado/workflow/internal/httpx"
@@ -24,20 +25,23 @@ import (
 // first — a Jira 404 that carries a reason is a missing resource before it is
 // a refusal.
 type Faults struct {
-	Git, Transport, Jira, Forge, Messaging, Taskwarrior, Directory []Class
+	Git, Transport, Confluence, Jira, Forge, Messaging, Taskwarrior, Directory []Class
 }
 
 // SharedFaults are the failures every surface tells alike.
 func SharedFaults() Faults {
 	return Faults{
-		Git: gitFaults(), Transport: transportFaults(), Jira: jiraFaults(), Forge: forgeFaults(),
+		Git: gitFaults(), Transport: transportFaults(), Confluence: confluenceFaults(), Jira: jiraFaults(),
+		Forge:     forgeFaults(),
 		Messaging: messagingFaults(), Taskwarrior: taskwarriorFaults(), Directory: directoryFaults(),
 	}
 }
 
-// All is every group's classes, in the order they are told apart.
+// All is every group's classes, in the order they are told apart:
+// Confluence's before Jira's, whose broader classes would otherwise take a
+// failure of Confluence's that also names a cause of their own.
 func (f Faults) All() []Class {
-	return slices.Concat(f.Git, f.Transport, f.Jira, f.Forge, f.Messaging, f.Taskwarrior, f.Directory)
+	return slices.Concat(f.Git, f.Transport, f.Confluence, f.Jira, f.Forge, f.Messaging, f.Taskwarrior, f.Directory)
 }
 
 // gitFaults are the repository's failures a surface can name. Any other read git
@@ -72,8 +76,10 @@ func transportFaults() []Class {
 			Code:   api.ProblemCodeNotFound, Detail: "the requested resource was not found",
 		},
 		{
-			Causes: []error{jira.ErrUnreachable, forge.ErrUnreachable, messaging.ErrUnreachable},
-			Code:   api.ProblemCodeUnreachable, Detail: "the service could not be reached; check the network, then try again",
+			Causes: []error{
+				jira.ErrUnreachable, forge.ErrUnreachable, messaging.ErrUnreachable, confluence.ErrUnreachable,
+			},
+			Code: api.ProblemCodeUnreachable, Detail: "the service could not be reached; check the network, then try again",
 		},
 		// Every client answers a 429 and a redirect with the transport's own
 		// sentinels, so these details name no service.

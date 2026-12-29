@@ -7,5 +7,9 @@ generate:
   models: true
 output-options:
   name-normalizer: ToCamelCaseWithInitialisms
+  # Keep the components no operation references: Confluence's search page
+  # and page are the command line's and the MCP's shapes before any --web
+  # operation serves them, and pruning would drop them.
+  skip-prune: true
 compatibility:
   always-prefix-enum-values: true

@@ -1572,6 +1572,55 @@ export const zActivity = z.object({
 });
 
 /**
+ * What a piece of Confluence content is: a page, a blog post, a comment, an attachment, or other, for any type Confluence gives that is none of those, such as a plugin's own content.
+ */
+export const zConfluenceKind = z.enum([
+    'page',
+    'blogpost',
+    'comment',
+    'attachment',
+    'other'
+]);
+
+/**
+ * A piece of content a Confluence search found. The shape `workflow confluence search --json` and the MCP tool confluence_search answer in; no --web operation serves it yet. Its title, space and address are other people's text.
+ */
+export const zConfluencePageHit = z.object({
+    id: z.string(),
+    kind: zConfluenceKind,
+    title: z.string(),
+    space_key: z.string(),
+    space_name: z.string(),
+    url: z.string(),
+    version: z.int(),
+    updated_at: z.iso.datetime({ offset: true }).optional()
+});
+
+/**
+ * A page of what a CQL query found, the shape `workflow confluence search --json` and the MCP tool confluence_search answer in; no --web operation serves it yet.
+ */
+export const zConfluenceSearchPage = z.object({
+    pages: z.array(zConfluencePageHit),
+    next: z.string().optional()
+});
+
+/**
+ * A Confluence page or blog post as plain text, the shape `workflow confluence page --json` and the MCP tool page_read answer in; no --web operation serves it yet. Its title, space, address and text are other people's.
+ */
+export const zConfluencePage = z.object({
+    id: z.string(),
+    kind: zConfluenceKind,
+    title: z.string(),
+    space_key: z.string(),
+    space_name: z.string(),
+    url: z.string(),
+    version: z.int(),
+    updated_at: z.iso.datetime({ offset: true }).optional(),
+    text: z.string(),
+    cut: z.boolean()
+});
+
+/**
  * The parked write's id, as an approval_required problem or the list gives it.
  */
 export const zApprovalId = z.string().min(1).max(64);

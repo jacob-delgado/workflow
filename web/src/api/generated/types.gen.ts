@@ -2632,6 +2632,73 @@ export type ActivitySourceName = 'git' | 'tasks' | 'jira' | 'forge';
 export type ActivitySourceState = 'read' | 'not_set_up' | 'failed';
 
 /**
+ * What a piece of Confluence content is: a page, a blog post, a comment, an attachment, or other, for any type Confluence gives that is none of those, such as a plugin's own content.
+ */
+export type ConfluenceKind = 'page' | 'blogpost' | 'comment' | 'attachment' | 'other';
+
+/**
+ * A piece of content a Confluence search found. The shape `workflow confluence search --json` and the MCP tool confluence_search answer in; no --web operation serves it yet. Its title, space and address are other people's text.
+ */
+export type ConfluencePageHit = {
+    /**
+     * The number Confluence knows the content by.
+     */
+    id: string;
+    kind: ConfluenceKind;
+    title: string;
+    space_key: string;
+    space_name: string;
+    /**
+     * The content in Confluence's web interface, under confluence.base_url; empty where Confluence gave no path under it.
+     */
+    url: string;
+    version: number;
+    /**
+     * When its version was made; left out where Confluence gave no time.
+     */
+    updated_at?: string;
+};
+
+/**
+ * A page of what a CQL query found, the shape `workflow confluence search --json` and the MCP tool confluence_search answer in; no --web operation serves it yet.
+ */
+export type ConfluenceSearchPage = {
+    pages: Array<ConfluencePageHit>;
+    /**
+     * The cursor of the page after this one, to ask for it with; left out on the last page.
+     */
+    next?: string;
+};
+
+/**
+ * A Confluence page or blog post as plain text, the shape `workflow confluence page --json` and the MCP tool page_read answer in; no --web operation serves it yet. Its title, space, address and text are other people's.
+ */
+export type ConfluencePage = {
+    id: string;
+    kind: ConfluenceKind;
+    title: string;
+    space_key: string;
+    space_name: string;
+    /**
+     * As ConfluencePageHit's.
+     */
+    url: string;
+    version: number;
+    /**
+     * When its version was made; left out where Confluence gave no time.
+     */
+    updated_at?: string;
+    /**
+     * The page's storage format as plain text: headings marked with #, lists indented, a table a line a row, a link as its text and its address, a code macro in a fence, and a marker for an image or a macro workflow does not know. At most 100000 characters.
+     */
+    text: string;
+    /**
+     * The text was cut: the page goes on past the bound, or its markup could not be read on; the text's last line says which.
+     */
+    cut: boolean;
+};
+
+/**
  * The parked write's id, as an approval_required problem or the list gives it.
  */
 export type ApprovalId = string;
