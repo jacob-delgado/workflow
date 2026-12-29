@@ -7,7 +7,7 @@ import { mockConfig } from '@/dev/mockConfig.ts'
 import { fakeApi } from '@/test/fakeApi.ts'
 import { gitLabWords, makeHealth } from '@/test/fixtures.ts'
 import { appQueryClient, renderWithClient } from '@/test/renderWithClient.tsx'
-import { anEdit, inSection } from '@/test/settings.ts'
+import { anEdit, inSection, jiraBaseURL } from '@/test/settings.ts'
 import { AppShell } from '@/shell/AppShell.tsx'
 import { useUiStore } from '@/shell/uiStore.ts'
 import { SettingsPanel } from './SettingsPanel.tsx'
@@ -70,10 +70,10 @@ test('loads the configuration into the form', async () => {
   renderWithClient(<SettingsPanel />)
 
   // Act
-  const baseUrl = await screen.findByLabelText('Base URL')
+  const baseUrl = await jiraBaseURL()
 
   // Assert
-  expect((baseUrl as HTMLInputElement).value).toBe('https://jira.example.com')
+  expect(baseUrl.value).toBe('https://jira.example.com')
 })
 
 test('loads the configured messaging service into the Service select', async () => {
@@ -285,7 +285,7 @@ test('confirms when the configuration is saved', async () => {
   servesSettings()
   const user = userEvent.setup()
   renderWithClient(<SettingsPanel />)
-  await screen.findByLabelText('Base URL')
+  await jiraBaseURL()
   await anEdit()
 
   // Act
@@ -300,7 +300,7 @@ test('a clicked Save keeps the focus it was clicked with once it has saved', asy
   servesSettings()
   const user = userEvent.setup()
   renderWithClient(<SettingsPanel />)
-  await screen.findByLabelText('Base URL')
+  await jiraBaseURL()
   const save = screen.getByRole('button', { name: 'Save changes' })
   await anEdit()
 
@@ -316,7 +316,7 @@ test('a Save clicked by a pointer that gives it no focus hands focus to what it 
   // Arrange
   servesSettings()
   renderWithClient(<SettingsPanel />)
-  await screen.findByLabelText('Base URL')
+  await jiraBaseURL()
   await anEdit()
   // A pointer that gives Save no focus leaves it where it was: on the page.
   ;(document.activeElement as HTMLElement).blur()
@@ -423,7 +423,7 @@ test('says why a save was refused', async () => {
   fakeApi({ '/api/config': () => answers.shift() })
   const user = userEvent.setup()
   renderWithClient(<SettingsPanel />)
-  await screen.findByLabelText('Base URL')
+  await jiraBaseURL()
   await anEdit()
 
   // Act
@@ -457,7 +457,7 @@ test('locks the save while it is in flight', async () => {
   )
   const user = userEvent.setup()
   renderWithClient(<SettingsPanel />)
-  await screen.findByLabelText('Base URL')
+  await jiraBaseURL()
   await anEdit()
 
   // Act
@@ -502,7 +502,7 @@ test('offers to try again when the configuration cannot be loaded', async () => 
   // Assert
   // Try again is gone with the reason, so focus lands on the form's first
   // field.
-  expect(document.activeElement).toBe(await screen.findByLabelText('Base URL'))
+  expect(document.activeElement).toBe(await jiraBaseURL())
 })
 
 test('the form the first read loads leaves focus where it was', async () => {
@@ -513,7 +513,7 @@ test('the form the first read loads leaves focus where it was', async () => {
   renderWithClient(<SettingsPanel />)
 
   // Assert
-  await screen.findByLabelText('Base URL')
+  await jiraBaseURL()
   expect(document.activeElement).toBe(document.body)
 })
 

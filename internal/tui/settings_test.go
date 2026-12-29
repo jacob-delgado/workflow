@@ -23,9 +23,9 @@ const (
 const (
 	tokenRow          = 1
 	projectRow        = 3
-	subjectLimitRow   = 24
-	branchTemplateRow = 26
-	storeDisabledRow  = 31
+	subjectLimitRow   = 26
+	branchTemplateRow = 28
+	storeDisabledRow  = 33
 )
 
 // editedProject is the Jira project a test types in place of the one read.
@@ -228,8 +228,8 @@ func TestEscWithEditsDiscardsThem(t *testing.T) {
 const (
 	baseURLRow       = 0
 	markdownRow      = 7
-	messagingKindRow = 9
-	commitTypesRow   = 23
+	messagingKindRow = 11
+	commitTypesRow   = 25
 )
 
 // errSettingsUnreadable is a configuration file that cannot be read.
@@ -583,7 +583,9 @@ func TestATypedListAndCountShowAsKept(t *testing.T) {
 		saveKey)
 
 	// Act
-	view := typing(t, newWorld().live(t, 120, 40), keys...).View().Content
+	// The screen is tall enough to show the subject limit's row below the
+	// types' hint, the cursor kept on the types.
+	view := typing(t, newWorld().live(t, 120, 44), keys...).View().Content
 
 	// Assert
 	requireScreen(t, view, "feat, fix", "50")

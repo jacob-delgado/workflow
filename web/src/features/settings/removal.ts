@@ -3,7 +3,11 @@ import type { Config } from '@/api/generated/types.gen.ts'
 
 // CredentialPath is a credential a save removes by sending it as null.
 export type CredentialPath =
-  'jira.token' | 'forge.token' | 'messaging.refresh_token' | 'messaging.webhook_url'
+  | 'jira.token'
+  | 'confluence.token'
+  | 'forge.token'
+  | 'messaging.refresh_token'
+  | 'messaging.webhook_url'
 
 // Removal is what Remove takes out of the file: a credential, or a Jira
 // header, whose value is a credential too and which goes whole.
@@ -13,6 +17,7 @@ export type Removal = { credential: CredentialPath } | { header: string }
 // and in what it said.
 const credentialWords: Record<CredentialPath, string> = {
   'jira.token': 'the Jira token',
+  'confluence.token': 'the Confluence token',
   'forge.token': 'the forge token',
   'messaging.refresh_token': 'the refresh token',
   'messaging.webhook_url': 'the webhook URL',
@@ -40,7 +45,10 @@ export function stored(config: Config, removal: Removal): boolean {
     return removal.header in (config.jira.headers ?? {})
   }
 
-  const [section, field] = removal.credential.split('.') as ['jira' | 'forge' | 'messaging', string]
+  const [section, field] = removal.credential.split('.') as [
+    'jira' | 'confluence' | 'forge' | 'messaging',
+    string,
+  ]
   const value: unknown = (config[section] as Record<string, unknown>)[field]
 
   return typeof value === 'string' && value !== ''
@@ -60,7 +68,10 @@ export function without(config: Config, removal: Removal): Config {
     }
   }
 
-  const [section, field] = removal.credential.split('.') as ['jira' | 'forge' | 'messaging', string]
+  const [section, field] = removal.credential.split('.') as [
+    'jira' | 'confluence' | 'forge' | 'messaging',
+    string,
+  ]
 
   return { ...config, [section]: { ...config[section], [field]: null } }
 }

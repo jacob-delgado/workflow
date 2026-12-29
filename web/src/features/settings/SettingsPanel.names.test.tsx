@@ -4,7 +4,7 @@ import type { Config } from '@/api/generated/types.gen.ts'
 import { mockConfig } from '@/dev/mockConfig.ts'
 import { fakeApi } from '@/test/fakeApi.ts'
 import { renderWithClient } from '@/test/renderWithClient.tsx'
-import { inSection } from '@/test/settings.ts'
+import { inSection, jiraBaseURL } from '@/test/settings.ts'
 import { SettingsPanel } from './SettingsPanel.tsx'
 
 // opened opens Settings over config, answering a save with what it was sent,
@@ -18,7 +18,7 @@ async function opened(config: Config): Promise<Request[]> {
     },
   })
   renderWithClient(<SettingsPanel />)
-  await screen.findByLabelText('Base URL')
+  await jiraBaseURL()
 
   return requests
 }

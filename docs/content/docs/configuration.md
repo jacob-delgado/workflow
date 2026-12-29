@@ -142,7 +142,8 @@ header value for another `jira.base_url`, a webhook URL for another
 names the host — is refused, saving nothing, since a repository's file never
 chooses where a credential is sent. Keep one for that address with `workflow
 secret set jira <base_url>` and its kin, naming it yourself. A token typed
-with no `jira.base_url` to keep it under is refused there, saving nothing. A credential already in the repository's file is kept,
+with no address to keep it under, `jira.base_url` for Jira's and
+`confluence.base_url` for Confluence's, is refused there, saving nothing. A credential already in the repository's file is kept,
 and can be removed. `workflow config init` in a repository, over a home file,
 starts from the home file's settings — a question left blank keeps the home
 file's answer — and `--template` writes an empty layer rather than blanks that

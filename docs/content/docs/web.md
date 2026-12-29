@@ -807,7 +807,7 @@ and browsing still works.
 
 The configuration file in effect, a section at a time, chosen from the list
 beside it — or above it, in rows, in a window narrower than 1024 px: **Jira**,
-**Messaging**, **Forge and pull requests**, **Commits and branches**,
+**Confluence**, **Messaging**, **Forge and pull requests**, **Commits and branches**,
 **Taskwarrior**, **Terminal and keys** and **Advanced** (timing and the
 store), which save together, then **People and groups** and **Local data**,
 which save as you change them. An edit stays as you move between sections,
@@ -844,7 +844,10 @@ keychain, the token is its item for the Jira address alone, and Settings shows
 no token, variable or command the file holds, which it keeps as the file holds
 them when you save — and with none of these, that your keychain keeps it,
 where there is one, else that [jira-cli's]({{< relref "/docs/configuration#jira-clis-token" >}})
-token for the same Jira is sent, where it keeps one; for Slack's
+token for the same Jira is sent, where it keeps one; for the Confluence
+token, the same with `confluence.token_env` and `confluence.token_command`,
+except that with none of them it says only that your keychain keeps it, where
+there is one, since no other tool's Confluence token is ever sent; for Slack's
 refresh token, that your keychain keeps it, where there is
 one; for the forge token, that your keychain keeps it, where there is one,
 else that the environment or the forge's CLI gives it when either has one —
@@ -854,7 +857,8 @@ remote for `forge.host`, where there is a keychain, and refused, saving
 nothing, with neither, as a webhook URL typed is kept in the item for
 **Webhook name** (`messaging.webhook`), refused with none;
 or *Not set*. Once you type one, it says it replaces the stored one when you
-save. Beside each one the file holds — the Jira token, the forge token, Slack's
+save. Beside each one the file holds — the Jira token, the Confluence token,
+the forge token, Slack's
 refresh token, the webhook URL and each Jira header —
 **Remove…** asks, then writes the file as it was read without it, leaving your
 other edits in the form for **Save changes**; it cannot be undone, and removing
@@ -878,19 +882,21 @@ is none, the file keeps what you type (see
 [Configuration]({{< relref "/docs/configuration" >}})). The access token and its
 expiry have no field: workflow writes them. Where there is a keychain, a Jira
 token you type goes to the keychain item for your home file's Jira address,
-never into a file. A credential typed for an address a repository's file
+and a Confluence token to the item for its Confluence address, never into a
+file. A credential typed for an address a repository's file
 sets, or that the save would set there, is refused, saving nothing, since a
 repository's file never chooses where a credential is sent: keep it with
 `workflow secret set`, naming the address yourself. A token the keychain will
 not keep saves nothing, and one typed with no Base URL to keep it under is
 refused, saving nothing. What
 the form has no field for is kept unchanged when you save: `version`,
-`jira.token_command`, `jira.token_env`, and the Slack access token and its
-expiry. The task program is shown but not typed into: workflow runs it, and
-`jira.token_command`, as you, and reads the variable `jira.token_env` names, so
+`jira.token_command`, `jira.token_env`, `confluence.token_command`,
+`confluence.token_env`, and the Slack access token and its expiry. The task
+program is shown but not typed into: workflow runs it, and each
+`token_command`, as you, and reads the variable each `token_env` names, so
 they change only in the file itself, and a save over the API that carries a
 value for one other than Settings read is refused: none, where the keychain
-leaves the Jira token's sources unread. An edit made to the file by hand is taken up
+leaves a token's sources unread. An edit made to the file by hand is taken up
 as each frame of the event stream is read, every five seconds or sooner after a
 write, and reaches the page's other sections and its writes from then on; Jira's
 client, the issue tracker and Taskwarrior stay wired as they were until the next

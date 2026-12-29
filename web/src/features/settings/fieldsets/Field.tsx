@@ -178,7 +178,8 @@ export function TextField({
 
 // Kept is where a credential the file holds none of is read from instead: a
 // variable, or a command; the keychain, where there is one, for a Slack user
-// token's secrets, which workflow keeps there alone; the keychain, or else the
+// token's secrets, which workflow keeps there alone, and for a Confluence
+// token no variable or command gives; the keychain, or else the
 // environment or the forge's CLI, for the forge token, which the page cannot
 // see; the keychain, or else jira-cli's, for a Jira token no variable or
 // command gives; or nowhere.

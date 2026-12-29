@@ -171,11 +171,12 @@ Settings.
 Status 422. The request was understood but cannot be carried out as asked — an
 invalid configuration body (a `ui.keys` map the terminal interface would
 refuse to start on among them, or one that changes `jira.token_command`,
-`jira.token_env` or `taskwarrior.program`, which change only in the file
+`jira.token_env`, `confluence.token_command`, `confluence.token_env` or
+`taskwarrior.program`, which change only in the file
 itself; one the validation refuses names each setting it refused in
 `fields`, never with a credential's value; or, where a keychain keeps
 credentials, a Jira token typed with no `jira.base_url` to keep it under,
-or a forge token with no remote and no `forge.host`, which the detail says
+a Confluence token with no `confluence.base_url`, or a forge token with no remote and no `forge.host`, which the detail says
 to set first), a configuration file on disk that no longer reads as valid
 (the configuration in effect stands), a request for an issue when no tracker
 is configured, no `jira.review_status` to move an issue to, a change Jira
