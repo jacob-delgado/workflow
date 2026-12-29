@@ -7,19 +7,21 @@ import (
 	"context"
 
 	"github.com/jacob-delgado/workflow/internal/config"
+	"github.com/jacob-delgado/workflow/internal/confluence"
 	"github.com/jacob-delgado/workflow/internal/gitrepo"
 	"github.com/jacob-delgado/workflow/internal/jira"
 	"github.com/jacob-delgado/workflow/internal/keychain"
 )
 
 // Guide is setup as a form asks for it, all answers at once: where it runs,
-// the transport Jira is checked over, where credentials are kept here, the
-// keychain, keeping a secret under the item named, under the context it is
-// asked under, nil where there is none, or under a dry run, and the git that
-// asks whether the file written is ignored, as NotIgnored says.
+// the transports Jira and Confluence are checked over, where credentials are
+// kept here, the keychain, keeping a secret under the item named, under the
+// context it is asked under, nil where there is none, or under a dry run, and
+// the git that asks whether the file written is ignored, as NotIgnored says.
 type Guide struct {
 	Where       Where
 	Doer        jira.Doer
+	Confluence  confluence.Doer
 	Credentials config.CredentialStore
 	StoreSecret func(ctx context.Context, service keychain.Service, secret string) error
 	Git         gitrepo.Runner
@@ -68,6 +70,12 @@ func (g Guide) Offer() Offer {
 // Check asks Jira who the token in settings authenticates as.
 func (g Guide) Check(ctx context.Context, settings config.Jira) (string, error) {
 	return Check(ctx, g.Doer, settings)
+}
+
+// CheckConfluence asks Confluence who the token in settings authenticates
+// as.
+func (g Guide) CheckConfluence(ctx context.Context, settings config.Confluence) (string, error) {
+	return CheckConfluence(ctx, g.Confluence, settings)
 }
 
 // Write writes the file request asks for, unless one is already there: the

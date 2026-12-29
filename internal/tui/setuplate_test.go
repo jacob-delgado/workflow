@@ -19,13 +19,14 @@ import (
 // setUpDialog is the first run's dialog, by its title.
 const setUpDialog = "Set up workflow"
 
-// jiraLeftOut answers each of the first run's forms handed to the prompts:
-// the first place, and Jira's address left blank. A credential's prompt
-// needs a terminal, so over a reader it is left blank too.
-const jiraLeftOut = "1\n\n"
+// jiraLeftOut answers each of the first run's forms handed to the prompts
+// with blank lines: the place already chosen, the first, and every address
+// left blank, Jira's and Confluence's. A credential's prompt needs a
+// terminal, so over a reader it is left blank too.
+const jiraLeftOut = "\n\n"
 
 // promptedSetUp is a first run asking its forms as plain prompts, answered
-// with the first place, Jira left out and no webhook. The prompts answer the
+// with the first place, Jira and Confluence left out and no webhook. The prompts answer the
 // first forms, as many as answeredAtOnce, as they are asked; the count grows
 // as each later one runs, so withheldKeys can keep its answer back.
 func promptedSetUp(t *testing.T, answeredAtOnce int32) (tui.Model, func() int) {
@@ -66,7 +67,7 @@ func TestJirasFormAnsweredOnceItsDialogClosedMovesNothing(t *testing.T) {
 		},
 		"another dialog opened since": {
 			after: []string{keyEsc, keyEnter}, want: []string{"Where should the file go?"},
-			refused: []string{"Jira   (skipped)"},
+			refused: []string{"Jira       (skipped)"},
 		},
 	}
 

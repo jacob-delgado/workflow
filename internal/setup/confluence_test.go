@@ -285,3 +285,22 @@ func TestWriteLeavesNoFileWhereTheKeychainRefusesTheConfluenceToken(t *testing.T
 		t.Errorf("Write = %v (stat %v), want the keychain's refusal and no file left", err, statErr)
 	}
 }
+
+func TestAGuideChecksConfluenceOverItsOwnTransport(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	var sent string
+
+	guide := guideIn(t, jiraAnswering(http.StatusUnauthorized, `{}`, nil))
+	guide.Confluence = jiraAnswering(http.StatusOK, `{"type":"known","username":"ana","displayName":"Ana Example"}`, &sent)
+	settings := config.Confluence{BaseURL: confluenceAddress, Token: typedConfluenceToken}
+
+	// Act
+	who, err := guide.CheckConfluence(t.Context(), settings)
+
+	// Assert
+	if err != nil || who != "Ana Example (ana)" || sent != "Bearer "+typedConfluenceToken {
+		t.Errorf("CheckConfluence = %q, %v, sending %q; want Ana over Confluence's transport", who, err, sent)
+	}
+}

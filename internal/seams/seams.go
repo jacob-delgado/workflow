@@ -292,14 +292,17 @@ type Settings struct {
 
 // Setup is what a surface asks to set up a first configuration file where
 // none applies, as workflow config init does: where the file may go, the Jira
-// token checked, and the file written. Each function is nil where it is not
-// wired.
+// and Confluence tokens checked, and the file written. Each function is nil
+// where it is not wired.
 type Setup struct {
 	// Offer is where the file may go, and whether the OS keychain can keep
-	// the token.
+	// the tokens.
 	Offer func() setup.Offer
 	// Check asks Jira who the token in settings authenticates as.
 	Check func(ctx context.Context, settings config.Jira) (string, error)
+	// CheckConfluence asks Confluence who the token in settings
+	// authenticates as.
+	CheckConfluence func(ctx context.Context, settings config.Confluence) (string, error)
 	// Write writes the file a request asks for, refusing one already there
 	// with setup.ErrExists.
 	Write func(ctx context.Context, request setup.Request) (setup.Written, error)

@@ -217,7 +217,7 @@ func overlayStates() map[string][]overlayState {
 		named("the setup form",
 			formStateFrom(withNoFile, applyAction),
 			formStateFrom(withNoFile, applyAction, downAction),
-			stateFrom(withNoFile, applyAction, applyAction, applyAction, applyAction)),
+			stateFrom(withNoFile, applyAction, applyAction, applyAction, applyAction, applyAction)),
 		named("the status picker",
 			stateAt(choosingStatus, "1", "change-status", downAction),
 			formState(choosingTwice, "1", "change-status", applyAction),

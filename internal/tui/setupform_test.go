@@ -45,14 +45,18 @@ type firstRun struct {
 	where  setup.Where
 	kept   map[keychain.Service]string
 	status int
+	// confluenceStatus is what Confluence answers a check of its token with.
+	confluenceStatus int
 	// noKeychain, when set, is a machine with no keychain, whose file keeps
 	// the token.
 	noKeychain bool
 	// held, when set, keeps the check with Jira from answering once armed.
 	held *hold
-	// checked is the Authorization each check with Jira sent, in order.
-	checked   []string
-	checkedMu sync.Mutex
+	// checked is the Authorization each check with Jira sent, in order, and
+	// confluenceChecked each check with Confluence.
+	checked           []string
+	confluenceChecked []string
+	checkedMu         sync.Mutex
 }
 
 // jira is a Jira that answers who the token is with the run's status.
@@ -86,7 +90,7 @@ func newFirstRun(t *testing.T, status int) *firstRun {
 
 	return &firstRun{
 		where: setup.Where{WorkDir: t.TempDir(), HomeDir: t.TempDir()}, kept: map[keychain.Service]string{},
-		status: status,
+		status: status, confluenceStatus: http.StatusOK,
 	}
 }
 
@@ -99,8 +103,8 @@ func (r *firstRun) deps(t *testing.T) tui.Deps {
 	deps := working.deps()
 
 	guide := setup.Guide{
-		Where: r.where, Doer: jira.Doer(r.jira), Credentials: config.CredentialStoreMacOSKeychain, StoreSecret: r.keep,
-		Git: proc.Run,
+		Where: r.where, Doer: jira.Doer(r.jira), Confluence: jira.Doer(r.confluence),
+		Credentials: config.CredentialStoreMacOSKeychain, StoreSecret: r.keep, Git: proc.Run,
 	}
 	if r.noKeychain {
 		guide.Credentials, guide.StoreSecret = config.CredentialStoreFiles, nil
@@ -115,7 +119,8 @@ func (r *firstRun) deps(t *testing.T) tui.Deps {
 
 			return guide.Check(ctx, settings)
 		},
-		Write: guide.Write,
+		CheckConfluence: guide.CheckConfluence,
+		Write:           guide.Write,
 	}
 
 	return deps
@@ -168,16 +173,16 @@ func webhookTyped() []string {
 	return []string{pasted(firstRunWebhook), keyEnter}
 }
 
-// throughEveryQuestion is toTheToken, then the webhook, up to the last look
-// before the write.
+// throughEveryQuestion is toTheToken, then Confluence left out and the
+// webhook, up to the last look before the write.
 func throughEveryQuestion() []string {
-	return append(toTheToken(), webhookTyped()...)
+	return append(append(toTheToken(), keyEnter), webhookTyped()...)
 }
 
-// throughEveryQuestionAtHome is toTheTokenAtHome, then the webhook, up to the
-// last look before the write.
+// throughEveryQuestionAtHome is toTheTokenAtHome, then Confluence left out
+// and the webhook, up to the last look before the write.
 func throughEveryQuestionAtHome() []string {
-	return append(toTheTokenAtHome(), webhookTyped()...)
+	return append(append(toTheTokenAtHome(), keyEnter), webhookTyped()...)
 }
 
 func TestTheNoFileScreenOffersToSetOneUpHere(t *testing.T) {
@@ -203,7 +208,7 @@ func TestSetUpChecksTheTokenAndNeverShowsIt(t *testing.T) {
 
 	// Assert
 	view := asked.View().Content
-	requireScreen(t, view, authenticated, askedWebhook)
+	requireScreen(t, view, authenticated, askedConfluence)
 	refuseScreen(t, view, firstRunToken)
 }
 
@@ -259,7 +264,7 @@ func TestSetUpInARepositoryKeepsTheTokenInTheKeychain(t *testing.T) {
 
 	// Arrange
 	run := newFirstRun(t, http.StatusOK)
-	answered := typing(t, run.model(t, false), append(toTheToken(), keyEnter)...)
+	answered := typing(t, run.model(t, false), append(toTheToken(), keyEnter, keyEnter)...)
 
 	// Act
 	written, cmd := pressed(t, answered, keyEnter)
@@ -328,7 +333,7 @@ func TestSetUpGoesToTheHomeDirectoryWhenChosen(t *testing.T) {
 
 	// Arrange
 	run := newFirstRun(t, http.StatusOK)
-	answered := typing(t, run.model(t, false), keyEnter, "down", keyEnter, keyEnter, keyEnter)
+	answered := typing(t, run.model(t, false), keyEnter, "down", keyEnter, keyEnter, keyEnter, keyEnter)
 
 	// Act
 	written, cmd := pressed(t, answered, keyEnter)
@@ -359,7 +364,7 @@ func TestSetUpUnderDryRunWritesNothing(t *testing.T) {
 
 	// Arrange
 	run := newFirstRun(t, http.StatusOK)
-	answered := typing(t, run.model(t, true), keyEnter, keyEnter, keyEnter, keyEnter)
+	answered := typing(t, run.model(t, true), keyEnter, keyEnter, keyEnter, keyEnter, keyEnter)
 
 	// Act
 	held := typing(t, answered, keyEnter)
@@ -373,14 +378,14 @@ func TestSetUpUnderDryRunWritesNothing(t *testing.T) {
 	requireScreen(t, held.View().Content, "dry run: would write")
 }
 
-func TestSetUpUnderDryRunAsksForTheWebhookAfterTheCheck(t *testing.T) {
+func TestSetUpUnderDryRunAsksForConfluenceAfterTheCheck(t *testing.T) {
 	t.Parallel()
 
 	// Act
 	asked := typing(t, newFirstRun(t, http.StatusOK).model(t, true), toTheTokenAtHome()...)
 
 	// Assert
-	requireScreen(t, asked.View().Content, authenticated, askedWebhook)
+	requireScreen(t, asked.View().Content, authenticated, askedConfluence)
 }
 
 func TestSettingsWithNoFileOpensTheSetUp(t *testing.T) {
@@ -424,7 +429,7 @@ func TestSetUpsLastLookSaysTheFileKeepsTheTokenWhereThereIsNoKeychain(t *testing
 	asked := typing(t, run.model(t, false), throughEveryQuestionAtHome()...)
 
 	// Assert
-	requireScreen(t, asked.View().Content, "Token  in the file")
+	requireScreen(t, asked.View().Content, "Token      in the file")
 }
 
 func TestSetUpsLastLookNamesEveryAnswerButTheCredentials(t *testing.T) {
@@ -435,7 +440,8 @@ func TestSetUpsLastLookNamesEveryAnswerButTheCredentials(t *testing.T) {
 
 	// Assert
 	view := asked.View().Content
-	requireScreen(t, view, "Write ", "Jira   "+firstRunJira, "Token  in your keychain", "Slack  a webhook")
+	requireScreen(t, view, "Write ", "Jira       "+firstRunJira, "Confluence (skipped)", "Token      in your keychain",
+		"Slack      a webhook")
 	refuseScreen(t, view, firstRunToken, firstRunWebhook)
 
 	if footer := footerLine(view); !strings.Contains(footer, "enter write") || !strings.Contains(footer, "esc back") {
@@ -518,7 +524,7 @@ func TestSetUpKeepsAFailedCheckWhenAsked(t *testing.T) {
 		append(toTheTokenAtHome(), "down", keyEnter)...)
 
 	// Assert
-	requireScreen(t, kept.View().Content, askedWebhook)
+	requireScreen(t, kept.View().Content, askedConfluence)
 }
 
 func TestSetUpEscWalksBackThroughTheQuestions(t *testing.T) {
@@ -529,8 +535,9 @@ func TestSetUpEscWalksBackThroughTheQuestions(t *testing.T) {
 		want string
 	}{
 		"from the write":           {keys: throughEveryQuestion(), want: askedWebhook},
-		"from the webhook":         {keys: toTheToken(), want: askedToken},
-		"from the webhook at home": {keys: toTheTokenAtHome(), want: askedToken},
+		"from the webhook":         {keys: append(toTheToken(), keyEnter), want: askedConfluence},
+		"from Confluence":          {keys: toTheToken(), want: askedToken},
+		"from Confluence at home":  {keys: toTheTokenAtHome(), want: askedToken},
 		"from a check":             {keys: toTheToken(), want: askedToken},
 		"with Jira left out":       {keys: []string{keyEnter, keyEnter, keyEnter}, want: "Jira's address"},
 		"from the token":           {keys: []string{keyEnter, keyEnter, "a", keyEnter}, want: "Jira's address"},
@@ -649,7 +656,7 @@ func TestSetupOffersNoChoiceOfWhereTheTokenGoes(t *testing.T) {
 	t.Parallel()
 
 	// Act
-	asked := typing(t, newFirstRun(t, http.StatusOK).model(t, false), toTheToken()...)
+	asked := typing(t, newFirstRun(t, http.StatusOK).model(t, false), append(toTheToken(), keyEnter)...)
 
 	// Assert
 	view := asked.View().Content

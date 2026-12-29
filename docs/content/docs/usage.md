@@ -1099,8 +1099,7 @@ everything reads as it does in a clone that is no fork.
 
 With no `.workflow.json` to read, the Issues pane says so and `enter` sets one
 up there, as `S` on the Repositories pane does; `workflow config init` asks the
-same questions at a prompt, and Confluence's address and token as well, which
-Settings takes here once the file is written. It asks them in a dialog over the screen, one at a
+same questions at a prompt. It asks them in a dialog over the screen, one at a
 time, in [forms](#forms): where the file goes — the repository, so it applies
 across it, or your home directory, so it applies everywhere — then Jira's
 address and your personal access token, which is masked as it is typed and
@@ -1112,7 +1111,10 @@ so it offers to type the address again or leave Jira out. It asks nothing of
 where the token goes: with a keychain there (macOS, or Linux with a Secret
 Service) it goes to the keychain item for Jira's address, and the file holds
 none; with none, it goes in the file, which only you can read. The last look
-says which. Last comes
+says which. Confluence's address and token come next, checked with Confluence
+and kept as Jira's are, in the keychain item for Confluence's address where
+there is a keychain; a check that does not pass offers the same choices,
+leaving Confluence out among them. Last comes
 a Slack incoming webhook, masked too, saved unchecked — with a keychain there,
 to its item `workflow-webhook slack`, the file naming it (`messaging.webhook`) —
 or left blank to post with your Slack user token after `workflow slack login`. A blank address or

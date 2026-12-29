@@ -3,9 +3,10 @@
 
 // Package setup is the first run every surface shares: where the
 // configuration file goes, Jira's address and token checked against Jira
-// before they are kept, and Confluence's against Confluence, the OS keychain offered for the token, a messaging
-// webhook, and the file written. The command line's `config init` asks its
-// questions at a prompt; the terminal and the web ask the same ones in a form.
+// before they are kept, and Confluence's against Confluence, the OS keychain
+// offered for the tokens, a messaging webhook, and the file written. The
+// command line's `config init` asks its questions at a prompt; the terminal
+// and the web ask the same ones in a form.
 package setup
 
 import (

@@ -34,8 +34,12 @@ func TestSetUpMasksACredentialAsItIsTyped(t *testing.T) {
 			keys:   []string{keyEnter, keyEnter, pasted(firstRunJira), keyEnter, pasted(firstRunToken)},
 			secret: firstRunToken,
 		},
+		"Confluence's token": {
+			keys:   append(toTheToken(), pasted(firstRunConfluence), keyEnter, pasted(firstRunConfluenceToken)),
+			secret: firstRunConfluenceToken,
+		},
 		"the webhook": {
-			keys:   append(toTheToken(), pasted(firstRunWebhook)),
+			keys:   append(toTheToken(), keyEnter, pasted(firstRunWebhook)),
 			secret: firstRunWebhook,
 		},
 	}
@@ -93,8 +97,8 @@ func TestSetUpHandsEachFormToThePromptsWhenAsked(t *testing.T) {
 
 	// Arrange
 	// The same answers serve each form handed over: the first place, and
-	// Jira's address left blank. A credential's prompt needs a terminal, so
-	// over a reader it is left blank too.
+	// Jira's and Confluence's addresses left blank. A credential's prompt
+	// needs a terminal, so over a reader it is left blank too.
 	prompts := &answering{typed: jiraLeftOut}
 	deps := newFirstRun(t, http.StatusOK).deps(t)
 	deps.Forms.Ask = prompts.ask
@@ -104,11 +108,12 @@ func TestSetUpHandsEachFormToThePromptsWhenAsked(t *testing.T) {
 	asked := typing(t, drain(t, model, model.Init()), keyEnter)
 
 	// Assert
-	if prompts.asked.Load() != 2 {
-		t.Errorf("handed the prompts %d forms, want Jira's and the rest", prompts.asked.Load())
+	if prompts.asked.Load() != 3 {
+		t.Errorf("handed the prompts %d forms, want Jira's, Confluence's and the rest", prompts.asked.Load())
 	}
 
-	requireScreen(t, asked.View().Content, "Jira   (skipped)", "Slack  (skipped)", "Write ")
+	requireScreen(t, asked.View().Content, "Jira       (skipped)", "Confluence (skipped)", "Slack      (skipped)",
+		"Write ")
 }
 
 func TestSetUpKeepsEscInANarrowFooter(t *testing.T) {
@@ -201,7 +206,7 @@ func TestSetUpTakesItsAnswersInTheDialogOnceItsPromptsStopped(t *testing.T) {
 			answered := typing(t, stopped, keyEnter, keyEnter)
 
 			// Assert
-			requireScreen(t, answered.View().Content, "Jira   (skipped)", askedWebhook)
+			requireScreen(t, answered.View().Content, "Jira       (skipped)", askedConfluence)
 		})
 	}
 }
@@ -266,12 +271,13 @@ func TestAPromptsFailureIsNotShownAsARefusedWrite(t *testing.T) {
 	t.Parallel()
 
 	// Arrange
-	// Jira's prompts answer the first place and leave Jira out; the rest's
-	// stop, and the form they leave is answered in the dialog.
+	// Jira's and Confluence's prompts answer the first place and leave both
+	// out; the rest's stop, and the form they leave is answered in the
+	// dialog.
 	prompts := &answering{typed: jiraLeftOut}
 	deps := newFirstRun(t, http.StatusOK).deps(t)
 	deps.Forms.Ask = func(form *huh.Form, done func(error) tea.Msg) tea.Cmd {
-		if prompts.asked.Load() == 0 {
+		if prompts.asked.Load() < 2 {
 			return prompts.ask(form, done)
 		}
 
