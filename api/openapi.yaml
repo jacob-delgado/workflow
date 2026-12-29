@@ -6780,7 +6780,7 @@ components:
           description: A Go duration such as 20s; empty for the default.
         ci_interval:
           type: string
-          description: A Go duration; empty for the default.
+          description: A Go duration of at least 10s; empty for the default.
       additionalProperties: false
 
     BranchConfig:

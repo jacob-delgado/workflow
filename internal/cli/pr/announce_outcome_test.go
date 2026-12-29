@@ -125,7 +125,7 @@ func TestAnnounceWhenGreenGivesUpOnAPostTheServiceRefused(t *testing.T) {
 
 	clitest.FakeGh(t, clitest.GhResponses{Pulls: clitest.OpenPull("Add login"), Status: clitest.PassingStatus()})
 	repo := clitest.GithubRepo(t, armedBranch)
-	clitest.WriteFile(t, clitest.Home(t), waitingConfig(refusing(t, &posts)))
+	clitest.WriteFile(t, clitest.Home(t), waitingConfig(t, refusing(t, &posts)))
 
 	// Act
 	_, err := clitest.RunStreams(t, repo, clitest.UnusedPrompt(t), "announce", "--when-green", "--yes")

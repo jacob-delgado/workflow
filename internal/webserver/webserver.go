@@ -138,6 +138,12 @@ type Info struct {
 	// or negative value takes defaultStreamInterval.
 	StreamInterval time.Duration
 
+	// CIInterval, above zero, is how long a forge answer serves the stream in
+	// place of timing.ci_interval: a pace quicker than the floor a
+	// configuration is held to, which the demo's recording keeps so CI is
+	// seen to move on in the time it takes. Zero takes the configuration's.
+	CIInterval time.Duration
+
 	// Taskwarrior is the taskwarrior settings Deps.Tasks was bound with when
 	// workflow started in or switched to this directory. A change saved since
 	// applies at the next start or directory switch, so while the settings in
@@ -286,10 +292,14 @@ func (s *server) noun() string {
 	return s.forgeKindNow().Noun()
 }
 
-// forgeInterval is how long a forge answer serves the stream:
-// timing.ci_interval in the configuration in effect, or config.DefaultCIInterval,
-// the terminal's own CI poll.
+// forgeInterval is how long a forge answer serves the stream: Info's
+// CIInterval where it sets one, else timing.ci_interval in the configuration
+// in effect, or config.DefaultCIInterval, the terminal's own CI poll.
 func (s *server) forgeInterval() time.Duration {
+	if s.info.CIInterval > 0 {
+		return s.info.CIInterval
+	}
+
 	interval := s.config().CIInterval()
 	if interval <= 0 {
 		return config.DefaultCIInterval

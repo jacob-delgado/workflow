@@ -347,8 +347,8 @@ func timingSettings() []setting {
 		},
 		{
 			section: section, label: "CI interval", path: "timing.ci_interval",
-			hint: "How often CI is asked about while it runs, as a duration such as 30s; empty keeps " +
-				config.DefaultCIInterval.String() + ".",
+			hint: "How often CI is asked about while it runs, as a duration of at least " +
+				config.MinCIInterval.String() + " such as 30s; empty keeps " + config.DefaultCIInterval.String() + ".",
 		},
 	}
 }

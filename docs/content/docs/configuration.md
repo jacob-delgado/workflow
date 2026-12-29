@@ -229,7 +229,7 @@ refused]({{< relref "/docs/faq#when-the-configuration-file-is-refused" >}}).
 | `ui.keys` | no | Rebind keys: a map from an action to the single key that triggers it, e.g. `{"commit": "C"}`. The help then shows the new key. See [Rebinding keys](#rebinding-keys) for the actions. |
 | `ui.web_shortcuts` | no | Turn on the `--web` page's single-key shortcuts: the terminal's keys, `ui.keys` applied, pressed outside a text field. Defaults to `false`; `?` and the command palette work either way. See [Keys on the web](#keys-on-the-web). |
 | `timing.request_timeout` | no | How long each request to a service may take, and how long a quit waits for the writes still in flight, as a Go duration such as `30s`. Defaults to ten seconds. See [Timing](#timing). |
-| `timing.ci_interval` | no | How often CI is asked about while it runs, and how often the `--web` page's stream asks the forge about the branch, as a Go duration such as `1m`. Defaults to twenty seconds. See [Timing](#timing). |
+| `timing.ci_interval` | no | How often CI is asked about while it runs, and how often the `--web` page's stream asks the forge about the branch, as a Go duration such as `1m`, at least `10s`. Defaults to twenty seconds. See [Timing](#timing). |
 | `branch.template` | no | Shape of a proposed branch name from `{prefix}`, `{key}` and `{slug}`. Must contain `{key}`. Defaults to `{prefix}/{key}-{slug}`. |
 | `branch.prefixes` | no | Map from issue type to branch prefix, e.g. `{"bug": "bugfix"}`. The type is matched without regard to case or surrounding spaces, so two types that differ only in those are refused; this replaces the built-in `{"bug": "fix"}` rather than adding to it. |
 | `branch.default_prefix` | no | Prefix for an issue type not named in `branch.prefixes`. Defaults to `feat`. |
@@ -1396,11 +1396,16 @@ When yours is slower or tighter, stretch them:
   (see [Limits]({{< relref "/docs/usage#limits" >}})).
 - `ci_interval` is how often CI is asked about while it runs — twenty seconds
   unless set — and at most how often the `--web` page's stream asks the forge
-  about the branch. Lengthen it to spend less of the forge's rate limit.
+  about the branch. Lengthen it to spend less of the forge's rate limit. It is
+  never less than ten seconds: every read spends your own token's rate limit,
+  the terminal and `--web` each read on it, and the `--web` page keeps the
+  forge's answer for no longer than it, so a shorter one would spend the limit
+  and keep nothing.
 
 Each is a Go duration: a number and a unit, such as `30s`, `1m` or `1m30s`. A
-value that is not a positive duration is refused when the file loads, rather
-than quietly falling back to the default.
+value that is not a positive duration, and a `ci_interval` under `10s`, is
+refused when the file loads, naming the setting, rather than quietly falling
+back to the default.
 
 ## Branch names
 

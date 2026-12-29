@@ -77,3 +77,15 @@ test('the Refresh token hint says where one comes from', async () => {
   // Assert
   expect(description(refreshToken)).toContain('from `workflow slack login`')
 })
+
+test('the CI interval hint says how short it may be', async () => {
+  // Arrange
+  readsAs(mockConfig)
+  await inSection('Advanced')
+
+  // Act
+  const interval = screen.getByRole('textbox', { name: 'CI interval' })
+
+  // Assert
+  expect(description(interval)).toContain('at least 10s')
+})

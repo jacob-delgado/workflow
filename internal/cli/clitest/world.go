@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/jacob-delgado/workflow/internal/cli/cmdkit"
 	"github.com/jacob-delgado/workflow/internal/keychain"
@@ -175,9 +176,32 @@ func EnvironmentFor(t *testing.T, where Place) cmdkit.Environment {
 			Keychain:       keychain.Remembered(where.Keychain),
 			SlackLoginPort: where.LoginPort,
 			SlackLoginWait: where.LoginWait,
+			CIWait:         ciWaitOf(t),
 		},
 		Input: where.Input,
 	}
+}
+
+// ciWaitVariable is the name AskCIEvery keeps a test's CI wait under in its
+// world, beside its environment variables; no program reads it.
+const ciWaitVariable = "WORKFLOW_TEST_CI_WAIT"
+
+// ciWaitOf is the CI wait AskCIEvery set for test t or a test above it, or
+// zero, the configuration's, where none did.
+func ciWaitOf(t *testing.T) time.Duration {
+	t.Helper()
+
+	kept, set := variableSet(t, ciWaitVariable)
+	if !set {
+		return 0
+	}
+
+	wait, err := time.ParseDuration(kept)
+	if err != nil {
+		t.Fatalf("reading the CI wait %q: %v", kept, err)
+	}
+
+	return wait
 }
 
 // lookupVariable is the variable name as a run of test t where says sees it:

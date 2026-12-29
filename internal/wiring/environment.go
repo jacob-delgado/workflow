@@ -51,6 +51,13 @@ type Environment struct {
 	// send the browser back. Zero, which every environment has unless a
 	// test sets one, is the five minutes the command line gives a person.
 	SlackLoginWait time.Duration
+	// CIWait is how often a command waiting on CI, `workflow announce
+	// --when-green` and `workflow pr --announce`, asks about it, in place of
+	// timing.ci_interval. Zero, which every environment has unless a test
+	// sets one, is the configuration's; a test sets it to wait no longer
+	// than it must, since no file may set the interval under
+	// config.MinCIInterval.
+	CIWait time.Duration
 }
 
 // SaveLocks are the locks every save of the configuration holds, kept in the

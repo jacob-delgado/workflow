@@ -125,8 +125,9 @@ func TestAnnounceWhenGreenGivesUpOnAMergeRequestGitLabStartsMerging(t *testing.T
 	locked := strings.Replace(clitest.OpenMergeRequest(), `"opened"`, `"locked"`, 1)
 	clitest.FakeGlabListings(t, clitest.OpenMergeRequest(), locked)
 	repo := clitest.GitlabRepo(t, "fix/PROJ-2-thing")
+	clitest.AskCIEvery(t, quickCI)
 	clitest.WriteFile(t, clitest.Home(t), `{"forge":{"cli":true,"kind":"gitlab","host":"gitlab.com"},`+
-		`"messaging":{"webhook_url":"`+webhook(t, &posts)+`"},"timing":{"ci_interval":"10ms"}}`)
+		`"messaging":{"webhook_url":"`+webhook(t, &posts)+`"}}`)
 
 	// Act
 	_, err := clitest.RunStreams(t, repo, clitest.UnusedPrompt(t), "announce", "--when-green", "--yes")

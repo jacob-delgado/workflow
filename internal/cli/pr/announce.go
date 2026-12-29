@@ -149,7 +149,7 @@ func announceSeamsOf(cmd *cobra.Command, conn cmdkit.Connection, prompt cmdkit.P
 			BrowseURL: deps.Jira.BrowseURL,
 		},
 		Deliver:   loop.DeliverSeams{Post: nil, CheckCI: deps.Forge.CheckStatus},
-		Interval:  cmp.Or(cfg.CIInterval(), config.DefaultCIInterval),
+		Interval:  cmp.Or(conn.Process.CIWait, cfg.CIInterval(), config.DefaultCIInterval),
 		Kind:      deps.Forge.Kind,
 		Project:   cfg.Jira.Project,
 		Messaging: cfg.Messaging,

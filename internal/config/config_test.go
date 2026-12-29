@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -105,6 +106,42 @@ func TestTimingIsParsedWhenSet(t *testing.T) {
 	// Assert
 	if cfg.RequestTimeout() != 45*time.Second || cfg.CIInterval() != 3*time.Minute {
 		t.Errorf("timing = %v / %v, want 45s / 3m", cfg.RequestTimeout(), cfg.CIInterval())
+	}
+}
+
+// ciIntervalKey is the setting a CI interval is refused under.
+const ciIntervalKey = "timing.ci_interval"
+
+func TestTimingRefusesCIIntervalsUnderTenSeconds(t *testing.T) {
+	t.Parallel()
+
+	for _, interval := range []string{"1ns", "9s", "9999ms"} {
+		t.Run(interval, func(t *testing.T) {
+			t.Parallel()
+
+			// Act
+			_, err := config.Parse(strings.NewReader(`{"timing": {"ci_interval": "` + interval + `"}}`))
+
+			// Assert
+			fields := config.FieldErrors(err)
+			if !errors.Is(err, config.ErrInvalidTiming) || len(fields) != 1 || fields[0].Key != ciIntervalKey ||
+				!strings.Contains(err.Error(), "at least 10s") {
+				t.Errorf("Parse(ci_interval %s) = %v, want ErrInvalidTiming naming timing.ci_interval and 10s",
+					interval, err)
+			}
+		})
+	}
+}
+
+func TestTimingTakesTenSecondsForTheCIInterval(t *testing.T) {
+	t.Parallel()
+
+	// Act
+	cfg, err := config.Parse(strings.NewReader(`{"timing": {"ci_interval": "10s"}}`))
+
+	// Assert
+	if err != nil || cfg.CIInterval() != config.MinCIInterval {
+		t.Errorf("Parse(ci_interval 10s) = %v, %v; want 10s taken", cfg.CIInterval(), err)
 	}
 }
 

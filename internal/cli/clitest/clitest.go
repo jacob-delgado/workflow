@@ -96,6 +96,16 @@ type Place struct {
 	LoginWait time.Duration
 }
 
+// AskCIEvery has every run of test t, and of its subtests, that waits on CI
+// ask about it every interval, in place of the configuration's
+// timing.ci_interval, which no file may set short enough for a test to wait
+// on.
+func AskCIEvery(t *testing.T, interval time.Duration) {
+	t.Helper()
+
+	SetVariable(t, ciWaitVariable, interval.String())
+}
+
 // RunStreamsAt is RunStreams in the home directory the test chose.
 func RunStreamsAt(t *testing.T, where Place, prompt cmdkit.Prompt, args ...string) (Streams, error) {
 	t.Helper()

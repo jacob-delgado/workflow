@@ -35,7 +35,7 @@ func TestEachValidationNamesTheSettingItRefuses(t *testing.T) {
 		"a Jira address that is not https":   {`{"jira":{"base_url":"ftp://jira.example.com"}}`, "jira.base_url"},
 		"a forge that is neither":            {`{"forge":{"kind":"bitbucket"}}`, "forge.kind"},
 		"a request timeout that is no time":  {`{"timing":{"request_timeout":"soon"}}`, "timing.request_timeout"},
-		"a CI interval below zero":           {`{"timing":{"ci_interval":"-1s"}}`, "timing.ci_interval"},
+		"a CI interval below zero":           {`{"timing":{"ci_interval":"-1s"}}`, ciIntervalKey},
 		"a branch template with no key":      {`{"branch":{"template":"feature/{summary}"}}`, "branch.template"},
 		"a negative slug limit":              {`{"branch":{"slug_limit":-1}}`, "branch.slug_limit"},
 		"two prefixes for one issue type":    {`{"branch":{"prefixes":{"Bug":"fix","bug":"fix"}}}`, "branch.prefixes"},
@@ -85,7 +85,7 @@ func TestEverySettingRefusedIsNamedWithItsOwnReason(t *testing.T) {
 
 	// Assert
 	fields := config.FieldErrors(err)
-	if len(fields) != 2 || fields[0].Key != "timing.ci_interval" || fields[1].Key != "ui.color" ||
+	if len(fields) != 2 || fields[0].Key != ciIntervalKey || fields[1].Key != "ui.color" ||
 		!strings.Contains(fields[0].Error(), `"soon"`) || !strings.Contains(fields[1].Error(), `"pink"`) {
 		t.Errorf("fields %v, want the CI interval then the color, each with its own value", fields)
 	}

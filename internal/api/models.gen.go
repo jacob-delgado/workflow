@@ -3501,7 +3501,7 @@ type TaskwarriorConfig struct {
 
 // TimingConfig defines model for TimingConfig.
 type TimingConfig struct {
-	// CiInterval A Go duration; empty for the default.
+	// CiInterval A Go duration of at least 10s; empty for the default.
 	CiInterval *string `json:"ci_interval,omitempty"`
 
 	// RequestTimeout A Go duration such as 20s; empty for the default.

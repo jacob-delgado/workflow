@@ -47,8 +47,8 @@ func TestAnnounceWhenGreenPostsInTheChannelItIsGiven(t *testing.T) {
 	})
 	slack := clitest.FakeSlack(t, nil)
 	repo := clitest.OwnedRepo(t)
-	clitest.WriteFile(t, clitest.Home(t),
-		strings.TrimSuffix(clitest.SlackLoggedInConfig(), "}")+`,"timing":{"ci_interval":"10ms"}}`)
+	clitest.AskCIEvery(t, quickCI)
+	clitest.WriteFile(t, clitest.Home(t), clitest.SlackLoggedInConfig())
 
 	// Act
 	printed, err := clitest.RunStreams(

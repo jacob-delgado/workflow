@@ -99,6 +99,26 @@ func TestStreamAsksTheForgeAtMostOncePerCIInterval(t *testing.T) {
 	}
 }
 
+func TestTheServersCIIntervalPacesTheForgeOverTheConfigurations(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	var counts forgeCounts
+
+	cfg := config.Default()
+	cfg.Timing.CIInterval = "1m"
+	info := webserver.Info{CIInterval: 2 * time.Second}
+
+	// Act
+	webtest.StreamPacedWith(t, counted(webtest.FilledDeps(), &counts), cfg, info, 5*time.Second)
+
+	// Assert
+	if counts.finds != webtest.StreamedFrames {
+		t.Errorf("asked the forge for the pull %d times, want %d: once a frame, two seconds the server's pace",
+			counts.finds, webtest.StreamedFrames)
+	}
+}
+
 func TestStreamsShareOneForgeRead(t *testing.T) {
 	t.Parallel()
 
