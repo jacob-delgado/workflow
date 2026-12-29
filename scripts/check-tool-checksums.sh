@@ -23,6 +23,9 @@ if (($# != 0)); then
   exit 2
 fi
 
+# shellcheck source=lib/toolchain-pins.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/toolchain-pins.sh"
+
 readonly checksums="build/tool-checksums.txt"
 readonly dockerfile="build/Dockerfile"
 readonly mise_toml="mise.toml"
@@ -45,11 +48,6 @@ problem() {
   failed=1
 }
 
-# pin prints mise.toml's version of a tool, or nothing.
-pin() {
-  sed -n -E "s/^\"?$1\"?[[:space:]]*=[[:space:]]*\"([^\"]+)\".*/\1/p" "${mise_toml}" | head -1
-}
-
 # pins_of prints how many lines pin a tool, version and architecture.
 pins_of() {
   awk -v key="$1" '$1 " " $2 " " $3 == key' "${checksums}" | grep -c . || true
@@ -57,7 +55,7 @@ pins_of() {
 
 wanted="|"
 for tool in ${downloaded}; do
-  version="$(pin "${tool}")"
+  version="$(mise_pin "${tool}" <"${mise_toml}")"
   if [[ -z "${version}" ]]; then
     problem "${mise_toml} pins no version of ${tool}"
     continue
