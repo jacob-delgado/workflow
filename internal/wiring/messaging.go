@@ -24,6 +24,11 @@ import (
 	"github.com/jacob-delgado/workflow/internal/slackauth"
 )
 
+// ErrNoRefreshLock is a Slack token refresh refused for want of the
+// directory its lock is kept in, which every workflow on the machine takes.
+var ErrNoRefreshLock = errors.New("no directory is known to keep the Slack refresh lock in; " +
+	"set HOME, or XDG_STATE_HOME to an absolute path")
+
 // slackLockName is the file a Slack token refresh is made under, beside the
 // store, so every workflow running on the machine takes turns.
 const slackLockName = "slack-refresh.lock"
@@ -229,7 +234,7 @@ func (e Environment) SlackToken(cfg config.Config, do httpx.Doer) messaging.Toke
 	return func(ctx context.Context, expired config.Secret) (config.Secret, error) {
 		source := slackauth.Source{
 			Store: e.SlackStore(ctx, cfg), Refresher: e.SlackRefresher(ctx, cfg.Messaging.ClientID, do),
-			Lock: e.SlackRefreshLock(cfg.Path), Now: time.Now,
+			Lock: e.SlackRefreshLock(), Now: time.Now,
 		}
 
 		token, err := source.Token(ctx, expired)
@@ -239,17 +244,18 @@ func (e Environment) SlackToken(cfg config.Config, do httpx.Doer) messaging.Toke
 }
 
 // asMessagingError is a token source's failure as the messaging client's error.
-// A lock held elsewhere, a wait Slack asked for, and a store that would not
-// take a write, found before anything was spent, are no refusal of the token,
-// which still works, so they keep their own words; a status Slack gave no
-// verdict with is the messaging client's unexpected status.
+// A lock held elsewhere or with nowhere to be kept, a wait Slack asked for,
+// and a store that would not take a write, found before anything was spent,
+// are no refusal of the token, which still works, so they keep their own
+// words; a status Slack gave no verdict with is the messaging client's
+// unexpected status.
 func asMessagingError(err error) error {
 	switch {
 	case err == nil:
 		return nil
 	case errors.Is(err, slackauth.ErrNotLoggedIn), errors.Is(err, slackauth.ErrNotKept):
 		return fmt.Errorf("%w: %w", messaging.ErrNoCredential, err)
-	case errors.Is(err, slackauth.ErrLocked), errors.Is(err, httpx.ErrRateLimited),
+	case errors.Is(err, slackauth.ErrLocked), errors.Is(err, ErrNoRefreshLock), errors.Is(err, httpx.ErrRateLimited),
 		errors.Is(err, slackauth.ErrKeepRefused):
 		return err
 	case errors.Is(err, slackauth.ErrUnreachable):
@@ -261,23 +267,22 @@ func asMessagingError(err error) error {
 	}
 }
 
-// SlackRefreshLock is the lock a Slack user token of the configuration at
-// configPath is refreshed and kept under: a post's refresh takes it, and so do
-// a login and Settings, which spend a refresh token too, so two workflows
-// never spend the same one, nor keep a pair over the one another just kept.
-func (e Environment) SlackRefreshLock(configPath string) func(ctx context.Context) (func(), error) {
-	return slackauth.FileLock(e.slackLockPath(configPath))
-}
-
-// slackLockPath is where the refresh lock lives: beside the store, or beside
-// the configuration file where the store has no directory.
-func (e Environment) slackLockPath(configPath string) string {
+// SlackRefreshLock is the lock a Slack user token is refreshed and kept
+// under, beside the store: a post's refresh takes it, and so do a login and
+// Settings, which spend a refresh token too, so two workflows never spend the
+// same one, nor keep a pair over the one another just kept. Where no store
+// directory is known, taking it is ErrNoRefreshLock: the directory of the
+// configuration in effect may be a repository's, whose author chose what is
+// there, and a lock there is not the one a workflow elsewhere takes.
+func (e Environment) SlackRefreshLock() func(ctx context.Context) (func(), error) {
 	dir, err := e.StateDir()
-	if err != nil || dir == "" {
-		dir = filepath.Dir(configPath)
+	if err != nil {
+		return func(context.Context) (func(), error) {
+			return nil, fmt.Errorf("%w: %w", ErrNoRefreshLock, err)
+		}
 	}
 
-	return filepath.Join(dir, slackLockName)
+	return slackauth.FileLock(filepath.Join(dir, slackLockName))
 }
 
 // PlaceSlackCredentials is Controls.PlaceSlackCredentials with the keychain
@@ -294,7 +299,7 @@ func (e Environment) PlaceSlackCredentials(
 	}
 
 	return func(ctx context.Context, cfg config.Config) error {
-		unlock, err := e.SlackRefreshLock(cfg.Path)(ctx)
+		unlock, err := e.SlackRefreshLock()(ctx)
 		if err != nil {
 			return err
 		}
