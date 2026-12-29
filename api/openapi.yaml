@@ -3175,6 +3175,9 @@ paths:
   /api/agent-sessions:
     get:
       operationId: listAgentSessions
+      # Read, not owner-only, on purpose: an agent session sees the others'
+      # ids, names, tiers and expiry, never a token, and only the owner may
+      # revoke one, so the list gives it nothing to act on.
       x-tier: read
       summary: The agent sessions this run has handed over that are still live.
       description: >-
