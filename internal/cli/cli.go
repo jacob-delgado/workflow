@@ -44,7 +44,7 @@ import (
 // each HTTP request and subprocess: a hung `doctor --online` or a slow git
 // command stops on the first Ctrl+C rather than needing a second, harder signal.
 // A question asked at the terminal waits in a read that no signal ends, so
-// while it waits it holds the terminal with its signals off
+// while it waits it holds the terminal with Ctrl+C its interrupt no more
 // (internal/ttymode), where Ctrl+C arrives as a key, and answers
 // cmdkit.ErrInterrupted, which the command ends with as it ends with any
 // interrupt, the terminal put back as it was found.

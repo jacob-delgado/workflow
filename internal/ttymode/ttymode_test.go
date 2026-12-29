@@ -90,6 +90,36 @@ func TestShownHandsTheReadALineCtrlCEnds(t *testing.T) {
 	}
 }
 
+func TestHeldKeepsTheTerminalsOtherSignalKeysSignals(t *testing.T) {
+	t.Parallel()
+
+	holds := map[string]func(*os.File) (ttymode.Held, error){"shown": ttymode.Shown, "hidden": ttymode.Hidden}
+	keys := map[string]string{"Ctrl+Z": "\x1a", "Ctrl+\\": "\x1c"}
+
+	for holdName, hold := range holds {
+		for keyName, key := range keys {
+			t.Run(holdName+" "+keyName, func(t *testing.T) {
+				t.Parallel()
+
+				// Arrange
+				typing, terminal := ptytest.Open(t)
+				mode := held(t, hold, terminal)
+
+				t.Cleanup(func() { _ = mode.Restore() })
+
+				// Act
+				typeKeys(t, typing, "half"+key+"whole\r")
+
+				// Assert
+				if line := readLine(t, terminal); line != "whole\n" {
+					t.Errorf("the read was handed %q, want %s a signal that discards the line before it, "+
+						"not a byte of the answer", line, keyName)
+				}
+			})
+		}
+	}
+}
+
 func TestShownKeepsTheLineTheTerminalsToEdit(t *testing.T) {
 	t.Parallel()
 
@@ -143,8 +173,8 @@ func TestRestorePutsBackTheModeFound(t *testing.T) {
 		t.Fatalf("restoring the terminal: %v", err)
 	}
 
-	// With the terminal's signals back, Ctrl+C discards the line it ends
-	// rather than ending it.
+	// With Ctrl+C the terminal's interrupt again, it discards the line it
+	// ends rather than ending it.
 	typeKeys(t, typing, "half"+string(rune(ttymode.CtrlC))+"whole\r")
 
 	if line := readLine(t, terminal); line != "whole\n" {

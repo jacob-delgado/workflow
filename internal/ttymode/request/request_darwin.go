@@ -11,3 +11,7 @@ const (
 	GetMode = unix.TIOCGETA
 	SetMode = unix.TIOCSETA
 )
+
+// Off is the byte that, set as one of the terminal's keys, turns that key
+// off: _POSIX_VDISABLE, which macOS spells as 0xff.
+const Off = 0xff
