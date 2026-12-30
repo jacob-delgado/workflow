@@ -264,7 +264,7 @@ jobs:
         # Kept over a `gh release` script step: this uploads the binaries,
         # their checksums and the provenance in ONE publish call, which is
         # what the header above explains GitHub requires.
-        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.4 # zizmor: ignore[superfluous-actions]
+        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.0.4 # zizmor: ignore[superfluous-actions]
         with:
           # A tag carrying a hyphen (v0.1.0-rc1) is a prerelease.
           prerelease: ${{ contains(github.ref_name, '-') }}
