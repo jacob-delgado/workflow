@@ -1,5 +1,281 @@
 # Changelog
 
+## [0.17.0](https://github.com/jacob-delgado/workflow/compare/v0.16.1...v0.17.0) (2026-12-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* **wiring:** an agent's announcement or Summary post whose text holds tag or zero-width characters is refused rather than parked, 422 on --web. Post such text as plain text.
+* **loop:** summary_post, announcement_post, POST /api/activity/post, POST /api/announce and GET /api/announcement refuse a channel under a webhook, and the messaging destination's channel is empty under one. Leave the channel out; the webhook posts where it is bound.
+* **tier:** linkPerson, forgetPerson and setRepoGroups are broadcast writes, refused to every agent session. Link people and set groups from the owner's page or the terminal.
+* **webserver:** an agent session writes only to issues of the projects it was handed, jira.project's when none were, and to forge issues only when handed forge_issues. Hand a session over again with projects or forge_issues to reach other issues. AgentSession now carries projects and forge_issues.
+* **taskwarrior:** a task line holding a value such as project:rc.name or due:(rc.name) before -- is refused, with 422 on --web. Put a word that must hold rc. after --.
+* **config:** workflow reads ~/.workflow.json alone. A .workflow.json in a repository or any other directory is never read; workflow doctor names one it finds as not read. Move a repository's settings into the home file under "repositories", keyed by its base remote's host and path, as {"repositories": {"github.com/acme/api": {"jira": {"project": "API"}}}}; a section holds only jira.project, jira.views, jira.review_status, messaging.channel, messaging.channels, messaging.webhook, messaging.auto_announce, issues.forge, branch, commit and pull_request.title_source, and everything else, every credential and token source among it, goes at the top level. workflow doctor --json drops configuration.files for configuration.section and adds ignored_files; GET /api/repositories' config is one path with repository_key beside it; repository_file is gone from the credential and onlooker enums; Settings' 422 for a repository's file is gone.
+* **setup:** workflow config init, the terminal's first run and the web's setup write ~/.workflow.json only; config init's --global flag is gone and is refused as an unknown flag, and GET/POST /api/config/setup lose places and place. Run config init without --global; a client reads path and shown from the offer and sends no place.
+* **config:** timing.ci_interval below 10s is refused when the file loads, naming it; set it to 10s or more, or remove it for the 20s default.
+* **web:** POST /api/config/setup requires confluence_base_url and confluence_token, empty to leave Confluence out, and its answer carries confluence_user. A client sends both fields, empty where it asks nothing of Confluence.
+* **doctor:** doctor's prose report gains a Confluence row after the Jira row, and, with --online, a confluence line after the jira line; doctor --json --online's credentials.results gains a fourth entry, service confluence, second in order, and configuration gains confluence_url and confluence_auth_mode. A script that reads results by position, or counts them, reads them by service instead.
+* **config:** PUT /api/config requires a confluence object (base_url, token, token_command, token_env), as it requires jira; a script that writes the configuration over the API sends it, and a save that changes confluence.token_command or confluence.token_env is refused with 422, as one changing Jira's is.
+* **doctor:** workflow doctor prints an Agents row after Store wherever the store has a directory, and doctor --json's store object gains agent_writes and approvals_waiting, counts, and agents_unread, why the audit could not be read, present only then. A script that reads the report word for word, or checks the store object's fields, reads the new row and the three fields.
+* **cli:** the scripting contract gains workflow approvals, approve and reject: what each prints on each stream, the shape of approvals --json, and the exit statuses 2, 3 and 4 that approve and reject end with. A script lists what waits with workflow approvals --json; it never approves or rejects, which only the person at a terminal does.
+* **web:** an agent session's POST /api/announce, POST /api/activity/post and POST /api/pull-request/merge answer 403 with code approval_required, naming the parked write in approval, where they answered not_granted, for a session granted local or notify; a script reads GET /api/approvals/{id} for what became of it. Every event-stream frame carries approvals_waiting, a count, which a client that checks a frame's fields reads.
+* **config:** a .workflow.json other than ~/.workflow.json that sets store.disabled to anything but what ~/.workflow.json sets is refused, exit 3. Move store.disabled to ~/.workflow.json and remove it from the repository's file.
+* **cli:** the scripting contract gains workflow audit: what it prints on each stream, its exit statuses and the shape of audit --json. A script that reads the writes made reads them from workflow audit --json as scripting.md describes it.
+* **doctor:** doctor --json's credentials.results gain `source` on Jira's result whenever Jira was checked. A script that read the detail for "token from" reads `source` instead; one that rejects unknown keys accepts it.
+* **wiring:** with no Jira token of workflow's own, a command that failed with "no Jira token to send" (exit 3) now signs in with jira-cli's token where jira-cli keeps one for the same Jira as the home file's jira.base_url. Where a keychain keeps credentials, a set $JIRA_API_TOKEN is now warned of as ignored on stderr, in doctor's Ignored rows and in doctor --json's ignored list. To keep jira-cli's token unsent, keep a token of workflow's own for the address, or point $JIRA_CONFIG_FILE at no file.
+* **mcp:** workflow mcp --tier notify refuses every write to a Jira issue unless --project or jira.project names its project, and every write to a forge issue unless --forge-issues is given. Add "--project", "KEY" for each project to the client's arguments, or set jira.project, and add "--forge-issues" to write on the forge's issues.
+* **taskwarrior:** a task line holding a word that starts rc. or rc: before any -- is refused, on every surface and by POST /api/tasks and POST /api/tasks/{uuid}/modify with 422. Put -- before such a word to keep it in the description; set Taskwarrior's configuration in the taskrc.
+* **credentials:** where no keychain keeps credentials, a repository's .workflow.json read over ~/.workflow.json that sets messaging.webhook_url, messaging.client_secret, messaging.refresh_token or messaging.access_token is refused with exit status 3, and config init there asks for no webhook. Move those settings to ~/.workflow.json.
+* **config:** in a repository whose .workflow.json sets jira.base_url, messaging.webhook or forge.host to other than the home file's, Settings no longer keeps a credential typed for that address; the save is refused with 422 on the web. Keep the credential with `workflow secret set jira <base_url>` (or forge <host>, webhook <name>), naming the address yourself.
+* **config:** a .workflow.json whose keys or values hold a control character, such as an escape, a bell, a carriage return or a NUL, other than a line feed or a tab, is now refused as invalid with exit status 3, naming the setting, and a save holding one is refused, writing nothing. Remove the character from the setting named.
+* **config:** a .workflow.json that spells a key in another letter case than the configuration reference does, such as "Jira" or "Token", or that names a key twice in one object, is now refused as invalid, with exit status 3. Spell each key once, in lower case as the reference gives it.
+* **slack:** workflow slack login logs in through the browser with PKCE and asks for the client ID alone. In the Slack app, turn on PKCE under OAuth & Permissions (one-way; refresh tokens then expire after 30 days), add the redirect URL http://localhost:8794/slack/callback, and keep token rotation on; then run workflow slack login. A .workflow.json that sets messaging.client_secret is refused when it loads: delete the key. A token from before PKCE no longer refreshes: log in again. The --web API's MessagingConfig.client_secret is removed, and PUT /api/config no longer takes it.
+* **wiring:** glab now reaches the forge straight, past any proxy $HTTPS_PROXY or $GLAB_PROXY names, and only at the host and port of the repository's remote, which its login's api_host must name, over https: a glab login whose api_protocol is http no longer carries the forge's requests. Neither gh nor glab sends a plain http request, a redirect's hop included. Behind a proxy glab cannot go past, keep a token for the forge with `workflow secret set forge <host>` (or its variable where there is no keychain): workflow sends it over its own client, which honors the proxy and follows no redirect.
+* **doctor:** doctor --json's credentials.results gain `through` (`gh` or `glab`) on the forge's result where its CLI carried the check, whether it passed or not. A script that reads the detail for "through gh" reads `through` instead; one that rejects unknown keys accepts it.
+* **forge:** where no forge token is found and gh or glab is installed, forge requests go through that tool's own login instead of failing with no forge token (exit 3); a tool that is not signed in now reads as a forge not reached (exit 5), as it did with forge.cli. On a keychain machine forge.cli is honored and no longer warned of, and doctor's forge row says "(through gh's own login)" where it said "(through gh)". A 401 from the forge reads "forge credential not accepted" in the terminal's brief, where it read "the forge token is not valid". To keep requests off the CLI, keep a token for the host, or take gh or glab off PATH.
+* **wiring:** with forge.cli on, gh and glab no longer see the token variables, and sign each request with the login they keep, as `gh auth login` or `glab auth login` made it. To have a token from the environment carry the requests, turn forge.cli off: workflow reads the variable itself where there is no keychain.
+* **web:** the event stream's snapshot frame carries credentials.onlookers, a required array, and the Onlooker schema is new. A client that decodes Credentials strictly allows the field; the page shows a banner wherever a proxy, certificates, a Slack address off this machine or, with no keychain, a readable credential is in effect.
+* **tui:** the terminal interface's footer shows one more notice as it opens wherever a proxy, a bundle of certificates, a Slack address off this machine or, with no keychain, a credential in a file or a variable is in effect. Press any action to clear it, or run workflow doctor to see each with what to do about it.
+* **cli:** where there is no keychain, messaging posts to Slack with a user token and WORKFLOW_SLACK_API names an https address off this machine, every command that loads the configuration, but doctor and bare workflow, prints a WARN line on stderr naming the address's host. A script that reads stderr expects it, or points the variable at this machine, or unsets it.
+* **doctor:** doctor's prose report prints Seen by rows, and a closing sentence under them, wherever a proxy NO_PROXY leaves in the way, a bundle of certificates, a Slack address off this machine or a readable credential is in effect: the proxy and the certificates with a keychain or without, the address and the readable credentials where there is none. doctor --json's credentials object gains the onlookers field. A script reading the prose report, or decoding credentials strictly, reads or allows the new rows and field.
+* **cli:** bare `workflow` with no terminal to take keys from (stdin piped or closed, and none for the process to open) now exits 2, not 1, and says to run it at a terminal or to run a command instead. A script that checked for 1 there checks for 2.
+* **cli:** `workflow secret set` no longer reads a value piped to it: `pass show jira | workflow secret set jira` exits 2 and keeps nothing. `workflow secret remove` asks for a confirmation that only a terminal answers, and exits 2 without one; neither command takes --yes. Run both at a terminal and type the value, or the yes, there.
+
+### Features
+
+* **api:** name each operation's tier in the contract ([c2475c7](https://github.com/jacob-delgado/workflow/commit/c2475c77a041bc97ea4ffe04e9feb6b3f513e3e5))
+* **approval:** run an approved announcement, post or merge ([67e3804](https://github.com/jacob-delgado/workflow/commit/67e38045064b61aeb39ed3ee01098091a73299e1))
+* **audit:** record every write the command line, web and MCP make ([c67bd0d](https://github.com/jacob-delgado/workflow/commit/c67bd0dce318443796b1e92509f531b700639897))
+* **cli:** add workflow help agents, and point the root help at it ([3620978](https://github.com/jacob-delgado/workflow/commit/362097898f96a795b79ee9ffb0527598a74b2292))
+* **cli:** hand every surface the onlookers of the directory ([d9aafdd](https://github.com/jacob-delgado/workflow/commit/d9aafdd78ccd47d907f542978ba6ff55a4670afe))
+* **cli:** keep or remove a credential only at a terminal ([a1be9bb](https://github.com/jacob-delgado/workflow/commit/a1be9bb5671b8d9b8257473a759d38d7b3a1d197))
+* **cli:** name each write command's tier ([82e7ea5](https://github.com/jacob-delgado/workflow/commit/82e7ea5cb10e46302693ea8628591f5bb4b1896f))
+* **cli:** warn of a Slack address the files send secrets to ([f762b8d](https://github.com/jacob-delgado/workflow/commit/f762b8d70f4ef596d95882a2a49170ea002b0ad6))
+* **cli:** workflow approvals, approve and reject at a terminal ([a041a16](https://github.com/jacob-delgado/workflow/commit/a041a16cb7f6fc9ad31f38cf51162d86c3c566ca))
+* **cli:** workflow audit lists the writes made, newest first ([ce8d1a0](https://github.com/jacob-delgado/workflow/commit/ce8d1a023a818c7199806e5f9ba8a09c86e86201))
+* **cli:** workflow confluence search and confluence page ([35b0bff](https://github.com/jacob-delgado/workflow/commit/35b0bff371574732d19842acc1a21dc7f79a2770))
+* **cli:** workflow secret set confluence and secret remove confluence ([c73c28f](https://github.com/jacob-delgado/workflow/commit/c73c28f70ea1a47a819dfe890f95842b61e4182e))
+* **config:** a confluence section, its address and its token ([75f7b98](https://github.com/jacob-delgado/workflow/commit/75f7b980142e9f317a3a73a2e62ca5263c5e1ac2))
+* **config:** only the home file may switch the store off ([f1ee03d](https://github.com/jacob-delgado/workflow/commit/f1ee03de4e0958dd53538bebd33fe7ab05491168))
+* **config:** read only the home file, with a section per repository ([d3c2acb](https://github.com/jacob-delgado/workflow/commit/d3c2acbd141ea1175d4435a3efb600f06eb08070))
+* **config:** say whether jira.base_url is the home file's ([ba22d43](https://github.com/jacob-delgado/workflow/commit/ba22d433a13bf40ec605294af287b85c1f101345))
+* **confluence:** ask Confluence whom its token signs in as ([0a7f511](https://github.com/jacob-delgado/workflow/commit/0a7f51138583f47aff5d4b9ce354249b5a2233bb))
+* **confluence:** name a page by its id or a link to it ([1d54dee](https://github.com/jacob-delgado/workflow/commit/1d54dee78d0cc87a6e1754382468ee0bca86256f))
+* **confluence:** read a page by its id, in plain text ([4a3ecfc](https://github.com/jacob-delgado/workflow/commit/4a3ecfc8909945f39cc30bfeeb0c13a5d5868072))
+* **confluence:** search by CQL, a bounded page at a time ([f02c5ed](https://github.com/jacob-delgado/workflow/commit/f02c5edca4215cd73b3f2969ea48fe97c8811b22))
+* **confluence:** the storage format as plain text ([e577e6f](https://github.com/jacob-delgado/workflow/commit/e577e6f576cc8edf2cadac754c173139db9a3c90))
+* **credentials:** name who else sees a credentialed request ([e82b47c](https://github.com/jacob-delgado/workflow/commit/e82b47ce75498c437fc374433247a5f238a05721))
+* **credentials:** the Confluence token from the keychain alone ([55140be](https://github.com/jacob-delgado/workflow/commit/55140be125dac7140efddb294cb2c601721add6d))
+* **doctor:** check the Confluence token online, naming its source ([31e0d50](https://github.com/jacob-delgado/workflow/commit/31e0d50188c2076e021a8123da969639575cbf6b))
+* **doctor:** count agent writes and the approvals waiting ([7906672](https://github.com/jacob-delgado/workflow/commit/790667285a6b516a40342dfbd411755c72a309cd))
+* **doctor:** list readable credentials and who else sees a request ([6e4300e](https://github.com/jacob-delgado/workflow/commit/6e4300ebc6c5d30c4ff9889339335efa824192a9))
+* **doctor:** name the CLI a forge check went through in --json ([2d295cd](https://github.com/jacob-delgado/workflow/commit/2d295cd790e35a0d3324ac122413143837e3b980))
+* **doctor:** name where Jira's token came from in --json ([3730db6](https://github.com/jacob-delgado/workflow/commit/3730db6b9bb56088a98e761ac1285aa63f985cbf))
+* **folderdialog:** open the desktop's own folder dialog ([2d2a6a9](https://github.com/jacob-delgado/workflow/commit/2d2a6a912395c0271831f355c54373cc2b2a12c0))
+* **forge:** go through gh or glab when no forge token is found ([3342cb1](https://github.com/jacob-delgado/workflow/commit/3342cb1b36a7c6ee439384962351ca9b24909810))
+* **forge:** merge only the head the merge was shown ([dc598b6](https://github.com/jacob-delgado/workflow/commit/dc598b6d538d619bc5c1efc93fbdbcf28a63c7c6))
+* **handover:** write an agent session's file for its owner alone ([fc745db](https://github.com/jacob-delgado/workflow/commit/fc745dbab84ebaca0b8194abb6fa4b04046cc364))
+* **jiracli:** read jira-cli's configuration and where it keeps a token ([d04f508](https://github.com/jacob-delgado/workflow/commit/d04f508e544500de9d91ee73f070f7d4af113a9a))
+* **jira:** read an issue's remote links, telling a Confluence page ([192264f](https://github.com/jacob-delgado/workflow/commit/192264f22fb543fcbe80f769c95d52a4db119637))
+* **keychain:** read the item jira-cli keeps a Jira token in ([e3ec38e](https://github.com/jacob-delgado/workflow/commit/e3ec38e25d05766315479971b43312d54ba53b8d))
+* **loopback:** catch a browser login's redirect on this machine ([ccad131](https://github.com/jacob-delgado/workflow/commit/ccad131c4144e4040c9abd7aa933acf42ecc2a27))
+* **mcp:** announce, post and merge tools park for approval ([6be9e65](https://github.com/jacob-delgado/workflow/commit/6be9e65fc6350cd5d6c9c4f0b89a2acac5fae1e0))
+* **mcp:** bound notify writes to the projects and issues given ([7f25308](https://github.com/jacob-delgado/workflow/commit/7f253088899257c1e22aa8e2e93be07c3a3884ef))
+* **mcp:** confluence_search and page_read, at the read tier ([65c3d06](https://github.com/jacob-delgado/workflow/commit/65c3d06f80e9809b56057dc3f0832fbbb2ec768d))
+* **mcp:** issue_pages lists the Confluence pages and links on an issue ([9d55a21](https://github.com/jacob-delgado/workflow/commit/9d55a21c8c1e58b2a7c9448a4359553191184f75))
+* **mcp:** jira_search runs JQL, one bounded page at a time ([5f23b10](https://github.com/jacob-delgado/workflow/commit/5f23b10c05143efd261f681643c77e54424e49bf))
+* **mcp:** offer the issue and branch writes under --tier ([f57940a](https://github.com/jacob-delgado/workflow/commit/f57940ae996467531696cbe5bce877b1c8da2acb))
+* **mcp:** pull_request_open opens the pull request as pr --yes does ([43d3aaa](https://github.com/jacob-delgado/workflow/commit/43d3aaa550dbc7f9106d105873da49099fda9655))
+* **mcp:** read the branch, review, check log, reviews and summary ([2752021](https://github.com/jacob-delgado/workflow/commit/2752021b29bfb7483cf883ecb5e90555187f78ab))
+* **mcp:** serve the issue reads to an agent over stdio ([831331b](https://github.com/jacob-delgado/workflow/commit/831331b01b2567c1e66ae5229ae673a3145b2b54))
+* **mcpserver:** pass a rate limit's wait on to the agent ([1f25d77](https://github.com/jacob-delgado/workflow/commit/1f25d77043b2232262dcdc644f085bdd90c2079e))
+* **proc:** capture a program's output within a bound of bytes ([6cc917a](https://github.com/jacob-delgado/workflow/commit/6cc917a43ce35da7b77bb8228a21b6525eb6866f))
+* **report:** Confluence's pages in the API's shapes, its faults told ([397c6fe](https://github.com/jacob-delgado/workflow/commit/397c6fe0e11f4c2c2ca8398d7794f0e374ffc1d7))
+* **sanitize:** AsSeen replaces the characters no one sees ([a833006](https://github.com/jacob-delgado/workflow/commit/a8330061d582e9ae348b157d8d54f8fd0f98fd07))
+* **settings:** Confluence's address and token on both surfaces ([14ac4aa](https://github.com/jacob-delgado/workflow/commit/14ac4aa76261c7de69c72a394489a3f5a0b8b636))
+* **setup:** the first run asks for Confluence and keeps its token ([412ae57](https://github.com/jacob-delgado/workflow/commit/412ae57e1cce6f5ec85beb68dbd96d60e7c7c707))
+* **setup:** write the first configuration file to the home directory ([263f312](https://github.com/jacob-delgado/workflow/commit/263f3123680b147404f4b9e8e653caee563f872e))
+* **slackauth:** log in to Slack with a PKCE proof key ([e8d5f89](https://github.com/jacob-delgado/workflow/commit/e8d5f89c60925d4400f663f0ee26bf07fc590ad3))
+* **slack:** log in through the browser with PKCE, no client secret ([8fffa1a](https://github.com/jacob-delgado/workflow/commit/8fffa1a808fd52c13369147e30f6bceebb32b17c))
+* **store:** keep an audit log in audit.db ([fe47dda](https://github.com/jacob-delgado/workflow/commit/fe47dda37f69c7776f616b9ec3c47671a1dfb0ad))
+* **store:** park a write, claimed once by its approver ([9d4a12c](https://github.com/jacob-delgado/workflow/commit/9d4a12ca1ad67ec58defc8f9dcebe9063f252798))
+* **tier:** declare the tier of every write once ([29b452e](https://github.com/jacob-delgado/workflow/commit/29b452ef55e3012f29d1681a8c3b1d6131ba0fa8))
+* **tui:** notice who else sees a credentialed request ([f1c80ba](https://github.com/jacob-delgado/workflow/commit/f1c80ba818995dbd29b15efbbf5f5c0b3b68f1d9))
+* **tui:** Settings edits this repository's section ([568209e](https://github.com/jacob-delgado/workflow/commit/568209e564e56c5fdd661fb5ca461650d6287b99))
+* **tui:** the first run's form asks for Confluence and checks it ([02f1b44](https://github.com/jacob-delgado/workflow/commit/02f1b44ade1e32a72019b392ac15e7c1cf914283))
+* **web:** agent sessions in Settings ([0ba2a29](https://github.com/jacob-delgado/workflow/commit/0ba2a2912b64d3184f13f0c7168291ca8ea3adac))
+* **web:** an agent session's pull request arms no announcement ([33291d4](https://github.com/jacob-delgado/workflow/commit/33291d4b44272d2feb72971b6fcb9027be5a54f3))
+* **web:** approvals waiting in Settings ([d642fc9](https://github.com/jacob-delgado/workflow/commit/d642fc9c9414d1f9e0d46accd5f6e83d29d7675b))
+* **web:** choose a folder in the desktop's own dialog ([6ecb5c6](https://github.com/jacob-delgado/workflow/commit/6ecb5c61744cc5c8858c9e72f68839a3f65fa522))
+* **web:** hand over, list and revoke agent sessions ([4fe1574](https://github.com/jacob-delgado/workflow/commit/4fe15747caf5561fbd58a973b9eb801596adf817))
+* **web:** park broadcast writes and merges for the owner ([aa502e3](https://github.com/jacob-delgado/workflow/commit/aa502e319ef54a326162cddaebb5c9f00af18608))
+* **web:** refuse an agent session a write above its tier ([0101006](https://github.com/jacob-delgado/workflow/commit/0101006f2ff7d768ac7a7040d5c8760c03ac8240))
+* **web:** say where Jira's token comes from when nothing is set ([374837d](https://github.com/jacob-delgado/workflow/commit/374837d68060ca914cd461250eed4a8ccc9692aa))
+* **web:** serve the API contract to a session ([c86a771](https://github.com/jacob-delgado/workflow/commit/c86a771d5ce0d49a196286b48fa3c314d26bff2e))
+* **web:** serve the API on a Unix socket with --socket ([43cfe19](https://github.com/jacob-delgado/workflow/commit/43cfe1949f7426313fb2922e79f1e049dd89a357))
+* **webserver:** bound an agent session's issue writes to its projects ([745c563](https://github.com/jacob-delgado/workflow/commit/745c563a416a2520a8e014c7069a06937bef52ed))
+* **webserver:** open the desktop's folder dialog for the picker ([abdb138](https://github.com/jacob-delgado/workflow/commit/abdb138b2a7551657a06d0fbbbd5dd742dfb5115))
+* **web:** Settings edits this repository's section ([960eac6](https://github.com/jacob-delgado/workflow/commit/960eac607e377d222de5db1ab7afb05e7968015b))
+* **web:** the first run's form asks for Confluence and checks it ([d50a4c9](https://github.com/jacob-delgado/workflow/commit/d50a4c945585bb000583a50a75e983573e0d5594))
+* **web:** warn in the banner of who else sees a request ([470e452](https://github.com/jacob-delgado/workflow/commit/470e45228fa30f68247c0091cff00e8be69b0af3))
+* **wiring:** add the linked pages seam, none for a forge issue ([2ee8a77](https://github.com/jacob-delgado/workflow/commit/2ee8a779b92b3a9a60058cc7333b4cf11a684faa))
+* **wiring:** offer the desktop's folder dialog as a seam ([3bb31d9](https://github.com/jacob-delgado/workflow/commit/3bb31d997dafbbdced7922d8a3d1b92358269d84))
+* **wiring:** send jira-cli's token where workflow finds none ([a575ed0](https://github.com/jacob-delgado/workflow/commit/a575ed0c70718872a483aff3e0168d80a74d5324))
+* **wiring:** the Confluence seam, its token found at first use ([a94cc63](https://github.com/jacob-delgado/workflow/commit/a94cc633c96e5aa5bfd8ec792e78bdd78fd46977))
+
+
+### Bug Fixes
+
+* **activity:** escape and flatten an item's key and title in a Summary ([a611399](https://github.com/jacob-delgado/workflow/commit/a611399a186eef95d83607ae4d8b10fd0a5d083d))
+* **approval:** warn when an approved announcement goes unconfirmed ([e2b8dc4](https://github.com/jacob-delgado/workflow/commit/e2b8dc4a0d66a459bc8eefcfe190e1e9db3833b0))
+* **cli:** answer a confirmation only from a terminal ([e712b2f](https://github.com/jacob-delgado/workflow/commit/e712b2f9f87fd0373e5fc235de80891c7572714f))
+* **cli:** end the command at Ctrl+C typed at a prompt ([9c01e3e](https://github.com/jacob-delgado/workflow/commit/9c01e3e58ca93eaab02c5160753e39866ad018e2))
+* **cli:** keep the Slack webhook in the keychain in the root help ([d39b60f](https://github.com/jacob-delgado/workflow/commit/d39b60fe81a666c67508a87aa87f3010d5caac57))
+* **cli:** open the request log only as a file of your own, not by a link ([649e4b5](https://github.com/jacob-delgado/workflow/commit/649e4b5b7de29395a8ff0ca6ea7f321e590d7de5))
+* **cli:** say what to run when bare workflow has no terminal ([07ec346](https://github.com/jacob-delgado/workflow/commit/07ec346c37004b2b5bb36a443ae005aa8efc0002))
+* **config:** hold timing.ci_interval to ten seconds at least ([44c6cd8](https://github.com/jacob-delgado/workflow/commit/44c6cd8772857709b41f216f4d3711222fef0b3e))
+* **config:** mask the userinfo of an address net/url misreads ([264f772](https://github.com/jacob-delgado/workflow/commit/264f7721da1b4526fdb2b1a1e51c19cde563dd81))
+* **config:** refuse a key repeated or spelled in another case ([dd96983](https://github.com/jacob-delgado/workflow/commit/dd9698396634c56bfd388538eae28c20c71ba4b4))
+* **config:** refuse a typed credential for a repository's address ([31b1e34](https://github.com/jacob-delgado/workflow/commit/31b1e34cf77523a848a51fb60f780264d31c7a8e))
+* **config:** refuse configuration text holding a control character ([78716ca](https://github.com/jacob-delgado/workflow/commit/78716ca1625b779011f1c379b21501af872ba55c))
+* **confluence:** bound what reading a page costs by its length ([a5046d5](https://github.com/jacob-delgado/workflow/commit/a5046d5758476761008053e3a28fff4cccd1c73e))
+* **credentials:** leave the removed client secret out of posting keys ([a9a97f8](https://github.com/jacob-delgado/workflow/commit/a9a97f89d6437ee916e4a3826c94f97c152f6d40))
+* **credentials:** refuse a repository's posting credential over home ([1b11602](https://github.com/jacob-delgado/workflow/commit/1b11602f0995098d86c3511debc912cd697e26b6))
+* **doctor:** judge the configuration by the Jira token commands send ([9e2b923](https://github.com/jacob-delgado/workflow/commit/9e2b9238ca838e170c1c0992c03e5fa336e0108e))
+* **doctor:** print a service's name for its account on one line ([9747a7a](https://github.com/jacob-delgado/workflow/commit/9747a7a70629115b88f6ec94c39e675b1b5aff64))
+* **forge:** flatten a check's name and stage as its reason is ([d45db67](https://github.com/jacob-delgado/workflow/commit/d45db678e8021f958408d3e089eb3758b63bf029))
+* **forge:** refuse a CI log fetch sent nearer than the forge ([11ab72a](https://github.com/jacob-delgado/workflow/commit/11ab72ac070588af3268f4dba3a22964bac26ee0))
+* **gitrepo:** quote each argument a shell would split in finish commands ([44549e1](https://github.com/jacob-delgado/workflow/commit/44549e17b6efc27778a2b5f8f57885b7a7950a14))
+* **gitrepo:** refuse a CODEOWNERS file larger than GitHub reads ([8f17d83](https://github.com/jacob-delgado/workflow/commit/8f17d83b99f42acfd79d29e49421d7e8d13effb3))
+* **hooks:** count a lone local override as a lefthook configuration ([b8d083d](https://github.com/jacob-delgado/workflow/commit/b8d083dec3e4b20fc936f47b1891f9af11c95619))
+* **httpx:** send over HTTP/1.1 while GODEBUG logs HTTP/2 headers ([116e200](https://github.com/jacob-delgado/workflow/commit/116e200a36015d38caa2060da08633356edf6400))
+* **jira:** bound the comments one read pages in by their size ([f8bf0e2](https://github.com/jacob-delgado/workflow/commit/f8bf0e2ed832abb48ad6f828e4674b2f9ab8e9c7))
+* **jira:** mask an echoed Basic credential and header values on refusal ([8e1397c](https://github.com/jacob-delgado/workflow/commit/8e1397c404187a3261ce8d2779b63f860855d273))
+* **loop:** refuse a channel a webhook cannot post to on every surface ([bc99b0e](https://github.com/jacob-delgado/workflow/commit/bc99b0e4437f6844060c06165d462c7e404278f5))
+* **loop:** refuse to open a pull request from the base branch ([6d071c8](https://github.com/jacob-delgado/workflow/commit/6d071c856ca2448e5c2e95bda0b4080ca40d5601))
+* **mcp:** mark every field others chose, and quote a service's failure ([ab51d94](https://github.com/jacob-delgado/workflow/commit/ab51d94dfab7efd723b4acd356eb961d25db97c1))
+* **mcp:** refuse an issue key shaped like no issue's ([6a3f18c](https://github.com/jacob-delgado/workflow/commit/6a3f18c905ea4aeacfd2c408d049a1a676262f12))
+* **mcpserver:** name the views issue_list knows when one is unknown ([6150127](https://github.com/jacob-delgado/workflow/commit/61501279eda1e86efa17df73c1ba266e72ea1dc5))
+* **mcpserver:** name to_status as what issue_status_change takes ([2ac3792](https://github.com/jacob-delgado/workflow/commit/2ac3792a4270ea07c05ff400685e62f73518dd7a))
+* **mcpserver:** say approval_status reports the decision, not the run ([1ed92bf](https://github.com/jacob-delgado/workflow/commit/1ed92bfa2a9989b7516dc06fcc3e61fb1ca07f20))
+* **mcpserver:** say from the store whether the pull was announced ([068efeb](https://github.com/jacob-delgado/workflow/commit/068efeb82c21d2db29984a4e22da6531ad7606da))
+* **mcpserver:** say where summary_post is offered beside summary ([06b1032](https://github.com/jacob-delgado/workflow/commit/06b10324cb624e74e89b90932dceb7c6fa1c88c5))
+* **mcpserver:** tell a write that may have landed to read it back first ([7b9cdcf](https://github.com/jacob-delgado/workflow/commit/7b9cdcf121613693593295f00f1151437fe28619))
+* **messaging:** break mentions in a plain webhook's message ([ab976d2](https://github.com/jacob-delgado/workflow/commit/ab976d25759ef0e1bb4ea46d334c0762ec74e240))
+* **messaging:** show HTML in a Teams message's values as text ([12cffdf](https://github.com/jacob-delgado/workflow/commit/12cffdf5221f09b254d746d17155a1211ddfc2cf))
+* **proc:** hand no child GODEBUG's HTTP/2 header logging ([7d8185b](https://github.com/jacob-delgado/workflow/commit/7d8185b4560234ba93dbe6ade392f54cff321f00))
+* **release:** accept a tag only at the commit that released its version ([0e6f8df](https://github.com/jacob-delgado/workflow/commit/0e6f8df9502699e95caacb2049952b3631f58b0e))
+* **release:** build the binaries apart from the gate's tools ([6176874](https://github.com/jacob-delgado/workflow/commit/61768747f0c986967eda2ae47aa0503b60e5829d))
+* **release:** check the latest release before the tap moves to it ([bbaf2d1](https://github.com/jacob-delgado/workflow/commit/bbaf2d11b3c71b3e5d9eb4cec6f5bd11c8721d2a))
+* **release:** refuse a tag that is not a release of main ([3efcfe7](https://github.com/jacob-delgado/workflow/commit/3efcfe7f9bb301438ab4cc0e0611783147ec5ecb))
+* **release:** verify provenance against release.yml and its tag ([a59d802](https://github.com/jacob-delgado/workflow/commit/a59d8027ffe03d9b8832d795ec60fe96ca9b09e2))
+* **setup:** report the keychain kept a secret whichever one it was ([e505b2b](https://github.com/jacob-delgado/workflow/commit/e505b2b8acc6be893bdebc103d6b2ac3f0c5dff7))
+* **setup:** say what a failed setup leaves in the keychain ([f270de1](https://github.com/jacob-delgado/workflow/commit/f270de175ffb82bb538c66aa981cf303031e9deb))
+* **slackauth:** refuse a refresh lock that is a link ([e4d6e51](https://github.com/jacob-delgado/workflow/commit/e4d6e51802f24e7d5655e1302eabb2ab6de8cfe2))
+* **taskwarrior:** refuse a line that overrides Taskwarrior's settings ([1481be2](https://github.com/jacob-delgado/workflow/commit/1481be29a3b95ddbd8535847abe190b132933efe))
+* **taskwarrior:** refuse a task line whose value reads the taskrc ([1c5d89a](https://github.com/jacob-delgado/workflow/commit/1c5d89a8a2a4d9ce0937adaab149e266678fb219))
+* **tier:** keep the links an announcement tags by to the owner ([a168a75](https://github.com/jacob-delgado/workflow/commit/a168a753538aa734a0e40a9400dcd2c59c529970))
+* **ttymode:** leave Ctrl+Z and Ctrl+\ signals at a prompt ([a73b005](https://github.com/jacob-delgado/workflow/commit/a73b00504b90e6285ff46bb9c521ebea6d289817))
+* **tui:** wrap an issue's description and comments once per width ([674f640](https://github.com/jacob-delgado/workflow/commit/674f640c230aac47d0730efb27aa62c937174279))
+* **web:** send nothing to the page's address until its run proves itself ([26ee55a](https://github.com/jacob-delgado/workflow/commit/26ee55ac7533eac73836e866f2f29a02b0b7c251))
+* **webserver:** close a connection left idle or never finished ([26fde04](https://github.com/jacob-delgado/workflow/commit/26fde04b2d18ed4550e86aab0eff29d36c80fd5c))
+* **webserver:** say on GET /api/review whether the pull was announced ([3ae7180](https://github.com/jacob-delgado/workflow/commit/3ae7180d3d9e40ee443f0519406e7e7de33e3b2d))
+* **wiring:** connect to the forge anew after every settings save ([785a45f](https://github.com/jacob-delgado/workflow/commit/785a45f3591bfebd2d166d97efc8d815ff0e3dcd))
+* **wiring:** flatten every one-line field the tracker answers ([208e003](https://github.com/jacob-delgado/workflow/commit/208e003b4a52fd88327de0537823de93e6547c37))
+* **wiring:** have every git find a bare repository only where named ([d2e0b8a](https://github.com/jacob-delgado/workflow/commit/d2e0b8ad3152cb3a084d8535db358434e660e9c6))
+* **wiring:** hold gh and glab to the forge's own https address ([722d6d9](https://github.com/jacob-delgado/workflow/commit/722d6d97a95ee12a9247dbb949a1ff2c28f2fb98))
+* **wiring:** leave a browser opener running rather than wait on it ([cecd412](https://github.com/jacob-delgado/workflow/commit/cecd412a1496c549571bbeb3ea6fcb1a31c18826))
+* **wiring:** name the repository's host to glab api ([b319311](https://github.com/jacob-delgado/workflow/commit/b31931186585710c23b93ecbec95ff25b8479b7d))
+* **wiring:** page through a forge's issues where they are the tracker ([09fdd4d](https://github.com/jacob-delgado/workflow/commit/09fdd4d5cf04f0f48ab92fb08a87bcc20da3f2d3))
+* **wiring:** quote nothing a forge CLI printed that is no answer ([08e1f06](https://github.com/jacob-delgado/workflow/commit/08e1f06dc089ee6f8ef82d11fd3a7a80d52e816d))
+* **wiring:** refuse a Slack refresh with no store directory ([6afeed5](https://github.com/jacob-delgado/workflow/commit/6afeed555ed75790c0af3b55d3a6382f1a2df8d5))
+* **wiring:** refuse to park text holding characters no one sees ([d1d7003](https://github.com/jacob-delgado/workflow/commit/d1d700333de4dfc751090ec83f0715eefbae677e))
+* **wiring:** run gh and glab with every token variable empty ([1e3fcf6](https://github.com/jacob-delgado/workflow/commit/1e3fcf673325c7adc7dc18ff7780201d69dc9caa))
+* **wiring:** stop gh or glab once its answer passes the most read ([79bf037](https://github.com/jacob-delgado/workflow/commit/79bf037b5c3d5035ab74513cbcbb0d72158d1f4c))
+
+
+### Refactors
+
+* **approval:** spell a parked announcement's moment in one place ([a9efb2c](https://github.com/jacob-delgado/workflow/commit/a9efb2ce9ab658f8fbf50208990131b5cce8d949))
+* assert each type's interfaces at compile time ([9f3c674](https://github.com/jacob-delgado/workflow/commit/9f3c674db3db09297b4e8063d9773a4b23eb33a7))
+* **cli:** build the secret read on the one terminal check ([055c0e1](https://github.com/jacob-delgado/workflow/commit/055c0e1c95e63b85fd9aa893baa53071581faca9))
+* **cli:** build the terminal's prompt in internal/cli ([5b899be](https://github.com/jacob-delgado/workflow/commit/5b899be5b11de5a38b3a851a03ed40ab78ccf40c))
+* **cli:** move the root's help text out of cli.go ([23846cb](https://github.com/jacob-delgado/workflow/commit/23846cb137f8a9a73720a7fdc7a9f6a4fa1b494e))
+* **cmdkit:** locate a directory before reading its configuration ([e53e789](https://github.com/jacob-delgado/workflow/commit/e53e7890a6f20db690240c3dd82028588b101857))
+* **config:** check an address with the refusals of its key ([b4ece8c](https://github.com/jacob-delgado/workflow/commit/b4ece8c3d7fd3f072625d0cd6496b7181a6b9c15))
+* **confluence:** keep a search's page bounds in one place ([cfc951b](https://github.com/jacob-delgado/workflow/commit/cfc951b39adf5868e80649e35c7b1b80a0c508a5))
+* **credentials:** name a source's place once ([07edc81](https://github.com/jacob-delgado/workflow/commit/07edc810fe8de4fc2b0f35e8aa81310b0e287816))
+* **credentials:** name an onlooker apart from its sentence ([a371755](https://github.com/jacob-delgado/workflow/commit/a371755b138b1f27bb731bb7fc196437c0de8250))
+* **edge:** keep the session in a file of its own ([61b254f](https://github.com/jacob-delgado/workflow/commit/61b254fba1ddd1fbbf965c9e2a379a617c213791))
+* **forge:** keep each forge's merge in a file of its own ([291ed07](https://github.com/jacob-delgado/workflow/commit/291ed0738b9e7a32fb784ca14b63c32b71cb3b7a))
+* **forge:** key a token's variables by every forge kind ([d647513](https://github.com/jacob-delgado/workflow/commit/d647513bb007c31a27a903549846685490b36f62))
+* **hooks:** read a configuration's presence through HasConfig ([e353c97](https://github.com/jacob-delgado/workflow/commit/e353c9716eb323180b52a9808b5641fa626d46b2))
+* **loop:** move CurrentCheck and PlanStart into loop ([775f1f5](https://github.com/jacob-delgado/workflow/commit/775f1f5332bde48bf5c5dc2d3ff76b41e53b94d9))
+* **report:** build the branch, pull, CI and review shapes ([5f70a11](https://github.com/jacob-delgado/workflow/commit/5f70a11dd14fc5fbfd9b51c9bf4c6ef4253da09d))
+* **scripts:** read the checksum lint's pins with mise_pin ([61ea299](https://github.com/jacob-delgado/workflow/commit/61ea299e30304a3a940c6d4a1c6dd4c91fedfdac))
+* **seams:** keep the audit's record of a write in a file of its own ([2821462](https://github.com/jacob-delgado/workflow/commit/28214625e09b31ec957ba8d96a5d452ba7d09bad))
+* **seams:** keep the store's seams in a file of their own ([c0dc5c1](https://github.com/jacob-delgado/workflow/commit/c0dc5c1b21c82ac8cddc5f4aa333e3bd58057a4b))
+* **setup:** keep every service's secret through one step ([bf3da42](https://github.com/jacob-delgado/workflow/commit/bf3da423b52e5c4115123b23013996b06b1532b8))
+* **store:** clean the files the listing names, from one list ([250f567](https://github.com/jacob-delgado/workflow/commit/250f5675538d4dc3b564f6167f566c8ff00986d1))
+* **store:** type a parked or audited write's kind as tier.Write ([a3185b3](https://github.com/jacob-delgado/workflow/commit/a3185b374ad3b71999f24a3f84b952dba1c6981f))
+* **taskwarrior:** drop Narrows, which nothing calls ([2f6a0f6](https://github.com/jacob-delgado/workflow/commit/2f6a0f66f0ec020ef2dc4fedcc5e68d6731ddeae))
+* **tier:** hold where an agent's write may land in tier.Bounds ([aefc42d](https://github.com/jacob-delgado/workflow/commit/aefc42d0ee5eb8b4c1dd963afb1ac95bb71edce5))
+* **web:** name the directory dialog footer's props ([d1ac42b](https://github.com/jacob-delgado/workflow/commit/d1ac42b38bbd288f64e18dcf1c1606188bd2f1cf))
+* **web:** name the refresh token as the removal its token goes with ([9445040](https://github.com/jacob-delgado/workflow/commit/94450402647380d9afd8e37b87eda2a4092a0292))
+* **wiring:** find a token by the sources a service names ([09d8c9f](https://github.com/jacob-delgado/workflow/commit/09d8c9fc83793f7f3788da65e8dc8ff8befa99dd))
+* **wiring:** keep connectedWith beside the other connects ([43d4c1b](https://github.com/jacob-delgado/workflow/commit/43d4c1b7340ce1a4e586226b5ae1b2d7a9cfa60a))
+* **wiring:** read a stand-in CLI's variable as its value alone ([4d68fd9](https://github.com/jacob-delgado/workflow/commit/4d68fd927bfcff0587b4892403d6f282de13d4cb))
+
+
+### Documentation
+
+* **agents:** add the agents page, a Claude Code skill and permissions ([8155225](https://github.com/jacob-delgado/workflow/commit/81552256e1b6e397514467668fb0925cc7605a8e))
+* **agents:** ask before each workflow mcp write ([7d4705e](https://github.com/jacob-delgado/workflow/commit/7d4705e5b0a3ee7ca95c5346288656666f8c9a87))
+* **architecture:** list every configuration section, point at Parse ([d49d21d](https://github.com/jacob-delgado/workflow/commit/d49d21d00e33148bdedc62bd2cebfa051517c7f3))
+* **cli:** wrap the area guide's prose at 80 columns ([0a64375](https://github.com/jacob-delgado/workflow/commit/0a64375d24b2ff22fe770c39ea26142c7f861f5e))
+* Confluence's token, links and pages on the reference pages ([58cec94](https://github.com/jacob-delgado/workflow/commit/58cec94eb5dba171e38f392e9336478dfcf94470))
+* **mcp:** drive workflow from an MCP client ([eb980d1](https://github.com/jacob-delgado/workflow/commit/eb980d1087a430fd5cbed545da66d1ad5c7914e1))
+* **security:** say what a repository and posted text may make run ([1fbedb6](https://github.com/jacob-delgado/workflow/commit/1fbedb6944e9e3e32a7a2cd63827a1c9fd34138c))
+* **security:** say what workflow cannot keep from your own programs ([86fdcbd](https://github.com/jacob-delgado/workflow/commit/86fdcbd6976789a8a9b72a20041bf666ad35eee7))
+* tiers, the audit log and approvals ([4daa357](https://github.com/jacob-delgado/workflow/commit/4daa35713b1062c34a8e1e8d23add3bfa0b2c4e6))
+* **ux:** name who else can see a credential on every surface ([6eec401](https://github.com/jacob-delgado/workflow/commit/6eec40147e174eb1135b594235214a1506ad896d))
+* **webserver:** correct the held-settings doc comments ([c3abd0f](https://github.com/jacob-delgado/workflow/commit/c3abd0f325d3ccb40c745bc13981f13c03680899))
+* **web:** what an agent session bounds, and what it does not ([392c6b7](https://github.com/jacob-delgado/workflow/commit/392c6b7416584b9ea2c1337d512f240712d1becc))
+
+
+### Build & Packaging
+
+* Bump tar from 8.1.4 to 8.1.12 in /web ([2cea24d](https://github.com/jacob-delgado/workflow/commit/2cea24d8417d1bfffbe699fe50450c1e0cf302cb))
+* **mise:** lock each tool's checksum in mise.lock ([e08729b](https://github.com/jacob-delgado/workflow/commit/e08729b118fba3ca8bfec4aadfeb2018c68d55c2))
+* **release:** install Go and task for the release build from pins ([4ba6bfd](https://github.com/jacob-delgado/workflow/commit/4ba6bfdd1b54caaf99a48b76414c360d77d1205e))
+* **web:** rebuild the bundle over every change in this batch ([957a0a1](https://github.com/jacob-delgado/workflow/commit/957a0a142388075a86fb88b3a32c642e24fee65d))
+* **web:** rebuild the bundle over the security fixes ([39404b1](https://github.com/jacob-delgado/workflow/commit/39404b10d911e011beca02d82b7eae80cbc9db6a))
+* **web:** run no dependency's install scripts ([18da244](https://github.com/jacob-delgado/workflow/commit/18da244cdbdc22e5978d5a280db725ffcb886813))
+
+
+### CI
+
+* **packages:** verify release.yml attested the release's checksums ([dd3bd9e](https://github.com/jacob-delgado/workflow/commit/dd3bd9eabdf58f0c948076a1be34eb1b5139ea31))
+* **release:** write the SBOM from the built binaries ([7dc13c5](https://github.com/jacob-delgado/workflow/commit/7dc13c59bb3613fab00c2dca41e0cdb3a1d0590b))
+* **scripts:** age-gate packageManager, action pins and image digests ([9952c6c](https://github.com/jacob-delgado/workflow/commit/9952c6c9b5671f5266f351dc63c7f8dff55a9546))
+* verify the mise binary every mise-action step installs ([c16a63b](https://github.com/jacob-delgado/workflow/commit/c16a63b19eaf3d3101658beb654555c38bc5a026))
+
+
+### Tests
+
+* **cli:** check Ctrl+C interrupts again after a line prompt ([a59f0c1](https://github.com/jacob-delgado/workflow/commit/a59f0c1049f17ba973f513c07639c78f1e1839a4))
+* **clitest:** keep the machine's gh and glab off the tests' PATH ([e9c8254](https://github.com/jacob-delgado/workflow/commit/e9c8254dc38650bffd92f57809776b7b1ad5ea17))
+* **clitest:** make the worlds' root with MkdirTemp, not from the pid ([203023c](https://github.com/jacob-delgado/workflow/commit/203023cf9901a9356a28fe4b99e3cd1465b17f7b))
+* **confluence:** see every arm of the client and the converter ([1edfb1e](https://github.com/jacob-delgado/workflow/commit/1edfb1e2f675d069fd4f5273296b408358212a8e))
+* **credentials:** a repository's Confluence token is ignored too ([1292334](https://github.com/jacob-delgado/workflow/commit/12923341d1745e8132183c451e13d5d7877c53d3))
+* **jira:** read the remote link a live Data Center answered ([aef5cda](https://github.com/jacob-delgado/workflow/commit/aef5cda537100c775d2f50691ac257ddeeb9229a))
+* **jira:** use generic values in a remote link fixture ([de6bb41](https://github.com/jacob-delgado/workflow/commit/de6bb410ae97541edbd3d8e2d0e237a1649ecede))
+* **scripts:** plant no forge.cli in the keychain canary ([830b627](https://github.com/jacob-delgado/workflow/commit/830b627d5079d3b8264c416226f5a7a589ef0dd7))
+* **scripts:** read a line at a time at the canary's terminal ([86b6a10](https://github.com/jacob-delgado/workflow/commit/86b6a103c1ae09c96e7dc958d49f5cdad11b461e))
+* **scripts:** the keychain canary keeps and plants a Confluence token ([8d67799](https://github.com/jacob-delgado/workflow/commit/8d677995ae2513b60fa747d0fd2cd274b95704a2))
+* **wiring:** hold every way gh and glab carry a request to its host ([5d0ad8a](https://github.com/jacob-delgado/workflow/commit/5d0ad8acf0dc8b895cca12675668dc9d06957e74))
+* write each test world's configuration to its home ([d548440](https://github.com/jacob-delgado/workflow/commit/d5484404d6ed6460bcaee6ad2203640cc09d4526))
+
 ## [0.16.1](https://github.com/jacob-delgado/workflow/compare/v0.16.0...v0.16.1) (2026-12-23)
 
 

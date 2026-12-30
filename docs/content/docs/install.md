@@ -71,7 +71,7 @@ the version instead:
 <!-- x-release-please-start-version -->
 
 ```sh
-go install github.com/jacob-delgado/workflow/cmd/workflow@v0.16.1
+go install github.com/jacob-delgado/workflow/cmd/workflow@v0.17.0
 ```
 
 <!-- x-release-please-end -->
@@ -101,7 +101,7 @@ runner. Name the tag of the release you downloaded, shown here for the latest:
 ```sh
 gh attestation verify workflow_darwin_arm64 --repo jacob-delgado/workflow \
   --signer-workflow jacob-delgado/workflow/.github/workflows/release.yml \
-  --source-ref refs/tags/v0.16.1 --deny-self-hosted-runners
+  --source-ref refs/tags/v0.17.0 --deny-self-hosted-runners
 ```
 
 <!-- x-release-please-end -->
